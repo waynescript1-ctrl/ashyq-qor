@@ -72,13 +72,18 @@ def test_since_height_filters(chain):
 
 def test_totals_match_chain(chain):
     """raised - spent == balance, computed independently from chain rows."""
+    from core.memo import parse_memo
+
     txs = chain.list_transactions()
-    slugs = {t.campaign_slug for t in txs if t.campaign_slug}
+    # The chain returns raw rows; the campaign comes from the memo.
+    slug_of = {t.txid: parse_memo(t.memo_raw).campaign_slug for t in txs}
+    slugs = {s for s in slug_of.values() if s}
     assert slugs
     for slug in slugs:
-        raised = sum(t.amount_zat for t in txs if t.campaign_slug == slug and t.direction == "in")
-        spent = sum(t.amount_zat for t in txs if t.campaign_slug == slug and t.direction == "out")
-        assert raised >= 0 and spent >= 0
+        raised = sum(t.amount_zat for t in txs if slug_of[t.txid] == slug and t.direction == "in")
+        spent = sum(t.amount_zat for t in txs if slug_of[t.txid] == slug and t.direction == "out")
+        assert raised > 0
+        assert spent >= 0
 
 
 @pytest.mark.xfail(reason="store API names not fixed in CONTRACT yet", strict=False)
