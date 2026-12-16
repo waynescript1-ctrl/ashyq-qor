@@ -1,0 +1,12 @@
+.env
+*.env
+secrets/
+*.seed
+*.key
+wallets/
+__pycache__/
+*.pyc
+.venv/
+data/*.sqlite*
+node_modules/
+.pytest_cache/
