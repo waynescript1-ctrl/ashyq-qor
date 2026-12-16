@@ -1,0 +1,61 @@
+# Threat model
+
+This document says which guarantees come from the Zcash protocol and which ones depend on our software, our server or the fund's operator. It is written for the current version: **testnet only, not audited.**
+
+## Actors
+
+| Actor | Holds | Goal |
+|---|---|---|
+| Donor | Own wallet and spending key; the donor code they received | Give money privately, check it arrived |
+| Fund operator | Fund's spending key (in their own wallet, not on our server) | Collect and spend money, prove honest use |
+| Ashyq Qor server | Fund's **viewing key**, SQLite ledger, bot token | Detect and publish transactions |
+| Public / auditor | Published viewing key, web page | Check the books without trusting anyone |
+| Network observer | Network traffic, public blockchain data | Learn who donated or how much |
+
+## What Zcash enforces (no trust in us needed)
+
+| Property | Why it holds |
+|---|---|
+| Donor's address, balance and other transactions are hidden | Shielded (Orchard/Sapling) notes are encrypted; the fund's viewing key decrypts only notes sent to or from the fund's account |
+| Amounts and memos are hidden from people without the key | Note encryption; only holders of the fund's viewing key (or the parties) can decrypt |
+| The fund cannot be spent by the server | Spending needs the spending key. The viewing key cannot authorise spends ("the derivation is possible in one direction only") |
+| A donation, once mined, cannot be altered or deleted | Consensus; the memo is part of the encrypted note |
+| Anyone with the viewing key sees the same incoming list | Trial decryption of the public chain is deterministic; an independent wallet reproduces the list |
+| Spends of the fund are visible to key holders | The full viewing key includes the outgoing viewing key, so spends made by the fund's wallet with its OVK are decryptable (amount, recipient, memo) |
+
+## What must be trusted (the app, the server, the operator)
+
+| # | Trust assumption | Risk | Mitigation / status |
+|---|---|---|---|
+| T1 | **The published viewing key belongs to the account that actually receives the donations.** | The operator publishes the key of a "clean" decoy account while QR codes point to a different address. | The page shows a short fingerprint of the key; the campaign's first transaction carries the fingerprint in its memo (TODO: confirm both are implemented). Anyone can derive addresses from the published key and check that the address in their QR belongs to it (TODO: make this check a one-click button or CLI). |
+| T2 | **Spend receipts are true.** | The memo `OUT\|receipt` is self-reported text. The chain proves a spend happened, its amount and its memo, not that the money bought what the memo says. | Shown as "receipt (reported by the fund)". Future: put a hash of the invoice/receipt document in the memo so it can be checked against a published file. |
+| T3 | **The server shows the chain faithfully.** | Our server could hide or invent rows on the web page. | Nobody needs to trust the page: import the published viewing key into an independent wallet/tool and compare. Server-invented rows would not exist on chain. |
+| T4 | **The bot operator does not de-anonymise donors.** | The bot sees which Telegram chat requested which donor code and when. Combined with the public ledger this links a Telegram account to a donation amount. | The bot does not store the chat_id ↔ donor_code mapping beyond the request (TODO: confirm in `bot/`). Donors who need stronger privacy can generate a request on the web page or simply pay to the published address with their own memo. |
+| T5 | **The web server does not log visitors.** | The server sees request timing and IP addresses; a request immediately followed by a donation of the same amount is linkable. | No IP logging in the app (TODO: confirm); donors can use Tor/VPN; payment can be delayed. Timing correlation remains a residual risk. |
+| T6 | **The fund wallet uses its OVK for spends.** | A wallet can send without an outgoing viewing key; such a spend would still reduce the balance but its recipient/memo would not be visible. | The balance shown by any key holder would drop without a matching "out" row, which is itself visible. Documented in limitations. |
+| T7 | **The data source (lightwalletd / node) is honest and available.** | A malicious or stale server can omit blocks (it cannot forge decryptable notes). Downtime delays updates. | Server address is configurable; fallback servers listed (TODO). Health endpoint shows tip height and last sync, so staleness is visible. |
+
+## Privacy limits that cannot be fixed by the app
+
+- **The viewing key is permanent and all-or-nothing.** "A key that you give out stays valid." "The holder of a viewing key sees all the past and future payments of the account." Publishing it is a one-way decision. To stop future visibility, the fund must move its money to a new account; old transactions stay visible forever. This is acceptable for a public fund by design, but must not be done with an account that has any private history.
+- **Everything sent to the fund is public.** Amount, time (block height) and memo of every donation are visible to the whole world. A donor who writes their name in the memo, or sends an unusual amount that they also mention publicly, de-anonymises themselves.
+- **Donor code linkability.** A donor code is random and per request, so two donations are unlinkable by default. If a donor reuses a code (or shares it), all donations with that code are linked to each other and to whoever knows the code.
+- **Small anonymity set on testnet / small funds.** With few donations, timing alone can identify a donor to someone who knows when they paid.
+- **Verifier cannot prove who sent a payment.** Viewing keys show the receiver side; there is no proof of the sender. "I donated 1 ZEC" can only be shown by revealing the donor code (or note details), which anyone who learns the code could also claim. The donor code is a lookup handle, not a proof of identity.
+
+## Secrets handling
+
+| Secret | Where it lives | Not in |
+|---|---|---|
+| Fund spending key / seed | Fund operator's wallet only | Server, repository, video |
+| Donor's seed | Donor's wallet only | Anywhere in this system |
+| Viewing key | Server `.env` and published on the page (it is public by design) | — |
+| Telegram bot token | Server `.env` (git-ignored) | Repository, video, logs |
+
+`.env`, `*.key`, `*.seed`, `wallets/` and `secrets/` are listed in `.gitignore`. Before each release the repository is scanned for secrets (TODO: command used).
+
+## Out of scope
+
+- Main-net funds, legal compliance of donations, KYC of the fund.
+- Compromise of the donor's or the fund's device.
+- Attacks on the Zcash protocol itself.
