@@ -9,6 +9,7 @@ from core.store import Store
 from core.sync import classify_tx, sync
 
 ZEC = 100_000_000
+N_FIXTURE = 34  # rows in the MockChain demo fixture
 
 
 def test_mock_is_a_chain_adapter(chain):
@@ -33,20 +34,23 @@ def test_fixture_has_three_languages_and_edge_cases(chain):
 def test_first_sync_totals(seeded):
     store, chain = seeded
     r = sync(chain, store, now="2026-12-19T12:00:00+00:00")
-    assert (r.inserted, r.updated, r.unchanged, r.reorg) == (15, 0, 0, False)
+    assert (r.inserted, r.updated, r.unchanged, r.reorg) == (N_FIXTURE, 0, 0, False)
     assert r.since_height is None
     assert store.last_sync() == "2026-12-19T12:00:00+00:00"
     assert store.get_cursor() == DEMO_TIP == store.get_tip()
 
     t = store.totals("baspana-almaty")
     # 0.5 + 1.25 + 0.12345678 + 0.2 (malformed code but campaign known)
-    assert t["raised_zat"] == int(2.07345678 * ZEC)
+    # + voters 0.6 + 0.35 + 1 + 0.15, + 13 confirmed votes of 0.0001 each
+    assert t["raised_zat"] == 207_345_678 + 210_000_000 + 13 * 10_000
+    assert t["votes_zat"] == 13 * 10_000
     assert t["spent_zat"] == int(0.9 * ZEC)
     assert t["balance_zat"] == t["raised_zat"] - t["spent_zat"]
-    assert t["donations"] == 4
+    assert t["donations"] == 8
+    assert t["pending_in_zat"] == 10_000  # a vote still in the mempool
 
     t = store.totals("auyl-mektep")
-    assert t["raised_zat"] == int(1.05 * ZEC)
+    assert t["raised_zat"] == int(1.3 * ZEC)
     assert t["pending_in_zat"] == int(0.8 * ZEC)
 
     fund = store.totals()
@@ -86,7 +90,7 @@ def test_resync_is_idempotent_and_duplicate_tx(seeded):
     # adapter returns the same tx twice in one batch
     dup = chain.list_transactions()[0]
     store.upsert_many([dup, dup])
-    assert len(store.list_ledger()) == 15
+    assert len(store.list_ledger()) == N_FIXTURE
 
 
 def test_lookup_by_donor_code(seeded):
@@ -120,13 +124,14 @@ def test_new_donation_and_spend_flow(seeded):
     sync(chain, store)
     chain.add_donation("baspana-almaty", "ABCD1234", 2 * ZEC, "Kazakh: Рақмет")
     chain.add_spend("baspana-almaty", ZEC, "Вет-клиника, чек 77")
+    before = store.totals("baspana-almaty")
     r = sync(chain, store)
     assert r.inserted == 2
-    assert store.totals("baspana-almaty")["pending_in_zat"] == 2 * ZEC
+    assert store.totals("baspana-almaty")["pending_in_zat"] == before["pending_in_zat"] + 2 * ZEC
     chain.mine()
     sync(chain, store)
     t = store.totals("baspana-almaty")
-    assert t["raised_zat"] == int(4.07345678 * ZEC)
+    assert t["raised_zat"] == before["raised_zat"] + before["pending_in_zat"] + 2 * ZEC
     assert t["spent_zat"] == int(1.9 * ZEC)
 
 

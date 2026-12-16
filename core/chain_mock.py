@@ -12,15 +12,16 @@ import hashlib
 from dataclasses import dataclass, replace
 from datetime import datetime, timedelta, timezone
 
-from . import bech32
-from .memo import donation_memo, spend_memo
-from .models import Campaign, LedgerTx, ZAT_PER_ZEC
+from . import bech32, votekey
+from .memo import donation_memo, spend_memo, vote_memo
+from .models import Campaign, LedgerTx, Proposal, ZAT_PER_ZEC
 
 GENESIS_TIME = datetime(2026, 12, 14, 6, 0, tzinfo=timezone.utc)
 BLOCK_SECONDS = 75
 BASE_HEIGHT = 3_150_000
 DEMO_TIP = BASE_HEIGHT + 120
 DEMO_VIEWING_KEY = "DEMO-ONLY: MockChain has no real viewing key"
+DEMO_BIRTHDAY = BASE_HEIGHT
 
 
 def _h(*parts: object) -> bytes:
@@ -78,6 +79,66 @@ DEMO_CAMPAIGNS: list[Campaign] = [
 ]
 
 
+DEMO_PROPOSALS: list[Proposal] = [
+    Proposal(
+        id=1,
+        campaign_slug="baspana-almaty",
+        title_kk="Жеткізушіден 120 кг құрғақ азық",
+        title_ru="120 кг сухого корма у поставщика",
+        title_en="120 kg of dry food from the supplier",
+        amount_zat=_zec("0.9"),
+        recipient="«Зоомир» ЖШС, Алматы (шот №4471)",
+        deadline_height=BASE_HEIGHT + 56,
+        created_at=height_time(BASE_HEIGHT + 8),
+    ),
+    Proposal(
+        id=2,
+        campaign_slug="baspana-almaty",
+        title_kk="12 итке құтыруға қарсы екпе",
+        title_ru="Прививки от бешенства для 12 собак",
+        title_en="Rabies shots for 12 dogs",
+        amount_zat=_zec("1.1"),
+        recipient="«Достар» ветеринарлық клиникасы",
+        deadline_height=BASE_HEIGHT + 200,
+        created_at=height_time(BASE_HEIGHT + 96),
+    ),
+    Proposal(
+        id=3,
+        campaign_slug="baspana-almaty",
+        title_kk="Вольерге жаңа шарбақ",
+        title_ru="Новый забор для вольера",
+        title_en="A new fence for the enclosure",
+        amount_zat=_zec("2.5"),
+        recipient="ЖК Сейітов, құрылыс жұмыстары",
+        deadline_height=BASE_HEIGHT + 100,
+        created_at=height_time(BASE_HEIGHT + 62),
+    ),
+]
+
+
+def demo_seed(name: str) -> str:
+    """Deterministic vote key seed of a demo donor (public fixture, never use for real)."""
+    return votekey.crockford_encode(_h("ashyq-demo-seed", name)[:10])
+
+
+# demo donors who can vote: name -> seed (their donor codes are derived from the seeds)
+DEMO_VOTERS = {name: demo_seed(name) for name in ("aigerim", "bolat", "dana", "erlan", "zhanna")}
+
+
+def demo_voter_code(name: str) -> str:
+    return votekey.donor_code_for_seed(DEMO_VOTERS[name])
+
+
+def _vote(name: str, pid: int, choice: str, level: int, slug: str = "baspana-almaty") -> str:
+    seed = DEMO_VOTERS[name]
+    return vote_memo(slug, pid, votekey.donor_code_for_seed(seed), choice, level, votekey.key_at(seed, level))
+
+
+def _replayed_vote(name: str, pid: int, choice: str, level: int) -> str:
+    """Someone who read a donor's revealed key tries to reuse it: must be ignored."""
+    return _vote(name, pid, choice, level)
+
+
 @dataclass
 class _Raw:
     txid: str
@@ -98,7 +159,7 @@ def _demo_raw() -> list[_Raw]:
         ("in", "0.75", donation_memo("auyl-mektep", "B5N1K7TS", "Good luck with the library"), BASE_HEIGHT + 31),
         ("in", "1", donation_memo("balalar-aurukhana", "R2D9X4HA"), BASE_HEIGHT + 40),
         ("in", "0.12345678", donation_memo("baspana-almaty", "Z9C3W5GE", "Ит-мысықтарға"), BASE_HEIGHT + 47),
-        ("out", "0.9", spend_memo("baspana-almaty", "Чек №4471: 120 кг корма, оплачено поставщику"), BASE_HEIGHT + 60),
+        ("out", "0.9", spend_memo("baspana-almaty", "Чек №4471: 120 кг корма, оплачено поставщику", proposal_id=1), BASE_HEIGHT + 60),
         ("in", "3.5", donation_memo("balalar-aurukhana", "T6J0V2QP", "Сауығып кетсін"), BASE_HEIGHT + 66),
         ("out", "0.6", spend_memo("auyl-mektep", "Шот-фактура 2026-118: 40 кітап, жеткізу қосылған"), BASE_HEIGHT + 80),
         # foreign memo from some other wallet: counted for the fund, no campaign
@@ -110,6 +171,29 @@ def _demo_raw() -> list[_Raw]:
         ("out", "1.5", spend_memo("balalar-aurukhana", "Аванс 25% по договору поставки инфузомата"), BASE_HEIGHT + 110),
         # in the mempool, not mined yet
         ("in", "0.8", donation_memo("auyl-mektep", "N7A3E1WD", "Сәттілік!"), None),
+        # --- donors decide (core/governance.py): donors with vote keys, votes, a replay ---
+        ("in", "0.6", donation_memo("baspana-almaty", demo_voter_code("aigerim")), BASE_HEIGHT + 12),
+        ("in", "0.35", donation_memo("baspana-almaty", demo_voter_code("bolat"), "Рақмет!"), BASE_HEIGHT + 18),
+        ("in", "0.25", donation_memo("auyl-mektep", demo_voter_code("zhanna")), BASE_HEIGHT + 25),
+        ("in", "1", donation_memo("baspana-almaty", demo_voter_code("dana")), BASE_HEIGHT + 44),
+        ("in", "0.15", donation_memo("baspana-almaty", demo_voter_code("erlan")), BASE_HEIGHT + 50),
+        # P1 (deadline +56): approved, then paid by the spend at +60 that names P1
+        ("in", "0.0001", _vote("aigerim", 1, "yes", 0), BASE_HEIGHT + 30),
+        ("in", "0.0001", _vote("bolat", 1, "yes", 0), BASE_HEIGHT + 33),
+        ("in", "0.0001", _vote("dana", 1, "no", 0), BASE_HEIGHT + 52),
+        ("in", "0.0001", _vote("dana", 1, "yes", 1), BASE_HEIGHT + 54),  # changed her mind
+        ("in", "0.0001", _vote("erlan", 1, "no", 0), BASE_HEIGHT + 55),
+        # P3 (deadline +100): rejected; a copied key is ignored
+        ("in", "0.0001", _replayed_vote("aigerim", 3, "yes", 0), BASE_HEIGHT + 70),
+        ("in", "0.0001", _vote("aigerim", 3, "no", 1), BASE_HEIGHT + 72),
+        ("in", "0.0001", _vote("dana", 3, "no", 2), BASE_HEIGHT + 75),
+        ("in", "0.0001", _vote("bolat", 3, "yes", 1), BASE_HEIGHT + 81),
+        # P2 (deadline +200): open
+        ("in", "0.0001", _vote("aigerim", 2, "yes", 2), BASE_HEIGHT + 105),
+        ("in", "0.0001", _vote("zhanna", 2, "yes", 0), BASE_HEIGHT + 108),  # gave to another campaign: no weight
+        ("in", "0.0001", _vote("erlan", 2, "yes", 1), BASE_HEIGHT + 112),
+        ("in", "0.0001", _vote("dana", 2, "no", 3), BASE_HEIGHT + 115),
+        ("in", "0.0001", _vote("bolat", 2, "yes", 2), None),  # in the mempool
     ]
     out = []
     for i, (d, amount, memo, height) in enumerate(rows):
@@ -126,7 +210,9 @@ class MockChain:
         self._txs: list[_Raw] = _demo_raw() if fixtures else []
         self._n = len(self._txs)
         self.campaigns: list[Campaign] = [replace(c) for c in DEMO_CAMPAIGNS] if fixtures else []
+        self.proposals: list[Proposal] = [replace(p) for p in DEMO_PROPOSALS] if fixtures else []
         self.viewing_key = DEMO_VIEWING_KEY
+        self.birthday = DEMO_BIRTHDAY
 
     # --- ChainAdapter ----------------------------------------------------
 
@@ -168,8 +254,10 @@ class MockChain:
     def add_donation(self, slug: str, donor_code: str, amount_zat: int, text: str = "", *, mined: bool = False) -> str:
         return self.add_tx("in", amount_zat, donation_memo(slug, donor_code, text), mined=mined)
 
-    def add_spend(self, slug: str, amount_zat: int, receipt: str, *, mined: bool = False) -> str:
-        return self.add_tx("out", amount_zat, spend_memo(slug, receipt), mined=mined)
+    def add_spend(
+        self, slug: str, amount_zat: int, receipt: str, *, mined: bool = False, proposal_id: int | None = None
+    ) -> str:
+        return self.add_tx("out", amount_zat, spend_memo(slug, receipt, proposal_id=proposal_id), mined=mined)
 
     def mine(self, blocks: int = 1) -> int:
         """Advance the tip; mempool transactions land in the first new block."""
@@ -194,6 +282,8 @@ class MockChain:
 
 
 def seed_demo(store, chain: MockChain | None = None) -> None:
-    """Insert the demo campaigns into a store (idempotent)."""
+    """Insert the demo campaigns and proposals into a store (idempotent)."""
     for c in (chain.campaigns if chain is not None else DEMO_CAMPAIGNS):
         store.upsert_campaign(c)
+    for p in (chain.proposals if chain is not None else DEMO_PROPOSALS):
+        store.upsert_proposal(p)

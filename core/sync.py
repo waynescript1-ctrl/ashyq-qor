@@ -35,32 +35,44 @@ class SyncResult:
 
 
 def classify_tx(tx: LedgerTx, known_slugs: set[str]) -> LedgerTx:
-    """Fill campaign_slug / donor_code / note from the memo.
+    """Fill campaign_slug / donor_code / note / kind from the memo.
 
-    * AQ1 donation memo -> campaign + donor code;
-    * AQ1 spend memo on an outgoing tx -> campaign + receipt text as note;
-    * memo naming an unknown campaign -> campaign None, note explains;
-    * anything else -> keeps what the adapter supplied.
+    * AQ1 donation memo on an incoming tx -> campaign + donor code, kind "donation";
+    * AQ1 vote memo on an incoming tx -> campaign + donor code, kind "vote"
+      (the vote itself is counted by core.governance, the coins by the totals);
+    * AQ1 spend memo on an outgoing tx -> campaign + receipt text as note, kind "spend";
+    * memo naming an unknown campaign -> campaign None, note explains, kind "other";
+    * anything else -> keeps what the adapter supplied, kind "other".
+
+    The amount is never touched: it is what the chain says the fund received
+    or paid, whatever the payment request asked for.
     """
     pm = parse_memo(tx.memo_raw)
-    slug, code, note = tx.campaign_slug, tx.donor_code, tx.note
+    slug, code, note, kind = tx.campaign_slug, tx.donor_code, tx.note, "other"
     if pm.kind == "donation" and tx.direction == "in":
-        slug, code, note = pm.campaign_slug, pm.donor_code, pm.text or note
+        slug, code, note, kind = pm.campaign_slug, pm.donor_code, pm.text or note, "donation"
+    elif pm.kind == "vote" and tx.direction == "in":
+        slug, code, kind = pm.campaign_slug, pm.donor_code, "vote"
+        note = f"P{pm.proposal_id} {pm.choice}"
     elif pm.kind == "spend" and tx.direction == "out":
-        slug, code, note = pm.campaign_slug, None, pm.text or note
-    elif pm.kind in ("donation", "spend"):
+        slug, code, note, kind = pm.campaign_slug, None, pm.text or note, "spend"
+    elif pm.kind in ("donation", "spend", "vote"):
         slug = pm.campaign_slug
         note = note or f"memo kind '{pm.kind}' does not match direction '{tx.direction}'"
         code = pm.donor_code if tx.direction == "in" else None
     elif pm.kind == "foreign" and pm.campaign_slug is not None:
         slug = slug or pm.campaign_slug
-        note = note or "AQ1 memo with an invalid donor code"
+        note = note or "AQ1 memo with an invalid donor code or vote"
     elif pm.kind == "foreign" and not note:
         note = "memo not in AQ1 format"
+    elif pm.kind == "empty" and not note:
+        note = "no memo"
     if slug is not None and slug not in known_slugs:
         note = f"unknown campaign '{slug}'" + (f": {note}" if note else "")
-        slug = None
-    return replace(tx, campaign_slug=slug, donor_code=code, note=note or "")
+        slug, kind = None, "other"
+    if tx.direction == "out" and kind == "other" and slug is not None:
+        kind = "spend"  # an outgoing tx of a campaign without a proper receipt is still a spend
+    return replace(tx, campaign_slug=slug, donor_code=code, note=note or "", kind=kind)
 
 
 def sync(

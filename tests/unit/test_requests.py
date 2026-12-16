@@ -25,6 +25,22 @@ def test_request_uri_memo_and_parse_back():
     assert r.to_dict()["donor_code"] == r.donor_code
 
 
+def test_request_code_is_derived_from_vote_key():
+    from core import votekey
+
+    r = create_payment_request(CAMP, 50_000_000)
+    assert votekey.donor_code_for_seed(r.vote_key) == r.donor_code
+    r2 = create_payment_request(CAMP, 50_000_000, donor_code=r.donor_code)
+    assert r2.vote_key is None and r2.donor_code == r.donor_code
+
+
+def test_request_rejects_reused_code(store):
+    seed_demo(store)
+    r = create_payment_request(CAMP, 50_000_000, store=store)
+    with pytest.raises(RequestError, match="already used"):
+        create_payment_request(CAMP, 50_000_000, store=store, donor_code=r.donor_code)
+
+
 def test_request_without_amount():
     r = create_payment_request(CAMP, None)
     assert "amount=" not in r.uri
@@ -36,7 +52,9 @@ def test_request_with_qr_and_store(tmp_path, store):
     r = create_payment_request(CAMP, MIN_DONATION_ZAT, qr_dir=tmp_path, store=store)
     assert r.qr_png_path.endswith(f"{r.donor_code}.png")
     assert (tmp_path / f"{r.donor_code}.png").read_bytes().startswith(b"\x89PNG")
-    assert store.get_request(r.donor_code.lower()) == r
+    from dataclasses import replace as _r
+    assert r.vote_key and len(r.vote_key) == 16  # returned once to the donor...
+    assert store.get_request(r.donor_code.lower()) == _r(r, vote_key=None)  # ...never stored
     assert store.get_request("bad") is None
     assert store.donor_code_exists(r.donor_code)
 

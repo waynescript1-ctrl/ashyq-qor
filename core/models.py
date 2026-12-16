@@ -14,6 +14,10 @@ ZAT_PER_ZEC = 100_000_000
 MAX_MONEY_ZAT = 21_000_000 * ZAT_PER_ZEC
 
 Direction = Literal["in", "out"]
+# What a ledger row is, derived from its memo by core.sync.classify_tx:
+# donation (AQ1 donation memo), vote (AQ1 VOTE memo), spend (AQ1 OUT memo),
+# other (no / foreign / malformed memo, or memo kind does not match direction).
+TxKind = Literal["donation", "vote", "spend", "other", ""]
 
 
 def utc_now_iso() -> str:
@@ -49,10 +53,36 @@ class LedgerTx:
     block_height: int | None
     confirmations: int
     seen_at: str
+    kind: str = ""
 
     @property
     def confirmed(self) -> bool:
         return self.block_height is not None and self.confirmations > 0
+
+    def to_dict(self) -> dict[str, Any]:
+        return asdict(self)
+
+
+@dataclass
+class Proposal:
+    """A spend the fund asks its donors to approve (see core/governance.py).
+
+    ``deadline_height``: votes mined at or below this height count; donations
+    mined at or below it give weight.
+    """
+
+    id: int
+    campaign_slug: str
+    title_kk: str
+    title_ru: str
+    title_en: str
+    amount_zat: int
+    recipient: str
+    deadline_height: int
+    created_at: str
+
+    def title(self, lang: str = "kk") -> str:
+        return {"kk": self.title_kk, "ru": self.title_ru, "en": self.title_en}.get(lang) or self.title_en
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -67,6 +97,9 @@ class PaymentRequest:
     memo: str
     uri: str
     qr_png_path: str | None = None
+    # Secret seed of the donor's vote keys (core/votekey.py). Returned once to the
+    # donor when the server generated the code; never stored.
+    vote_key: str | None = None
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)

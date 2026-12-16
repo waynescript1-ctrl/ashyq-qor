@@ -2,6 +2,8 @@
 
 Donation:  ``AQ1|<campaign_slug>|<donor_code>|<optional short text>``
 Spend:     ``AQ1|<campaign_slug>|OUT|<receipt text>``
+           ``AQ1|<campaign_slug>|OUT|P<proposal_id>|<receipt text>`` (spend under an approved proposal)
+Vote:      ``AQ1|<campaign_slug>|VOTE|P<proposal_id>|<donor_code>|<yes|no>|<level>.<vote_key>``
 
 The memo is UTF-8 and at most 512 bytes (a Zcash memo field). Donor codes are
 8 random Crockford base32 characters, generated per payment request and never
@@ -21,7 +23,10 @@ from typing import Literal
 MEMO_MAX_BYTES = 512
 PREFIX = "AQ1"
 SPEND_MARK = "OUT"
+VOTE_MARK = "VOTE"
 SEP = "|"
+CHOICES = ("yes", "no")
+VOTE_KEY_LEN = 16
 
 CROCKFORD = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
 _CHECK_SYMBOLS = CROCKFORD + "*~$=U"
@@ -29,9 +34,12 @@ DONOR_CODE_LEN = 8
 
 SLUG_RE = re.compile(r"^[a-z0-9](?:[a-z0-9-]{0,46}[a-z0-9])?$")
 _CODE_RE = re.compile(rf"^[{CROCKFORD}]{{{DONOR_CODE_LEN}}}$")
+_PROPOSAL_RE = re.compile(r"^[Pp]?([1-9][0-9]{0,8})$")
+_SPEND_REF_RE = re.compile(r"^[Pp]([1-9][0-9]{0,8})\s*\|\s*(.*)$", re.S)
+_VOTE_KEY_RE = re.compile(rf"^([0-9]{{1,3}})\.([{CROCKFORD}]{{{VOTE_KEY_LEN}}})$")
 _NORMALIZE = str.maketrans({"I": "1", "L": "1", "O": "0", "-": None, " ": None})
 
-MemoKind = Literal["donation", "spend", "foreign", "empty"]
+MemoKind = Literal["donation", "spend", "vote", "foreign", "empty"]
 
 
 class MemoError(ValueError):
@@ -45,6 +53,10 @@ class ParsedMemo:
     donor_code: str | None
     text: str
     raw: str
+    proposal_id: int | None = None  # spend under a proposal, or the proposal a vote is for
+    choice: str | None = None  # vote: "yes" | "no"
+    vote_level: int | None = None  # vote: position of the revealed key in the donor's key chain
+    vote_key: str | None = None  # vote: the revealed key (16 Crockford chars)
 
 
 # --- donor codes -----------------------------------------------------------
@@ -126,12 +138,53 @@ def donation_memo(campaign_slug: str, donor_code: str, text: str = "", *, trunca
     return _fit(SEP.join((PREFIX, campaign_slug, code, "")), _clean_text(text), truncate)
 
 
-def spend_memo(campaign_slug: str, receipt_text: str, *, truncate: bool = False) -> str:
+def parse_proposal_id(value: str | int) -> int:
+    """``3``, ``"3"``, ``"P3"`` -> 3."""
+    if isinstance(value, int) and not isinstance(value, bool):
+        if value < 1:
+            raise MemoError("proposal id must be a positive integer")
+        return value
+    m = _PROPOSAL_RE.match(str(value).strip())
+    if not m:
+        raise MemoError("proposal id must look like P<number>")
+    return int(m.group(1))
+
+
+def spend_memo(
+    campaign_slug: str, receipt_text: str, *, proposal_id: int | None = None, truncate: bool = False
+) -> str:
     validate_slug(campaign_slug)
     text = _clean_text(receipt_text)
     if not text:
         raise MemoError("a spend memo needs a receipt text")
-    return _fit(SEP.join((PREFIX, campaign_slug, SPEND_MARK, "")), text, truncate)
+    parts = [PREFIX, campaign_slug, SPEND_MARK]
+    if proposal_id is not None:
+        parts.append(f"P{parse_proposal_id(proposal_id)}")
+    return _fit(SEP.join((*parts, "")), text, truncate)
+
+
+def vote_memo(campaign_slug: str, proposal_id: int, donor_code: str, choice: str, level: int, vote_key: str) -> str:
+    """``AQ1|<slug>|VOTE|P<id>|<donor_code>|<yes|no>|<level>.<vote_key>``."""
+    validate_slug(campaign_slug)
+    pid = parse_proposal_id(proposal_id)
+    code = normalize_donor_code(donor_code)
+    choice = str(choice).strip().lower()
+    if choice not in CHOICES:
+        raise MemoError("vote choice must be 'yes' or 'no'")
+    if isinstance(level, bool) or not isinstance(level, int) or not 0 <= level <= 999:
+        raise MemoError("vote key level must be 0..999")
+    key = normalize_vote_key(vote_key)
+    return SEP.join((PREFIX, campaign_slug, VOTE_MARK, f"P{pid}", code, choice, f"{level}.{key}"))
+
+
+def normalize_vote_key(key: str) -> str:
+    """16 Crockford chars; accepts lower case, hyphens, spaces and O/I/L typos."""
+    if not isinstance(key, str):
+        raise MemoError("vote key must be a string")
+    k = key.strip().upper().translate(_NORMALIZE)
+    if len(k) != VOTE_KEY_LEN or any(ch not in CROCKFORD for ch in k):
+        raise MemoError(f"vote key must be {VOTE_KEY_LEN} Crockford base32 characters")
+    return k
 
 
 # --- parsing ---------------------------------------------------------------
@@ -173,9 +226,35 @@ def parse_memo(memo: str | bytes | None) -> ParsedMemo:
     if not SLUG_RE.match(slug):
         return ParsedMemo("foreign", None, None, stripped, raw)
     if marker.upper() == SPEND_MARK:
+        ref = _SPEND_REF_RE.match(text)
+        if ref:
+            return ParsedMemo("spend", slug, None, ref.group(2).strip(), raw, proposal_id=int(ref.group(1)))
         return ParsedMemo("spend", slug, None, text, raw)
+    if marker.upper() == VOTE_MARK:
+        return _parse_vote(slug, text, stripped, raw)
     try:
         code = normalize_donor_code(marker)
     except MemoError:
         return ParsedMemo("foreign", slug, None, stripped, raw)
     return ParsedMemo("donation", slug, code, text, raw)
+
+
+def _parse_vote(slug: str, rest: str, stripped: str, raw: str) -> ParsedMemo:
+    """``P<id>|<code>|<yes|no>|<level>.<key>``; anything malformed is 'foreign' for this campaign."""
+    f = [x.strip() for x in rest.split(SEP)]
+    try:
+        if len(f) != 4:
+            raise MemoError("vote memo needs 4 fields after VOTE")
+        pid = parse_proposal_id(f[0])
+        code = normalize_donor_code(f[1])
+        choice = f[2].lower()
+        if choice not in CHOICES:
+            raise MemoError("bad choice")
+        m = _VOTE_KEY_RE.match(f[3].upper())
+        if not m:
+            raise MemoError("bad vote key")
+    except MemoError:
+        return ParsedMemo("foreign", slug, None, stripped, raw)
+    return ParsedMemo(
+        "vote", slug, code, "", raw, proposal_id=pid, choice=choice, vote_level=int(m.group(1)), vote_key=m.group(2)
+    )

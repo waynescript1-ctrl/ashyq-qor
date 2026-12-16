@@ -5,7 +5,8 @@ from __future__ import annotations
 from pathlib import Path
 
 from . import address as addr_mod
-from .memo import MemoError, donation_memo, generate_donor_code
+from . import votekey
+from .memo import MemoError, donation_memo, normalize_donor_code
 from .models import MAX_MONEY_ZAT, Campaign, PaymentRequest
 from .qr import qr_png
 from .store import Store
@@ -49,6 +50,11 @@ def create_payment_request(
     With ``store`` the request is saved and the donor code is guaranteed
     not to collide with earlier ones. With ``qr_dir`` a PNG is written
     to ``<qr_dir>/<donor_code>.png``.
+
+    Without ``donor_code`` a fresh vote key seed is generated, the code is
+    derived from it (core/votekey.py) and the seed is returned in
+    ``PaymentRequest.vote_key`` (it is not stored). A caller that derived the
+    code itself (the web page does it in the browser) passes ``donor_code``.
     """
     check_amount(amount_zat, min_zat, max_zat)
     try:
@@ -56,10 +62,18 @@ def create_payment_request(
     except addr_mod.AddressError as e:
         raise RequestError(f"campaign '{campaign.slug}' address cannot take donations with memo: {e}") from None
 
-    code = donor_code
-    if code is None:
+    seed = None
+    if donor_code is not None:
+        try:
+            code = normalize_donor_code(donor_code)
+        except MemoError as e:
+            raise RequestError(str(e)) from None
+        if store is not None and store.donor_code_exists(code):
+            raise RequestError("donor code already used")
+    else:
         for _ in range(16):
-            code = generate_donor_code()
+            seed = votekey.generate_seed()
+            code = votekey.donor_code_for_seed(seed)
             if store is None or not store.donor_code_exists(code):
                 break
         else:  # pragma: no cover - 40-bit space
@@ -74,7 +88,7 @@ def create_payment_request(
     qr_path = None
     if qr_dir is not None:
         qr_path = str(qr_png(uri, Path(qr_dir) / f"{code}.png"))
-    req = PaymentRequest(campaign.slug, campaign.address, amount_zat, code, memo, uri, qr_path)
+    req = PaymentRequest(campaign.slug, campaign.address, amount_zat, code, memo, uri, qr_path, vote_key=seed)
     if store is not None:
         store.save_request(req)
     return req

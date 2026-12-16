@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import Any, Iterable, Literal
 
 from .memo import normalize_donor_code, MemoError
-from .models import Campaign, LedgerTx, PaymentRequest, utc_now_iso
+from .models import Campaign, LedgerTx, PaymentRequest, Proposal, utc_now_iso
 
 DEFAULT_DB_PATH = Path("data") / "ashyq.sqlite"
 
@@ -38,6 +38,7 @@ CREATE TABLE IF NOT EXISTS ledger (
     block_height  INTEGER,
     confirmations INTEGER NOT NULL DEFAULT 0,
     seen_at       TEXT NOT NULL,
+    kind          TEXT NOT NULL DEFAULT '',
     PRIMARY KEY (txid, direction)
 );
 CREATE INDEX IF NOT EXISTS ledger_campaign ON ledger (campaign_slug, direction);
@@ -53,6 +54,17 @@ CREATE TABLE IF NOT EXISTS requests (
     qr_png_path   TEXT,
     created_at    TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS proposals (
+    id              INTEGER PRIMARY KEY CHECK (id > 0),
+    campaign_slug   TEXT NOT NULL,
+    title_kk        TEXT NOT NULL,
+    title_ru        TEXT NOT NULL,
+    title_en        TEXT NOT NULL,
+    amount_zat      INTEGER NOT NULL CHECK (amount_zat > 0),
+    recipient       TEXT NOT NULL,
+    deadline_height INTEGER NOT NULL,
+    created_at      TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS meta (
     key   TEXT PRIMARY KEY,
     value TEXT
@@ -61,7 +73,7 @@ CREATE TABLE IF NOT EXISTS meta (
 
 _LEDGER_COLS = (
     "txid, campaign_slug, direction, amount_zat, memo_raw, donor_code, note, "
-    "block_height, confirmations, seen_at"
+    "block_height, confirmations, seen_at, kind"
 )
 
 UpsertResult = Literal["inserted", "updated", "unchanged"]
@@ -79,6 +91,7 @@ def _row_to_tx(r: sqlite3.Row) -> LedgerTx:
         block_height=r["block_height"],
         confirmations=r["confirmations"],
         seen_at=r["seen_at"],
+        kind=r["kind"],
     )
 
 
@@ -97,6 +110,9 @@ class Store:
         self.conn.execute("PRAGMA journal_mode=WAL" if self.path != ":memory:" else "PRAGMA journal_mode=MEMORY")
         self.conn.execute("PRAGMA busy_timeout=5000")
         self.conn.executescript(SCHEMA)
+        cols = {r[1] for r in self.conn.execute("PRAGMA table_info(ledger)")}
+        if "kind" not in cols:  # databases created before votes existed
+            self.conn.execute("ALTER TABLE ledger ADD COLUMN kind TEXT NOT NULL DEFAULT ''")
 
     def close(self) -> None:
         self.conn.close()
@@ -144,26 +160,27 @@ class Store:
             ).fetchone()
             if old is None:
                 self.conn.execute(
-                    f"INSERT INTO ledger ({_LEDGER_COLS}) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                    f"INSERT INTO ledger ({_LEDGER_COLS}) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                     (
                         tx.txid, tx.campaign_slug, tx.direction, tx.amount_zat, tx.memo_raw or "",
                         tx.donor_code, tx.note or "", tx.block_height, tx.confirmations, tx.seen_at,
+                        tx.kind or "",
                     ),
                 )
                 return "inserted"
             new_vals = (
                 tx.campaign_slug, tx.amount_zat, tx.memo_raw or "", tx.donor_code, tx.note or "",
-                tx.block_height, tx.confirmations,
+                tx.block_height, tx.confirmations, tx.kind or "",
             )
             old_vals = (
                 old["campaign_slug"], old["amount_zat"], old["memo_raw"], old["donor_code"], old["note"],
-                old["block_height"], old["confirmations"],
+                old["block_height"], old["confirmations"], old["kind"],
             )
             if new_vals == old_vals:
                 return "unchanged"
             self.conn.execute(
                 """UPDATE ledger SET campaign_slug=?, amount_zat=?, memo_raw=?, donor_code=?, note=?,
-                   block_height=?, confirmations=? WHERE txid=? AND direction=?""",
+                   block_height=?, confirmations=?, kind=? WHERE txid=? AND direction=?""",
                 (*new_vals, tx.txid, tx.direction),
             )
             return "updated"
@@ -209,6 +226,10 @@ class Store:
     def totals(self, campaign_slug: str | None = None, *, min_confirmations: int = 1) -> dict[str, int]:
         """raised/spent/balance over confirmed rows, plus pending incoming.
 
+        ``raised_zat`` is every confirmed coin that came in, votes included
+        (a vote is a tiny real payment), so raised - spent is the wallet
+        balance. ``votes_zat`` says how much of it came with vote memos;
+        ``donations`` counts confirmed incoming rows that are not votes.
         Without ``campaign_slug`` the totals cover the whole fund, including
         transactions that could not be attributed to a campaign.
         """
@@ -221,11 +242,12 @@ class Store:
                   COALESCE(SUM(CASE WHEN direction='out' AND confirmations >= ? THEN amount_zat END), 0),
                   COALESCE(SUM(CASE WHEN direction='in'  AND confirmations <  ? THEN amount_zat END), 0),
                   COALESCE(SUM(CASE WHEN direction='out' AND confirmations <  ? THEN amount_zat END), 0),
-                  COALESCE(SUM(CASE WHEN direction='in'  AND confirmations >= ? THEN 1 END), 0)
+                  COALESCE(SUM(CASE WHEN direction='in'  AND confirmations >= ? AND kind != 'vote' THEN 1 END), 0),
+                  COALESCE(SUM(CASE WHEN direction='in'  AND confirmations >= ? AND kind = 'vote' THEN amount_zat END), 0)
                 FROM ledger {where}""",
-            [min_confirmations] * 5 + args,
+            [min_confirmations] * 6 + args,
         ).fetchone()
-        raised, spent, pending_in, pending_out, donations = r
+        raised, spent, pending_in, pending_out, donations, votes = r
         return {
             "raised_zat": raised,
             "spent_zat": spent,
@@ -233,17 +255,19 @@ class Store:
             "pending_in_zat": pending_in,
             "pending_out_zat": pending_out,
             "donations": donations,
+            "votes_zat": votes,
         }
 
-    def lookup_donor(self, donor_code: str) -> list[LedgerTx]:
-        """All incoming transactions carrying this donor code (normalised)."""
+    def lookup_donor(self, donor_code: str, *, include_votes: bool = False) -> list[LedgerTx]:
+        """Incoming donations carrying this donor code (normalised); votes only on request."""
         try:
             code = normalize_donor_code(donor_code)
         except MemoError:
             return []
         rows = self.conn.execute(
             f"SELECT {_LEDGER_COLS} FROM ledger WHERE donor_code = ? AND direction = 'in' "
-            "ORDER BY block_height IS NOT NULL, block_height DESC",
+            + ("" if include_votes else "AND kind != 'vote' ")
+            + "ORDER BY block_height IS NOT NULL, block_height DESC, txid",
             (code,),
         )
         return [_row_to_tx(r) for r in rows]
@@ -278,6 +302,34 @@ class Store:
                 self.conn.execute("DELETE FROM ledger WHERE txid = ? AND direction = ?", (txid, d))
             return len(gone)
 
+    # --- proposals -------------------------------------------------------
+
+    def upsert_proposal(self, p: Proposal) -> None:
+        with self._lock:
+            self.conn.execute(
+                """INSERT INTO proposals (id, campaign_slug, title_kk, title_ru, title_en, amount_zat, recipient,
+                                          deadline_height, created_at)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                   ON CONFLICT(id) DO UPDATE SET campaign_slug=excluded.campaign_slug, title_kk=excluded.title_kk,
+                     title_ru=excluded.title_ru, title_en=excluded.title_en, amount_zat=excluded.amount_zat,
+                     recipient=excluded.recipient, deadline_height=excluded.deadline_height""",
+                (p.id, p.campaign_slug, p.title_kk, p.title_ru, p.title_en, p.amount_zat, p.recipient,
+                 p.deadline_height, p.created_at),
+            )
+
+    def get_proposal(self, proposal_id: int) -> Proposal | None:
+        r = self.conn.execute("SELECT * FROM proposals WHERE id = ?", (proposal_id,)).fetchone()
+        return Proposal(**{k: r[k] for k in r.keys()}) if r else None
+
+    def list_proposals(self, campaign_slug: str | None = None) -> list[Proposal]:
+        if campaign_slug is None:
+            rows = self.conn.execute("SELECT * FROM proposals ORDER BY id").fetchall()
+        else:
+            rows = self.conn.execute(
+                "SELECT * FROM proposals WHERE campaign_slug = ? ORDER BY id", (campaign_slug,)
+            ).fetchall()
+        return [Proposal(**{k: r[k] for k in r.keys()}) for r in rows]
+
     # --- requests --------------------------------------------------------
 
     def save_request(self, req: PaymentRequest, created_at: str | None = None) -> None:
@@ -302,6 +354,15 @@ class Store:
             (code,),
         ).fetchone()
         return PaymentRequest(**{k: r[k] for k in r.keys()}) if r else None
+
+    def list_requests(self, campaign_slug: str | None = None) -> list[PaymentRequest]:
+        sql = "SELECT donor_code, campaign_slug, address, amount_zat, memo, uri, qr_png_path FROM requests"
+        args: list[Any] = []
+        if campaign_slug is not None:
+            sql += " WHERE campaign_slug = ?"
+            args.append(campaign_slug)
+        rows = self.conn.execute(sql + " ORDER BY created_at, donor_code", args).fetchall()
+        return [PaymentRequest(**{k: r[k] for k in r.keys()}) for r in rows]
 
     def donor_code_exists(self, donor_code: str) -> bool:
         q1 = self.conn.execute("SELECT 1 FROM requests WHERE donor_code = ?", (donor_code,)).fetchone()
