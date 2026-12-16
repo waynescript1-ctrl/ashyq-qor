@@ -1,0 +1,43 @@
+# zecd config for the "donor" wallet (testnet, light mode via the public zec.rocks lightwalletd).
+# The RPC password is NOT here: it comes from ZECD_RPC_PASSWORD (infra/.env).
+network = "test"
+datadir = "/var/lib/zecd"
+default_wallet = "default"
+
+[wallets.default]
+dir = "/var/lib/zecd/default"
+
+[backend]
+# "zecrocks" = testnet.zec.rocks:443 over TLS on network "test". Override with ZECD_SERVER
+# in infra/.env (e.g. "https://<host>:443") if that server is down.
+server = "zecrocks"
+connect_timeout_secs = 10
+reconnect_base_secs = 1
+reconnect_max_secs = 60
+
+[rpc]
+bind = "0.0.0.0"
+port = 18242
+user = "zec"
+
+[pools]
+enabled = ["sapling", "orchard"]
+# Orchard-only UAs: history names the receiver paid, so a single-receiver UA matches 1:1.
+default_receivers = ["orchard"]
+
+[sync]
+interval_secs = 15
+fetch_memos = true
+
+[health]
+bind = "0.0.0.0"
+port = 9243
+readiness = "connected"
+
+[log]
+level = "info"
+format = "text"
+
+[keys]
+age_identity = "/var/lib/zecd/identity.txt"
+auto_unlock = true
