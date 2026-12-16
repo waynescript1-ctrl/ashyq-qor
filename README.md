@@ -136,7 +136,7 @@ docker compose up --build                # zecd watch-only wallet (from infra/fu
 
 ```bash
 pip install -r requirements-dev.txt
-pytest                                   # 290 tests, offline, about 10 s
+pytest                                   # 283 tests, offline, about 10 s
 python infra/regtest/run_regtest.py      # private regtest chain in Docker, about 3 min
 ```
 
