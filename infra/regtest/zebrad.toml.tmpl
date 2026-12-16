@@ -1,0 +1,41 @@
+# Local regtest chain for offline end-to-end runs (no PoW; blocks via the `generate` RPC).
+# Activation heights must match zecd's regtest schedule: NU6.1/NU6.2 at 4 (built in),
+# NU6.3 (Ironwood) at 8 (ZECD_REGTEST_NU63_HEIGHT=8 in docker-compose.yml).
+[network]
+network = "Regtest"
+listen_addr = "127.0.0.1:18344"
+
+[network.testnet_parameters]
+disable_pow = true
+
+[network.testnet_parameters.activation_heights]
+NU5 = 1
+NU6 = 1
+"NU6.1" = 4
+"NU6.2" = 4
+"NU6.3" = 8
+
+[[network.testnet_parameters.funding_streams]]
+[network.testnet_parameters.funding_streams.height_range]
+start = 1
+end = 1_000_000
+[[network.testnet_parameters.funding_streams.recipients]]
+receiver = "Deferred"
+numerator = 12
+addresses = []
+
+[[network.testnet_parameters.lockbox_disbursements]]
+address = "t27eWDgjFYJGVXmzrXeVjnb5J3uXDM9xH9v"
+amount = 1
+
+[mining]
+# Coinbase goes straight to the demo donor's Orchard address (ZIP-213 shielded coinbase).
+miner_address = "@MINER_ADDRESS@"
+
+[state]
+ephemeral = false
+cache_dir = "/home/zebra/cache"
+
+[rpc]
+listen_addr = "0.0.0.0:18232"
+enable_cookie_auth = false

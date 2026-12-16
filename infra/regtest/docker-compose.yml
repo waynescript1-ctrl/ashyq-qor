@@ -1,0 +1,48 @@
+# Offline end-to-end stack on a private regtest chain: zebra (no PoW) + the same three zecd
+# wallets as the testnet stack. Driven by infra/regtest/run_regtest.py; nothing here touches a
+# public network. RPC ports are shifted by +100 so this can run beside the testnet stack.
+name: ashyq-regtest
+
+x-zecd: &zecd
+  image: ghcr.io/zecrocks/zecd:${ZECD_TAG:-0.11.0-rc1}
+  restart: unless-stopped
+  depends_on: [zebra]
+  environment:
+    - RUST_LOG=info
+    - ZECD_REGTEST_NU63_HEIGHT=8
+    - ZECD_RPC_PASSWORD=${ZECD_RPC_PASSWORD:-regtest-only}
+
+services:
+  zebra:
+    image: zfnd/zebra:${ZEBRA_TAG:-8.0.0}
+    restart: unless-stopped
+    command: ["zebrad", "-c", "/etc/zebra/zebrad.toml", "start"]
+    volumes:
+      - ./zebrad.toml:/etc/zebra/zebrad.toml:ro
+      - zebra-state:/home/zebra
+    ports:
+      - "127.0.0.1:18432:18232"
+
+  zecd-fund:
+    <<: *zecd
+    command: ["run", "--conf=/etc/zecd/zecd.toml"]
+    volumes: [./fund.toml:/etc/zecd/zecd.toml:ro, fund:/var/lib/zecd]
+    ports: ["127.0.0.1:18332:18332"]
+
+  zecd-donor:
+    <<: *zecd
+    command: ["run", "--conf=/etc/zecd/zecd.toml"]
+    volumes: [./donor.toml:/etc/zecd/zecd.toml:ro, donor:/var/lib/zecd]
+    ports: ["127.0.0.1:18342:18342"]
+
+  zecd-watch:
+    <<: *zecd
+    command: ["run", "--conf=/etc/zecd/zecd.toml"]
+    volumes: [./watch.toml:/etc/zecd/zecd.toml:ro, watch:/var/lib/zecd]
+    ports: ["127.0.0.1:18352:18352"]
+
+volumes:
+  zebra-state:
+  fund:
+  donor:
+  watch:

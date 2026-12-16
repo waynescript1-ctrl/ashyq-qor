@@ -1,0 +1,28 @@
+network = "regtest"
+datadir = "/var/lib/zecd"
+default_wallet = "default"
+
+[wallets.default]
+dir = "/var/lib/zecd/default"
+
+[backend]
+server = "zebra://zebra:18232"
+
+[rpc]
+bind = "0.0.0.0"
+port = 18332
+user = "zec"
+
+[pools]
+enabled = ["sapling", "orchard"]
+default_receivers = ["orchard"]
+
+[sync]
+interval_secs = 2
+
+[health]
+enabled = false
+
+[keys]
+age_identity = "/var/lib/zecd/identity.txt"
+auto_unlock = true

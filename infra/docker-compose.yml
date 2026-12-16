@@ -1,0 +1,56 @@
+# Ashyq Qor chain stack: zecd (testnet, light mode) against the public zec.rocks lightwalletd.
+#
+#   zecd-watch  - watch-only wallet built from the fund's public UFVK. The app talks ONLY to this
+#                 one. It holds no seed and cannot spend.        RPC 127.0.0.1:18252
+#   zecd-fund   - the fund's spending wallet (profile "wallets"). Used by the fund operator to
+#                 publish the UFVK and to send spends with receipt memos. RPC 127.0.0.1:18232
+#   zecd-donor  - a demo donor wallet (profile "wallets").       RPC 127.0.0.1:18242
+#
+# zecd refuses more than one spending wallet per daemon, so each wallet is its own container.
+# Wallet databases and seeds live in named volumes; the mnemonics are copied to infra/secrets/
+# (gitignored) by infra/setup_wallets.py.
+
+x-zecd: &zecd
+  image: ghcr.io/zecrocks/zecd:${ZECD_TAG:-0.11.0-rc1}
+  restart: unless-stopped
+  environment:
+    - RUST_LOG=${RUST_LOG:-info}
+    - ZECD_RPC_PASSWORD=${ZECD_RPC_PASSWORD:?set ZECD_RPC_PASSWORD in infra/.env (run infra/setup_wallets.py)}
+
+services:
+  zecd-watch:
+    <<: *zecd
+    command: ["run", "--conf=/etc/zecd/zecd.toml", "--server=${ZECD_SERVER:-zecrocks}"]
+    volumes:
+      - ./zecd/watch.toml:/etc/zecd/zecd.toml:ro
+      - zecd-watch:/var/lib/zecd
+    ports:
+      - "127.0.0.1:18252:18252"
+      - "127.0.0.1:9253:9253"
+
+  zecd-fund:
+    <<: *zecd
+    profiles: ["wallets"]
+    command: ["run", "--conf=/etc/zecd/zecd.toml", "--server=${ZECD_SERVER:-zecrocks}"]
+    volumes:
+      - ./zecd/fund.toml:/etc/zecd/zecd.toml:ro
+      - zecd-fund:/var/lib/zecd
+    ports:
+      - "127.0.0.1:18232:18232"
+      - "127.0.0.1:9233:9233"
+
+  zecd-donor:
+    <<: *zecd
+    profiles: ["wallets"]
+    command: ["run", "--conf=/etc/zecd/zecd.toml", "--server=${ZECD_SERVER:-zecrocks}"]
+    volumes:
+      - ./zecd/donor.toml:/etc/zecd/zecd.toml:ro
+      - zecd-donor:/var/lib/zecd
+    ports:
+      - "127.0.0.1:18242:18242"
+      - "127.0.0.1:9243:9243"
+
+volumes:
+  zecd-watch:
+  zecd-fund:
+  zecd-donor:
