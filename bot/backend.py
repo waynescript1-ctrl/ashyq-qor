@@ -117,6 +117,7 @@ DEMO_CAMPAIGNS = [
         title_en="Food for the shelter",
         address="utest1demoshelterfood0000000000000000000000000000000000000000",
         goal_zat=5 * 100_000_000,
+        created_at="2026-12-19T11:00:00+05:00",
     ),
     Campaign(
         slug="school-books",
@@ -125,6 +126,7 @@ DEMO_CAMPAIGNS = [
         title_en="Books for a village school",
         address="utest1demoschoolbooks000000000000000000000000000000000000000",
         goal_zat=3 * 100_000_000,
+        created_at="2026-12-19T11:00:00+05:00",
     ),
 ]
 
