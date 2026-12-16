@@ -43,6 +43,7 @@ def create_payment_request(
     min_zat: int = MIN_DONATION_ZAT,
     max_zat: int = MAX_DONATION_ZAT,
     donor_code: str | None = None,
+    network: str | None = None,
 ) -> PaymentRequest:
     """Build a donation request.
 
@@ -55,10 +56,14 @@ def create_payment_request(
     derived from it (core/votekey.py) and the seed is returned in
     ``PaymentRequest.vote_key`` (it is not stored). A caller that derived the
     code itself (the web page does it in the browser) passes ``donor_code``.
+
+    ``network`` (``main`` / ``test`` / ``regtest``, or ``mainnet`` / ``testnet``)
+    refuses an address of another network, so a testnet deployment never hands
+    out a main-net QR code and vice versa.
     """
     check_amount(amount_zat, min_zat, max_zat)
     try:
-        addr_mod.require_memo_capable(campaign.address)
+        addr_mod.require_memo_capable(campaign.address, addr_mod.network_name(network))
     except addr_mod.AddressError as e:
         raise RequestError(f"campaign '{campaign.slug}' address cannot take donations with memo: {e}") from None
 

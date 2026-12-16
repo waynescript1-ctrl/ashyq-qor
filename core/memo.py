@@ -4,19 +4,25 @@ Donation:  ``AQ1|<campaign_slug>|<donor_code>|<optional short text>``
 Spend:     ``AQ1|<campaign_slug>|OUT|<receipt text>``
            ``AQ1|<campaign_slug>|OUT|P<proposal_id>|<receipt text>`` (spend under an approved proposal)
 Vote:      ``AQ1|<campaign_slug>|VOTE|P<proposal_id>|<donor_code>|<yes|no>|<level>.<vote_key>``
+Anchor:    ``AQ1|<campaign_slug>|PROP|P<proposal_id>|<sha256 hex of the proposal>`` (sent by the fund)
 
 The memo is UTF-8 and at most 512 bytes (a Zcash memo field). Donor codes are
 8 random Crockford base32 characters, generated per payment request and never
 linked to a person.
 
 Parsing is tolerant: memos written by other wallets or by hand never raise,
-they come back as ``kind="foreign"`` with empty fields.
+they come back as ``kind="foreign"`` with empty fields. The structural fields
+(prefix, slug, marker, code, proposal id, choice, key, digest) must be plain
+ASCII: a memo that only matches after Unicode case folding (Kelvin sign,
+dotless i, full-width digits) is ``foreign``, so an auditor who implements this
+format byte for byte gets exactly the same ledger as this code.
 """
 
 from __future__ import annotations
 
 import re
 import secrets
+import unicodedata
 from dataclasses import dataclass
 from typing import Literal
 
@@ -24,7 +30,10 @@ MEMO_MAX_BYTES = 512
 PREFIX = "AQ1"
 SPEND_MARK = "OUT"
 VOTE_MARK = "VOTE"
+ANCHOR_MARK = "PROP"
 SEP = "|"
+_ASCII_WS = " \t"
+_DIGEST_RE = re.compile(r"^[0-9a-f]{64}$")
 CHOICES = ("yes", "no")
 VOTE_KEY_LEN = 16
 
@@ -35,11 +44,11 @@ DONOR_CODE_LEN = 8
 SLUG_RE = re.compile(r"^[a-z0-9](?:[a-z0-9-]{0,46}[a-z0-9])?$")
 _CODE_RE = re.compile(rf"^[{CROCKFORD}]{{{DONOR_CODE_LEN}}}$")
 _PROPOSAL_RE = re.compile(r"^[Pp]?([1-9][0-9]{0,8})$")
-_SPEND_REF_RE = re.compile(r"^[Pp]([1-9][0-9]{0,8})\s*\|\s*(.*)$", re.S)
+_SPEND_REF_RE = re.compile(r"^[Pp]([1-9][0-9]{0,8})[ \t]*\|[ \t]*(.*)$", re.S)
 _VOTE_KEY_RE = re.compile(rf"^([0-9]{{1,3}})\.([{CROCKFORD}]{{{VOTE_KEY_LEN}}})$")
 _NORMALIZE = str.maketrans({"I": "1", "L": "1", "O": "0", "-": None, " ": None})
 
-MemoKind = Literal["donation", "spend", "vote", "foreign", "empty"]
+MemoKind = Literal["donation", "spend", "vote", "anchor", "foreign", "empty"]
 
 
 class MemoError(ValueError):
@@ -177,6 +186,39 @@ def vote_memo(campaign_slug: str, proposal_id: int, donor_code: str, choice: str
     return SEP.join((PREFIX, campaign_slug, VOTE_MARK, f"P{pid}", code, choice, f"{level}.{key}"))
 
 
+def anchor_memo(campaign_slug: str, proposal_id: int, digest: str) -> str:
+    """``AQ1|<slug>|PROP|P<id>|<sha256 hex>``: the fund pins a proposal's text on chain.
+
+    The fund sends it to its own address; only the holder of the spending key can
+    create an outgoing transaction, so an anchor cannot be forged by donors.
+    """
+    validate_slug(campaign_slug)
+    pid = parse_proposal_id(proposal_id)
+    d = str(digest).strip().lower()
+    if not _DIGEST_RE.match(d):
+        raise MemoError("proposal digest must be 64 hex characters (sha256)")
+    return SEP.join((PREFIX, campaign_slug, ANCHOR_MARK, f"P{pid}", d))
+
+
+_DROP_CATEGORIES = {"Cc", "Cf", "Co", "Cs", "Cn"}
+
+
+def display_text(text: str, limit: int = MEMO_MAX_BYTES) -> str:
+    """Memo text made safe to show: no control, format (bidi, zero-width) or unassigned
+    characters, whitespace collapsed to single spaces, at most ``limit`` characters.
+
+    Only for display (the ``note`` column); ``memo_raw`` keeps the exact chain bytes.
+    HTML escaping stays the job of whoever renders it.
+    """
+    out = []
+    for ch in str(text or ""):
+        if ch.isspace():
+            out.append(" ")
+        elif unicodedata.category(ch) not in _DROP_CATEGORIES:
+            out.append(ch)
+    return " ".join("".join(out).split())[:limit]
+
+
 def normalize_vote_key(key: str) -> str:
     """16 Crockford chars; accepts lower case, hyphens, spaces and O/I/L typos."""
     if not isinstance(key, str):
@@ -218,10 +260,10 @@ def parse_memo(memo: str | bytes | None) -> ParsedMemo:
     if not stripped:
         return ParsedMemo("empty", None, None, "", raw)
     parts = stripped.split(SEP, 3)
-    if len(parts) < 3 or parts[0].strip().upper() != PREFIX:
+    if len(parts) < 3 or not all(p.isascii() for p in parts[:3]) or parts[0].strip(_ASCII_WS).upper() != PREFIX:
         return ParsedMemo("foreign", None, None, stripped, raw)
-    slug = parts[1].strip().lower()
-    marker = parts[2].strip()
+    slug = parts[1].strip(_ASCII_WS).lower()
+    marker = parts[2].strip(_ASCII_WS)
     text = parts[3].strip() if len(parts) == 4 else ""
     if not SLUG_RE.match(slug):
         return ParsedMemo("foreign", None, None, stripped, raw)
@@ -232,6 +274,8 @@ def parse_memo(memo: str | bytes | None) -> ParsedMemo:
         return ParsedMemo("spend", slug, None, text, raw)
     if marker.upper() == VOTE_MARK:
         return _parse_vote(slug, text, stripped, raw)
+    if marker.upper() == ANCHOR_MARK:
+        return _parse_anchor(slug, text, stripped, raw)
     try:
         code = normalize_donor_code(marker)
     except MemoError:
@@ -239,10 +283,24 @@ def parse_memo(memo: str | bytes | None) -> ParsedMemo:
     return ParsedMemo("donation", slug, code, text, raw)
 
 
+def _parse_anchor(slug: str, rest: str, stripped: str, raw: str) -> ParsedMemo:
+    """``P<id>|<64 lower-case hex>``; anything else is 'foreign' for this campaign."""
+    f = [x.strip(_ASCII_WS) for x in rest.split(SEP)]
+    try:
+        if len(f) != 2 or not rest.isascii() or not _DIGEST_RE.match(f[1]):
+            raise MemoError("anchor memo needs P<id>|<sha256 hex>")
+        pid = parse_proposal_id(f[0])
+    except MemoError:
+        return ParsedMemo("foreign", slug, None, stripped, raw)
+    return ParsedMemo("anchor", slug, None, f[1], raw, proposal_id=pid)
+
+
 def _parse_vote(slug: str, rest: str, stripped: str, raw: str) -> ParsedMemo:
     """``P<id>|<code>|<yes|no>|<level>.<key>``; anything malformed is 'foreign' for this campaign."""
-    f = [x.strip() for x in rest.split(SEP)]
+    f = [x.strip(_ASCII_WS) for x in rest.split(SEP)]
     try:
+        if not rest.isascii():
+            raise MemoError("vote fields must be ASCII")
         if len(f) != 4:
             raise MemoError("vote memo needs 4 fields after VOTE")
         pid = parse_proposal_id(f[0])

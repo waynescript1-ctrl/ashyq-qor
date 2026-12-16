@@ -70,7 +70,7 @@ def key_at(seed: str, level: int) -> str:
     return step_n(normalize_vote_key(seed), CHAIN_LEN - level)
 
 
-@lru_cache(maxsize=4096)
+@lru_cache(maxsize=1 << 16)  # ~10 MB at most; keeps re-tallies from repeating PBKDF2 for every vote on chain
 def code_of_base(base_key: str) -> str:
     dk = hashlib.pbkdf2_hmac("sha256", base_key.encode("ascii"), CODE_SALT, PBKDF2_ITERATIONS, dklen=5)
     code = crockford_encode(dk)

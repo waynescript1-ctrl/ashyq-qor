@@ -63,7 +63,8 @@ CREATE TABLE IF NOT EXISTS proposals (
     amount_zat      INTEGER NOT NULL CHECK (amount_zat > 0),
     recipient       TEXT NOT NULL,
     deadline_height INTEGER NOT NULL,
-    created_at      TEXT NOT NULL
+    created_at      TEXT NOT NULL,
+    quorum_bps      INTEGER NOT NULL DEFAULT 0 CHECK (quorum_bps BETWEEN 0 AND 10000)
 );
 CREATE TABLE IF NOT EXISTS meta (
     key   TEXT PRIMARY KEY,
@@ -113,6 +114,14 @@ class Store:
         cols = {r[1] for r in self.conn.execute("PRAGMA table_info(ledger)")}
         if "kind" not in cols:  # databases created before votes existed
             self.conn.execute("ALTER TABLE ledger ADD COLUMN kind TEXT NOT NULL DEFAULT ''")
+        pcols = {r[1] for r in self.conn.execute("PRAGMA table_info(proposals)")}
+        if "quorum_bps" not in pcols:  # databases created before quorums existed
+            self.conn.execute("ALTER TABLE proposals ADD COLUMN quorum_bps INTEGER NOT NULL DEFAULT 0")
+
+    @property
+    def version(self) -> int:
+        """Changes made through this connection so far: a cheap cache key for derived views."""
+        return self.conn.total_changes
 
     def close(self) -> None:
         self.conn.close()
@@ -308,16 +317,19 @@ class Store:
         with self._lock:
             self.conn.execute(
                 """INSERT INTO proposals (id, campaign_slug, title_kk, title_ru, title_en, amount_zat, recipient,
-                                          deadline_height, created_at)
-                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                                          deadline_height, created_at, quorum_bps)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                    ON CONFLICT(id) DO UPDATE SET campaign_slug=excluded.campaign_slug, title_kk=excluded.title_kk,
                      title_ru=excluded.title_ru, title_en=excluded.title_en, amount_zat=excluded.amount_zat,
-                     recipient=excluded.recipient, deadline_height=excluded.deadline_height""",
+                     recipient=excluded.recipient, deadline_height=excluded.deadline_height,
+                     quorum_bps=excluded.quorum_bps""",
                 (p.id, p.campaign_slug, p.title_kk, p.title_ru, p.title_en, p.amount_zat, p.recipient,
-                 p.deadline_height, p.created_at),
+                 p.deadline_height, p.created_at, p.quorum_bps),
             )
 
     def get_proposal(self, proposal_id: int) -> Proposal | None:
+        if isinstance(proposal_id, bool) or not isinstance(proposal_id, int) or not 0 < proposal_id < 1 << 62:
+            return None  # sqlite INTEGER is 64-bit: a bigger id would raise OverflowError (HTTP 500)
         r = self.conn.execute("SELECT * FROM proposals WHERE id = ?", (proposal_id,)).fetchone()
         return Proposal(**{k: r[k] for k in r.keys()}) if r else None
 

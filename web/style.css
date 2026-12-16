@@ -335,3 +335,10 @@ td.note.other { color: var(--ink-3); font-style: italic; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 }
+
+/* security review: the CSP forbids inline styles, so these live here */
+.sprite { position: absolute; }
+/* memo text is written by whoever paid: keep its direction from leaking into the numbers around it */
+.note, .receipt, .prop h3, .prop dd, .camp h3, .camp-title { unicode-bidi: isolate; overflow-wrap: anywhere; }
+.p-anchor { font-size: .85em; margin: .4em 0 0; opacity: .85; }
+.p-flags { margin: .4em 0 0; display: flex; flex-wrap: wrap; gap: .4em; }

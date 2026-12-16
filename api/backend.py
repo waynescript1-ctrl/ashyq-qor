@@ -15,11 +15,12 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from core import address as addr_mod
 from core import votekey
 from core.chain_mock import MockChain, seed_demo
 from core.governance import VOTE_AMOUNT_ZAT, VoteError, build_vote, build_vote_from_seed, key_levels, tally_all, weights
-from core.memo import MemoError, normalize_donor_code
-from core.models import Campaign, Proposal, utc_now_iso
+from core.memo import SLUG_RE, MemoError, normalize_donor_code, validate_slug
+from core.models import MAX_MONEY_ZAT, Campaign, Proposal, utc_now_iso
 from core.reconcile import reconcile
 from core.requests import RequestError, create_payment_request
 from core.store import Store
@@ -41,6 +42,8 @@ class Settings:
     mock_autopay: float | None = None
     chain_factory: str = ""
     fund_file: str = ""
+    rate_limit: bool = True  # per-client limits on lookups, requests and votes (api/ratelimit.py)
+    require_anchor: bool = False  # a proposal must be anchored on chain to pass (core/governance.py)
 
     @classmethod
     def from_env(cls) -> "Settings":
@@ -48,8 +51,14 @@ class Settings:
             v = os.environ.get(name, "").strip()
             return float(v) if v else None
 
+        def flag(name: str, default: bool) -> bool:
+            v = os.environ.get(name, "").strip().lower()
+            return default if not v else v not in ("0", "false", "no", "off")
+
         bday = os.environ.get("VIEWING_KEY_BIRTHDAY", "").strip()
         return cls(
+            rate_limit=flag("RATE_LIMIT", True),
+            require_anchor=flag("REQUIRE_ANCHOR", False),
             chain=os.environ.get("CHAIN", "mock").strip().lower(),
             db_path=os.environ.get("ASHYQ_DB", "data/ashyq.sqlite"),
             sync_interval=fnum("SYNC_INTERVAL") or 20.0,
@@ -75,6 +84,29 @@ def _read_text(path: Path) -> str | None:
         return None
 
 
+def _slug(v: Any) -> str:
+    try:
+        return validate_slug(v)
+    except MemoError as e:
+        raise ValueError(f"fund file: bad slug {v!r}: {e}") from None
+
+
+def _text(d: dict, key: str, *, limit: int = 200, required: bool = True) -> str:
+    v = d.get(key)
+    if v is None and not required:
+        return ""
+    if not isinstance(v, str) or (required and not v.strip()) or len(v) > limit:
+        raise ValueError(f"fund file: {key} must be a non-empty string of at most {limit} characters")
+    return v
+
+
+def _int(d: dict, key: str, lo: int, hi: int, default: int | None = None) -> int:
+    v = d.get(key, default)
+    if isinstance(v, bool) or not isinstance(v, int) or not lo <= v <= hi:
+        raise ValueError(f"fund file: {key} must be an integer in {lo}..{hi}")
+    return v
+
+
 class BackendError(Exception):
     def __init__(self, status: int, detail: str):
         super().__init__(detail)
@@ -90,6 +122,10 @@ class Backend:
         self.last_error: str | None = None
         self._autopay: list[tuple[float, str, int, str]] = []  # (due, direction, amount, memo), mock only
         self._lock = threading.Lock()
+        # derived views (tallies, weights, key levels) are recomputed only when the store changed
+        self._cache_lock = threading.Lock()
+        self._cache: dict[str, tuple[Any, Any]] = {}
+        self.network = addr_mod.network_name(settings.network)
         if chain is not None:
             self.chain = chain
         elif settings.chain_factory:
@@ -125,31 +161,56 @@ class Backend:
         except (OSError, ValueError, KeyError):
             raise
         except Exception as exc:
-            self.last_error = f"fund file waits for the wallet: {type(exc).__name__}: {exc}"
-            log.warning(self.last_error)
+            # public (/api/health): only the kind of failure; details go to the server log
+            self.last_error = f"fund_file_waits_for_wallet: {type(exc).__name__}"
+            log.warning("fund file waits for the wallet: %s: %s", type(exc).__name__, exc)
 
     # ------------------------------------------------------------ setup
     def load_fund_file(self, path: str | Path) -> None:
         """Campaigns and proposals published by the fund (JSON).
 
         ``{"campaigns": [{slug, title_kk, title_ru, title_en, address, goal_zat}],
-           "proposals": [{id, campaign_slug, title_*, amount_zat, recipient, deadline_height}]}``
+           "proposals": [{id, campaign_slug, title_*, amount_zat, recipient, deadline_height, quorum_bps?}]}``
         ``address: "auto"`` asks the watch-only wallet for a fresh diversified address once.
+
+        Every field is checked before anything is stored (ValueError otherwise): slugs follow
+        the memo grammar, texts are bounded strings, amounts are integers in range, and each
+        address must take memos *on the configured network* (no main-net QR on a testnet page).
         """
         doc = json.loads(Path(path).read_text(encoding="utf-8"))
+        if not isinstance(doc, dict):
+            raise ValueError("fund file must be a JSON object")
+        camps, props = [], []
         for c in doc.get("campaigns", []):
+            slug = _slug(c.get("slug"))
             addr = c.get("address", "auto")
             if addr == "auto":
-                old = self.store.get_campaign(c["slug"])
+                old = self.store.get_campaign(slug)
                 addr = old.address if old else str(self.chain.new_address())
-            self.store.upsert_campaign(Campaign(
-                slug=c["slug"], title_kk=c["title_kk"], title_ru=c["title_ru"], title_en=c["title_en"],
-                address=addr, goal_zat=int(c["goal_zat"]), created_at=c.get("created_at") or utc_now_iso()))
+            try:
+                addr_mod.require_memo_capable(addr, self.network)
+            except addr_mod.AddressError as e:
+                raise ValueError(f"campaign {slug}: {e}") from None
+            camps.append(Campaign(
+                slug=slug, title_kk=_text(c, "title_kk"), title_ru=_text(c, "title_ru"), title_en=_text(c, "title_en"),
+                address=addr, goal_zat=_int(c, "goal_zat", 0, MAX_MONEY_ZAT),
+                created_at=_text(c, "created_at", required=False) or utc_now_iso()))
+        known = {c.slug for c in camps} | self.store.campaign_slugs()
         for p in doc.get("proposals", []):
-            self.store.upsert_proposal(Proposal(
-                id=int(p["id"]), campaign_slug=p["campaign_slug"], title_kk=p["title_kk"], title_ru=p["title_ru"],
-                title_en=p["title_en"], amount_zat=int(p["amount_zat"]), recipient=p["recipient"],
-                deadline_height=int(p["deadline_height"]), created_at=p.get("created_at") or utc_now_iso()))
+            slug = _slug(p.get("campaign_slug"))
+            if slug not in known:
+                raise ValueError(f"proposal {p.get('id')!r} names unknown campaign {slug!r}")
+            props.append(Proposal(
+                id=_int(p, "id", 1, 10**9), campaign_slug=slug, title_kk=_text(p, "title_kk"),
+                title_ru=_text(p, "title_ru"), title_en=_text(p, "title_en"),
+                amount_zat=_int(p, "amount_zat", 1, MAX_MONEY_ZAT), recipient=_text(p, "recipient", limit=300),
+                deadline_height=_int(p, "deadline_height", 0, 10**10),
+                created_at=_text(p, "created_at", required=False) or utc_now_iso(),
+                quorum_bps=_int(p, "quorum_bps", 0, 10_000, default=0)))
+        for c in camps:
+            self.store.upsert_campaign(c)
+        for pr in props:
+            self.store.upsert_proposal(pr)
 
     # ------------------------------------------------------------ sync
     def sync(self) -> int:
@@ -164,8 +225,9 @@ class Backend:
             self.last_error = None
             return r.inserted + r.updated
         except Exception as exc:  # chain node down must not take the page down
-            self.last_error = f"{type(exc).__name__}: {exc}"
-            log.warning("sync failed: %s", self.last_error)
+            # /api/health is public: show the kind of failure only (no hosts, ports or RPC text)
+            self.last_error = type(exc).__name__
+            log.warning("sync failed: %s: %s", type(exc).__name__, exc)
             return 0
 
     def _run_autopay(self) -> None:
@@ -187,13 +249,43 @@ class Backend:
             return self.store.get_tip()
 
     # ------------------------------------------------------------ reads
+    def _cached(self, name: str, build):
+        """``build()`` once per store version: tallies and key checks are not redone per request."""
+        key = (self.store.version, self.store.get_tip())
+        with self._cache_lock:
+            hit = self._cache.get(name)
+            if hit is not None and hit[0] == key:
+                return hit[1]
+            value = build()
+            self._cache[name] = (key, value)
+            return value
+
+    def _all_tallies(self) -> dict[int, dict]:
+        def build() -> dict[int, dict]:
+            props = self.store.list_proposals()
+            if not props:
+                return {}
+            tip = self.store.get_tip() or 0
+            res = tally_all(props, self.store.list_ledger(), tip, require_anchor=self.s.require_anchor)
+            return {p.id: res[p.id].to_dict() for p in props}
+
+        return self._cached("tallies", build)
+
     def _tallies(self, slug: str | None = None) -> list[dict]:
-        props = self.store.list_proposals(slug)
-        if not props:
-            return []
-        tip = self.store.get_tip() or 0
-        res = tally_all(props, self.store.list_ledger(), tip)
-        return [res[p.id].to_dict() for p in props]
+        all_ = self._all_tallies()
+        return [t for _, t in sorted(all_.items()) if slug is None or t["proposal"]["campaign_slug"] == slug]
+
+    def _gov_view(self) -> dict:
+        """Weights per campaign and key levels per code at the current tip (for /api/voting)."""
+        def build() -> dict:
+            ledger = self.store.list_ledger()
+            tip = self.store.get_tip() or 0
+            return {
+                "weights": {c.slug: weights(ledger, c.slug, tip) for c in self.store.list_campaigns()},
+                "levels": key_levels(ledger),
+            }
+
+        return self._cached("gov", build)
 
     def summary(self, slug: str) -> dict | None:
         c = self.store.get_campaign(slug)
@@ -221,7 +313,7 @@ class Backend:
         for c in self.store.list_campaigns():
             t = self.store.totals(c.slug)
             ins = [x for x in self.store.list_ledger(c.slug, "in") if x.confirmed]
-            outs = [x for x in self.store.list_ledger(c.slug, "out") if x.confirmed]
+            outs = [x for x in self.store.list_ledger(c.slug, "out") if x.confirmed and x.kind != "anchor"]
             tallies = self._tallies(c.slug)
             out.append({
                 "campaign": c.to_dict(),
@@ -240,36 +332,33 @@ class Backend:
         return out
 
     def lookup(self, code: str) -> tuple[str, dict | None]:
+        """("found", tx + reconciliation) or ("not_found", None).
+
+        An unpaid request answers exactly like an unknown code: whether a code was
+        *requested* is off-chain metadata and must not be probeable.
+        """
         txs = self.store.lookup_donor(code)
-        req = self.store.get_request(code)
-        rec = reconcile(code, req, txs).to_dict()
-        if txs:
-            d = txs[0].to_dict()
-            d["reconciliation"] = rec
-            return "found", d
-        return ("pending" if req else "missing"), None
+        if not txs:
+            return "not_found", None
+        rec = reconcile(code, self.store.get_request(code), txs).to_dict()
+        d = txs[0].to_dict()
+        d["reconciliation"] = rec
+        return "found", d
 
     def proposals(self, slug: str | None = None) -> list[dict]:
+        if slug is not None and not SLUG_RE.match(slug):
+            return []
         return self._tallies(slug)
 
     def proposal(self, pid: int) -> dict | None:
-        p = self.store.get_proposal(pid)
-        if p is None:
-            return None
-        tip = self.store.get_tip() or 0
-        return tally_all([p], self.store.list_ledger(), tip)[pid].to_dict()
+        return self._all_tallies().get(pid)
 
     def voting(self, code: str) -> dict:
-        ledger = self.store.list_ledger()
-        tip = self.store.get_tip() or 0
-        w = {}
-        for c in self.store.list_campaigns():
-            z = weights(ledger, c.slug, tip).get(code, 0)
-            if z:
-                w[c.slug] = z
+        view = self._gov_view()
+        w = {slug: m[code] for slug, m in view["weights"].items() if m.get(code)}
         return {
             "donor_code": code,
-            "next_level": key_levels(ledger).get(code, -1) + 1,
+            "next_level": view["levels"].get(code, -1) + 1,
             "chain_len": votekey.CHAIN_LEN,
             "weights": w,
             "vote_amount_zat": VOTE_AMOUNT_ZAT,
@@ -278,12 +367,12 @@ class Backend:
     # ------------------------------------------------------------ writes
     def payment_request(self, slug: str, amount_zat: int, note: str = "", donor_code: str | None = None,
                         lang: str = "kk") -> dict | None:
-        c = self.store.get_campaign(slug)
+        c = self.store.get_campaign(slug) if SLUG_RE.match(slug or "") else None
         if c is None:
             return None
         try:
             req = create_payment_request(c, amount_zat, text=note, lang=lang, store=self.store,
-                                         donor_code=donor_code)
+                                         donor_code=donor_code, network=self.network)
         except RequestError as e:
             raise BackendError(409 if "already used" in str(e) else 422, str(e)) from None
         if self.s.mock_autopay is not None:

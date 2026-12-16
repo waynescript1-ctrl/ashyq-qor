@@ -47,7 +47,7 @@ def test_campaign_card_shows_raised_spent_balance():
         assert f"Raised: {zat_to_zec_str(tot['raised_zat'])} ZEC" in card
         assert f"Spent: {zat_to_zec_str(tot['spent_zat'])} ZEC" in card
         assert f"Balance: {zat_to_zec_str(tot['balance_zat'])} ZEC" in card
-        assert tot["spent_zat"] == 140_000_000  # 0.9 fixture spend + 0.5
+        assert tot["spent_zat"] == 140_030_000  # 0.9 fixture spend + 0.5 + fees of 3 proposal anchors
         assert "Goal: 5 ZEC (100%)" in card  # capped at 100
         assert "props:baspana-almaty" in [d for row in h.sent[-1].buttons for _, d in row]
         assert "https://fund.example/?c=baspana-almaty" in card

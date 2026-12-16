@@ -10,3 +10,7 @@ __pycache__/
 data/*.sqlite*
 node_modules/
 .pytest_cache/
+*.mnemonic
+*.sqlite
+*.sqlite-*
+infra/secrets/

@@ -74,12 +74,20 @@ def test_spend_is_out_amount_includes_fee():
     assert tx.memo_raw == "AQ1|test|OUT|receipt 12, food"
 
 
-def test_self_transfer_is_skipped():
+def test_self_transfer_is_never_a_donation_but_its_fee_is_spent():
     es = [
         entry("cc" * 32, "send", -100, address=FUND, outindex=1, fee_zat=10_000),
         entry("cc" * 32, "receive", 100, address=FUND, outindex=1),
     ]
-    assert entries_to_ledger(es) == []
+    [tx] = entries_to_ledger(es)
+    assert (tx.direction, tx.amount_zat) == ("out", 10_000)  # balance = raised - spent stays exact
+    # a self-transfer with a donation memo gives the fund no vote weight: it is not an "in" row
+    es = [
+        entry("cd" * 32, "send", -5 * 10**8, address=FUND, outindex=0, fee_zat=10_000,
+              memo="AQ1|test|ABCD2345|"),
+        entry("cd" * 32, "receive", 5 * 10**8, address=FUND, outindex=0, memo="AQ1|test|ABCD2345|"),
+    ]
+    assert [t.direction for t in entries_to_ledger(es)] == ["out"]
 
 
 def test_unmined_and_expired():

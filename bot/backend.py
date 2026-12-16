@@ -7,10 +7,13 @@ proposals and votes as the API in mock mode, without a server.
 
 from __future__ import annotations
 
+import asyncio
 from dataclasses import dataclass, fields
 from typing import Any, Protocol
 
+from core import votekey
 from core.chain_mock import DEMO_VIEWING_KEY, MockChain, seed_demo
+from core.memo import SLUG_RE, MemoError
 from core.governance import VoteError, VoteRequest, build_vote_from_seed, tally_all
 from core.models import Campaign, LedgerTx, PaymentRequest
 from core.requests import RequestError, create_payment_request
@@ -56,7 +59,22 @@ def _build(cls: type, data: dict[str, Any]) -> Any:
     return cls(**{k: v for k, v in data.items() if k in names})
 
 
+class _CodeTaken(BackendError):
+    """409 on a payment request: the donor code is already used, try another seed."""
+
+
+def _check_slug(slug: str) -> bool:
+    return isinstance(slug, str) and bool(SLUG_RE.match(slug))
+
+
 class ApiBackend:
+    """Client of the fund API.
+
+    Vote key seeds stay in the bot process: a new request sends only the donor code
+    derived from a fresh seed, and a vote sends only the one key it reveals. Donor
+    codes travel in POST bodies, so they are not in URLs (or in error messages).
+    """
+
     def __init__(self, base_url: str, timeout: float = 10.0) -> None:
         self.base_url = base_url.rstrip("/")
         self.timeout = timeout
@@ -77,6 +95,8 @@ class ApiBackend:
             async with session.request(method, self.base_url + path, json=json, params=params) as resp:
                 if resp.status == 404:
                     return None
+                if resp.status == 409 and path.endswith("/request"):
+                    raise _CodeTaken(f"{method} {path}: HTTP 409")
                 if resp.status in (409, 422) and path.endswith("/vote"):
                     try:
                         detail = (await resp.json()).get("detail")
@@ -88,8 +108,8 @@ class ApiBackend:
                 return await resp.json()
         except BackendError:
             raise
-        except Exception as exc:  # network errors, bad JSON
-            raise BackendError(f"{method} {path}: {exc}") from exc
+        except Exception as exc:  # network errors, bad JSON; the body (codes) is never part of the message
+            raise BackendError(f"{method} {path}: {type(exc).__name__}") from exc
 
     async def campaigns(self) -> list[Campaign]:
         data = await self._request("GET", "/api/campaigns") or []
@@ -103,6 +123,8 @@ class ApiBackend:
         return out
 
     async def summary(self, slug: str) -> CampaignSummary | None:
+        if not _check_slug(slug):
+            return None
         data = await self._request("GET", f"/api/campaigns/{slug}")
         if not data:
             return None
@@ -116,26 +138,52 @@ class ApiBackend:
         )
 
     async def create_request(self, slug: str, amount_zat: int) -> PaymentRequest:
-        data = await self._request(
-            "POST", f"/api/campaigns/{slug}/request", json={"amount_zat": amount_zat}
-        )
-        if not data:
-            raise BackendError(f"campaign {slug} not found")
-        return _build(PaymentRequest, data)
+        if not _check_slug(slug):
+            raise BackendError("bad campaign slug")
+        for _ in range(4):
+            seed = votekey.generate_seed()
+            code = await asyncio.to_thread(votekey.donor_code_for_seed, seed)  # PBKDF2: off the event loop
+            try:
+                data = await self._request("POST", f"/api/campaigns/{slug}/request",
+                                           json={"amount_zat": amount_zat, "donor_code": code})
+            except _CodeTaken:
+                continue
+            if not data:
+                raise BackendError(f"campaign {slug} not found")
+            req = _build(PaymentRequest, data)
+            if req.donor_code != code:
+                raise BackendError("the API answered with another donor code")
+            req.vote_key = seed  # shown once to the donor, never sent anywhere
+            return req
+        raise BackendError("could not allocate a donor code")
 
     async def lookup(self, donor_code: str) -> LedgerTx | None:
-        data = await self._request("GET", f"/api/lookup/{donor_code}")
+        data = await self._request("POST", "/api/lookup", json={"donor_code": donor_code})
         return _build(LedgerTx, data) if data else None
 
     async def proposals(self, slug: str) -> list[dict[str, Any]]:
+        if not _check_slug(slug):
+            return []
         return await self._request("GET", "/api/proposals", params={"campaign": slug}) or []
 
     async def proposal(self, pid: int) -> dict[str, Any] | None:
-        return await self._request("GET", f"/api/proposals/{pid}")
+        return await self._request("GET", f"/api/proposals/{int(pid)}")
 
     async def vote_request(self, pid: int, choice: str, seed: str, lang: str = "kk") -> VoteRequest:
+        try:
+            code = await asyncio.to_thread(votekey.donor_code_for_seed, seed)
+        except MemoError:
+            raise VoteRejected("bad_key") from None
+        info = await self._request("POST", "/api/voting", json={"donor_code": code})
+        if not info:
+            raise VoteRejected("bad_key")
+        level = int(info.get("next_level", 0))
+        if level > votekey.CHAIN_LEN:
+            raise VoteRejected("vote_keys_used_up")
+        key = await asyncio.to_thread(votekey.key_at, seed, level)
         data = await self._request(
-            "POST", f"/api/proposals/{pid}/vote", json={"choice": choice, "seed": seed, "lang": lang}
+            "POST", f"/api/proposals/{int(pid)}/vote",
+            json={"choice": choice, "vote_key": key, "level": level, "lang": lang},
         )
         if not data:
             raise VoteRejected("proposal_not_found")

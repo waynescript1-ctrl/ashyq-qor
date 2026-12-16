@@ -13,7 +13,7 @@ from dataclasses import dataclass, replace
 from datetime import datetime, timedelta, timezone
 
 from . import bech32, votekey
-from .memo import donation_memo, spend_memo, vote_memo
+from .memo import anchor_memo, donation_memo, spend_memo, vote_memo
 from .models import Campaign, LedgerTx, Proposal, ZAT_PER_ZEC
 
 GENESIS_TIME = datetime(2026, 12, 14, 6, 0, tzinfo=timezone.utc)
@@ -134,6 +134,13 @@ def _vote(name: str, pid: int, choice: str, level: int, slug: str = "baspana-alm
     return vote_memo(slug, pid, votekey.donor_code_for_seed(seed), choice, level, votekey.key_at(seed, level))
 
 
+def _anchor(pid: int) -> str:
+    from .governance import proposal_digest  # governance does not import this module at load time
+
+    p = next(x for x in DEMO_PROPOSALS if x.id == pid)
+    return anchor_memo(p.campaign_slug, p.id, proposal_digest(p))
+
+
 def _replayed_vote(name: str, pid: int, choice: str, level: int) -> str:
     """Someone who read a donor's revealed key tries to reuse it: must be ignored."""
     return _vote(name, pid, choice, level)
@@ -194,6 +201,11 @@ def _demo_raw() -> list[_Raw]:
         ("in", "0.0001", _vote("erlan", 2, "yes", 1), BASE_HEIGHT + 112),
         ("in", "0.0001", _vote("dana", 2, "no", 3), BASE_HEIGHT + 115),
         ("in", "0.0001", _vote("bolat", 2, "yes", 2), None),  # in the mempool
+        # the fund pins each proposal's text on chain right after publishing it: a self-transfer
+        # whose only cost is the fee (0.0001 ZEC), seen by the viewing key as an "out" row
+        ("out", "0.0001", _anchor(1), BASE_HEIGHT + 9),
+        ("out", "0.0001", _anchor(3), BASE_HEIGHT + 63),
+        ("out", "0.0001", _anchor(2), BASE_HEIGHT + 97),
     ]
     out = []
     for i, (d, amount, memo, height) in enumerate(rows):

@@ -9,7 +9,7 @@ from core.store import Store
 from core.sync import classify_tx, sync
 
 ZEC = 100_000_000
-N_FIXTURE = 34  # rows in the MockChain demo fixture
+N_FIXTURE = 37  # rows in the MockChain demo fixture (3 of them proposal anchors)
 
 
 def test_mock_is_a_chain_adapter(chain):
@@ -44,7 +44,7 @@ def test_first_sync_totals(seeded):
     # + voters 0.6 + 0.35 + 1 + 0.15, + 13 confirmed votes of 0.0001 each
     assert t["raised_zat"] == 207_345_678 + 210_000_000 + 13 * 10_000
     assert t["votes_zat"] == 13 * 10_000
-    assert t["spent_zat"] == int(0.9 * ZEC)
+    assert t["spent_zat"] == int(0.9 * ZEC) + 3 * 10_000  # + the fees of the three proposal anchors
     assert t["balance_zat"] == t["raised_zat"] - t["spent_zat"]
     assert t["donations"] == 8
     assert t["pending_in_zat"] == 10_000  # a vote still in the mempool
@@ -74,7 +74,7 @@ def test_unknown_campaign_and_foreign_memos(seeded):
 def test_spend_receipts_are_notes(seeded):
     store, chain = seeded
     sync(chain, store)
-    outs = store.list_ledger("baspana-almaty", "out")
+    outs = [t for t in store.list_ledger("baspana-almaty", "out") if t.kind != "anchor"]
     assert len(outs) == 1 and outs[0].note.startswith("Чек №4471")
     assert outs[0].donor_code is None
 
@@ -132,7 +132,7 @@ def test_new_donation_and_spend_flow(seeded):
     sync(chain, store)
     t = store.totals("baspana-almaty")
     assert t["raised_zat"] == before["raised_zat"] + before["pending_in_zat"] + 2 * ZEC
-    assert t["spent_zat"] == int(1.9 * ZEC)
+    assert t["spent_zat"] == before["spent_zat"] + ZEC
 
 
 def test_reorg_height_decrease(seeded):

@@ -3,29 +3,69 @@
 Run:  python -m api                 (uvicorn without access logs: no IP next to a donor code)
 Env:  CHAIN=mock|zecd  ASHYQ_DB=data/ashyq.sqlite  SYNC_INTERVAL=20  FUND_FILE=infra/fund.json
       VIEWING_KEY=uview...  VIEWING_KEY_BIRTHDAY=<height>  ZEC_KZT=<approx rate>  MOCK_AUTOPAY=<seconds>
+      ZCASH_NETWORK=testnet|mainnet|regtest  RATE_LIMIT=1|0  REQUIRE_ANCHOR=0|1
+
+Hardening (SECURITY.md): strict CSP and other security headers on every response, request
+bodies capped at MAX_BODY_BYTES, strict JSON types, per-client rate limits on endpoints that
+take a donor code or cost CPU/storage, constant answers for unknown codes, validation errors
+that never echo the submitted values, and donor codes accepted in POST bodies so they stay
+out of URLs (proxy logs, history, Referer).
 """
 from __future__ import annotations
 
 import asyncio
+import json
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Literal
 
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import Depends, FastAPI, HTTPException, Path as PathParam, Query, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
+from core.memo import SLUG_RE
 from core.models import MAX_MONEY_ZAT
 from core.qr import qr_svg as make_qr_svg
 
 from .backend import Backend, BackendError, Settings, normalize_code
+from .ratelimit import RateLimiter
 
 WEB_DIR = Path(__file__).resolve().parent.parent / "web"
 Lang = Literal["kk", "ru", "en"]
+MAX_BODY_BYTES = 8 * 1024
+MAX_ID = 10**9
+
+CSP = "; ".join([
+    "default-src 'none'",
+    "script-src 'self'",
+    "style-src 'self'",
+    "img-src 'self' data: blob:",
+    "font-src 'self'",
+    "connect-src 'self'",
+    "manifest-src 'self'",
+    "base-uri 'none'",
+    "form-action 'none'",
+    "frame-ancestors 'none'",
+])
+SECURITY_HEADERS = [
+    (b"content-security-policy", CSP.encode()),
+    (b"x-content-type-options", b"nosniff"),
+    (b"referrer-policy", b"no-referrer"),
+    (b"x-frame-options", b"DENY"),
+    (b"permissions-policy", b"camera=(), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()"),
+    (b"cross-origin-opener-policy", b"same-origin"),
+    (b"cross-origin-resource-policy", b"same-origin"),
+]
 
 
-class RequestIn(BaseModel):
+class StrictModel(BaseModel):
+    # no "100" -> 100, no 1e8 -> 100000000, no true -> 1, no unknown fields
+    model_config = ConfigDict(strict=True, extra="forbid")
+
+
+class RequestIn(StrictModel):
     amount_zat: int = Field(gt=0, le=MAX_MONEY_ZAT)
     note: str = Field(default="", max_length=120)
     donor_code: str | None = Field(default=None, max_length=12)
@@ -39,7 +79,7 @@ class RequestIn(BaseModel):
         return v
 
 
-class VoteIn(BaseModel):
+class VoteIn(StrictModel):
     choice: Literal["yes", "no"]
     vote_key: str | None = Field(default=None, max_length=24)
     level: int | None = Field(default=None, ge=0, le=999)
@@ -47,13 +87,92 @@ class VoteIn(BaseModel):
     lang: Lang = "kk"
 
 
+class CodeIn(StrictModel):
+    donor_code: str = Field(max_length=24)
+
+
+class QrIn(StrictModel):
+    data: str = Field(max_length=1200)
+
+
+class SecurityHeaders:
+    """Pure ASGI: security headers on every response (API and static files); no caching of /api."""
+
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http":
+            return await self.app(scope, receive, send)
+        is_api = scope.get("path", "").startswith("/api/")
+
+        async def send_with_headers(message):
+            if message["type"] == "http.response.start":
+                headers = [h for h in message.get("headers", []) if h[0].lower() != b"cache-control" or not is_api]
+                headers += SECURITY_HEADERS
+                if is_api:
+                    headers.append((b"cache-control", b"no-store"))
+                message["headers"] = headers
+            await send(message)
+
+        await self.app(scope, receive, send_with_headers)
+
+
+class BodyLimit:
+    """Pure ASGI: refuse request bodies over ``limit`` bytes (declared or streamed) with 413."""
+
+    def __init__(self, app, limit: int = MAX_BODY_BYTES):
+        self.app = app
+        self.limit = limit
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http":
+            return await self.app(scope, receive, send)
+        for name, value in scope.get("headers", []):
+            if name == b"content-length":
+                try:
+                    too_big = int(value) > self.limit
+                except ValueError:
+                    too_big = True
+                if too_big:
+                    return await _too_large(send)
+        seen = 0
+
+        async def limited_receive():
+            nonlocal seen
+            message = await receive()
+            if message["type"] == "http.request":
+                seen += len(message.get("body", b""))
+                if seen > self.limit:
+                    raise _BodyTooLarge()
+            return message
+
+        try:
+            await self.app(scope, limited_receive, send)
+        except _BodyTooLarge:
+            await _too_large(send)
+
+
+class _BodyTooLarge(Exception):
+    pass
+
+
+async def _too_large(send) -> None:
+    body = json.dumps({"detail": "body_too_large"}).encode()
+    await send({"type": "http.response.start", "status": 413,
+                "headers": [(b"content-type", b"application/json"), (b"content-length", str(len(body)).encode())]})
+    await send({"type": "http.response.body", "body": body})
+
+
 def create_app(settings: Settings | None = None, *, run_sync_loop: bool = True, chain=None) -> FastAPI:
     settings = settings or Settings.from_env()
     backend = Backend(settings, chain=chain)
+    limiter = RateLimiter()
 
     async def sync_loop() -> None:
         while True:
             await asyncio.to_thread(backend.sync)
+            limiter.forget_idle()
             await asyncio.sleep(settings.sync_interval)
 
     @asynccontextmanager
@@ -65,11 +184,37 @@ def create_app(settings: Settings | None = None, *, run_sync_loop: bool = True, 
         if task:
             task.cancel()
 
-    app = FastAPI(title="Ashyq Qor", lifespan=lifespan, docs_url="/api/docs", openapi_url="/api/openapi.json")
+    # Swagger UI and ReDoc load scripts from a CDN: off (the page makes no third-party requests).
+    app = FastAPI(title="Ashyq Qor", lifespan=lifespan, docs_url=None, redoc_url=None,
+                  openapi_url="/api/openapi.json")
     app.state.backend = backend
+    app.state.limiter = limiter
+    app.add_middleware(BodyLimit)
+    app.add_middleware(SecurityHeaders)
+
+    @app.exception_handler(RequestValidationError)
+    async def invalid(_request: Request, exc: RequestValidationError):
+        # never echo the submitted values back (they may be vote keys or seeds)
+        fields = sorted({".".join(str(x) for x in e.get("loc", ())) for e in exc.errors()})
+        return JSONResponse({"detail": "invalid_request", "fields": fields}, status_code=422)
+
+    def limit(group: str):
+        def dep(request: Request) -> None:
+            if not settings.rate_limit:
+                return
+            client = request.client.host if request.client else "?"
+            wait = limiter.check(group, client)
+            if wait:
+                raise HTTPException(429, "rate_limited", headers={"Retry-After": str(wait)})
+
+        return Depends(dep)
 
     def fail(e: BackendError):
         raise HTTPException(e.status, e.detail)
+
+    def not_found_code() -> JSONResponse:
+        # same answer for an unknown, unpaid or malformed code
+        return JSONResponse({"detail": "not_found"}, status_code=404)
 
     @app.get("/api/campaigns")
     def list_campaigns():
@@ -77,12 +222,12 @@ def create_app(settings: Settings | None = None, *, run_sync_loop: bool = True, 
 
     @app.get("/api/campaigns/{slug}")
     def get_campaign(slug: str):
-        data = backend.summary(slug)
+        data = backend.summary(slug) if SLUG_RE.match(slug) else None
         if data is None:
             raise HTTPException(404, "campaign_not_found")
         return data
 
-    @app.post("/api/campaigns/{slug}/request")
+    @app.post("/api/campaigns/{slug}/request", dependencies=[limit("request")])
     def create_request(slug: str, body: RequestIn):
         try:
             req = backend.payment_request(slug, body.amount_zat, body.note, body.donor_code, body.lang)
@@ -92,29 +237,35 @@ def create_app(settings: Settings | None = None, *, run_sync_loop: bool = True, 
             raise HTTPException(404, "campaign_not_found")
         return req
 
-    @app.get("/api/lookup/{donor_code}")
-    def lookup(donor_code: str):
-        code = normalize_code(donor_code)
+    def _lookup(raw: str):
+        code = normalize_code(raw)
         if code is None:
-            raise HTTPException(404, "bad_code")
-        status, tx = backend.lookup(code)
-        if tx is None:
-            return JSONResponse({"detail": status}, status_code=404)
-        return tx
+            return not_found_code()
+        _status, tx = backend.lookup(code)
+        return tx if tx is not None else not_found_code()
+
+    @app.post("/api/lookup", dependencies=[limit("lookup")])
+    def lookup_post(body: CodeIn):
+        return _lookup(body.donor_code)
+
+    @app.get("/api/lookup/{donor_code}", dependencies=[limit("lookup")])
+    def lookup(donor_code: str):
+        """Kept for old clients; prefer POST /api/lookup (the code stays out of the URL)."""
+        return _lookup(donor_code)
 
     @app.get("/api/proposals")
     def list_proposals(campaign: str | None = None):
         return backend.proposals(campaign)
 
     @app.get("/api/proposals/{pid}")
-    def get_proposal(pid: int):
+    def get_proposal(pid: int = PathParam(ge=1, le=MAX_ID)):
         data = backend.proposal(pid)
         if data is None:
             raise HTTPException(404, "proposal_not_found")
         return data
 
-    @app.post("/api/proposals/{pid}/vote")
-    def vote(pid: int, body: VoteIn):
+    @app.post("/api/proposals/{pid}/vote", dependencies=[limit("vote")])
+    def vote(body: VoteIn, pid: int = PathParam(ge=1, le=MAX_ID)):
         try:
             v = backend.vote_request(pid, body.choice, vote_key=body.vote_key, level=body.level,
                                      seed=body.seed, lang=body.lang)
@@ -124,12 +275,20 @@ def create_app(settings: Settings | None = None, *, run_sync_loop: bool = True, 
             raise HTTPException(404, "proposal_not_found")
         return v
 
-    @app.get("/api/voting/{donor_code}")
-    def voting(donor_code: str):
-        code = normalize_code(donor_code)
+    def _voting(raw: str):
+        code = normalize_code(raw)
         if code is None:
             raise HTTPException(404, "bad_code")
         return backend.voting(code)
+
+    @app.post("/api/voting", dependencies=[limit("voting")])
+    def voting_post(body: CodeIn):
+        return _voting(body.donor_code)
+
+    @app.get("/api/voting/{donor_code}", dependencies=[limit("voting")])
+    def voting(donor_code: str):
+        """Kept for old clients; prefer POST /api/voting."""
+        return _voting(donor_code)
 
     @app.get("/api/health")
     def health():
@@ -145,12 +304,19 @@ def create_app(settings: Settings | None = None, *, run_sync_loop: bool = True, 
     def meta():
         return {"zec_kzt": settings.zec_kzt, "network": settings.network, "chain": settings.chain}
 
-    @app.get("/api/qr.svg")
-    def qr_svg(data: str = Query(max_length=1200)):
+    def _qr(data: str) -> Response:
         if not data.startswith("zcash:"):
             raise HTTPException(422, "only zcash: URIs")
-        return Response(make_qr_svg(data, border=2), media_type="image/svg+xml",
-                        headers={"Cache-Control": "no-store"})
+        return Response(make_qr_svg(data, border=2), media_type="image/svg+xml")
+
+    @app.post("/api/qr.svg", dependencies=[limit("qr")])
+    def qr_svg_post(body: QrIn):
+        return _qr(body.data)
+
+    @app.get("/api/qr.svg", dependencies=[limit("qr")])
+    def qr_svg(data: str = Query(max_length=1200)):
+        """Kept for old clients; the page uses POST so the payment link (with the code) is not in a URL."""
+        return _qr(data)
 
     if WEB_DIR.is_dir():
         app.mount("/", StaticFiles(directory=WEB_DIR, html=True), name="web")

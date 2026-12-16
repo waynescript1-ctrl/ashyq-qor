@@ -26,7 +26,8 @@
   }
   const dict = () => window.I18N[state.lang];
   function t(key, vars) {
-    let s = dict()[key] ?? window.I18N.en[key] ?? key;
+    // an unknown key (e.g. a status the page does not know yet) is shown as text, never as markup
+    let s = dict()[key] ?? window.I18N.en[key] ?? esc(key);
     if (vars) for (const [k, v] of Object.entries(vars)) s = s.replace(`{${k}}`, v);
     return s;
   }
@@ -59,8 +60,8 @@
     }
     return new Intl.DateTimeFormat(dict().locale, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).format(d);
   }
-  const mask = (code) => (code ? `${code.slice(0, 4)}····` : "");
-  const shortTx = (id) => `${id.slice(0, 8)}…${id.slice(-6)}`;
+  const mask = (code) => (code ? `${esc(String(code).slice(0, 4))}····` : "");
+  const shortTx = (id) => { const s = String(id ?? ""); return `${esc(s.slice(0, 8))}…${esc(s.slice(-6))}`; };
   const conf = (n) => (n > 0 ? t("conf_n", { n: num(n) }) : t("pending"));
   const VK = window.AQVoteKey;
   const BLOCK_SECONDS = 75;
@@ -75,10 +76,31 @@
 
   // ------------------------------------------------------------ api
   async function api(path, opts) {
-    const r = await fetch(path, opts);
+    const r = await fetch(path, { credentials: "same-origin", referrerPolicy: "no-referrer", ...opts });
     const body = await r.json().catch(() => ({}));
     if (!r.ok) { const e = new Error(body.detail || r.status); e.status = r.status; e.detail = body.detail; throw e; }
     return body;
+  }
+  // donor codes and payment links travel in request bodies, never in URLs (logs, history, Referer)
+  const postJson = (path, body) => api(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+
+  // QR codes: <img data-qr="zcash:..."> gets its picture from POST /api/qr.svg as a blob: URL
+  const qrUrls = [];
+  function loadQrs(root) {
+    (root || document).querySelectorAll("img[data-qr]").forEach(async (img) => {
+      try {
+        const r = await fetch("/api/qr.svg", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ data: img.dataset.qr }) });
+        if (!r.ok) return;
+        const url = URL.createObjectURL(await r.blob());
+        while (qrUrls.length > 8) URL.revokeObjectURL(qrUrls.shift());
+        qrUrls.push(url);
+        img.src = url;
+      } catch { /* the link and the memo below the QR still work */ }
+    });
+  }
+  // widths of tally bars are set through the CSSOM (no inline style attributes in markup: the CSP forbids them)
+  function applyWidths(root) {
+    (root || document).querySelectorAll("[data-w]").forEach((el) => { el.style.width = `${el.dataset.w}%`; });
   }
 
   // ------------------------------------------------------------ the woven strip
@@ -163,8 +185,8 @@
           <p class="camp-figs">
             <span class="fig-in"><b>${zec(c.raised_zat)}</b> ZEC ${t("raised")}</span>
             <span>${t("goal_of", { v: `${zec(cp.goal_zat)} ZEC` })}${pct !== null ? `, ${pct}%` : ""}</span>
-            <span>${t("donations_n", { n: c.donations })}</span>
-            ${c.spends ? `<span>${t("spends_n", { n: c.spends })}</span>` : ""}
+            <span>${t("donations_n", { n: num(c.donations) })}</span>
+            ${c.spends ? `<span>${t("spends_n", { n: num(c.spends) })}</span>` : ""}
           </p>
         </a></li>`;
     }).join("");
@@ -344,19 +366,21 @@ zecd run</code></pre>
         <pre><code>python -m core.governance proposals.json</code></pre>
         <p class="hint">${t("rc_json")} <a href="/api/proposals?campaign=${encodeURIComponent(state.camp.campaign.slug)}">/api/proposals?campaign=${esc(state.camp.campaign.slug)}</a></p>
       </aside>`;
+    applyWidths(box);
+    loadQrs(box);
   }
 
   function bar(cls, zat, scale, label, voters) {
     const pct = scale > 0 ? Math.min(100, (zat / scale) * 100) : 0;
     return `<div class="bar ${cls}">
       <span class="bar-lbl">${label}</span>
-      <span class="bar-track"><span class="bar-fill" style="width:${pct.toFixed(1)}%"></span></span>
+      <span class="bar-track"><span class="bar-fill" data-w="${pct.toFixed(1)}"></span></span>
       <span class="bar-val"><b>${zec(zat)}</b> ZEC · ${t("voters_n", { n: num(voters) })}</span>
     </div>`;
   }
 
   function propCard(r) {
-    const p = r.proposal, id = p.id;
+    const p = r.proposal, id = Number(p.id);
     const scale = Math.max(r.eligible_zat, r.yes_zat + r.no_zat, 1);
     const deadline = r.status === "open"
       ? t("dl_open", { h: num(p.deadline_height), n: num(r.blocks_left), d: duration(r.blocks_left) })
@@ -368,6 +392,12 @@ zecd run</code></pre>
         ${sp.flag ? `<span class="flag">${t("flag_" + sp.flag)}</span>` : ""}
       </li>`).join("");
     const over = r.flags.includes("over_amount") ? `<p class="flag">${t("flag_over_amount")}</p>` : "";
+    const ANCHOR_FLAGS = ["not_anchored", "anchor_mismatch", "anchored_late"];
+    const anchorFlags = r.flags.filter((f) => ANCHOR_FLAGS.includes(f)).map((f) => `<span class="flag">${t("flag_" + f)}</span>`).join(" ");
+    const anchor = r.anchor && r.anchor.matches
+      ? `<p class="p-anchor">${t("p_anchor", { h: num(r.anchor.block_height) })} <a class="txid" href="#tx-${esc(r.anchor.txid)}" data-goto-tx="${esc(r.anchor.txid)}">${t("tx")} ${shortTx(r.anchor.txid)}</a></p>`
+      : "";
+    const quorum = r.quorum_zat ? `<p class="elig">${t("p_quorum", { v: zec(r.quorum_zat) })}</p>` : "";
     const votes = r.votes.map((v) => `
       <li class="vs-${esc(v.status)}">
         <code>${mask(v.donor_code)}</code>
@@ -390,7 +420,9 @@ zecd run</code></pre>
         ${bar("yes", r.yes_zat, scale, t("yes"), r.yes_voters)}
         ${bar("no", r.no_zat, scale, t("no"), r.no_voters)}
         <p class="elig">${t("eligible", { v: zec(r.eligible_zat) })}</p>
+        ${quorum}
       </div>
+      ${anchor}${anchorFlags ? `<p class="p-flags">${anchorFlags}</p>` : ""}
       ${spends || over ? `<div class="p-spends"><h4>${t("p_paid")}</h4><ul>${spends}</ul>${over}</div>` : ""}
       ${voteUi}
       ${votes ? `<details class="votes"><summary>${t("votes_n", { n: num(r.votes.length) })}</summary><ul>${votes}</ul></details>` : ""}
@@ -425,7 +457,7 @@ zecd run</code></pre>
       <div class="vote-flow paid">
         <h4>${t("vote_pay", { c: t(x.choice === "yes" ? "yes" : "no") })}</h4>
         <p class="hint">${t("vote_pay_hint")}</p>
-        <div class="qr"><img src="/api/qr.svg?data=${encodeURIComponent(x.uri)}" alt="QR: ${esc(x.uri)}" width="200" height="200"></div>
+        <div class="qr"><img data-qr="${esc(x.uri)}" alt="QR: ${esc(x.uri)}" width="200" height="200"></div>
         <div class="uri-row">
           <a class="btn" href="${esc(x.uri)}">${t("open_wallet")}</a>
           <button class="btn ghost" data-copy-text="${esc(x.uri)}">${t("copy")}</button>
@@ -461,7 +493,7 @@ zecd run</code></pre>
     v.busy = true; v.error = ""; refreshProp(v.pid);
     try {
       const code = await VK.donorCode(seed);
-      const info = await api(`/api/voting/${code}`);
+      const info = await postJson("/api/voting", { donor_code: code });
       const w = info.weights[state.camp.campaign.slug] || 0;
       v.busy = false;
       if (!w) { v.error = t("ve_no_weight"); return refreshProp(v.pid); }
@@ -476,10 +508,7 @@ zecd run</code></pre>
     v.busy = true; v.error = ""; refreshProp(v.pid);
     try {
       const key = await VK.keyAt(v.seed, v.level);
-      v.result = await api(`/api/proposals/${v.pid}/vote`, {
-        method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ choice, vote_key: key, level: v.level, lang: state.lang }),
-      });
+      v.result = await postJson(`/api/proposals/${Number(v.pid)}/vote`, { choice, vote_key: key, level: v.level, lang: state.lang });
       v.seed = null;  // not needed any more
       v.stage = "pay";
     } catch (e) { v.error = voteError(e); }
@@ -530,7 +559,7 @@ zecd run</code></pre>
         <li>
           <h3>${t("step_pay")}</h3>
           <p class="hint">${t("scan")}</p>
-          <div class="qr"><img src="/api/qr.svg?data=${encodeURIComponent(r.uri)}" alt="QR: ${esc(r.uri)}" width="220" height="220"></div>
+          <div class="qr"><img data-qr="${esc(r.uri)}" alt="QR: ${esc(r.uri)}" width="220" height="220"></div>
           <div class="uri-row">
             <a class="btn" href="${esc(r.uri)}">${t("open_wallet")}</a>
             <button class="btn ghost" data-copy-text="${esc(r.uri)}">${t("copy")}</button>
@@ -554,6 +583,7 @@ zecd run</code></pre>
       </ol>
       <p class="status ${r.done ? "ok" : "wait"}" role="status">${r.done ? t("received") : t("waiting")}</p>
       <button class="btn ghost" id="don-again">${t("new_request")}</button>`;
+    loadQrs(box);
   }
 
   function parseAmount(s) {
@@ -583,7 +613,7 @@ zecd run</code></pre>
   // The vote key seed is made here, in the browser; the server only learns the donor code derived from it.
   async function requestWithKey(zat, note) {
     const url = `/api/campaigns/${encodeURIComponent(state.camp.campaign.slug)}/request`;
-    const post = (body) => api(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    const post = (body) => postJson(url, body);
     const base = { amount_zat: zat, note, lang: state.lang };
     if (!VK || !VK.available()) {
       const r = await post(base);  // no WebCrypto: the server makes the seed and returns it once
@@ -606,7 +636,7 @@ zecd run</code></pre>
       const r = state.request;
       if (!r || r.done) return stopPoll();
       try {
-        await api(`/api/lookup/${r.donor_code}`);
+        await postJson("/api/lookup", { donor_code: r.donor_code });
         r.done = true; stopPoll();
         state.highlight = r.donor_code;
         await loadCampaign(r.campaign_slug);
@@ -625,7 +655,7 @@ zecd run</code></pre>
     msg.className = "msg";
     if (!/^[0-9A-HJKMNP-TV-Z]{8}$/.test(code)) { msg.textContent = t("bad_code"); return; }
     try {
-      const tx = await api(`/api/lookup/${code}`);
+      const tx = await postJson("/api/lookup", { donor_code: code });
       if (tx.campaign_slug && tx.campaign_slug !== state.camp.campaign.slug) {
         state.highlight = code; location.hash = `#/c/${tx.campaign_slug}`; return;
       }
@@ -637,7 +667,7 @@ zecd run</code></pre>
       m.textContent = `${t("found")} ${zec(tx.amount_zat)} ZEC, ${when(tx.seen_at)}, ${conf(tx.confirmations)}.`;
       document.getElementById("strip").scrollIntoView({ block: "center" });
     } catch (e) {
-      msg.textContent = e.detail === "pending" ? t("pending_found") : t("not_found");
+      msg.textContent = e.status === 429 ? t("too_many") : t("not_found");
     }
   }
 
@@ -646,7 +676,7 @@ zecd run</code></pre>
     const el = document.getElementById("strip");
     if (!el || !state.camp) return;
     const d = state.camp;
-    el.innerHTML = strip({ ins: d.in.filter((x) => x.kind !== "vote").reverse(), outs: [...d.out].reverse(), goal: d.campaign.goal_zat, width: el.clientWidth, highlight: state.highlight });
+    el.innerHTML = strip({ ins: d.in.filter((x) => x.kind !== "vote").reverse(), outs: d.out.filter((x) => x.kind !== "anchor").reverse(), goal: d.campaign.goal_zat, width: el.clientWidth, highlight: state.highlight });
   }
 
   function bindCampaign() {

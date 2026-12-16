@@ -207,7 +207,7 @@ def main() -> int:
                        "deadline_height": deadline}],
     }), encoding="utf-8")
     settings = Settings(chain="zecd", db_path=str(tmp / "ashyq.sqlite"), fund_file=str(fund_file),
-                        viewing_key=ufvk, viewing_key_birthday=2)
+                        viewing_key=ufvk, viewing_key_birthday=2, network="regtest")
     client = TestClient(create_app(settings, run_sync_loop=False, chain=watch))
     client.__enter__()
     backend = client.app.state.backend

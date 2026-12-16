@@ -19,7 +19,20 @@ result. Rules (CONTRACT.md, "Governance"):
    vote that does not count (late, wrong proposal), raises that level.
 4. One code = one vote per proposal: the last counted vote wins.
 5. After the deadline: approved if yes weight > no weight, rejected otherwise
-   ("no_votes" when nobody with weight voted).
+   ("no_votes" when nobody with weight voted). With a quorum (``quorum_bps``)
+   the yes + no weight must reach that share of the weight eligible at the
+   deadline, otherwise the status is "no_quorum".
+6. The fund pins each proposal's text on chain with an outgoing memo
+   ``AQ1|slug|PROP|P<id>|<sha256>`` (an "anchor"; only the spending key can send).
+   The tally flags ``not_anchored``, ``anchor_mismatch`` (an anchor names another
+   text) and ``anchored_late`` (after the deadline). With ``require_anchor`` an
+   unanchored or mismatched proposal cannot pass (status "not_anchored").
+7. A result is ``finalized`` once the tip is FINALITY_DEPTH blocks past the
+   deadline; before that a reorg can still change it.
+
+A code that never received a confirmed donation can never give weight, so its
+votes are rejected as ``no_weight`` without the slow key check (votes are
+memos anyone can send; this keeps chain spam cheap to process).
 
 Spends may reference a proposal (``AQ1|slug|OUT|P<id>|receipt``); the tally
 lists them and flags a spend that is not backed by an approved proposal or
@@ -35,11 +48,12 @@ from dataclasses import dataclass, field
 from typing import Any, Iterable
 
 from . import votekey
-from .memo import MemoError, normalize_donor_code, parse_memo, vote_memo
+from .memo import MemoError, anchor_memo, normalize_donor_code, parse_memo, vote_memo
 from .models import Campaign, LedgerTx, Proposal
 from .zip321 import payment_uri
 
 VOTE_AMOUNT_ZAT = 10_000  # 0.0001 ZEC: the vote is a real (tiny) donation, so its coins are counted as raised
+FINALITY_DEPTH = 10  # same as core.sync.REORG_MARGIN: deeper reorgs are not expected
 
 
 @dataclass
@@ -61,7 +75,7 @@ class VoteRow:
 class Tally:
     proposal: Proposal
     tip_height: int
-    status: str  # open | approved | rejected | no_votes
+    status: str  # open | approved | rejected | no_votes | no_quorum | not_anchored
     blocks_left: int
     yes_zat: int = 0
     no_zat: int = 0
@@ -72,6 +86,9 @@ class Tally:
     spends: list[dict[str, Any]] = field(default_factory=list)
     spent_zat: int = 0
     flags: list[str] = field(default_factory=list)
+    quorum_zat: int = 0  # weight that must take part (0: no quorum)
+    anchor: dict[str, Any] | None = None  # first on-chain anchor of this proposal
+    finalized: bool = False  # tip is FINALITY_DEPTH blocks past the deadline
 
     def to_dict(self) -> dict[str, Any]:
         p = self.proposal.to_dict()
@@ -86,16 +103,27 @@ class Tally:
             "yes_voters": self.yes_voters,
             "no_voters": self.no_voters,
             "eligible_zat": self.eligible_zat,
+            "quorum_zat": self.quorum_zat,
             "votes": [v.to_dict() for v in self.votes],
             "spends": self.spends,
             "spent_zat": self.spent_zat,
             "flags": self.flags,
+            "anchor": self.anchor,
+            # what the fund sends to its own address to pin this text on chain
+            "anchor_memo": anchor_memo(self.proposal.campaign_slug, self.proposal.id, p["digest"]),
+            "finalized": self.finalized,
         }
 
 
 def proposal_digest(p: Proposal) -> str:
-    """sha256 of the proposal's canonical JSON, so copies of the text can be compared."""
+    """sha256 of the proposal's canonical JSON, so copies of the text can be compared.
+
+    ``quorum_bps`` enters the digest only when set, so digests of proposals
+    published before quorums existed do not change.
+    """
     doc = {k: v for k, v in p.to_dict().items() if k != "created_at"}
+    if not doc.get("quorum_bps"):
+        doc.pop("quorum_bps", None)
     return hashlib.sha256(json.dumps(doc, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
 
 
@@ -134,26 +162,57 @@ def _vote_txs(ledger: Iterable[LedgerTx]) -> list[tuple[LedgerTx, Any]]:
     return out
 
 
+def _donor_codes(ledger: Iterable[LedgerTx]) -> set[str]:
+    """Codes that received at least one confirmed donation (any campaign, any height)."""
+    out: set[str] = set()
+    for t in ledger:
+        if t.direction == "in" and _confirmed(t):
+            pm = parse_memo(t.memo_raw)
+            if pm.kind == "donation" and pm.donor_code:
+                out.add(pm.donor_code)
+    return out
+
+
 def key_levels(ledger: Iterable[LedgerTx], *, include_pending: bool = True) -> dict[str, int]:
     """donor_code -> highest verified key level seen on chain (pending votes too by default).
 
-    A donor's next vote must use a higher level than this.
+    A donor's next vote must use a higher level than this. Codes without any
+    confirmed donation are skipped: they cannot vote, so their levels do not matter.
     """
+    ledger = list(ledger)
+    donors = _donor_codes(ledger)
     top: dict[str, int] = {}
     for t, pm in _vote_txs(ledger):
         if not include_pending and not _confirmed(t):
             continue
-        if votekey.verify(pm.vote_key, pm.vote_level, pm.donor_code):
+        if pm.donor_code in donors and votekey.verify(pm.vote_key, pm.vote_level, pm.donor_code):
             top[pm.donor_code] = max(top.get(pm.donor_code, -1), pm.vote_level)
     return top
 
 
-def tally_all(proposals: Iterable[Proposal], ledger: Iterable[LedgerTx], tip_height: int) -> dict[int, Tally]:
+def anchors(ledger: Iterable[LedgerTx]) -> dict[tuple[str, int], list[dict[str, Any]]]:
+    """(campaign_slug, proposal_id) -> confirmed anchors sent by the fund, in chain order."""
+    out: dict[tuple[str, int], list[dict[str, Any]]] = {}
+    for t in sorted(ledger, key=_order):
+        if t.direction != "out" or not _confirmed(t):
+            continue  # an "in" anchor could come from anyone; only the spending key can send "out"
+        pm = parse_memo(t.memo_raw)
+        if pm.kind == "anchor":
+            out.setdefault((pm.campaign_slug, pm.proposal_id), []).append(
+                {"txid": t.txid, "block_height": t.block_height, "digest": pm.text})
+    return out
+
+
+def tally_all(
+    proposals: Iterable[Proposal], ledger: Iterable[LedgerTx], tip_height: int, *, require_anchor: bool = False
+) -> dict[int, Tally]:
     """Tally every proposal at once from the fund's ledger (all campaigns, all rows)."""
     ledger = list(ledger)
     props = {p.id: p for p in proposals}
     results: dict[int, Tally] = {}
     w_cache: dict[tuple[str, int], dict[str, int]] = {}
+    donors = _donor_codes(ledger)
+    anchored = anchors(ledger)
 
     def weight_map(p: Proposal) -> dict[str, int]:
         k = (p.campaign_slug, p.deadline_height)
@@ -164,13 +223,28 @@ def tally_all(proposals: Iterable[Proposal], ledger: Iterable[LedgerTx], tip_hei
     for p in props.values():
         open_ = tip_height < p.deadline_height
         eligible = weights(ledger, p.campaign_slug, min(tip_height, p.deadline_height))
-        results[p.id] = Tally(
+        r = results[p.id] = Tally(
             proposal=p,
             tip_height=tip_height,
             status="open" if open_ else "no_votes",
             blocks_left=max(0, p.deadline_height - tip_height),
             eligible_zat=sum(eligible.values()),
+            finalized=tip_height >= p.deadline_height + FINALITY_DEPTH,
         )
+        if p.quorum_bps:
+            # quorum of the weight eligible at the deadline (so far, while voting is open); round up
+            r.quorum_zat = -(-r.eligible_zat * p.quorum_bps // 10_000)
+        digest = proposal_digest(p)
+        found = anchored.get((p.campaign_slug, p.id), [])
+        if not found:
+            r.flags.append("not_anchored")
+        else:
+            first = found[0]
+            r.anchor = dict(first, matches=first["digest"] == digest)
+            if any(a["digest"] != digest for a in found):
+                r.flags.append("anchor_mismatch")
+            if first["block_height"] > p.deadline_height:
+                r.flags.append("anchored_late")
 
     top_level: dict[str, int] = {}
     last: dict[tuple[int, str], VoteRow] = {}
@@ -183,7 +257,9 @@ def tally_all(proposals: Iterable[Proposal], ledger: Iterable[LedgerTx], tip_hei
             if p is not None:
                 results[pid].votes.append(row)
             continue
-        if not votekey.verify(pm.vote_key, pm.vote_level, code):
+        if code not in donors:
+            row.status = "no_weight"  # never donated: cannot count, skip the slow PBKDF2 check
+        elif not votekey.verify(pm.vote_key, pm.vote_level, code):
             row.status = "bad_key"
         elif pm.vote_level <= top_level.get(code, -1):
             row.status = "stale_key"
@@ -219,8 +295,15 @@ def tally_all(proposals: Iterable[Proposal], ledger: Iterable[LedgerTx], tip_hei
             r.no_voters += 1
 
     for r in results.values():
-        if r.status != "open" and (r.yes_voters or r.no_voters):
+        if r.status == "open":
+            continue
+        if r.yes_voters or r.no_voters:
             r.status = "approved" if r.yes_zat > r.no_zat else "rejected"
+            if r.yes_zat + r.no_zat < r.quorum_zat:
+                r.status = "no_quorum"
+        if require_anchor and r.status == "approved" and (r.anchor is None or "anchor_mismatch" in r.flags
+                                                          or "anchored_late" in r.flags):
+            r.status = "not_anchored"
 
     # spends that reference proposals
     for t in sorted(ledger, key=_order):
@@ -349,6 +432,8 @@ def _main(argv: list[str] | None = None) -> int:
     )
     ap.add_argument("proposals", help="proposals JSON (GET /api/proposals or infra/proposals.json)")
     ap.add_argument("--mock", action="store_true", help="use the built-in MockChain instead of zecd")
+    ap.add_argument("--require-anchor", action="store_true",
+                    help="a proposal whose text is not anchored on chain (AQ1|slug|PROP|...) cannot pass")
     a = ap.parse_args(argv)
     with open(a.proposals, encoding="utf-8") as fh:
         raw = json.load(fh)
@@ -361,7 +446,7 @@ def _main(argv: list[str] | None = None) -> int:
         from .chain_zecd import ZecdChain
         chain = ZecdChain.from_env()
     tip = chain.tip_height()
-    results = tally_all(props, chain.list_transactions(), tip)
+    results = tally_all(props, chain.list_transactions(), tip, require_anchor=a.require_anchor)
     for pid in sorted(results):
         r = results[pid]
         print(f"P{pid} {r.proposal.campaign_slug} [{r.status}] yes {r.yes_zat} zat ({r.yes_voters}) "

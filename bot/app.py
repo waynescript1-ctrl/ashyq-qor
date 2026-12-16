@@ -44,6 +44,7 @@ def build_dispatcher(
     dp["backend"] = backend
     dp["public_url"] = public_url
     dp["min_conf"] = min_conf
+    dp["throttle"] = handlers.Throttle()
     # A Router can be attached to one dispatcher only; tests build several.
     old_parent = handlers.router.parent_router
     if old_parent is not None:

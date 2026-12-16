@@ -187,6 +187,17 @@ def classify(address: str) -> AddressInfo:
     raise AddressError("unrecognised Zcash address prefix")
 
 
+def network_name(name: str | None) -> Network | None:
+    """``testnet``/``test`` -> ``test``, ``mainnet``/``main`` -> ``main``, ``regtest``; None/'' -> None."""
+    if not name:
+        return None
+    n = str(name).strip().lower()
+    n = {"mainnet": "main", "testnet": "test"}.get(n, n)
+    if n not in ("main", "test", "regtest"):
+        raise AddressError(f"unknown network {name!r}")
+    return n  # type: ignore[return-value]
+
+
 def is_valid(address: str, network: Network | None = None) -> bool:
     try:
         info = classify(address)

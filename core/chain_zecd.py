@@ -12,8 +12,10 @@ Mapping of zecd's ``z_listtransactions`` entries (one per non-change output) to 
   amount = sum of the outputs paid to other wallets + the fee, so the published balance
   (raised - spent) equals the wallet balance. The memo is the one the fund wrote on the
   outgoing note, which the full viewing key can decrypt;
-* an output that appears as both ``send`` and ``receive`` (the fund paying itself) is internal
-  and is not reported;
+* an output that appears as both ``send`` and ``receive`` (the fund paying itself) is internal:
+  it is never reported as an incoming donation (so the fund cannot give itself vote weight).
+  A transaction made only of such outputs is one ``out`` row of the fee, with the memo the fund
+  wrote to itself (this is how proposal anchors ``AQ1|slug|PROP|...`` become visible);
 * a transaction with only ``receive`` entries is a donation: one ``in`` LedgerTx, amount = sum
   of the received outputs, memo = the first non-empty memo.
 
@@ -153,11 +155,13 @@ def entries_to_ledger(entries: Iterable[dict[str, Any]]) -> list[LedgerTx]:
         conf = int(first.get("confirmations") or 0)
         seen = _iso(first.get("blocktime") or first.get("time"))
         if sends:
-            if not external:
-                continue
             paid = sum(abs(_zat(e, "amountZat", "amount")) for e in external)
             fee = max((abs(_zat(e, "feeZat", "fee")) for e in sends), default=0)
-            memo = next((m for m in (_memo_text(e) for e in external) if m), "")
+            # A pure self-transfer (e.g. a proposal anchor AQ1|slug|PROP|...) still costs the fee,
+            # so it is an "out" row of the fee with the memo the fund wrote to itself.
+            memo = next((m for m in (_memo_text(e) for e in (external or sends)) if m), "")
+            if not external and not fee and not memo:
+                continue
             out.append(LedgerTx(txid=txid, campaign_slug=None, direction="out",
                                 amount_zat=paid + fee, memo_raw=memo, donor_code=None,
                                 note="", block_height=height, confirmations=conf,

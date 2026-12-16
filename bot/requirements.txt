@@ -1,4 +1,8 @@
-aiogram>=3.13,<4
-aiohttp>=3.9
-qrcode>=7.4
+# same pins as ../requirements.txt
+aiogram==3.34.0
+aiohttp==3.14.5
+yarl==1.25.1
+multidict==7.3.0
+qrcode==8.3
+pillow==13.0.0
 # the bot imports core/ from the repo root: run it from there (python -m bot)

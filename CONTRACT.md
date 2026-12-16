@@ -52,7 +52,19 @@ browser; the server only sees the revealed key when the vote is built.
 - Vote statuses: `counted`, `replaced`, `pending`, `late`, `stale_key`, `bad_key`, `no_weight`,
   `wrong_campaign`, `unknown_proposal`.
 - Proposal status: `open` while tip < deadline; then `approved` if yes weight > no weight,
-  `rejected` otherwise, `no_votes` if nobody with weight voted.
+  `rejected` otherwise, `no_votes` if nobody with weight voted, `no_quorum` if the proposal sets
+  `quorum_bps` (0..10000, default 0) and yes + no weight < `quorum_zat` = ceil(eligible × bps / 10000),
+  `not_anchored` (only with `REQUIRE_ANCHOR=1`) if it would be approved but has no valid anchor.
+  `finalized` is true once tip >= deadline + 10 (`FINALITY_DEPTH`). `quorum_bps` enters the digest
+  only when it is not 0, so digests of older proposals do not change.
+- Proposal anchor: the fund sends a memo `AQ1|<slug>|PROP|P<id>|<sha256 digest, 64 lowercase hex>`
+  from its own account (a self-transfer; only the spending key can do it). Only confirmed outgoing
+  rows count; the first one per proposal is the anchor. Tally fields: `anchor`
+  (`{txid, block_height, digest, matches}` or null), `anchor_memo` (the exact memo to send);
+  flags `not_anchored`, `anchor_mismatch`, `anchored_late` (anchored after the deadline).
+  Anchor rows have `kind: "anchor"`; their fee counts in `spent_zat` like any outgoing fee.
+- Memo structural fields (prefix, slug, code, markers) must be plain ASCII; `note` is shown with
+  control, format (bidi, zero-width) and private-use characters removed; `memo_raw` stays exact.
 - Spends `OUT|P<id>|...` are listed under the proposal. Flags: `not_approved`, `before_deadline`,
   `wrong_campaign` (spend not counted toward `spent_zat`), `over_amount` (approved spends exceed amount).
 - A vote transaction pays `VOTE_AMOUNT_ZAT = 10_000` (0.0001 ZEC) to the campaign address. Its coins
@@ -99,15 +111,25 @@ Idempotent upsert by txid+direction.
 | GET | `/api/campaigns` | `[{campaign, raised_zat, spent_zat, balance_zat, pending_in_zat, donations, spends, in_amounts, out_amounts, proposals, proposals_open}]` |
 | GET | `/api/campaigns/{slug}` | `{campaign, raised_zat, spent_zat, balance_zat, pending_in_zat, pending_out_zat, votes_zat, in:[LedgerTx], out:[LedgerTx], proposals:[Tally], viewing_key, viewing_key_birthday, tip_height}` |
 | POST | `/api/campaigns/{slug}/request` `{amount_zat, note?, donor_code?, lang?}` | PaymentRequest (409 code already used, 422 bad input) |
-| GET | `/api/lookup/{donor_code}` | LedgerTx + `reconciliation`, or 404 `{detail: pending\|missing\|bad_code}` |
+| POST | `/api/lookup` `{donor_code}` | LedgerTx + `reconciliation`, or 404 `{detail: not_found}` (unknown, unpaid and malformed codes look the same) |
+| GET | `/api/lookup/{donor_code}` | same, kept for old clients (puts the code in the URL: avoid) |
 | GET | `/api/proposals?campaign=slug` | `[Tally]` |
 | GET | `/api/proposals/{id}` | Tally: `{proposal (+digest), status, blocks_left, tip_height, yes_zat, no_zat, yes_voters, no_voters, eligible_zat, votes:[{txid, donor_code, choice, level, block_height, weight_zat, status, proposal_id}], spends, spent_zat, flags}` |
-| GET | `/api/voting/{donor_code}` | `{donor_code, next_level, chain_len, weights:{slug: zat}, vote_amount_zat}` |
-| POST | `/api/proposals/{id}/vote` `{choice, vote_key, level}` or `{choice, seed}` | `{proposal_id, campaign_slug, address, amount_zat, donor_code, choice, level, memo, uri, weight_zat}`; 409 `voting_closed\|stale_level`, 422 `no_weight\|bad_key\|bad_choice` |
+| POST | `/api/voting` `{donor_code}` | `{donor_code, next_level, chain_len, weights:{slug: zat}, vote_amount_zat}`; 404 `not_found` |
+| GET | `/api/voting/{donor_code}` | same, kept for old clients |
+| POST | `/api/proposals/{id}/vote` `{choice, vote_key, level, lang?}` (the seed is never accepted) | `{proposal_id, campaign_slug, address, amount_zat, donor_code, choice, level, memo, uri, weight_zat}`; 409 `voting_closed\|stale_level`, 422 `no_weight\|bad_key\|bad_choice` |
 | GET | `/api/health` | `{tip_height, last_sync, chain, network, error}` |
-| GET | `/api/qr.svg?data=zcash:...` | QR as SVG |
+| POST | `/api/qr.svg` `{data}` | QR as SVG (the page shows it from a `blob:` URL) |
+| GET | `/api/qr.svg?data=zcash:...` | same, kept for old clients |
+
+All JSON bodies are strict (no type coercion, unknown fields rejected, at most 8 KiB); 422 is
+`{detail: "invalid_request", fields: [...]}` without the submitted values; 429 with `Retry-After`
+when a client exceeds the rate limits (`RATE_LIMIT=0` turns them off). Every response carries a
+strict CSP and the other headers listed in SECURITY.md; `/api/*` is `Cache-Control: no-store`.
 
 Config: `CHAIN=mock|zecd`, `ASHYQ_DB`, `SYNC_INTERVAL`, `FUND_FILE` (campaigns + proposals JSON,
 `address: "auto"` takes a fresh address from the watch-only wallet), `VIEWING_KEY`,
 `VIEWING_KEY_BIRTHDAY` (default `infra/fund.ufvk.txt`, `infra/fund.birthday.txt`), `ZECD_URL`,
-`ZECD_RPC_PASSWORD`, `MOCK_AUTOPAY` (mock demo: requests and votes are "paid" after N seconds).
+`ZECD_RPC_PASSWORD`, `MOCK_AUTOPAY` (mock demo: requests and votes are "paid" after N seconds),
+`ZCASH_NETWORK` (campaign addresses must match it), `RATE_LIMIT`, `REQUIRE_ANCHOR`,
+`FORWARDED_ALLOW_IPS`, `LIMIT_CONCURRENCY`.

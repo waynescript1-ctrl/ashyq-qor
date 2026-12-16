@@ -101,13 +101,14 @@ def test_lookup_found_normalized_with_reconciliation(client):
     assert r.json()["reconciliation"]["status"] == "unrequested"
 
 
-def test_lookup_pending_and_missing(client):
+def test_lookup_unpaid_and_missing_look_the_same(client):
+    # whether a code was requested is off-chain metadata: unpaid, unknown and malformed answer alike
     code = client.post("/api/campaigns/auyl-mektep/request", json={"amount_zat": 10_000_000}).json()["donor_code"]
-    r = client.get(f"/api/lookup/{code}")
-    assert r.status_code == 404 and r.json()["detail"] == "pending"
+    r = client.post("/api/lookup", json={"donor_code": code})
+    assert r.status_code == 404 and r.json()["detail"] == "not_found"
     r = client.get("/api/lookup/ZZZZZZZZ")
-    assert r.status_code == 404 and r.json()["detail"] == "missing"
-    assert client.get("/api/lookup/short").status_code == 404
+    assert r.status_code == 404 and r.json()["detail"] == "not_found"
+    assert client.get("/api/lookup/short").json() == {"detail": "not_found"}
 
 
 def test_underpayment_reported_by_lookup():
@@ -153,7 +154,7 @@ def test_sync_failure_keeps_serving(client):
     b.chain = Broken()
     assert b.sync() == 0
     h = client.get("/api/health").json()
-    assert h["tip_height"] == DEMO_TIP and "node down" in h["error"]  # last known tip
+    assert h["tip_height"] == DEMO_TIP and h["error"] == "ConnectionError"  # last known tip; no internals
     assert client.get("/api/campaigns/baspana-almaty").status_code == 200
 
 

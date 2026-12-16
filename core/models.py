@@ -16,8 +16,9 @@ MAX_MONEY_ZAT = 21_000_000 * ZAT_PER_ZEC
 Direction = Literal["in", "out"]
 # What a ledger row is, derived from its memo by core.sync.classify_tx:
 # donation (AQ1 donation memo), vote (AQ1 VOTE memo), spend (AQ1 OUT memo),
+# anchor (AQ1 PROP memo on a transaction the fund sent, pins a proposal's digest),
 # other (no / foreign / malformed memo, or memo kind does not match direction).
-TxKind = Literal["donation", "vote", "spend", "other", ""]
+TxKind = Literal["donation", "vote", "spend", "anchor", "other", ""]
 
 
 def utc_now_iso() -> str:
@@ -69,6 +70,8 @@ class Proposal:
 
     ``deadline_height``: votes mined at or below this height count; donations
     mined at or below it give weight.
+    ``quorum_bps``: share of the eligible weight (basis points, 0..10000) that
+    must take part for a decision; 0 means no quorum.
     """
 
     id: int
@@ -80,6 +83,7 @@ class Proposal:
     recipient: str
     deadline_height: int
     created_at: str
+    quorum_bps: int = 0
 
     def title(self, lang: str = "kk") -> str:
         return {"kk": self.title_kk, "ru": self.title_ru, "en": self.title_en}.get(lang) or self.title_en

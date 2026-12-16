@@ -167,12 +167,15 @@ and import the published viewing key (with its birthday) into an independent wal
 ## 7. Project Limitations
 
 - Incomplete features:
-  - Proposals are published by the fund in `infra/fund.json` (served by the API with a content
-    digest), not anchored on chain; a self-transfer memo anchor is planned.
-  - No quorum rule: a proposal passes with more yes weight than no weight among those who voted.
+  - Proposals are published by the fund in `infra/fund.json`; the on-chain anchor
+    (`AQ1|slug|PROP|P<id>|<sha256>`, a self-transfer) is checked and flagged, but blocks approval
+    only with `REQUIRE_ANCHOR=1`. The fund must send each anchor itself.
+  - Quorum is opt-in per proposal (`quorum_bps`); without it a proposal passes with more yes weight
+    than no weight among those who voted.
   - Votes cost a real 0.0001 ZEC plus the network fee; the vote coins stay in the fund.
 - Known issues and trust limits (details in [docs/THREAT_MODEL.md](docs/THREAT_MODEL.md)):
-  - **Testnet only.** Not tested with real funds; not audited.
+  - **Testnet only.** Not tested with real funds; not audited by a third party (internal review and
+    residual risks: [docs/SECURITY_REVIEW.md](docs/SECURITY_REVIEW.md), reporting: [SECURITY.md](SECURITY.md)).
   - **The viewing key is permanent and all-or-nothing.** Once published, anyone can see all past and future transactions of the fund's account. It cannot be revoked; the only way to stop future visibility is to move funds to a new account.
   - **Spend receipts are self-reported.** The chain proves that a spend happened and what memo the fund attached; it does not prove the memo text is true (that the money really bought what it says).
   - **The operator chooses which key to publish.** A dishonest operator could publish the key of a different account. Mitigation: the key fingerprint is shown on the page and in the campaign memo, so independent copies can be compared; donors should check that the address in their QR belongs to that key.

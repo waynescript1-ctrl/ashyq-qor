@@ -12,6 +12,7 @@ services:
   zecd-watch:
     build: infra/watch
     restart: unless-stopped
+    security_opt: ["no-new-privileges:true"]
     environment:
       - RUST_LOG=${RUST_LOG:-info}
       - ZECD_RPC_PASSWORD=${ZECD_RPC_PASSWORD:-watch-only-local}
@@ -36,6 +37,11 @@ services:
       - ZEC_KZT=${ZEC_KZT:-}
     volumes:
       - app-data:/app/data
+    # the app only writes its SQLite file: everything else is read-only, no extra privileges
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
     ports:
       - "127.0.0.1:${APP_PORT:-8000}:8000"
 

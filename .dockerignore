@@ -1,10 +1,20 @@
+# build context: only what the image needs; never secrets or wallets
 .git
+.github
 .venv
-**/__pycache__
-data
-infra/secrets
-infra/.env
-infra/regtest
-web/shots
-tests
 .claude
+**/__pycache__
+**/*.pyc
+data
+tests
+docs
+web/shots
+infra/secrets
+infra/regtest
+infra/.env
+.env
+*.env
+**/*.key
+**/*.seed
+**/secrets
+**/wallets

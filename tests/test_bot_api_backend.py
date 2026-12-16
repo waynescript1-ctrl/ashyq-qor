@@ -7,6 +7,9 @@ from aiohttp import web
 from aiohttp.test_utils import TestServer
 
 from bot.backend import ApiBackend, BackendError, VoteRejected
+from core import votekey
+
+SEED = "0123456789ABCDEF"
 
 CAMPAIGN = {
     "slug": "shelter-food", "title_kk": "Баспанаға жем", "title_ru": "Корм приюту",
@@ -36,16 +39,21 @@ def make_app():
 
     async def request(req):
         body = await req.json()
+        code = body["donor_code"]  # derived by the bot from a seed the API never sees
         return web.json_response({
             "campaign_slug": "shelter-food", "address": "utest1x", "amount_zat": body["amount_zat"],
-            "donor_code": "7K3QX9MD", "memo": "AQ1|shelter-food|7K3QX9MD",
-            "uri": "zcash:utest1x?amount=0.05&memo=QQ", "qr_png_path": None, "vote_key": "0123456789ABCDEF",
+            "donor_code": code, "memo": f"AQ1|shelter-food|{code}",
+            "uri": "zcash:utest1x?amount=0.05&memo=QQ", "qr_png_path": None, "vote_key": None,
         })
 
     async def lookup(req):
-        if req.match_info["code"] != "7K3QX9MD":
+        if (await req.json())["donor_code"] != "7K3QX9MD":
             raise web.HTTPNotFound()
         return web.json_response(TX)
+
+    async def voting(req):
+        return web.json_response({"donor_code": (await req.json())["donor_code"], "next_level": 0,
+                                  "chain_len": 64, "weights": {}, "vote_amount_zat": 10_000})
 
     async def boom(_):
         raise web.HTTPInternalServerError()
@@ -53,7 +61,8 @@ def make_app():
     app.router.add_get("/api/campaigns", campaigns)
     app.router.add_get("/api/campaigns/{slug}", detail)
     app.router.add_post("/api/campaigns/{slug}/request", request)
-    app.router.add_get("/api/lookup/{code}", lookup)
+    app.router.add_post("/api/lookup", lookup)
+    app.router.add_post("/api/voting", voting)
     async def proposals(req):
         assert req.query["campaign"] == "shelter-food"
         return web.json_response([{"proposal": {"id": 2}, "status": "open"}])
@@ -62,7 +71,8 @@ def make_app():
         body = await req.json()
         if req.match_info["pid"] == "1":
             return web.json_response({"detail": "voting_closed"}, status=409)
-        assert body["seed"] == "SEED" and body["choice"] == "yes"
+        assert "seed" not in body and body["choice"] == "yes" and body["level"] == 0
+        assert body["vote_key"] == votekey.key_at(SEED, 0)
         return web.json_response({
             "proposal_id": 2, "campaign_slug": "shelter-food", "address": "utest1x", "amount_zat": 10_000,
             "donor_code": "7K3QX9MD", "choice": "yes", "level": 0, "memo": "AQ1|shelter-food|VOTE|P2|...",
@@ -87,14 +97,14 @@ def test_api_backend_maps_contract_json():
                 assert s.viewing_key == "uviewtest1real"
                 assert await b.summary("nope") is None
                 req = await b.create_request("shelter-food", 5_000_000)
-                assert req.amount_zat == 5_000_000 and req.donor_code == "7K3QX9MD"
-                assert req.vote_key == "0123456789ABCDEF"
+                assert req.amount_zat == 5_000_000
+                assert votekey.donor_code_for_seed(req.vote_key) == req.donor_code
                 [p] = await b.proposals("shelter-food")
                 assert p["proposal"]["id"] == 2
-                v = await b.vote_request(2, "yes", "SEED")
+                v = await b.vote_request(2, "yes", SEED)
                 assert v.weight_zat == 5 and v.amount_zat == 10_000
                 try:
-                    await b.vote_request(1, "yes", "SEED")
+                    await b.vote_request(1, "yes", SEED)
                 except VoteRejected as e:
                     assert e.reason == "voting_closed"
                 else:

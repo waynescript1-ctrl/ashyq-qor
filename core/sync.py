@@ -13,7 +13,7 @@ from __future__ import annotations
 from dataclasses import dataclass, replace
 
 from .chain import ChainAdapter
-from .memo import parse_memo
+from .memo import display_text, parse_memo
 from .models import LedgerTx, utc_now_iso
 from .store import Store
 
@@ -56,7 +56,11 @@ def classify_tx(tx: LedgerTx, known_slugs: set[str]) -> LedgerTx:
         note = f"P{pm.proposal_id} {pm.choice}"
     elif pm.kind == "spend" and tx.direction == "out":
         slug, code, note, kind = pm.campaign_slug, None, pm.text or note, "spend"
-    elif pm.kind in ("donation", "spend", "vote"):
+    elif pm.kind == "anchor" and tx.direction == "out":
+        # only the fund can send: this pins the text of proposal P<id> (core/governance.py)
+        slug, code, kind = pm.campaign_slug, None, "anchor"
+        note = f"P{pm.proposal_id} sha256 {pm.text}"
+    elif pm.kind in ("donation", "spend", "vote", "anchor"):
         slug = pm.campaign_slug
         note = note or f"memo kind '{pm.kind}' does not match direction '{tx.direction}'"
         code = pm.donor_code if tx.direction == "in" else None
@@ -72,7 +76,8 @@ def classify_tx(tx: LedgerTx, known_slugs: set[str]) -> LedgerTx:
         slug, kind = None, "other"
     if tx.direction == "out" and kind == "other" and slug is not None:
         kind = "spend"  # an outgoing tx of a campaign without a proper receipt is still a spend
-    return replace(tx, campaign_slug=slug, donor_code=code, note=note or "", kind=kind)
+    # memo text is written by whoever paid: keep memo_raw exact, make the shown note inert
+    return replace(tx, campaign_slug=slug, donor_code=code, note=display_text(note or ""), kind=kind)
 
 
 def sync(
