@@ -1,0 +1,1 @@
+"""Ashyq Qor Telegram bot."""
