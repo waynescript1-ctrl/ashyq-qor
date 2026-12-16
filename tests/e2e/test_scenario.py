@@ -86,7 +86,6 @@ def test_totals_match_chain(chain):
         assert spent >= 0
 
 
-@pytest.mark.xfail(reason="store API names not fixed in CONTRACT yet", strict=False)
 def test_store_upsert_is_idempotent(chain, tmp_path):
     store_mod = _require("core.store")
     Store = getattr(store_mod, "Store")
@@ -94,21 +93,23 @@ def test_store_upsert_is_idempotent(chain, tmp_path):
     txs = chain.list_transactions()
     store.upsert_many(txs)
     store.upsert_many(txs)  # re-scan must not duplicate
-    assert len(store.all_ledger()) == len({(t.txid, t.direction) for t in txs})
+    assert len(store.list_ledger()) == len({(t.txid, t.direction) for t in txs})
 
 
-@pytest.mark.xfail(reason="api app location not fixed in CONTRACT yet", strict=False)
 def test_api_full_flow(chain):
     """request -> (mock) payment -> campaign totals -> lookup."""
     testclient = pytest.importorskip("fastapi.testclient")
     api = importlib.import_module("api.main")
-    client = testclient.TestClient(api.app)
+    from api.backend import Settings
+
+    client = testclient.TestClient(api.create_app(Settings(db_path=":memory:"), run_sync_loop=False))
+    client.__enter__()
 
     assert client.get("/api/health").status_code == 200
 
     campaigns = client.get("/api/campaigns").json()
     assert campaigns
-    slug = campaigns[0]["slug"]
+    slug = campaigns[0]["campaign"]["slug"]
 
     # 1. payment request
     req = client.post(f"/api/campaigns/{slug}/request", json={"amount_zat": 1_000_000}).json()

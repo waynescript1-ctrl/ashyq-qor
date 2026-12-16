@@ -35,6 +35,21 @@ This document says which guarantees come from the Zcash protocol and which ones 
 | T6 | **The fund wallet uses its OVK for spends.** | A wallet can send without an outgoing viewing key; such a spend would still reduce the balance but its recipient/memo would not be visible. | The balance shown by any key holder would drop without a matching "out" row, which is itself visible. Documented in limitations. |
 | T7 | **The data source (lightwalletd / node) is honest and available.** | A malicious or stale server can omit blocks (it cannot forge decryptable notes). Downtime delays updates. | Server address is configurable; fallback servers listed (TODO). Health endpoint shows tip height and last sync, so staleness is visible. |
 
+## Governance (donors decide)
+
+| # | Threat | What stops it |
+|---|---|---|
+| G1 | Anyone with the viewing key reads every donor code and votes in their name | A code is derived from a secret vote key (PBKDF2, 100 000 iterations). A vote must reveal a key of the code's hash chain; the code alone is useless. |
+| G2 | Someone copies a revealed vote key into a new vote (other proposal or other choice) | Each vote of a code must use a higher chain level than all earlier verified votes; going up the chain needs a SHA-256 preimage. Copies are listed as `stale_key`. |
+| G3 | Someone copies a vote seen in the mempool and gets it mined in the same block first | Order inside a block is by txid, so the copy may win once. The donor votes again with the next level and wins (the copier cannot produce it). Residual risk, documented. |
+| G4 | Brute-forcing another key that maps to a 40-bit donor code | The slow PBKDF2 step: about 1.1e17 SHA-256 evaluations per code. Acceptable for testnet amounts; longer codes or Argon2 for main net. |
+| G5 | The fund edits a proposal after votes | Every proposal has a published sha256 digest; anyone can keep a copy. Not anchored on chain yet. |
+| G6 | The fund spends without approval or more than approved | The spend memo names the proposal; the tally flags `not_approved`, `before_deadline`, `over_amount`. Spends without any proposal stay visible as plain spends. The chain cannot block a spend: votes are a public mandate, not a multisig. |
+| G7 | The server counts votes wrongly | The tally is a pure function of chain rows (`core/governance.py`); `python -m core.governance proposals.json` recomputes it from the auditor's own watch-only wallet. |
+| G8 | The web or bot server keeps vote keys | The web page derives everything in the browser and sends the server only the key being revealed. The bot (if used) sees the seed while building the vote and does not store it; donors who do not trust it use the web page or build the memo themselves. |
+
+Votes are public to viewing-key holders (code, choice, weight). A vote links a donor code's donations to its choices, not to a person.
+
 ## Privacy limits that cannot be fixed by the app
 
 - **The viewing key is permanent and all-or-nothing.** "A key that you give out stays valid." "The holder of a viewing key sees all the past and future payments of the account." Publishing it is a one-way decision. To stop future visibility, the fund must move its money to a new account; old transactions stay visible forever. This is acceptable for a public fund by design, but must not be done with an account that has any private history.
@@ -50,6 +65,7 @@ This document says which guarantees come from the Zcash protocol and which ones 
 | Fund spending key / seed | Fund operator's wallet only | Server, repository, video |
 | Donor's seed | Donor's wallet only | Anywhere in this system |
 | Viewing key | Server `.env` and published on the page (it is public by design) | — |
+| Donor's vote key (seed) | Donor only (web: generated in the browser) | Server database, logs, repository |
 | Telegram bot token | Server `.env` (git-ignored) | Repository, video, logs |
 
 `.env`, `*.key`, `*.seed`, `wallets/` and `secrets/` are listed in `.gitignore`. Before each release the repository is scanned for secrets (TODO: command used).

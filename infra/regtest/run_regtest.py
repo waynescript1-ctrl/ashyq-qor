@@ -1,12 +1,15 @@
-﻿"""End-to-end run on a private regtest chain (no public network, no faucet needed).
+"""End-to-end run on a private regtest chain (no public network, no faucet needed).
 
 Proves the whole chain path the product relies on, with the same zecd build as the testnet
 stack:
   1. donor and fund spending wallets + a watch-only wallet built from the fund's UFVK;
   2. zebra mines Orchard coinbase straight to the donor (ZIP-213 shielded coinbase);
-  3. donor -> fund shielded payment with an AQ1 donation memo;
-  4. fund -> donor spend with an AQ1 ...|OUT| receipt memo;
-  5. core.chain_zecd.ZecdChain over the WATCH-ONLY wallet must list both, with memos.
+  3. two donor -> fund shielded donations whose donor codes come from vote key seeds;
+  4. the API (api.main, CHAIN=zecd over the WATCH-ONLY wallet) publishes proposal P1; both donors
+     vote through it (ZIP-321 vote memos), and a replay of a revealed key is sent too;
+  5. after the deadline the fund spends with an AQ1 ...|OUT|P1| receipt memo;
+  6. the API's tally (approved, weights, replay ignored, spend under P1) and totals must match the
+     chain and both wallets' balances.
 
     python infra/regtest/run_regtest.py          # fresh chain every run (volumes reset)
     python infra/regtest/run_regtest.py --keep   # leave the stack running afterwards
@@ -22,6 +25,7 @@ import json
 import re
 import subprocess
 import sys
+import tempfile
 import time
 import urllib.request
 from pathlib import Path
@@ -30,13 +34,19 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent.parent
 sys.path.insert(0, str(ROOT))
 
+from fastapi.testclient import TestClient  # noqa: E402
+
+from api.backend import Settings  # noqa: E402
+from api.main import create_app  # noqa: E402
+from core import votekey  # noqa: E402
 from core.chain_zecd import ZecdChain, ZecdRpc, send_with_memo  # noqa: E402
-from core.memo import generate_donor_code, parse_memo  # noqa: E402
+from core.memo import donation_memo, parse_memo, spend_memo, vote_memo  # noqa: E402
 
 PLACEHOLDER_MINER = "tmEZhbWHTpdKMw5it8YDspUXSMGQyFwovpU"  # never mined to: see step 1
 PORTS = {"fund": 18332, "donor": 18342, "watch": 18352}
 ZEBRA_URL = "http://127.0.0.1:18432/"
 PASSWORD = "regtest-only"
+SLUG = "test"
 
 
 def dc(*args: str, check: bool = True) -> subprocess.CompletedProcess[str]:
@@ -162,24 +172,74 @@ def main() -> int:
     if info.get("private_keys_enabled"):
         print("FAIL watch wallet holds spending keys"); ok = False
 
-    print("[5] donor -> fund 0.25 ZEC with an AQ1 donation memo")
     fund_addr = str(watch.new_address())  # issued by the WATCH-ONLY wallet
-    code = generate_donor_code()
-    memo_in = f"AQ1|test|{code}|hello"
-    txid_in = send_with_memo(rpc("donor"), fund_addr, 25_000_000, memo_in)
-    mine(1)
+    donor = rpc("donor")
+
+    def pay(memo: str, zat: int) -> str:
+        txid = send_with_memo(donor, fund_addr, zat, memo)
+        mine(1)
+        wait_synced("donor", int(zebra("getblockcount")))
+        return txid
+
+    print("[5] two donations with codes derived from vote key seeds (0.25 and 0.05 ZEC)")
+    seed_a, seed_b = votekey.generate_seed(), votekey.generate_seed()
+    code_a, code_b = votekey.donor_code_for_seed(seed_a), votekey.donor_code_for_seed(seed_b)
+    memo_in = donation_memo(SLUG, code_a, "hello")
+    txid_in = pay(memo_in, 25_000_000)
+    pay(donation_memo(SLUG, code_b), 5_000_000)
     t_in = wait_ledger(watch, txid_in, "in")
-    if t_in and t_in.memo_raw == memo_in and parse_memo(t_in.memo_raw).donor_code == code:
+    if t_in and t_in.memo_raw == memo_in and parse_memo(t_in.memo_raw).donor_code == code_a:
         print(f"    OK watch-only sees IN  {txid_in[:16]}.. {t_in.amount_zat} zat "
               f"h={t_in.block_height} memo={t_in.memo_raw!r}")
     else:
         print(f"FAIL donation not seen with memo by the watch-only wallet: {t_in}"); ok = False
 
-    print("[6] fund -> donor 0.1 ZEC with an AQ1 OUT receipt memo")
-    mine(10)  # let the received note reach the fund's confirmation policy
+    print("[6] the API (CHAIN=zecd over the watch-only wallet) publishes proposal P1; donors vote")
+    tip = int(zebra("getblockcount"))
+    deadline = tip + 25
+    tmp = Path(tempfile.mkdtemp(prefix="ashyq-regtest-"))
+    fund_file = tmp / "fund.json"
+    fund_file.write_text(json.dumps({
+        "campaigns": [{"slug": SLUG, "title_kk": "Сынақ", "title_ru": "Тест", "title_en": "Test",
+                       "address": fund_addr, "goal_zat": 100_000_000}],
+        "proposals": [{"id": 1, "campaign_slug": SLUG, "title_kk": "Азық", "title_ru": "Корм",
+                       "title_en": "Dog food", "amount_zat": 10_010_000, "recipient": "Supplier",
+                       "deadline_height": deadline}],
+    }), encoding="utf-8")
+    settings = Settings(chain="zecd", db_path=str(tmp / "ashyq.sqlite"), fund_file=str(fund_file),
+                        viewing_key=ufvk, viewing_key_birthday=2)
+    client = TestClient(create_app(settings, run_sync_loop=False, chain=watch))
+    client.__enter__()
+    backend = client.app.state.backend
+
+    def api_sync():
+        wait_synced("watch", int(zebra("getblockcount")))
+        time.sleep(2)
+        backend.sync()
+        if backend.last_error:
+            raise SystemExit(f"API sync failed: {backend.last_error}")
+
+    api_sync()
+    votes = {}
+    for name, seed, choice in (("A", seed_a, "yes"), ("B", seed_b, "no")):
+        r = client.post("/api/proposals/1/vote", json={"choice": choice, "seed": seed})
+        if r.status_code != 200:
+            raise SystemExit(f"vote request {name}: {r.status_code} {r.text}")
+        v = r.json()
+        votes[name] = v
+        pay(v["memo"], v["amount_zat"])
+        print(f"    vote {name}: {v['memo'][:60]}... weight {v['weight_zat']} zat")
+    # someone who read A's revealed key tries to reuse it with the opposite choice
+    pa = parse_memo(votes["A"]["memo"])
+    replay = vote_memo(SLUG, 1, code_a, "no", pa.vote_level, pa.vote_key)
+    pay(replay, 10_000)
+    print("    replay of A's revealed key sent (must be ignored)")
+
+    print("[7] past the deadline; fund -> supplier 0.1 ZEC with memo naming P1")
+    mine(max(1, deadline - int(zebra("getblockcount")) + 1) + 10)
     wait_synced("fund", int(zebra("getblockcount")))
-    donor_rx = str(rpc("donor").call("getnewaddress", "", "orchard"))
-    memo_out = "AQ1|test|OUT|receipt 12, dog food 10 kg"
+    donor_rx = str(donor.call("getnewaddress", "", "orchard"))
+    memo_out = spend_memo(SLUG, "receipt 12, dog food 10 kg", proposal_id=1)
     txid_out = send_with_memo(rpc("fund"), donor_rx, 10_000_000, memo_out)
     mine(1)
     t_out = wait_ledger(watch, txid_out, "out")
@@ -192,16 +252,38 @@ def main() -> int:
     mine(10)
     tip = int(zebra("getblockcount"))
     wait_synced("fund", tip)
-    wait_synced("watch", tip)
-    time.sleep(3)
+    api_sync()
+
+    print("[8] API tally and totals vs the wallets")
+    p = client.get("/api/proposals/1").json()
+    statuses = sorted(v["status"] for v in p["votes"])
+    print(f"    P1 status={p['status']} yes={p['yes_zat']} ({p['yes_voters']}) no={p['no_zat']} "
+          f"({p['no_voters']}) spent={p['spent_zat']} flags={p['flags']} votes={statuses}")
+    checks = {
+        "approved": p["status"] == "approved",
+        "yes weight = donation A": p["yes_zat"] == 25_000_000 and p["yes_voters"] == 1,
+        "no weight = donation B": p["no_zat"] == 5_000_000 and p["no_voters"] == 1,
+        "replay ignored": statuses == ["counted", "counted", "stale_key"],
+        "spend under P1": p["spent_zat"] == (t_out.amount_zat if t_out else -1) and p["flags"] == [],
+    }
+    c = client.get(f"/api/campaigns/{SLUG}").json()
     wb = watch.balance_zat(minconf=1)
     fb = int(round(float(rpc("fund").call("getbalance", "*", 1)) * 1e8))
     ledger = watch.list_transactions()
     raised = sum(t.amount_zat for t in ledger if t.direction == "in")
     spent = sum(t.amount_zat for t in ledger if t.direction == "out")
-    print(f"[7] ledger raised-spent {raised - spent} zat, watch-only balance {wb} zat, "
-          f"fund wallet balance {fb} zat -> {'match' if wb == fb == raised - spent else 'MISMATCH'}")
-    ok = ok and wb == fb == raised - spent
+    print(f"    API raised {c['raised_zat']} spent {c['spent_zat']} balance {c['balance_zat']} "
+          f"(votes {c['votes_zat']}); chain raised {raised} spent {spent}; "
+          f"watch-only balance {wb}, fund wallet balance {fb}")
+    checks["API totals = chain"] = (c["raised_zat"], c["spent_zat"]) == (raised, spent)
+    checks["balance = both wallets"] = c["balance_zat"] == wb == fb
+    checks["raised = donations + votes"] = c["raised_zat"] == 30_000_000 + 3 * 10_000
+    look = client.get(f"/api/lookup/{code_a}").json()
+    checks["lookup by code"] = look.get("amount_zat") == 25_000_000
+    for name, good in checks.items():
+        print(f"    {'OK  ' if good else 'FAIL'} {name}")
+        ok = ok and good
+    client.__exit__(None, None, None)
     try:
         rpc("watch").call("sendtoaddress", donor_rx, 0.01)
         print("FAIL the watch-only wallet accepted a send"); ok = False

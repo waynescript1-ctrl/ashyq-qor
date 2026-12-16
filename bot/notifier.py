@@ -15,7 +15,8 @@ import logging
 from aiogram import Bot
 from aiogram.exceptions import TelegramForbiddenError
 
-from bot._compat import LedgerTx, zat_to_zec_str
+from bot.common import zat_to_zec_str
+from core.models import LedgerTx
 from bot.backend import BackendError, FundBackend
 from bot.storage import WATCH_TTL, BotStore
 from bot.texts import t
@@ -36,7 +37,7 @@ class Notifier:
 
     async def on_tx(self, tx: LedgerTx) -> bool:
         """Handle one ledger row. Returns True if a message was sent."""
-        if tx.direction != "in" or not tx.donor_code:
+        if tx.direction != "in" or not tx.donor_code or tx.kind == "vote":
             return False
         watch = self.store.get_watch(tx.donor_code)
         if watch is None:

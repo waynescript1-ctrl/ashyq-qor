@@ -19,15 +19,9 @@ from aiogram.types import (
     Message,
 )
 
-from bot._compat import (
-    Campaign,
-    LedgerTx,
-    normalize_donor_code,
-    qr_png_bytes,
-    zat_to_zec_str,
-    zec_str_to_zat,
-)
-from bot.backend import BackendError, FundBackend
+from bot.backend import BackendError, FundBackend, VoteRejected
+from bot.common import format_seed, norm_code, qr_png_bytes, zat_to_zec_str, zec_to_zat
+from core.models import Campaign, LedgerTx
 from bot.storage import BotStore
 from bot.texts import CHOOSE_LANG, LANG_BUTTONS, LANGS, pick_lang, t
 
@@ -41,6 +35,7 @@ MAX_AMOUNT_ZAT = 21_000_000 * 100_000_000
 class Flow(StatesGroup):
     amount = State()
     code = State()
+    vote_key = State()
 
 
 @router.message.outer_middleware()
@@ -113,7 +108,7 @@ def status_text(code: str, tx: LedgerTx | None, lang: str, min_conf: int = 1) ->
 
 def parse_amount(text: str) -> int | None:
     try:
-        zat = zec_str_to_zat(text)
+        zat = zec_to_zat(text)
     except (InvalidOperation, ValueError):
         return None
     if zat <= 0 or zat > MAX_AMOUNT_ZAT:
@@ -201,6 +196,7 @@ async def card_view(
         text += "\n\n" + t("page_link", lang, url=html.escape(url))
     markup = kb(
         [btn(t("btn_donate", lang), f"don:{slug}")],
+        [btn(t("btn_proposals", lang), f"props:{slug}")],
         [btn(t("btn_verify", lang), f"ver:{slug}"), btn(t("btn_back", lang), "camps")],
     )
     return text, markup
@@ -320,17 +316,20 @@ async def send_request(chat_id, bot, slug, amount_zat, lang, store: BotStore, ba
         BufferedInputFile(png, filename=f"ashyq-{req.donor_code}.png"),
         caption=t("qr_caption", lang),
     )
+    text = t(
+        "request",
+        lang,
+        uri=html.escape(req.uri),
+        address=html.escape(req.address),
+        amount=zat_to_zec_str(req.amount_zat),
+        memo=html.escape(req.memo),
+        code=req.donor_code,
+    )
+    if getattr(req, "vote_key", None):
+        text += "\n\n" + t("vote_key_issued", lang, key=format_seed(req.vote_key))
     await bot.send_message(
         chat_id,
-        t(
-            "request",
-            lang,
-            uri=html.escape(req.uri),
-            address=html.escape(req.address),
-            amount=zat_to_zec_str(req.amount_zat),
-            memo=html.escape(req.memo),
-            code=req.donor_code,
-        ),
+        text,
         reply_markup=kb([btn(t("btn_check", lang), f"chk:{req.donor_code}"), btn(t("btn_menu", lang), "menu")]),
     )
 
@@ -356,7 +355,7 @@ async def cmd_check(
         await state.set_state(Flow.code)
         await message.answer(t("check_ask", lang))
         return
-    code = normalize_donor_code(command.args)
+    code = norm_code(command.args)
     if code is None:
         await message.answer(t("check_bad", lang))
         return
@@ -374,19 +373,126 @@ async def cb_check(cb: CallbackQuery, state: FSMContext, store: BotStore) -> Non
 async def cb_check_code(cb: CallbackQuery, store: BotStore, backend: FundBackend, min_conf: int = 1) -> None:
     lang = lang_of(store, cb.message.chat.id, cb.from_user.language_code)
     await cb.answer()
-    code = normalize_donor_code(cb.data.split(":", 1)[1]) or ""
+    code = norm_code(cb.data.split(":", 1)[1]) or ""
     await reply_status(cb.message.chat.id, cb.bot, code, lang, backend, min_conf)
 
 
 @router.message(Flow.code, PLAIN_TEXT)
 async def msg_code(message: Message, state: FSMContext, store: BotStore, backend: FundBackend, min_conf: int = 1) -> None:
     lang = lang_of(store, message.chat.id)
-    code = normalize_donor_code(message.text)
+    code = norm_code(message.text)
     if code is None:
         await message.answer(t("check_bad", lang))
         return
     await state.clear()
     await reply_status(message.chat.id, message.bot, code, lang, backend, min_conf)
+
+
+# proposals and votes --------------------------------------------------------
+
+BAR_LEN = 10
+
+
+def tally_bar(yes: int, no: int) -> str:
+    total = yes + no
+    filled = round(BAR_LEN * yes / total) if total else 0
+    return "▓" * filled + "░" * (BAR_LEN - filled)
+
+
+def proposal_text(p: dict, lang: str) -> str:
+    prop = p["proposal"]
+    title = prop.get(f"title_{lang}") or prop.get("title_en") or ""
+    status = p["status"]
+    when = (t("prop_open", lang, h=prop["deadline_height"], n=p["blocks_left"]) if status == "open"
+            else t("prop_closed", lang, h=prop["deadline_height"]))
+    lines = [
+        f"<b>P{prop['id']}. {html.escape(title)}</b>",
+        t("prop_line", lang, amount=zat_to_zec_str(prop["amount_zat"]), to=html.escape(prop["recipient"])),
+        f"{t('st_' + status, lang)}. {when}",
+        f"{tally_bar(p['yes_zat'], p['no_zat'])} "
+        + t("prop_tally", lang, yes=zat_to_zec_str(p["yes_zat"]), yn=p["yes_voters"],
+            no=zat_to_zec_str(p["no_zat"]), nn=p["no_voters"]),
+    ]
+    if p.get("spent_zat"):
+        lines.append(t("prop_spent", lang, amount=zat_to_zec_str(p["spent_zat"])))
+    return "\n".join(lines)
+
+
+async def proposals_view(slug: str, lang: str, backend: FundBackend) -> tuple[str, InlineKeyboardMarkup]:
+    items = await backend.proposals(slug)
+    back = btn(t("btn_back", lang), f"camp:{slug}")
+    if not items:
+        return t("no_proposals", lang), kb([back])
+    text = t("proposals_title", lang) + "\n\n" + "\n\n".join(proposal_text(p, lang) for p in items)
+    rows = []
+    for p in items:
+        if p["status"] == "open":
+            pid = p["proposal"]["id"]
+            rows.append([btn(f"P{pid}: {t('btn_yes', lang)}", f"vote:{pid}:yes"),
+                         btn(f"P{pid}: {t('btn_no', lang)}", f"vote:{pid}:no")])
+    rows.append([back])
+    return text, kb(*rows)
+
+
+@router.callback_query(F.data.startswith("props:"))
+async def cb_proposals(cb: CallbackQuery, state: FSMContext, store: BotStore, backend: FundBackend) -> None:
+    await state.clear()
+    slug = cb.data.split(":", 1)[1]
+    lang = lang_of(store, cb.message.chat.id, cb.from_user.language_code)
+    try:
+        text, markup = await proposals_view(slug, lang, backend)
+    except BackendError:
+        log.exception("proposals failed")
+        text, markup = t("error", lang), back_kb(lang, f"camp:{slug}")
+    await show(cb, text, markup)
+
+
+@router.callback_query(F.data.startswith("vote:"))
+async def cb_vote(cb: CallbackQuery, state: FSMContext, store: BotStore, backend: FundBackend) -> None:
+    _, pid, choice = cb.data.split(":", 2)
+    lang = lang_of(store, cb.message.chat.id, cb.from_user.language_code)
+    if choice not in ("yes", "no") or not pid.isdigit():
+        await cb.answer()
+        return
+    await state.set_state(Flow.vote_key)
+    await state.update_data(pid=int(pid), choice=choice)
+    await show(cb, t("vote_ask_key", lang, pid=pid, choice=t("btn_" + choice, lang)), back_kb(lang, "menu"))
+
+
+VOTE_ERRORS = {"voting_closed", "stale_level", "no_weight", "bad_key", "vote_keys_used_up", "proposal_not_found"}
+
+
+@router.message(Flow.vote_key, PLAIN_TEXT)
+async def msg_vote_key(message: Message, state: FSMContext, store: BotStore, backend: FundBackend) -> None:
+    lang = lang_of(store, message.chat.id)
+    data = await state.get_data()
+    await state.clear()  # the seed is never kept, not even in the dialog state
+    seed = message.text.strip()
+    try:
+        await message.delete()  # do not leave the secret in the chat history
+    except Exception:
+        pass
+    try:
+        v = await backend.vote_request(data["pid"], data["choice"], seed, lang)
+    except VoteRejected as e:
+        key = f"vote_err_{e.reason}" if e.reason in VOTE_ERRORS else "vote_err_other"
+        await message.bot.send_message(message.chat.id, t(key, lang), reply_markup=kb([btn(t("btn_menu", lang), "menu")]))
+        return
+    except BackendError:
+        await message.bot.send_message(message.chat.id, t("error", lang))
+        return
+    await message.bot.send_photo(
+        message.chat.id,
+        BufferedInputFile(qr_png_bytes(v.uri), filename=f"ashyq-vote-P{v.proposal_id}.png"),
+        caption=t("qr_caption", lang),
+    )
+    await message.bot.send_message(
+        message.chat.id,
+        t("vote_request", lang, pid=v.proposal_id, choice=t("btn_" + v.choice, lang),
+          weight=zat_to_zec_str(v.weight_zat), uri=html.escape(v.uri), address=html.escape(v.address),
+          amount=zat_to_zec_str(v.amount_zat), memo=html.escape(v.memo), code=v.donor_code),
+        reply_markup=kb([btn(t("btn_menu", lang), "menu")]),
+    )
 
 
 # verify / about / forget ---------------------------------------------------
@@ -398,7 +504,10 @@ async def verify_view(slug: str, lang: str, backend: FundBackend) -> tuple[str, 
     title = html.escape(title_of(s.campaign, lang))
     if not s.viewing_key:
         return t("no_key", lang, title=title), back_kb(lang, f"camp:{slug}")
-    return t("verify", lang, title=title, key=html.escape(s.viewing_key)), back_kb(lang, f"camp:{slug}")
+    text = t("verify", lang, title=title, key=html.escape(s.viewing_key))
+    if getattr(s, "viewing_key_birthday", None):
+        text += "\n\n" + t("birthday", lang, h=s.viewing_key_birthday)
+    return text, back_kb(lang, f"camp:{slug}")
 
 
 async def verify_entry(lang: str, backend: FundBackend) -> tuple[str, InlineKeyboardMarkup]:
@@ -468,10 +577,10 @@ async def cmd_forget(message: Message, state: FSMContext, store: BotStore) -> No
 
 
 # a bare code typed anywhere is treated as a lookup
-@router.message(F.text.func(lambda s: normalize_donor_code(s) is not None))
+@router.message(F.text.func(lambda s: norm_code(s) is not None))
 async def msg_bare_code(message: Message, store: BotStore, backend: FundBackend, min_conf: int = 1) -> None:
     lang = lang_of(store, message.chat.id, message.from_user and message.from_user.language_code)
-    await reply_status(message.chat.id, message.bot, normalize_donor_code(message.text), lang, backend, min_conf)
+    await reply_status(message.chat.id, message.bot, norm_code(message.text), lang, backend, min_conf)
 
 
 @router.message()

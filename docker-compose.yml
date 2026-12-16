@@ -1,0 +1,44 @@
+# One command:  docker compose up --build   ->  http://127.0.0.1:8000
+#
+#   zecd-watch  watch-only zecd wallet on Zcash testnet (light mode via testnet.zec.rocks), created on
+#               first start from the PUBLIC viewing key in infra/fund.ufvk.txt. Cannot spend.
+#   app         API + public page, CHAIN=zecd, syncs from zecd-watch every SYNC_INTERVAL seconds.
+#
+# No secrets are needed: the RPC port is only reachable inside this compose network.
+# Offline demo without Docker or network:  CHAIN=mock python -m api
+name: ashyq-qor
+
+services:
+  zecd-watch:
+    build: infra/watch
+    restart: unless-stopped
+    environment:
+      - RUST_LOG=${RUST_LOG:-info}
+      - ZECD_RPC_PASSWORD=${ZECD_RPC_PASSWORD:-watch-only-local}
+      - ZECD_SERVER=${ZECD_SERVER:-zecrocks}
+    volumes:
+      - ./infra/zecd/watch.toml:/etc/zecd/zecd.toml:ro
+      - ./infra/fund.ufvk.txt:/fund/fund.ufvk.txt:ro
+      - ./infra/fund.birthday.txt:/fund/fund.birthday.txt:ro
+      - zecd-watch:/var/lib/zecd
+
+  app:
+    build: .
+    restart: unless-stopped
+    depends_on: [zecd-watch]
+    environment:
+      - CHAIN=zecd
+      - ZECD_URL=http://zecd-watch:18252/
+      - ZECD_RPC_PASSWORD=${ZECD_RPC_PASSWORD:-watch-only-local}
+      - FUND_FILE=/app/infra/fund.json
+      - ASHYQ_DB=/app/data/ashyq.sqlite
+      - SYNC_INTERVAL=${SYNC_INTERVAL:-20}
+      - ZEC_KZT=${ZEC_KZT:-}
+    volumes:
+      - app-data:/app/data
+    ports:
+      - "127.0.0.1:${APP_PORT:-8000}:8000"
+
+volumes:
+  zecd-watch:
+  app-data:

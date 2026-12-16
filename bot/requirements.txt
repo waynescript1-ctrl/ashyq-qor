@@ -1,2 +1,4 @@
 aiogram>=3.13,<4
-segno>=1.6
+aiohttp>=3.9
+qrcode>=7.4
+# the bot imports core/ from the repo root: run it from there (python -m bot)

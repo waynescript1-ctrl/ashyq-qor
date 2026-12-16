@@ -1,6 +1,10 @@
 # Telegram bot
 
-Donors pick a campaign, get a ZIP-321 link and QR with a memo `AQ1|<slug>|<donor_code>`, pay from any Zcash wallet, and later check the payment by code. Languages: Kazakh, Russian, English.
+Donors pick a campaign, get a ZIP-321 link and QR with a memo `AQ1|<slug>|<donor_code>|`, pay from any Zcash wallet, and later check the payment by code. With the link they also get a secret **vote key** (the seed the donor code is derived from, `core/votekey.py`) and can vote on the fund's spending proposals. Languages: Kazakh, Russian, English.
+
+## Proposals and votes
+
+Campaign card -> **Proposals**: every proposal with its amount, recipient, deadline height and blocks left, status (open / approved / rejected / nobody voted), a text tally bar with yes/no weight in ZEC and voter counts, and what was already spent under it. Open proposals have **Yes** / **No** buttons. The bot then asks for the vote key, derives the next one-time key (`core.governance.build_vote_from_seed`, via `POST /api/proposals/{id}/vote` with the API backend), and replies with a QR and memo `AQ1|<slug>|VOTE|P<id>|<code>|<yes|no>|<level>.<key>` for a 0.0001 ZEC payment to the fund. Refusals (voting closed, key already used, no confirmed donation with that code, unreadable key) get a plain message.
 
 ## Run
 
@@ -17,7 +21,7 @@ Settings (environment or `.env` in the repo root, never committed):
 |---|---|---|
 | `BOT_TOKEN` | — | token from @BotFather |
 | `ASHYQ_API_URL` | `http://127.0.0.1:8000` | API from CONTRACT.md |
-| `ASHYQ_BACKEND` | `api` | `demo` uses built-in sample campaigns |
+| `ASHYQ_BACKEND` | `api` | `demo` runs the core MockChain demo fund in memory |
 | `PUBLIC_URL` | — | public fund page, linked from campaign cards |
 | `BOT_DB` | `data/bot.sqlite` | the bot's own small database |
 | `MIN_CONFIRMATIONS` | `1` | when a payment counts as confirmed |
@@ -35,15 +39,16 @@ The fund ledger and the API never know who a donor is: the memo holds only a ran
 
 - It stores exactly `donor_code ↔ chat_id` (plus the chat's language), in its own SQLite file, separate from the fund data. No names, usernames, amounts or wallet addresses.
 - The link is deleted automatically after the "confirmed" message, after 7 days if nothing arrives, or when the user blocks the bot.
+- Vote keys are never stored: the dialog state is cleared right after the key is read, the message with the key is deleted from the chat when Telegram allows it, and the key goes only to the fund API to build the vote (with the API backend the API sees it, as it would see the revealed key anyway once the vote is on chain). A donor who does not want the bot to see the key can vote from the web page, which derives the key in the browser.
 - `/forget` deletes every link and the language for that chat immediately. Codes keep working for lookups, since lookups don't need the link.
 - Someone who gets the bot's database could match chats to codes that are still waiting. That is the trade-off for notifications; a donor who doesn't want it can skip the bot and use the QR on the web page, or send `/forget` right after getting the code.
 
 ## Code
 
 - `handlers.py` — all dialogs; `texts.py` — all copy.
-- `backend.py` — `ApiBackend` (HTTP, CONTRACT.md) and `DemoBackend` (in memory).
+- `backend.py` — `ApiBackend` (HTTP, CONTRACT.md) and `DemoBackend` (core in memory: MockChain + Store + sync, the same demo fund, proposals and votes as the API in mock mode).
+- `common.py` — thin wrappers over core (donor code input, amounts with a comma, QR, seed formatting).
 - `notifier.py` — "received" / "confirmed" messages; `poll_once()` or `on_tx(tx)` from the sync loop.
 - `storage.py` — the bot's SQLite; `dryrun.py` — fake Telegram session for console and tests.
-- `_compat.py` — temporary copies of core helpers (donor code, memo, ZIP-321, QR); models come from `core.models` when it exists.
 
 Tests: `pytest tests -k bot`.

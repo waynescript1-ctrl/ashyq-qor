@@ -16,7 +16,7 @@ from aiogram.fsm.storage.memory import MemoryStorage
 from aiogram.types import BotCommand
 
 from bot import handlers
-from bot._compat import zec_str_to_zat
+from bot.common import zec_to_zat
 from bot.backend import ApiBackend, DemoBackend, FundBackend
 from bot.notifier import Notifier
 from bot.storage import BotStore
@@ -135,7 +135,7 @@ async def run_dry(backend_kind: str, lang: str | None, script: list[str] | None)
             parts = line.split()
             code = parts[1] if parts[1] != "last" else next(reversed(backend.issued), "")
             conf = int(parts[3]) if len(parts) > 3 else 0
-            backend.simulate_payment(code, zec_str_to_zat(parts[2]), conf)
+            backend.simulate_payment(code, zec_to_zat(parts[2]), conf)
             print(f"(chain: {parts[2]} ZEC for {code}, {conf} confirmation(s))")
         elif line.startswith("!press "):
             await chat.press(line.split(" ", 1)[1])

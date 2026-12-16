@@ -1,0 +1,8 @@
+# core + api (web page is static files served by the api)
+fastapi>=0.110,<1
+uvicorn>=0.29
+pydantic>=2.6,<3
+qrcode[pil]>=7.4
+# telegram bot
+aiogram>=3.13,<4
+aiohttp>=3.9

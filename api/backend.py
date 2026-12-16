@@ -112,8 +112,21 @@ class Backend:
             self.viewing_key = settings.viewing_key or _read_text(infra / "fund.ufvk.txt") or ""
             bday = _read_text(infra / "fund.birthday.txt")
             self.birthday = settings.viewing_key_birthday or (int(bday) if bday else None)
-        if settings.fund_file:
-            self.load_fund_file(settings.fund_file)
+        self._fund_pending: str | None = settings.fund_file or None
+        self._load_pending_fund()
+
+    def _load_pending_fund(self) -> None:
+        """The watch-only wallet may still be starting: retry on every sync until it answers."""
+        if not self._fund_pending:
+            return
+        try:
+            self.load_fund_file(self._fund_pending)
+            self._fund_pending = None
+        except (OSError, ValueError, KeyError):
+            raise
+        except Exception as exc:
+            self.last_error = f"fund file waits for the wallet: {type(exc).__name__}: {exc}"
+            log.warning(self.last_error)
 
     # ------------------------------------------------------------ setup
     def load_fund_file(self, path: str | Path) -> None:
@@ -142,6 +155,9 @@ class Backend:
     def sync(self) -> int:
         try:
             with self._lock:
+                self._load_pending_fund()
+                if self._fund_pending:
+                    return 0
                 self._run_autopay()
                 r = sync(self.chain, self.store)
             self.last_sync = r.at

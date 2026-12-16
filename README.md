@@ -1,8 +1,8 @@
 # Ashyq Qor (Ашық қор, "Open Fund")
 
-A public donation fund on Zcash where anyone can audit every coin that comes in and goes out, and no donor is ever named.
+A public donation fund on Zcash where anyone can audit every coin that comes in and goes out, no donor is ever named, and **donors decide what the money is spent on**.
 
-Donors pay with a shielded Zcash transaction from their own wallet using a ZIP-321 payment link or QR code. The memo carries a random donor code. The fund publishes its viewing key, so anyone can check incoming donations and outgoing spends (each spend carries a receipt memo) independently of us. The server only watches: it holds a viewing key, never a spending key.
+Donors pay with a shielded Zcash transaction from their own wallet using a ZIP-321 payment link or QR code. The memo carries a donor code. The fund publishes its viewing key, so anyone can check incoming donations and outgoing spends (each spend carries a receipt memo) independently of us. The fund publishes spend proposals; donors vote on them with tiny shielded memo transactions, each vote weighted by what that donor gave, and the tally is computed only from chain data visible with the viewing key, so anyone can recompute it. The server only watches: it holds a viewing key, never a spending key.
 
 Category: **Governance & Coordination** (shared treasury tool). Network: **Zcash testnet**.
 
@@ -39,11 +39,16 @@ Donors want two things that normally conflict: **the fund must be transparent, t
 4. **Publish.** The public page shows raised / spent / balance, every incoming donation (amount, time, donor code) and every outgoing spend with its receipt memo `AQ1|<campaign>|OUT|<receipt text>`.
 5. **Verify.** The donor types their code and sees their own donation. Anyone can copy the published viewing key into an independent wallet or tool and reproduce the same list without trusting our server.
 
+6. **Decide.** The fund publishes a spend proposal (title, amount, recipient, deadline block). A donor votes from their wallet with a 0.0001 ZEC payment whose memo is `AQ1|<campaign>|VOTE|P<id>|<donor_code>|<yes|no>|<level>.<vote_key>`. Weight = the donor's confirmed donations to that campaign before the deadline; the last vote of a code wins. The fund's spend memo names the proposal (`AQ1|<campaign>|OUT|P<id>|<receipt>`), so the page shows which spend executed which decision and flags spends without approval or over the amount.
+
+Why a vote key: donor codes are public to anyone with the viewing key, so a code alone cannot authorise a vote. The donor code is derived (PBKDF2) from a secret 16-character vote key that only the donor keeps (the web page generates it in the browser). Each vote reveals the next key of a hash chain; nobody can derive a fresh key from a revealed one, so copied votes are ignored and the donor can change their vote. Details: [CONTRACT.md](CONTRACT.md#vote-keys-corevotekeypy).
+
 Core flow in three steps:
 
 1. Ask for a payment link → get QR + donor code.
 2. Pay from a Zcash testnet wallet.
 3. See the donation on the public page and find it by your code; see the fund's spends with receipts.
+4. Vote on the fund's open proposal with your vote key; watch the tally bars move when your vote is mined.
 
 Architecture: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). Threat model: [docs/THREAT_MODEL.md](docs/THREAT_MODEL.md).
 
@@ -65,9 +70,10 @@ Zcash is the product, not a payment add-on. Without shielded notes and viewing k
 | ZIP-321 (payment request URIs) | Building `zcash:` links with `amount` and base64url `memo` |
 | ZIP-316 (Unified addresses / Unified viewing keys) | Fund address and published viewing key |
 | Shielded memos (512 bytes) | `AQ1\|...` donation and receipt format, see [CONTRACT.md](CONTRACT.md) |
-| TODO: zecd / zcash-devtool / lightwalletd | Watch-only wallet that imports the viewing key and lists transactions (`infra/`) |
-| TODO: testnet lightwalletd server | Chain data source |
-| TODO: donor and fund wallets (e.g. Zingo PC) | Paying and spending in the demo |
+| zecd 0.11.0-rc1 | Watch-only wallet built from the UFVK; lists both directions with memos (`core/chain_zecd.py`, `infra/`) |
+| testnet.zec.rocks (lightwalletd) | Chain data source on testnet (zebra 8.0.0 for the private regtest end-to-end run) |
+| zecd spending wallets | Fund and donor wallets in the demo and in `infra/regtest/run_regtest.py` |
+| Shielded memos as ballots | `AQ1\|...\|VOTE\|...` votes and `OUT\|P<id>` spends, tallied by `core/governance.py` |
 
 ### What information remains private?
 
@@ -86,9 +92,9 @@ Zcash is the product, not a payment add-on. Without shielded notes and viewing k
 - Prerequisites:
   - Python 3.12+
   - Git
-  - TODO: Docker (for the watch-only Zcash wallet in `infra/`), if used
+  - Docker (only for the live testnet stack and the regtest end-to-end run)
   - For the live demo only: a Zcash testnet wallet with test coins (TAZ)
-- Dependencies: TODO (list from `requirements.txt` / `pyproject.toml` once final)
+- Dependencies: `requirements.txt` (FastAPI, uvicorn, pydantic, qrcode[pil], aiogram, aiohttp); tests add `requirements-dev.txt` (pytest, httpx).
 - Installation steps:
 
 ```bash
@@ -96,64 +102,75 @@ git clone TODO-repo-url ashyq-qor
 cd ashyq-qor
 python -m venv .venv
 # Windows: .venv\Scripts\activate    Linux/macOS: source .venv/bin/activate
-pip install -r requirements.txt   # TODO: confirm file name
+pip install -r requirements-dev.txt
 ```
 
 ## 5. Running the Project
 
-- Configuration requirements:
-  - Copy `.env.example` to `.env` (TODO: confirm). `.env` is git-ignored and must never be committed.
-  - Variables: TODO (e.g. viewing key of the fund, lightwalletd server URL, Telegram bot token, network = testnet).
-  - Offline mode: TODO (MockChain, no network, no keys required).
-- Commands to run the project:
+- Configuration: everything has defaults; nothing secret is needed to run the public page. See the
+  "Config" line in [CONTRACT.md](CONTRACT.md#api-api-json). `.env` files are git-ignored.
+- **Offline demo (no Docker, no network, no keys)** on the deterministic MockChain with demo
+  campaigns, three proposals (approved and spent, open, rejected) and votes:
 
 ```bash
-# TODO: final commands from the lead
-# Offline demo with deterministic mock chain:
-#   TODO
-# Live testnet:
-#   docker compose up        # TODO: confirm
+CHAIN=mock python -m api                 # http://127.0.0.1:8000  (Windows: set CHAIN=mock)
+CHAIN=mock MOCK_AUTOPAY=10 python -m api # requests and votes are "paid" 10 s later, so the UI flows complete
+python -m bot --dry-run                  # Telegram bot in the console, demo backend
 ```
 
-Then open TODO (e.g. `http://localhost:8000`).
+  Demo vote keys (public fixtures, never use for real money):
+  `python -c "from core.chain_mock import DEMO_VOTERS; print(DEMO_VOTERS)"`.
+
+- **Live testnet, one command:**
+
+```bash
+docker compose up --build                # zecd watch-only wallet (from infra/fund.ufvk.txt) + app
+```
+
+  Then open `http://127.0.0.1:8000`. The watch-only wallet is created on first start from the
+  public UFVK and its birthday (`infra/fund.birthday.txt`) and syncs through testnet.zec.rocks.
+  Campaigns and proposals come from `infra/fund.json`. The fund's own spending wallet and a donor
+  wallet are separate (`infra/README.md`).
 
 ## 6. Testing
 
-- Steps to test the project:
-
 ```bash
-pip install -r requirements.txt pytest
-pytest -q
+pip install -r requirements-dev.txt
+pytest                                   # 290 tests, offline, about 10 s
+python infra/regtest/run_regtest.py      # private regtest chain in Docker, about 3 min
 ```
 
-  Live check (testnet):
-  1. Open a campaign, request a payment link, note the donor code.
-  2. Pay the QR from a testnet wallet.
-  3. Wait for the transaction to be mined (TODO: typical delay), refresh the campaign page, search the donor code.
-  4. Import the published viewing key into an independent wallet and compare the transaction list.
+`run_regtest.py` drives real zecd wallets on a zebra regtest chain: two donations with seed-derived
+donor codes, proposal P1 published through the API, two votes built by the API and paid from the
+donor wallet, a replay of a revealed vote key, a fund spend naming P1, and then checks the API's
+tally and totals against the chain and both wallets' balances (output in `infra/README.md`).
 
-- Expected results:
-  - `pytest`: TODO (number of tests, all passing). The end-to-end scenario in `tests/e2e/` runs on the mock chain without network access.
-  - Live: the donation appears with the correct amount and donor code; the code lookup returns exactly that transaction; the spend appears in "out" with its receipt memo; balance = raised − spent.
+Live check (testnet): open a campaign, request a payment link, save the vote key, pay the QR from a
+testnet wallet, wait for one block (~75 s), find the donation by its code, vote on the open proposal,
+and import the published viewing key (with its birthday) into an independent wallet to compare.
 
 ### Where to verify each claim
 
 | Claim | Where in code | Command to verify |
 |---|---|---|
-| Payment link follows ZIP-321 (address, amount, base64url memo) | TODO (`core/links/` or similar) | `pytest -q -k uri` TODO |
-| Memo format `AQ1\|slug\|code\|text` parsed for in and out | TODO (`core/` memo parser) | `pytest -q -k memo` TODO |
-| Donor code is random 8-char Crockford base32, no personal data | TODO | `pytest -q -k donor_code` TODO |
-| Ledger is idempotent (same txid twice is stored once) | `core/store.py` | `pytest -q -k idempot` TODO |
-| Server holds no spending key, only a viewing key | `infra/` config, `.env.example` | `grep -ri "spend" infra/ .env.example` TODO |
-| Raised / spent / balance computed from chain data | `api/` | `pytest -q tests/e2e` |
-| Lookup by donor code returns the donation, unknown code returns 404 | `api/` | `pytest -q tests/e2e` |
-| Works without network on deterministic fixtures | `core/chain_mock.py` | `pytest -q tests/e2e` |
-| Live testnet transactions | TODO txids | TODO block explorer links |
+| Payment link follows ZIP-321 (address, amount, base64url memo) | `core/zip321.py`, `core/requests.py` | `pytest -k zip321` |
+| Memo formats (donation, spend, spend under proposal, vote) | `core/memo.py` | `pytest tests/unit/test_memo.py tests/unit/test_governance.py -k memo` |
+| Donor code derived from a secret vote key; same vector in browser and Python | `core/votekey.py`, `web/votekey.js` | `pytest -k votekey` |
+| Tally: weight = confirmed donations before deadline, last vote wins, copied keys ignored | `core/governance.py` | `pytest tests/unit/test_governance.py` |
+| Tally recomputable from raw chain rows only | `core/governance.py` | `pytest -k reproducible`; `python -m core.governance proposals.json` |
+| Amount comes from the chain; under/overpayment, repeated code, foreign memo, reorg | `core/reconcile.py`, `core/sync.py` | `pytest tests/unit/test_reconcile.py` |
+| Ledger is idempotent (same txid twice is stored once) | `core/store.py` | `pytest -k idempot` |
+| Server holds no spending key, only a viewing key | `infra/watch/`, `docker-compose.yml` | regtest step "watch-only send refused" |
+| API tally and totals match real wallets | `infra/regtest/run_regtest.py` | `python infra/regtest/run_regtest.py` |
+| No CDN, no analytics, no access logs | `web/`, `api/__main__.py` | `pytest -k static_page` |
 
 ## 7. Project Limitations
 
 - Incomplete features:
-  - TODO (filled in at feature freeze).
+  - Proposals are published by the fund in `infra/fund.json` (served by the API with a content
+    digest), not anchored on chain; a self-transfer memo anchor is planned.
+  - No quorum rule: a proposal passes with more yes weight than no weight among those who voted.
+  - Votes cost a real 0.0001 ZEC plus the network fee; the vote coins stay in the fund.
 - Known issues and trust limits (details in [docs/THREAT_MODEL.md](docs/THREAT_MODEL.md)):
   - **Testnet only.** Not tested with real funds; not audited.
   - **The viewing key is permanent and all-or-nothing.** Once published, anyone can see all past and future transactions of the fund's account. It cannot be revoked; the only way to stop future visibility is to move funds to a new account.
@@ -161,7 +178,11 @@ pytest -q
   - **The operator chooses which key to publish.** A dishonest operator could publish the key of a different account. Mitigation: the key fingerprint is shown on the page and in the campaign memo, so independent copies can be compared; donors should check that the address in their QR belongs to that key.
   - **Donor codes are linkable inside one request.** If a donor reuses one code or adds identifying text to the memo, their donations become linkable to each other and visible to everyone with the key.
   - **The bot operator sees metadata:** Telegram chat ↔ donor code mapping, request timing, IP addresses of web visitors.
-  - Detection depends on block confirmation and the polling interval (TODO: measured delay).
+  - **Vote keys are bearer secrets.** Whoever holds the 16-character vote key can vote for that
+    donation; losing it means losing the vote (not the donation). Votes are public with the key.
+  - Detection depends on block confirmation and the polling interval (20 s by default).
+  - **Viewing key birthday.** An auditor must import the UFVK with its birthday height (shown next to
+    the key); a wallet that starts scanning later shows nothing.
 
 ## 8. Demo
 

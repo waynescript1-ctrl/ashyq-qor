@@ -59,9 +59,20 @@ pytest -q tests/infra_chain_zecd_test.py   # offline adapter tests
 ```
 
 `run_regtest.py` runs zebra 8.0.0 in regtest mode with the same zecd build and the same three
-wallets, mines Orchard coinbase to the donor, sends a donation with an `AQ1|...` memo and a
-fund spend with an `AQ1|...|OUT|...` memo, and checks that the **watch-only** wallet lists both
-with their memos and that its balance equals raised - spent and the fund wallet's balance.
+wallets, mines Orchard coinbase to the donor, sends two donations whose donor codes come from vote
+key seeds, runs the API in-process with `CHAIN=zecd` over the **watch-only** wallet, publishes
+proposal P1, pays the two vote links the API builds plus a replay of a revealed key, spends from the
+fund with an `AQ1|test|OUT|P1|...` memo after the deadline, and checks the API's tally (approved,
+weights, replay ignored, spend under P1) and totals against the chain and both wallets' balances.
+
+## One command for the whole app (testnet)
+
+`docker compose up --build` in the repository root starts `zecd-watch` (built from
+`infra/watch/`: the same zecd binary plus a tiny entrypoint that creates the watch-only wallet from
+`fund.ufvk.txt` and `fund.birthday.txt` on first start) and the app (`CHAIN=zecd`,
+`FUND_FILE=infra/fund.json`). Checked on 2026-12-16: the wallet synced to testnet tip 4,753,017 in
+about a minute, `/api/health` reported it with no error, and campaigns got fresh diversified
+addresses from the watch-only wallet.
 
 ## Versions
 
@@ -88,13 +99,28 @@ NU8 nodes reject, so 0.11.0-rc1 is the minimum.
   entries, with `pool` (`ironwood` for payments to Orchard receivers after NU6.3), `feeZat`,
   `blockheight`, `confirmations`, `diversifier_index`. Outgoing memos are readable with the UFVK
   because it contains the outgoing viewing key.
-* Regtest end-to-end output:
+* Regtest end-to-end output (donations, governance vote through the API, replay, spend under P1):
   ```
-  [5] donor -> fund 0.25 ZEC with an AQ1 donation memo
-      OK watch-only sees IN  41ec52f759cb9538.. 25000000 zat h=13 memo='AQ1|test|9JX26TN6|hello'
-  [6] fund -> donor 0.1 ZEC with an AQ1 OUT receipt memo
-      OK watch-only sees OUT 744c233512ff7678.. 10010000 zat (incl. fee) h=24 memo='AQ1|test|OUT|receipt 12, dog food 10 kg'
-  [7] ledger raised-spent 14990000 zat, watch-only balance 14990000 zat, fund wallet balance 14990000 zat -> match
+  [5] two donations with codes derived from vote key seeds (0.25 and 0.05 ZEC)
+      OK watch-only sees IN  14e5e7521f8c3bec.. 25000000 zat h=13 memo='AQ1|test|4CDCF23E|hello'
+  [6] the API (CHAIN=zecd over the watch-only wallet) publishes proposal P1; donors vote
+      vote A: AQ1|test|VOTE|P1|4CDCF23E|yes|0.TG3F8E3TM9W92EJ2... weight 25000000 zat
+      vote B: AQ1|test|VOTE|P1|AZB97PGD|no|0.M56P54XJ7P9MP2WV... weight 5000000 zat
+      replay of A's revealed key sent (must be ignored)
+  [7] past the deadline; fund -> supplier 0.1 ZEC with memo naming P1
+      OK watch-only sees OUT 9745226661bf616f.. 10010000 zat (incl. fee) h=51 memo='AQ1|test|OUT|P1|receipt 12, dog food 10 kg'
+  [8] API tally and totals vs the wallets
+      P1 status=approved yes=25000000 (1) no=5000000 (1) spent=10010000 flags=[] votes=['counted', 'counted', 'stale_key']
+      API raised 30030000 spent 10010000 balance 20020000 (votes 30000); chain raised 30030000 spent 10010000; watch-only balance 20020000, fund wallet balance 20020000
+      OK   approved
+      OK   yes weight = donation A
+      OK   no weight = donation B
+      OK   replay ignored
+      OK   spend under P1
+      OK   API totals = chain
+      OK   balance = both wallets
+      OK   raised = donations + votes
+      OK   lookup by code
       watch-only send refused as expected: sendtoaddress: Error: Private keys are disabled for this wallet
   REGTEST E2E OK
   ```

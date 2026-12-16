@@ -53,7 +53,8 @@ flowchart LR
 3. **Watch.** The watch-only wallet in `infra/` imports the fund's viewing key and scans the chain. `ChainAdapter.list_transactions(since_height)` returns `LedgerTx` rows for both directions.
 4. **Store.** The poller parses memos (`AQ1|slug|code|text` → `direction="in"`, `AQ1|slug|OUT|text` → `direction="out"`), and upserts by `txid + direction`, so re-scans never duplicate rows. Transactions with no or foreign memo are kept with `campaign_slug=None`.
 5. **Publish.** `GET /api/campaigns/{slug}` returns `{campaign, raised_zat, spent_zat, balance_zat, in, out, viewing_key}`; `GET /api/lookup/{donor_code}` finds a donation; `GET /api/health` shows `tip_height` and `last_sync`.
-6. **Audit.** Anyone imports the published viewing key into an independent wallet and compares the list with the page.
+6. **Govern.** `GET /api/proposals/{id}` returns the live tally; `POST /api/proposals/{id}/vote` checks a revealed vote key and returns a ZIP-321 link for a 0.0001 ZEC vote payment. Votes and spends naming a proposal are ordinary memos, so the tally is recomputed from the ledger on every request.
+7. **Audit.** Anyone imports the published viewing key into an independent wallet and compares the list with the page.
 
 ## Modules
 
@@ -62,8 +63,13 @@ flowchart LR
 | `core/models.py` | `Campaign`, `LedgerTx`, `PaymentRequest` |
 | `core/chain.py` | `ChainAdapter` Protocol |
 | `core/chain_mock.py` | `MockChain`: deterministic fixtures, no network |
-| `core/store.py` | SQLite at `data/ashyq.sqlite`, idempotent upsert |
-| `infra/` | Real chain adapter (watch-only wallet over testnet) exposing the same Protocol |
+| `core/store.py` | SQLite at `data/ashyq.sqlite`: campaigns, ledger (+kind), requests, proposals; idempotent upsert |
+| `core/sync.py` | Pull rows from a ChainAdapter, classify memos (donation / vote / spend / other), handle reorgs |
+| `core/votekey.py` | Vote key seed -> hash chain -> donor code (PBKDF2); verification of revealed keys |
+| `core/governance.py` | Proposal tally from ledger rows only; vote link builder; `python -m core.governance` recompute CLI |
+| `core/reconcile.py` | Requested vs received per donor code (under/overpaid, repeated, pending) |
+| `core/chain_zecd.py` | `ZecdChain`: watch-only zecd over JSON-RPC |
+| `infra/` | zecd stacks: testnet (`docker-compose.yml`, `watch/`), regtest end-to-end (`regtest/`), `fund.json` campaigns and proposals |
 | `api/` | FastAPI endpoints listed above |
 | `web/` | Public page: totals, in/out tables, donor code search, viewing key |
 | `bot/` | Telegram bot: campaign list, QR, "received" notification, code lookup |

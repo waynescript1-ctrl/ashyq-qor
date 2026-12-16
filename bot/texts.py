@@ -203,6 +203,139 @@ T: dict[str, dict[str, str]] = {
         "The bot keeps: this chat's language, and a chat ↔ code link to tell you about your payment. "
         "The link is deleted after confirmation; /forget deletes everything at once.",
     },
+    "btn_proposals": {"kk": "Ұсыныстар", "ru": "Предложения", "en": "Proposals"},
+    "btn_yes": {"kk": "Иә", "ru": "Да", "en": "Yes"},
+    "btn_no": {"kk": "Жоқ", "ru": "Нет", "en": "No"},
+    "vote_key_issued": {
+        "kk": "Дауыс беру кілті: <code>{key}</code>\n"
+        "Оны құпия сақтаңыз. Код бәріне көрінеді, ал кілт тек сізде: қор шығындары туралы "
+        "ұсыныстарға дауыс беру үшін керек. Бот бұл кілтті сақтамайды.",
+        "ru": "Ключ для голосования: <code>{key}</code>\n"
+        "Держите его в секрете. Код виден всем, а ключ есть только у вас: он нужен, чтобы голосовать "
+        "по предложениям о расходах фонда. Бот этот ключ не хранит.",
+        "en": "Vote key: <code>{key}</code>\n"
+        "Keep it secret. The code is public, the key is only yours: you need it to vote on the "
+        "fund's spending proposals. The bot does not keep this key.",
+    },
+    "proposals_title": {
+        "kk": "<b>Ақшаны қалай жұмсауды донорлар шешеді.</b> Дауыстың салмағы — сіздің кодыңызбен "
+        "осы жинаққа түскен сома. Нәтижені қарау кілті бар кез келген адам қайта есептей алады.",
+        "ru": "<b>Как тратить деньги, решают доноры.</b> Вес голоса — сумма, пришедшая на этот сбор "
+        "с вашим кодом. Итог может пересчитать любой, у кого есть ключ просмотра.",
+        "en": "<b>Donors decide how the money is spent.</b> A vote weighs as much as you gave to this "
+        "campaign with your code. Anyone with the viewing key can recompute the result.",
+    },
+    "no_proposals": {
+        "kk": "Бұл жинақта әзірге ұсыныс жоқ.",
+        "ru": "По этому сбору пока нет предложений.",
+        "en": "No proposals for this campaign yet.",
+    },
+    "prop_line": {
+        "kk": "Сома: {amount} ZEC, алушы: {to}",
+        "ru": "Сумма: {amount} ZEC, получатель: {to}",
+        "en": "Amount: {amount} ZEC, recipient: {to}",
+    },
+    "prop_open": {
+        "kk": "Дауыс беру {h} блокқа дейін, {n} блок қалды",
+        "ru": "Голосование до блока {h}, осталось блоков: {n}",
+        "en": "Voting until block {h}, {n} blocks left",
+    },
+    "prop_closed": {
+        "kk": "Дауыс беру {h} блокта аяқталды",
+        "ru": "Голосование закончилось на блоке {h}",
+        "en": "Voting ended at block {h}",
+    },
+    "prop_tally": {
+        "kk": "иә {yes} ZEC ({yn}) / жоқ {no} ZEC ({nn})",
+        "ru": "да {yes} ZEC ({yn}) / нет {no} ZEC ({nn})",
+        "en": "yes {yes} ZEC ({yn}) / no {no} ZEC ({nn})",
+    },
+    "prop_spent": {
+        "kk": "Осы ұсыныс бойынша жұмсалды: {amount} ZEC",
+        "ru": "Потрачено по этому предложению: {amount} ZEC",
+        "en": "Spent under this proposal: {amount} ZEC",
+    },
+    "st_open": {"kk": "Ашық", "ru": "Открыто", "en": "Open"},
+    "st_approved": {"kk": "Мақұлданды", "ru": "Одобрено", "en": "Approved"},
+    "st_rejected": {"kk": "Қабылданбады", "ru": "Отклонено", "en": "Rejected"},
+    "st_no_votes": {"kk": "Ешкім дауыс бермеді", "ru": "Никто не проголосовал", "en": "Nobody voted"},
+    "vote_ask_key": {
+        "kk": "P{pid} ұсынысы, сіздің жауабыңыз: {choice}.\nДауыс беру кілтін жіберіңіз (16 таңба, "
+        "төлем кезінде берілген). Бот одан келесі бір реттік кілтті шығарады да, хабарламаңызды өшіреді. "
+        "Кілт сақталмайды.",
+        "ru": "Предложение P{pid}, ваш ответ: {choice}.\nПришлите ключ для голосования (16 символов, "
+        "его выдали при оплате). Бот выведет из него следующий одноразовый ключ и удалит ваше сообщение. "
+        "Ключ не сохраняется.",
+        "en": "Proposal P{pid}, your answer: {choice}.\nSend your vote key (16 characters, you got it "
+        "with your payment link). The bot derives the next one-time key from it and deletes your "
+        "message. The key is not stored.",
+    },
+    "vote_request": {
+        "kk": "P{pid} бойынша дауысыңыз: <b>{choice}</b>, салмағы {weight} ZEC (код {code}).\n"
+        "Дауыс — қорға жіберілетін шағын төлем, ол да қордың кірісіне қосылады.\n\n"
+        "Әмиянға арналған сілтеме:\n<code>{uri}</code>\n\n"
+        "Немесе қолмен:\nМекенжай: <code>{address}</code>\nСома: <code>{amount}</code> ZEC\n"
+        "Memo: <code>{memo}</code>\n\n"
+        "Блокқа түскенде дауыс есептеледі. Ойыңыз өзгерсе, мерзім біткенше қайта дауыс беріңіз: "
+        "соңғы дауыс есептеледі.",
+        "ru": "Ваш голос по P{pid}: <b>{choice}</b>, вес {weight} ZEC (код {code}).\n"
+        "Голос — это маленький платёж в фонд, он тоже входит в поступления фонда.\n\n"
+        "Ссылка для кошелька:\n<code>{uri}</code>\n\n"
+        "Или вручную:\nАдрес: <code>{address}</code>\nСумма: <code>{amount}</code> ZEC\n"
+        "Memo: <code>{memo}</code>\n\n"
+        "Голос засчитается, когда попадёт в блок. Передумаете — проголосуйте снова до срока: "
+        "считается последний голос.",
+        "en": "Your vote on P{pid}: <b>{choice}</b>, weight {weight} ZEC (code {code}).\n"
+        "A vote is a tiny payment to the fund; it is counted as income of the fund too.\n\n"
+        "Wallet link:\n<code>{uri}</code>\n\n"
+        "Or by hand:\nAddress: <code>{address}</code>\nAmount: <code>{amount}</code> ZEC\n"
+        "Memo: <code>{memo}</code>\n\n"
+        "It counts once it is mined. Changed your mind? Vote again before the deadline: "
+        "the last vote counts.",
+    },
+    "vote_err_voting_closed": {
+        "kk": "Бұл ұсыныс бойынша дауыс беру аяқталды.",
+        "ru": "Голосование по этому предложению закончилось.",
+        "en": "Voting on this proposal has ended.",
+    },
+    "vote_err_stale_level": {
+        "kk": "Бұл кілт бұрын қолданылған. Бірнеше минуттан кейін қайталаңыз.",
+        "ru": "Этот ключ уже использован. Попробуйте ещё раз через несколько минут.",
+        "en": "This key was already used. Try again in a few minutes.",
+    },
+    "vote_err_no_weight": {
+        "kk": "Бұл кілттің кодымен осы жинаққа расталған аударым жоқ, сондықтан дауыс салмағы нөлге тең.",
+        "ru": "С кодом этого ключа нет подтверждённых переводов на этот сбор, поэтому вес голоса нулевой.",
+        "en": "No confirmed donation to this campaign carries this key's code, so the vote would weigh nothing.",
+    },
+    "vote_err_bad_key": {
+        "kk": "Кілтті түсінбедім. Ол 16 таңба: латын әріптері мен цифрлар, мысалы 0123-4567-89AB-CDEF.",
+        "ru": "Не понял ключ. Это 16 символов, латиница и цифры, например 0123-4567-89AB-CDEF.",
+        "en": "I couldn't read that key. It is 16 letters and digits, like 0123-4567-89AB-CDEF.",
+    },
+    "vote_err_vote_keys_used_up": {
+        "kk": "Бұл кілттің барлық дауысы қолданылып болды.",
+        "ru": "Все голоса этого ключа уже использованы.",
+        "en": "All votes of this key are used up.",
+    },
+    "vote_err_proposal_not_found": {
+        "kk": "Мұндай ұсыныс табылмады.",
+        "ru": "Такое предложение не найдено.",
+        "en": "Proposal not found.",
+    },
+    "vote_err_other": {
+        "kk": "Қор бұл дауысты қабылдамады.",
+        "ru": "Фонд не принял этот голос.",
+        "en": "The fund did not accept this vote.",
+    },
+    "birthday": {
+        "kk": "Кілттің туған күні (birthday): {h} блок. Әмиян осы биіктіктен сканерлесін, "
+        "әйтпесе ештеңе көрсетпейді. zecd: <code>zecd init --ufvk=... --birthday={h}</code>",
+        "ru": "Birthday ключа: блок {h}. Кошелёк должен сканировать с этой высоты, "
+        "иначе ничего не покажет. zecd: <code>zecd init --ufvk=... --birthday={h}</code>",
+        "en": "Key birthday: block {h}. Scan from this height or the wallet will show nothing. "
+        "zecd: <code>zecd init --ufvk=... --birthday={h}</code>",
+    },
     "error": {
         "kk": "Қазір деректерді ала алмадым. Бір минуттан кейін қайталап көріңіз.",
         "ru": "Не удалось получить данные. Попробуйте через минуту.",

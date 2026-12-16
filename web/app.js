@@ -14,6 +14,7 @@
     highlight: null,    // donor code to mark on the strip
     request: null,      // current payment request
     pollTimer: null,
+    vote: null,         // {pid, stage: key|choose|pay, code, level, weight, result, error, busy}
   };
 
   // ------------------------------------------------------------ text
@@ -48,17 +49,29 @@
     const v = Math.round((zat / ZAT) * r / 100) * 100;
     return t("kzt", { v: num(v) });
   }
+  const toDate = (ts) => (typeof ts === "number" ? new Date(ts * 1000) : new Date(ts));
   function when(ts) {
-    const d = new Date(ts * 1000);
+    const d = toDate(ts);
+    if (isNaN(d)) return "";
     if (state.lang === "kk") {
       const hm = `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
       return `${d.getDate()} ${KK_MONTHS[d.getMonth()]}, ${hm}`;
     }
-    return new Intl.DateTimeFormat(dict().locale, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).format(new Date(ts * 1000));
+    return new Intl.DateTimeFormat(dict().locale, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).format(d);
   }
   const mask = (code) => (code ? `${code.slice(0, 4)}····` : "");
   const shortTx = (id) => `${id.slice(0, 8)}…${id.slice(-6)}`;
   const conf = (n) => (n > 0 ? t("conf_n", { n: num(n) }) : t("pending"));
+  const VK = window.AQVoteKey;
+  const BLOCK_SECONDS = 75;
+  function duration(blocks) {
+    const min = Math.round((blocks * BLOCK_SECONDS) / 60);
+    if (min < 60) return t("dur_m", { m: num(Math.max(min, 1)) });
+    const h = Math.floor(min / 60);
+    if (h < 48) return t("dur_hm", { h: num(h), m: num(min % 60) });
+    return t("dur_d", { d: num(Math.round(h / 24)) });
+  }
+  const spendRef = (memo) => { const m = /^AQ1\|[^|]+\|OUT\|P(\d+)\|/.exec(memo || ""); return m ? +m[1] : null; };
 
   // ------------------------------------------------------------ api
   async function api(path, opts) {
@@ -208,6 +221,7 @@
         <div class="loom-scale"><span>0</span><span>${t("goal")}: ${zec(c.goal_zat)} ZEC</span></div>
         <figcaption>${t("band_caption")}${state.meta.zec_kzt ? ` ${t("kzt_rate", { r: num(state.meta.zec_kzt) })}` : ""}</figcaption>
       </figure>
+      <section class="gov" id="gov" aria-labelledby="gov-h"></section>
       <div class="cols">
         <aside class="side">
           <section class="panel donate" id="donate" aria-labelledby="don-h"></section>
@@ -228,25 +242,38 @@
           ${ledgerOut(d.out)}
         </div>
       </div>
-      ${verifyBlock(d.viewing_key)}`;
+      ${verifyBlock(d.viewing_key, d.viewing_key_birthday)}`;
     drawStrip();
+    renderGov();
     renderDonate();
     bindCampaign();
   }
 
-  function ledgerIn(rows) {
-    const body = rows.length ? rows.map((tx) => `
+  function ledgerIn(all) {
+    // votes are listed per proposal in the cards; here they collapse into one summary row
+    const rows = all.filter((tx) => tx.kind !== "vote");
+    const votes = all.filter((tx) => tx.kind === "vote");
+    const vzat = votes.reduce((a, x) => a + x.amount_zat, 0);
+    const vsum = votes.length ? `
+      <tr class="vote-sum"><td colspan="5"><a href="#gov" data-goto-gov>${t("votes_sum", { n: num(votes.length), v: zec(vzat, 8) })} → ${t("gov_title")}</a></td></tr>` : "";
+    const body = (rows.length ? rows.map((tx) => `
       <tr id="tx-${esc(tx.txid)}" class="${tx.donor_code && tx.donor_code === state.highlight ? "mine" : ""}">
         <td class="amt" data-l="${t("col_amount")}"><b>${zec(tx.amount_zat)}</b> ZEC${kzt(tx.amount_zat) ? `<span class="kzt">${kzt(tx.amount_zat)}</span>` : ""}</td>
         <td class="when" data-l="${t("col_when")}">${when(tx.seen_at)}</td>
         <td class="code" data-l="${t("col_code")}"><span title="${t("tx")} ${esc(tx.txid)}">${tx.donor_code === state.highlight ? esc(tx.donor_code) : mask(tx.donor_code)}</span></td>
-        <td class="note" data-l="${t("col_note")}">${esc(tx.note)}</td>
+        <td class="note${tx.kind === "other" ? " other" : ""}" data-l="${t("col_note")}">${esc(tx.kind === "other" ? otherNote(tx) : tx.note)}</td>
         <td class="cf ${tx.confirmations > 0 ? "" : "pend"}" data-l="${t("col_conf")}">${conf(tx.confirmations)}</td>
-      </tr>`).join("") : `<tr><td colspan="5" class="empty">${t("empty_in")}</td></tr>`;
+      </tr>`).join("") : `<tr><td colspan="5" class="empty">${t("empty_in")}</td></tr>`) + vsum;
     return `<section class="ledger l-in" aria-labelledby="in-h">
-      <h2 id="in-h">${t("in_title")} <span class="count">${rows.length}</span></h2>
+      <h2 id="in-h">${t("in_title")} <span class="count">${num(rows.length)}${votes.length ? ` · ${t("votes_count", { n: num(votes.length) })}` : ""}</span></h2>
       <table><thead><tr><th>${t("col_amount")}</th><th>${t("col_when")}</th><th>${t("col_code")}</th><th>${t("col_note")}</th><th>${t("col_conf")}</th></tr></thead>
       <tbody>${body}</tbody></table></section>`;
+  }
+
+  function otherNote(tx) {
+    if (!tx.note || tx.note === "no memo") return t("note_nomemo");
+    if (tx.note.startsWith("AQ1 memo with an invalid")) return t("note_badmemo");
+    return tx.note;
   }
 
   function ledgerOut(rows) {
@@ -254,7 +281,7 @@
       <tr id="tx-${esc(tx.txid)}">
         <td class="amt" data-l="${t("col_amount")}"><b>${zec(tx.amount_zat)}</b> ZEC${kzt(tx.amount_zat) ? `<span class="kzt">${kzt(tx.amount_zat)}</span>` : ""}</td>
         <td class="when" data-l="${t("col_when")}">${when(tx.seen_at)}</td>
-        <td class="note receipt" data-l="${t("col_receipt")}">${esc(tx.note)}<span class="txid">${t("tx")} ${shortTx(tx.txid)}</span></td>
+        <td class="note receipt" data-l="${t("col_receipt")}">${spendRef(tx.memo_raw) ? `<a class="pref" href="#prop-${spendRef(tx.memo_raw)}" data-goto-prop="${spendRef(tx.memo_raw)}">P${spendRef(tx.memo_raw)}</a> ` : ""}${esc(tx.note)}<span class="txid">${t("tx")} ${shortTx(tx.txid)}</span></td>
         <td class="cf ${tx.confirmations > 0 ? "" : "pend"}" data-l="${t("col_conf")}">${conf(tx.confirmations)}</td>
       </tr>`).join("") : `<tr><td colspan="4" class="empty">${t("empty_out")}</td></tr>`;
     return `<section class="ledger l-out" aria-labelledby="out-h">
@@ -263,7 +290,9 @@
       <tbody>${body}</tbody></table></section>`;
   }
 
-  function verifyBlock(vk) {
+  function verifyBlock(vk, birthday) {
+    const bd = birthday != null ? num(birthday) : "?";
+    const rawBd = birthday != null ? String(birthday) : "<height>";
     return `<section class="verify" aria-labelledby="ver-h">
       <div class="verify-in">
         <h2 id="ver-h">${t("verify_title")}</h2>
@@ -271,14 +300,198 @@
         <div class="vk">
           <label for="vk">${t("vk_label")}</label>
           <textarea id="vk" readonly rows="3" spellcheck="false">${esc(vk)}</textarea>
-          <button class="btn light" data-copy="#vk">${t("copy")}</button>
+          <div class="vk-row">
+            <button class="btn light" data-copy="#vk">${t("copy")}</button>
+            <p class="bday"><span>${t("birthday")}</span> <b>${bd}</b> <button class="mini-copy dark" data-copy-text="${esc(rawBd)}">${t("copy")}</button></p>
+          </div>
+          <p class="bday-why">${t("birthday_why")}</p>
         </div>
         <ol class="steps">
-          <li>${t("v1")}</li><li>${t("v2")}</li><li>${t("v3")}</li>
+          <li>${t("v1")}</li><li>${t("v2", { h: bd })}</li><li>${t("v3")}</li>
         </ol>
+        <div class="rescan">
+          <p>${t("rescan_cli")}</p>
+          <pre><code>zecd init --ufvk=&lt;${t("vk_label").toLowerCase()}&gt; --birthday=${esc(rawBd)}
+zecd run</code></pre>
+        </div>
         <p class="vnote">${t("v_note")}</p>
       </div>
     </section>`;
+  }
+
+  // ------------------------------------------------------------ donors decide
+  const STATUS_ORDER = { open: 0, approved: 1, rejected: 2, no_votes: 3 };
+
+  function renderGov() {
+    const box = document.getElementById("gov");
+    if (!box || !state.camp) return;
+    const props = [...(state.camp.proposals || [])].sort((a, b) =>
+      (STATUS_ORDER[a.status] ?? 9) - (STATUS_ORDER[b.status] ?? 9) || b.proposal.id - a.proposal.id);
+    if (!props.length) { box.innerHTML = ""; box.hidden = true; return; }
+    box.hidden = false;
+    box.innerHTML = `
+      <div class="gov-head">
+        <h2 id="gov-h">${t("gov_title")}</h2>
+        <p class="lead">${t("gov_lead")}</p>
+      </div>
+      <ol class="props">${props.map(propCard).join("")}</ol>
+      <aside class="recompute" aria-labelledby="rc-h">
+        <h3 id="rc-h">${t("rc_title")}</h3>
+        <ul>
+          <li>${t("rc_1")}</li><li>${t("rc_2")}</li><li>${t("rc_3")}</li><li>${t("rc_4")}</li>
+        </ul>
+        <p>${t("rc_cmd")}</p>
+        <pre><code>python -m core.governance proposals.json</code></pre>
+        <p class="hint">${t("rc_json")} <a href="/api/proposals?campaign=${encodeURIComponent(state.camp.campaign.slug)}">/api/proposals?campaign=${esc(state.camp.campaign.slug)}</a></p>
+      </aside>`;
+  }
+
+  function bar(cls, zat, scale, label, voters) {
+    const pct = scale > 0 ? Math.min(100, (zat / scale) * 100) : 0;
+    return `<div class="bar ${cls}">
+      <span class="bar-lbl">${label}</span>
+      <span class="bar-track"><span class="bar-fill" style="width:${pct.toFixed(1)}%"></span></span>
+      <span class="bar-val"><b>${zec(zat)}</b> ZEC · ${t("voters_n", { n: num(voters) })}</span>
+    </div>`;
+  }
+
+  function propCard(r) {
+    const p = r.proposal, id = p.id;
+    const scale = Math.max(r.eligible_zat, r.yes_zat + r.no_zat, 1);
+    const deadline = r.status === "open"
+      ? t("dl_open", { h: num(p.deadline_height), n: num(r.blocks_left), d: duration(r.blocks_left) })
+      : t("dl_closed", { h: num(p.deadline_height) });
+    const spends = r.spends.map((sp) => `
+      <li class="${sp.flag ? "warn" : ""}">
+        <b>${zec(sp.amount_zat)} ZEC</b> ${esc(sp.note)}
+        <a class="txid" href="#tx-${esc(sp.txid)}" data-goto-tx="${esc(sp.txid)}">${t("tx")} ${shortTx(sp.txid)}</a>
+        ${sp.flag ? `<span class="flag">${t("flag_" + sp.flag)}</span>` : ""}
+      </li>`).join("");
+    const over = r.flags.includes("over_amount") ? `<p class="flag">${t("flag_over_amount")}</p>` : "";
+    const votes = r.votes.map((v) => `
+      <li class="vs-${esc(v.status)}">
+        <code>${mask(v.donor_code)}</code>
+        <span class="vc">${t(v.choice === "yes" ? "yes" : "no")}</span>
+        <span class="vw">${v.weight_zat ? `${zec(v.weight_zat)} ZEC` : ""}</span>
+        <span class="vst">${t("vs_" + v.status)}</span>
+      </li>`).join("");
+    const voteUi = r.status === "open"
+      ? (state.vote && state.vote.pid === id ? voteFlow(r) : `<button class="btn vote-btn" data-vote="${id}">${t("vote_btn")}</button>`)
+      : "";
+    return `<li class="prop st-${esc(r.status)}" id="prop-${id}">
+      <div class="prop-top"><span class="pid">P${id}</span><span class="pst">${t("ps_" + r.status)}</span></div>
+      <h3>${esc(p[`title_${state.lang}`] || p.title_en)}</h3>
+      <dl class="prop-meta">
+        <dt>${t("p_amount")}</dt><dd><b>${zec(p.amount_zat)} ZEC</b>${kzt(p.amount_zat) ? ` <span class="kzt">${kzt(p.amount_zat)}</span>` : ""}</dd>
+        <dt>${t("p_recipient")}</dt><dd>${esc(p.recipient)}</dd>
+        <dt>${t("p_deadline")}</dt><dd>${deadline}</dd>
+      </dl>
+      <div class="tally">
+        ${bar("yes", r.yes_zat, scale, t("yes"), r.yes_voters)}
+        ${bar("no", r.no_zat, scale, t("no"), r.no_voters)}
+        <p class="elig">${t("eligible", { v: zec(r.eligible_zat) })}</p>
+      </div>
+      ${spends || over ? `<div class="p-spends"><h4>${t("p_paid")}</h4><ul>${spends}</ul>${over}</div>` : ""}
+      ${voteUi}
+      ${votes ? `<details class="votes"><summary>${t("votes_n", { n: num(r.votes.length) })}</summary><ul>${votes}</ul></details>` : ""}
+      <p class="p-foot"><a href="/api/proposals/${id}">JSON</a> · ${t("digest")} <code title="${esc(p.digest)}">${esc(p.digest.slice(0, 12))}…</code></p>
+    </li>`;
+  }
+
+  function voteFlow(r) {
+    const v = state.vote;
+    const err = v.error ? `<p class="msg" role="alert">${esc(v.error)}</p>` : `<p class="msg" role="alert"></p>`;
+    if (v.stage === "key") return `
+      <form class="vote-flow" id="vote-key-form" autocomplete="off">
+        <label for="vote-seed">${t("vk_enter")}</label>
+        <input id="vote-seed" maxlength="24" spellcheck="false" autocapitalize="characters" placeholder="XXXX-XXXX-XXXX-XXXX" value="${esc(v.typed || "")}">
+        <p class="hint">${t("vk_enter_hint")}</p>
+        ${err}
+        <div class="row"><button class="btn" ${v.busy ? "disabled" : ""}>${v.busy ? t("vk_checking") : t("vk_next")}</button>
+        <button type="button" class="btn ghost" data-vote-cancel>${t("cancel")}</button></div>
+      </form>`;
+    if (v.stage === "choose") return `
+      <div class="vote-flow">
+        <p>${t("vk_weight", { code: esc(v.code), v: zec(v.weight) })}</p>
+        <div class="row choose">
+          <button class="btn yes" data-choice="yes" ${v.busy ? "disabled" : ""}>${t("vote_yes")}</button>
+          <button class="btn no" data-choice="no" ${v.busy ? "disabled" : ""}>${t("vote_no")}</button>
+        </div>
+        ${err}
+        <button type="button" class="btn ghost" data-vote-cancel>${t("cancel")}</button>
+      </div>`;
+    const x = v.result;
+    return `
+      <div class="vote-flow paid">
+        <h4>${t("vote_pay", { c: t(x.choice === "yes" ? "yes" : "no") })}</h4>
+        <p class="hint">${t("vote_pay_hint")}</p>
+        <div class="qr"><img src="/api/qr.svg?data=${encodeURIComponent(x.uri)}" alt="QR: ${esc(x.uri)}" width="200" height="200"></div>
+        <div class="uri-row">
+          <a class="btn" href="${esc(x.uri)}">${t("open_wallet")}</a>
+          <button class="btn ghost" data-copy-text="${esc(x.uri)}">${t("copy")}</button>
+        </div>
+        <dl class="plain">
+          <dt>${t("address")}</dt><dd><code>${esc(x.address)}</code></dd>
+          <dt>${t("amount")}</dt><dd><code>${zec(x.amount_zat, 8)} ZEC</code></dd>
+          <dt>${t("memo")}</dt><dd><code>${esc(x.memo)}</code> <button class="mini-copy" data-copy-text="${esc(x.memo)}">${t("copy")}</button></dd>
+        </dl>
+        <p class="hint">${t("vote_after")}</p>
+        <button type="button" class="btn ghost" data-vote-cancel>${t("done")}</button>
+      </div>`;
+  }
+
+  function voteError(e) {
+    const known = ["voting_closed", "stale_level", "no_weight", "bad_key", "vote_keys_used_up"];
+    return known.includes(e.detail) ? t("ve_" + e.detail) : t("load_error");
+  }
+
+  function refreshProp(pid) {
+    renderGov();
+    const el = document.getElementById(`prop-${pid}`);
+    el?.querySelector("input, button[data-choice], .vote-flow")?.focus?.();
+  }
+
+  async function submitVoteKey(ev) {
+    ev.preventDefault();
+    const v = state.vote;
+    v.typed = document.getElementById("vote-seed").value;
+    const seed = VK && VK.normalize(v.typed);
+    if (!seed) { v.error = t("ve_bad_seed"); return refreshProp(v.pid); }
+    if (!VK.available()) { v.error = t("ve_no_crypto"); return refreshProp(v.pid); }
+    v.busy = true; v.error = ""; refreshProp(v.pid);
+    try {
+      const code = await VK.donorCode(seed);
+      const info = await api(`/api/voting/${code}`);
+      const w = info.weights[state.camp.campaign.slug] || 0;
+      v.busy = false;
+      if (!w) { v.error = t("ve_no_weight"); return refreshProp(v.pid); }
+      if (info.next_level > info.chain_len) { v.error = t("ve_vote_keys_used_up"); return refreshProp(v.pid); }
+      Object.assign(v, { seed, code, weight: w, level: info.next_level, stage: "choose" });
+    } catch (e) { v.busy = false; v.error = voteError(e); }
+    refreshProp(v.pid);
+  }
+
+  async function chooseVote(choice) {
+    const v = state.vote;
+    v.busy = true; v.error = ""; refreshProp(v.pid);
+    try {
+      const key = await VK.keyAt(v.seed, v.level);
+      v.result = await api(`/api/proposals/${v.pid}/vote`, {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ choice, vote_key: key, level: v.level, lang: state.lang }),
+      });
+      v.seed = null;  // not needed any more
+      v.stage = "pay";
+    } catch (e) { v.error = voteError(e); }
+    v.busy = false;
+    refreshProp(v.pid);
+  }
+
+  function gotoProp(id) {
+    const el = document.getElementById(`prop-${id}`);
+    if (!el) return;
+    el.classList.remove("flash"); void el.offsetWidth; el.classList.add("flash");
+    el.scrollIntoView({ block: "center" });
   }
 
   // ------------------------------------------------------------ donate flow
@@ -332,6 +545,11 @@
           <h3>${t("step_code")}</h3>
           <p class="code-big"><span>${esc(r.donor_code)}</span><button class="mini-copy" data-copy-text="${esc(r.donor_code)}">${t("copy")}</button></p>
           <p class="hint">${t("code_hint")}</p>
+          ${r.seed ? `<div class="seed-box">
+            <p class="seed-lbl">${t("seed_label")}</p>
+            <p class="seed"><code>${esc(VK ? VK.format(r.seed) : r.seed)}</code><button class="mini-copy" data-copy-text="${esc(VK ? VK.format(r.seed) : r.seed)}">${t("copy")}</button></p>
+            <p class="hint">${t(r.seed_local ? "seed_hint" : "seed_hint_server")}</p>
+          </div>` : ""}
         </li>
       </ol>
       <p class="status ${r.done ? "ok" : "wait"}" role="status">${r.done ? t("received") : t("waiting")}</p>
@@ -352,15 +570,34 @@
     const msg = f.querySelector("#don-msg");
     if (!zat) { msg.textContent = t("amount_error"); return; }
     if (picked) chosen = parseFloat(picked.value);
+    const btn = f.querySelector("button.big");
+    btn.disabled = true; msg.className = "msg"; msg.textContent = t("making_key");
     try {
-      state.request = await api(`/api/campaigns/${encodeURIComponent(state.camp.campaign.slug)}/request`, {
-        method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ amount_zat: zat, note: f.querySelector("#don-note").value }),
-      });
-    } catch { msg.textContent = t("load_error"); return; }
+      state.request = await requestWithKey(zat, f.querySelector("#don-note").value);
+    } catch { msg.textContent = t("load_error"); btn.disabled = false; return; }
     renderDonate();
     document.getElementById("donate").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
     startPoll();
+  }
+
+  // The vote key seed is made here, in the browser; the server only learns the donor code derived from it.
+  async function requestWithKey(zat, note) {
+    const url = `/api/campaigns/${encodeURIComponent(state.camp.campaign.slug)}/request`;
+    const post = (body) => api(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    const base = { amount_zat: zat, note, lang: state.lang };
+    if (!VK || !VK.available()) {
+      const r = await post(base);  // no WebCrypto: the server makes the seed and returns it once
+      return { ...r, seed: r.vote_key, seed_local: false };
+    }
+    for (let i = 0; i < 4; i++) {
+      const seed = VK.generateSeed();
+      const code = await VK.donorCode(seed);
+      try {
+        const r = await post({ ...base, donor_code: code });
+        return { ...r, seed, seed_local: true };
+      } catch (e) { if (e.status !== 409) throw e; }
+    }
+    throw new Error("no code");
   }
 
   function startPoll() {
@@ -409,14 +646,17 @@
     const el = document.getElementById("strip");
     if (!el || !state.camp) return;
     const d = state.camp;
-    el.innerHTML = strip({ ins: [...d.in].reverse(), outs: [...d.out].reverse(), goal: d.campaign.goal_zat, width: el.clientWidth, highlight: state.highlight });
+    el.innerHTML = strip({ ins: d.in.filter((x) => x.kind !== "vote").reverse(), outs: [...d.out].reverse(), goal: d.campaign.goal_zat, width: el.clientWidth, highlight: state.highlight });
   }
 
   function bindCampaign() {
     main.querySelector("#find-form")?.addEventListener("submit", submitFind);
   }
 
-  main.addEventListener("submit", (ev) => { if (ev.target.id === "don-form") submitDonate(ev); });
+  main.addEventListener("submit", (ev) => {
+    if (ev.target.id === "don-form") submitDonate(ev);
+    else if (ev.target.id === "vote-key-form") submitVoteKey(ev);
+  });
   main.addEventListener("input", (ev) => {
     if (ev.target.id === "amt-custom" && ev.target.value) main.querySelectorAll("input[name=amt]").forEach((r) => (r.checked = false));
   });
@@ -432,6 +672,21 @@
       return;
     }
     if (ev.target.id === "don-again") { stopPoll(); state.request = null; renderDonate(); return; }
+    const vb = ev.target.closest("[data-vote]");
+    if (vb) { state.vote = { pid: +vb.dataset.vote, stage: "key" }; refreshProp(state.vote.pid); return; }
+    if (ev.target.closest("[data-vote-cancel]")) { const pid = state.vote?.pid; state.vote = null; renderGov(); if (pid) gotoProp(pid); return; }
+    const ch = ev.target.closest("[data-choice]");
+    if (ch && state.vote) { chooseVote(ch.dataset.choice); return; }
+    if (ev.target.closest("[data-goto-gov]")) { ev.preventDefault(); document.getElementById("gov")?.scrollIntoView({ block: "start" }); return; }
+    const gp = ev.target.closest("[data-goto-prop]");
+    if (gp) { ev.preventDefault(); gotoProp(gp.dataset.gotoProp); return; }
+    const gt = ev.target.closest("[data-goto-tx]");
+    if (gt) {
+      ev.preventDefault();
+      const row = document.getElementById(`tx-${gt.dataset.gotoTx}`);
+      if (row) { main.querySelectorAll("tr.flash").forEach((r) => r.classList.remove("flash")); row.classList.add("flash"); row.scrollIntoView({ block: "center" }); }
+      return;
+    }
     const cp = ev.target.closest("[data-copy], [data-copy-text]");
     if (cp) {
       const text = cp.dataset.copyText ?? document.querySelector(cp.dataset.copy).value;
@@ -463,14 +718,16 @@
 
   function route() {
     const m = location.hash.match(/^#\/c\/([\w-]+)/);
-    if (m) return renderCampaign(m[1]);
+    if (m) { if (state.camp?.campaign.slug !== m[1]) state.vote = null; return renderCampaign(m[1]); }
     stopPoll();
     return renderList();
   }
 
   let rz;
   addEventListener("resize", () => { clearTimeout(rz); rz = setTimeout(() => { drawStrip(); drawListStrips(); }, 120); });
-  addEventListener("hashchange", () => { route(); main.focus({ preventScroll: true }); scrollTo(0, 0); });
+  addEventListener("hashchange", () => {
+    if (location.hash && !location.hash.startsWith("#/")) return;  // in-page anchors (#prop-1, #tx-...)
+    route(); main.focus({ preventScroll: true }); scrollTo(0, 0); });
 
   applyChrome();
   api("/api/meta").then((m) => { state.meta = m; }).catch(() => {}).finally(route);
@@ -480,6 +737,6 @@
     const before = JSON.stringify([state.camp.in.length, state.camp.out.length, state.camp.in[0]?.confirmations]);
     try { await loadCampaign(state.camp.campaign.slug); } catch { return; }
     const after = JSON.stringify([state.camp.in.length, state.camp.out.length, state.camp.in[0]?.confirmations]);
-    if (before !== after && !state.request) renderCampaign(state.camp.campaign.slug);
+    if (before !== after && !state.request && !state.vote) renderCampaign(state.camp.campaign.slug);
   }, 30000);
 })();

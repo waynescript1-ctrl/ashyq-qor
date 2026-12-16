@@ -6,7 +6,7 @@ import bot_support  # noqa: F401
 from aiohttp import web
 from aiohttp.test_utils import TestServer
 
-from bot.backend import ApiBackend, BackendError
+from bot.backend import ApiBackend, BackendError, VoteRejected
 
 CAMPAIGN = {
     "slug": "shelter-food", "title_kk": "Баспанаға жем", "title_ru": "Корм приюту",
@@ -39,7 +39,7 @@ def make_app():
         return web.json_response({
             "campaign_slug": "shelter-food", "address": "utest1x", "amount_zat": body["amount_zat"],
             "donor_code": "7K3QX9MD", "memo": "AQ1|shelter-food|7K3QX9MD",
-            "uri": "zcash:utest1x?amount=0.05&memo=QQ", "qr_png_path": None,
+            "uri": "zcash:utest1x?amount=0.05&memo=QQ", "qr_png_path": None, "vote_key": "0123456789ABCDEF",
         })
 
     async def lookup(req):
@@ -54,6 +54,23 @@ def make_app():
     app.router.add_get("/api/campaigns/{slug}", detail)
     app.router.add_post("/api/campaigns/{slug}/request", request)
     app.router.add_get("/api/lookup/{code}", lookup)
+    async def proposals(req):
+        assert req.query["campaign"] == "shelter-food"
+        return web.json_response([{"proposal": {"id": 2}, "status": "open"}])
+
+    async def vote(req):
+        body = await req.json()
+        if req.match_info["pid"] == "1":
+            return web.json_response({"detail": "voting_closed"}, status=409)
+        assert body["seed"] == "SEED" and body["choice"] == "yes"
+        return web.json_response({
+            "proposal_id": 2, "campaign_slug": "shelter-food", "address": "utest1x", "amount_zat": 10_000,
+            "donor_code": "7K3QX9MD", "choice": "yes", "level": 0, "memo": "AQ1|shelter-food|VOTE|P2|...",
+            "uri": "zcash:utest1x?amount=0.0001", "weight_zat": 5,
+        })
+
+    app.router.add_get("/api/proposals", proposals)
+    app.router.add_post("/api/proposals/{pid}/vote", vote)
     app.router.add_get("/api/boom", boom)
     return app
 
@@ -71,6 +88,17 @@ def test_api_backend_maps_contract_json():
                 assert await b.summary("nope") is None
                 req = await b.create_request("shelter-food", 5_000_000)
                 assert req.amount_zat == 5_000_000 and req.donor_code == "7K3QX9MD"
+                assert req.vote_key == "0123456789ABCDEF"
+                [p] = await b.proposals("shelter-food")
+                assert p["proposal"]["id"] == 2
+                v = await b.vote_request(2, "yes", "SEED")
+                assert v.weight_zat == 5 and v.amount_zat == 10_000
+                try:
+                    await b.vote_request(1, "yes", "SEED")
+                except VoteRejected as e:
+                    assert e.reason == "voting_closed"
+                else:
+                    raise AssertionError("expected VoteRejected")
                 tx = await b.lookup("7K3QX9MD")
                 assert tx.confirmations == 2 and tx.amount_zat == 5_000_000
                 assert await b.lookup("AAAAAAAA") is None

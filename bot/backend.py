@@ -1,16 +1,21 @@
 """Where the bot gets fund data from.
 
-ApiBackend talks to the JSON API from CONTRACT.md. DemoBackend keeps a small
-in-memory fund so the bot works before the API exists (dry-run, tests, demo).
+ApiBackend talks to the JSON API from CONTRACT.md. DemoBackend runs core in
+memory (MockChain + Store + sync), so the bot shows the same demo campaigns,
+proposals and votes as the API in mock mode, without a server.
 """
 
 from __future__ import annotations
 
-import time
-from dataclasses import dataclass, field, fields
+from dataclasses import dataclass, fields
 from typing import Any, Protocol
 
-from bot._compat import Campaign, LedgerTx, PaymentRequest, make_payment_request
+from core.chain_mock import DEMO_VIEWING_KEY, MockChain, seed_demo
+from core.governance import VoteError, VoteRequest, build_vote_from_seed, tally_all
+from core.models import Campaign, LedgerTx, PaymentRequest
+from core.requests import RequestError, create_payment_request
+from core.store import Store
+from core.sync import sync
 
 
 @dataclass
@@ -20,6 +25,7 @@ class CampaignSummary:
     spent_zat: int
     balance_zat: int
     viewing_key: str | None
+    viewing_key_birthday: int | None = None
 
 
 class FundBackend(Protocol):
@@ -27,11 +33,22 @@ class FundBackend(Protocol):
     async def summary(self, slug: str) -> CampaignSummary | None: ...
     async def create_request(self, slug: str, amount_zat: int) -> PaymentRequest: ...
     async def lookup(self, donor_code: str) -> LedgerTx | None: ...
+    async def proposals(self, slug: str) -> list[dict[str, Any]]: ...
+    async def proposal(self, pid: int) -> dict[str, Any] | None: ...
+    async def vote_request(self, pid: int, choice: str, seed: str, lang: str = "kk") -> VoteRequest: ...
     async def close(self) -> None: ...
 
 
 class BackendError(RuntimeError):
     pass
+
+
+class VoteRejected(BackendError):
+    """The fund refused to build the vote; ``reason`` is the API detail (voting_closed, no_weight, ...)."""
+
+    def __init__(self, reason: str) -> None:
+        super().__init__(reason)
+        self.reason = reason
 
 
 def _build(cls: type, data: dict[str, Any]) -> Any:
@@ -54,12 +71,18 @@ class ApiBackend:
             )
         return self._session
 
-    async def _request(self, method: str, path: str, json: Any = None) -> Any:
+    async def _request(self, method: str, path: str, json: Any = None, params: Any = None) -> Any:
         session = await self._http()
         try:
-            async with session.request(method, self.base_url + path, json=json) as resp:
+            async with session.request(method, self.base_url + path, json=json, params=params) as resp:
                 if resp.status == 404:
                     return None
+                if resp.status in (409, 422) and path.endswith("/vote"):
+                    try:
+                        detail = (await resp.json()).get("detail")
+                    except Exception:
+                        detail = None
+                    raise VoteRejected(detail if isinstance(detail, str) else "rejected")
                 if resp.status >= 400:
                     raise BackendError(f"{method} {path}: HTTP {resp.status}")
                 return await resp.json()
@@ -89,6 +112,7 @@ class ApiBackend:
             spent_zat=int(data.get("spent_zat", 0)),
             balance_zat=int(data.get("balance_zat", 0)),
             viewing_key=data.get("viewing_key"),
+            viewing_key_birthday=data.get("viewing_key_birthday"),
         )
 
     async def create_request(self, slug: str, amount_zat: int) -> PaymentRequest:
@@ -103,85 +127,105 @@ class ApiBackend:
         data = await self._request("GET", f"/api/lookup/{donor_code}")
         return _build(LedgerTx, data) if data else None
 
+    async def proposals(self, slug: str) -> list[dict[str, Any]]:
+        return await self._request("GET", "/api/proposals", params={"campaign": slug}) or []
+
+    async def proposal(self, pid: int) -> dict[str, Any] | None:
+        return await self._request("GET", f"/api/proposals/{pid}")
+
+    async def vote_request(self, pid: int, choice: str, seed: str, lang: str = "kk") -> VoteRequest:
+        data = await self._request(
+            "POST", f"/api/proposals/{pid}/vote", json={"choice": choice, "seed": seed, "lang": lang}
+        )
+        if not data:
+            raise VoteRejected("proposal_not_found")
+        return _build(VoteRequest, data)
+
     async def close(self) -> None:
         if self._session is not None:
             await self._session.close()
 
 
-# Clearly fake testnet-looking addresses: the demo never touches a real wallet.
-DEMO_CAMPAIGNS = [
-    Campaign(
-        slug="shelter-food",
-        title_kk="Баспанаға жем",
-        title_ru="Корм приюту",
-        title_en="Food for the shelter",
-        address="utest1demoshelterfood0000000000000000000000000000000000000000",
-        goal_zat=5 * 100_000_000,
-        created_at="2026-12-19T11:00:00+05:00",
-    ),
-    Campaign(
-        slug="school-books",
-        title_kk="Ауыл мектебіне кітап",
-        title_ru="Книги сельской школе",
-        title_en="Books for a village school",
-        address="utest1demoschoolbooks000000000000000000000000000000000000000",
-        goal_zat=3 * 100_000_000,
-        created_at="2026-12-19T11:00:00+05:00",
-    ),
-]
-
-DEMO_VIEWING_KEY = "uviewtest1demo-viewing-key-placeholder"
-
-
-@dataclass
 class DemoBackend:
-    campaigns_list: list[Campaign] = field(default_factory=lambda: list(DEMO_CAMPAIGNS))
-    ledger: dict[str, LedgerTx] = field(default_factory=dict)
-    spent: dict[str, int] = field(default_factory=dict)
-    issued: dict[str, str] = field(default_factory=dict)  # donor_code -> slug
+    """core in memory: the MockChain demo fund (never touches a real wallet)."""
 
-    def _find(self, slug: str) -> Campaign | None:
-        return next((c for c in self.campaigns_list if c.slug == slug), None)
+    def __init__(self) -> None:
+        self.chain = MockChain()
+        self.store = Store(":memory:")
+        seed_demo(self.store, self.chain)
+        sync(self.chain, self.store)
+        self.issued: dict[str, str] = {}  # donor_code -> slug, for dry-run "!pay last"
+        self._txids: dict[str, str] = {}
 
     async def campaigns(self) -> list[Campaign]:
-        return list(self.campaigns_list)
+        return self.store.list_campaigns()
 
     async def summary(self, slug: str) -> CampaignSummary | None:
-        c = self._find(slug)
+        c = self.store.get_campaign(slug)
         if c is None:
             return None
-        raised = sum(t.amount_zat for t in self.ledger.values() if t.campaign_slug == slug)
-        spent = self.spent.get(slug, 0)
-        return CampaignSummary(c, raised, spent, raised - spent, DEMO_VIEWING_KEY)
+        t = self.store.totals(slug)
+        return CampaignSummary(c, t["raised_zat"], t["spent_zat"], t["balance_zat"],
+                               self.chain.viewing_key, self.chain.birthday)
 
     async def create_request(self, slug: str, amount_zat: int) -> PaymentRequest:
-        c = self._find(slug)
+        c = self.store.get_campaign(slug)
         if c is None:
             raise BackendError(f"campaign {slug} not found")
-        req = make_payment_request(c, amount_zat)
+        try:
+            req = create_payment_request(c, amount_zat, store=self.store)
+        except RequestError as e:
+            raise BackendError(str(e)) from None
         self.issued[req.donor_code] = slug
         return req
 
     async def lookup(self, donor_code: str) -> LedgerTx | None:
-        return self.ledger.get(donor_code)
+        found = self.store.lookup_donor(donor_code)
+        return found[0] if found else None
+
+    def _tallies(self, props) -> list[dict[str, Any]]:
+        if not props:
+            return []
+        res = tally_all(props, self.store.list_ledger(), self.store.get_tip() or 0)
+        return [res[p.id].to_dict() for p in props]
+
+    async def proposals(self, slug: str) -> list[dict[str, Any]]:
+        return self._tallies(self.store.list_proposals(slug))
+
+    async def proposal(self, pid: int) -> dict[str, Any] | None:
+        p = self.store.get_proposal(pid)
+        return self._tallies([p])[0] if p else None
+
+    async def vote_request(self, pid: int, choice: str, seed: str, lang: str = "kk") -> VoteRequest:
+        p = self.store.get_proposal(pid)
+        if p is None:
+            raise VoteRejected("proposal_not_found")
+        c = self.store.get_campaign(p.campaign_slug)
+        try:
+            return build_vote_from_seed(p, c, self.store.list_ledger(), self.store.get_tip() or 0,
+                                        choice, seed, lang=lang)
+        except VoteError as e:
+            raise VoteRejected(str(e)) from None
 
     async def close(self) -> None:
         return None
 
     def simulate_payment(self, donor_code: str, amount_zat: int, confirmations: int = 0) -> LedgerTx:
-        """Pretend the chain saw a donation. Used by dry-run and tests."""
-        slug = self.issued.get(donor_code, self.campaigns_list[0].slug)
-        tx = LedgerTx(
-            txid=f"demo-{donor_code.lower()}",
-            campaign_slug=slug,
-            direction="in",
-            amount_zat=amount_zat,
-            memo_raw=f"AQ1|{slug}|{donor_code}",
-            donor_code=donor_code,
-            note="",
-            block_height=1000 + confirmations if confirmations else None,
-            confirmations=confirmations,
-            seen_at=time.time(),
-        )
-        self.ledger[donor_code] = tx
-        return tx
+        """Pretend the chain saw a donation (once per code), then mine up to ``confirmations``."""
+        slug = self.issued.get(donor_code, self.store.list_campaigns()[0].slug)
+        if donor_code not in self._txids:
+            self._txids[donor_code] = self.chain.add_donation(slug, donor_code, amount_zat)
+        sync(self.chain, self.store)
+        tx = self.store.lookup_donor(donor_code)[0]
+        if confirmations > tx.confirmations:
+            self.chain.mine(confirmations - tx.confirmations)
+            sync(self.chain, self.store)
+        return self.store.lookup_donor(donor_code)[0]
+
+    def simulate_spend(self, slug: str, amount_zat: int, receipt: str) -> None:
+        self.chain.add_spend(slug, amount_zat, receipt, mined=True)
+        sync(self.chain, self.store)
+
+
+__all__ = ["ApiBackend", "BackendError", "CampaignSummary", "DemoBackend", "FundBackend", "VoteRejected",
+           "DEMO_VIEWING_KEY"]

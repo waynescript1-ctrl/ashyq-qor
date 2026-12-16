@@ -6,7 +6,7 @@ from aiogram.exceptions import TelegramForbiddenError
 from aiogram.methods import SendMessage
 from bot_support import Harness
 
-from bot._compat import LedgerTx
+from core.models import LedgerTx
 from bot.notifier import Notifier
 from bot.storage import BotStore
 
@@ -20,7 +20,7 @@ def test_seen_then_confirmed_then_link_deleted():
         h = Harness()
         h.store.set_lang(1001, "ru")
         n = Notifier(h.bot, h.store, h.backend)
-        await h.chat.press("amt:shelter-food:5000000")
+        await h.chat.press("amt:baspana-almaty:5000000")
         code = h.store.watches()[0][0]
         h.clear()
         assert await n.poll_once() == 0  # nothing on chain yet
@@ -47,6 +47,8 @@ def test_on_tx_push_ignores_spends_and_unknown_codes():
         other = LedgerTx("t2", "shelter-food", "in", 100, "", "AAAAAAAA", "", 5, 3, time.time())
         assert not await n.on_tx(out)
         assert not await n.on_tx(other)
+        vote = LedgerTx("t4", "s", "in", 100, "", "7K3QX9MD", "", 5, 3, time.time(), kind="vote")
+        assert not await n.on_tx(vote)
         mine = LedgerTx("t3", "shelter-food", "in", 100, "", "7K3QX9MD", "", 5, 3, time.time())
         assert await n.on_tx(mine)
         assert h.sent[-1].chat_id == 42 and "confirmed" in h.sent[-1].text  # no language stored -> en
