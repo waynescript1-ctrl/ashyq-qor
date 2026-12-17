@@ -104,6 +104,19 @@ votes), `ZecdChain` (`core/chain_zecd.py`, watch-only zecd wallet over RPC).
 SQLite at `data/ashyq.sqlite`. Tables: campaigns, ledger (+kind), requests, proposals, meta.
 Idempotent upsert by txid+direction.
 
+## Independent audit (`core/audit.py`)
+
+Input: chain rows as a viewing key shows them (txid, direction, amount, height, memo), the
+published campaign slugs and proposals. Output: totals per campaign and for the fund (same
+definitions as `Store.totals`), tallies (`core.governance.tally_all`), invariant checks, and a
+comparison with the app's API (PASS/FAIL per number). Rows above the audit height `as_of` count
+as pending. Reports: `report.csv` (columns `block_height, txid, direction, kind, campaign,
+amount_zat, amount_zec, donor_code, proposal, choice, memo`; rows by height, txid, direction; a
+memo that starts with `= + - @` is prefixed with `'` so a spreadsheet never runs it),
+`report.json` (canonical: sorted keys, one-space indent, UTF-8, no wall-clock time) and
+`SHA256SUMS`. Format tags: `ashyq-qor-report/1`, `ashyq-qor-receipt/1`. A receipt's `sha256` is
+over its canonical JSON without the `sha256` field.
+
 ## API (`api/`) JSON
 
 | Method | Path | Result |
@@ -119,6 +132,10 @@ Idempotent upsert by txid+direction.
 | GET | `/api/voting/{donor_code}` | same, kept for old clients |
 | POST | `/api/proposals/{id}/vote` `{choice, vote_key, level, lang?}` (the seed is never accepted) | `{proposal_id, campaign_slug, address, amount_zat, donor_code, choice, level, memo, uri, weight_zat}`; 409 `voting_closed\|stale_level`, 422 `no_weight\|bad_key\|bad_choice` |
 | GET | `/api/health` | `{tip_height, last_sync, chain, network, error}` |
+| GET | `/api/meta` | `{zec_kzt, network, chain (mock on the demo chain), viewing_key_birthday}` |
+| GET | `/api/report?month=YYYY-MM` | `{month, months, from_height, as_of_height, network, files:{report.csv|report.json:{sha256, bytes}}, command}`; 404 `empty_period` |
+| GET | `/api/report/{report.csv\|report.json\|SHA256SUMS}?month=` | the file (attachment); byte-identical to `python -m core.audit report` at the same heights |
+| POST | `/api/receipt` `{donor_code}` | `{format, donor_code, as_of_height, donations:[{txid, campaign, amount_zat, block_height, confirmations, memo, in_total, campaign_raised_zat}], proposals:[{id, titles, status, weight_zat, yes_zat, no_zat, votes, counted_as, counted_weight_zat}], sha256}`; 404 like `/api/lookup` |
 | POST | `/api/qr.svg` `{data}` | QR as SVG (the page shows it from a `blob:` URL) |
 | GET | `/api/qr.svg?data=zcash:...` | same, kept for old clients |
 

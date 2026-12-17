@@ -268,7 +268,7 @@
           ${ledgerOut(d.out)}
         </div>
       </div>
-      ${verifyBlock(d.viewing_key, d.viewing_key_birthday)}`;
+      ${verifyBlock(d.viewing_key, d.viewing_key_birthday, d.viewing_key_sha256)}`;
     drawStrip();
     renderGov();
     renderDonate();
@@ -323,7 +323,7 @@
       <tbody>${body}</tbody></table></section>`;
   }
 
-  function verifyBlock(vk, birthday) {
+  function verifyBlock(vk, birthday, fp) {
     const bd = birthday != null ? num(birthday) : "?";
     const rawBd = birthday != null ? String(birthday) : "<height>";
     return `<section class="verify" aria-labelledby="ver-h">
@@ -338,6 +338,7 @@
             <p class="bday"><span>${t("birthday")}</span> <b>${bd}</b> <button class="mini-copy dark" data-copy-text="${esc(rawBd)}">${t("copy")}</button></p>
           </div>
           <p class="bday-why">${t("birthday_why")}</p>
+          ${fp ? `<p class="vk-fp"><span>${t("vk_fp")}</span> <code>${esc(fp)}</code></p>` : ""}
         </div>
         <ol class="steps">
           <li>${t("v1")}</li><li>${t("v2", { h: bd })}</li><li>${t("v3")}</li>

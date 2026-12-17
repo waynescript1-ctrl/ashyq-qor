@@ -171,3 +171,34 @@ def test_classification_ignores_what_the_adapter_claims():
     rows = [replace(t, campaign_slug="auyl-mektep", kind="donation") for t in chain.list_transactions()]
     a = A.audit(rows, SLUGS, chain.proposals, chain.tip_height())
     assert a.campaigns["auyl-mektep"].raised_zat == run().campaigns["auyl-mektep"].raised_zat
+
+
+def test_address_checks_use_the_auditors_wallet():
+    class Rpc:
+        def call(self, method, addr):
+            assert method == "z_validateaddress"
+            return {"isvalid": True, "ismine": addr == "utest1mine"}
+
+    class Chain:
+        rpc = Rpc()
+
+    lines = A.address_checks(Chain(), {"a": "utest1mine", "b": "utest1other"})
+    assert [(n, ok) for n, ok, _ in lines] == [("a: address belongs to the viewing key", True),
+                                              ("b: address belongs to the viewing key", False)]
+    assert A.address_checks(MockChain(), {"a": "x"}) == []  # no wallet to ask: no claim
+
+
+def test_address_check_reports_an_old_zecd():
+    class Rpc:
+        def call(self, *_):
+            raise ZecdError("Method not found")
+
+    class Chain:
+        rpc = Rpc()
+
+    [(name, ok, detail)] = A.address_checks(Chain(), {"a": "utest1x"})
+    assert not ok and "cannot check" in detail
+
+
+def test_fingerprint_ignores_whitespace():
+    assert A.ufvk_fingerprint("uviewtest1 abc\n") == A.ufvk_fingerprint("uviewtest1abc") == A.sha256_hex(b"uviewtest1abc")

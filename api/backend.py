@@ -323,6 +323,7 @@ class Backend:
             "out": [x.to_dict() for x in self.store.list_ledger(slug, "out")],
             "proposals": self._tallies(slug),
             "viewing_key": self.viewing_key,
+            "viewing_key_sha256": audit_mod.ufvk_fingerprint(self.viewing_key) if self.viewing_key else None,
             "viewing_key_birthday": self.birthday,
             "tip_height": self.store.get_tip(),
         }

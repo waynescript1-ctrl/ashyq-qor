@@ -351,8 +351,17 @@ def _get_json(url: str) -> Any:
 
 
 def api_snapshot(base: str, slugs: Iterable[str]) -> tuple[dict[str, dict[str, Any]], list[dict[str, Any]]]:
+    import urllib.error
+
     base = base.rstrip("/")
-    return ({s: _get_json(f"{base}/api/campaigns/{s}") for s in slugs}, _get_json(f"{base}/api/proposals"))
+
+    def one(slug: str) -> dict[str, Any] | None:
+        try:
+            return _get_json(f"{base}/api/campaigns/{slug}")
+        except urllib.error.HTTPError:
+            return None  # reported as "not published by the app"
+
+    return ({s: one(s) for s in slugs}, _get_json(f"{base}/api/proposals"))
 
 
 def inprocess_snapshot(slugs: Iterable[str]) -> tuple[dict[str, dict[str, Any]], list[dict[str, Any]]]:
@@ -467,19 +476,48 @@ def main(argv: list[str] | None = None) -> int:
         print(f"FAIL: cannot read the chain: {e}", file=sys.stderr)
         return 2
     try:
-        as_of = a.as_of if a.as_of is not None else int(chain.tip_height())
-        if a.cmd == "verify" and a.api and a.as_of is None:
-            app_tip = _get_json(a.api.rstrip("/") + "/api/health").get("tip_height")
-            if isinstance(app_tip, int) and app_tip <= as_of:
-                as_of = app_tip  # compare at the height the app has synced to
-            elif isinstance(app_tip, int):
-                print(f"note: the app is at {app_tip}, your wallet at {as_of}: wait for your wallet to sync",
-                      file=sys.stderr)
-        txs = chain.list_transactions()
+        return _run(a, chain, slugs, props, network)
     finally:
         close = getattr(chain, "close", None)
         if close:
-            close()
+            close()  # a throwaway --ufvk wallet is removed with its data
+
+
+def address_checks(chain: Any, addresses: dict[str, str]) -> list[tuple[str, bool, str]]:
+    """Does each campaign address belong to the viewing key? Asks the auditor's own wallet
+    (zecd ``z_validateaddress`` -> ``ismine``); a fresh wallet from the same UFVK recognises
+    every diversified address of the account, also ones it never generated."""
+    rpc = getattr(chain, "rpc", None)
+    if rpc is None:
+        return []
+    out = []
+    for slug, addr in sorted(addresses.items()):
+        try:
+            r = rpc.call("z_validateaddress", addr) or {}
+        except Exception as e:  # an older zecd without the method: say so, do not guess
+            out.append((f"{slug}: address belongs to the viewing key", False, f"cannot check: {str(e)[:80]}"))
+            continue
+        ok = bool(r.get("isvalid") and r.get("ismine"))
+        out.append((f"{slug}: address belongs to the viewing key", ok,
+                    f"{addr[:16]}... {'ismine' if ok else 'NOT this key: donations to it would be invisible'}"))
+    return out
+
+
+def ufvk_fingerprint(key: str) -> str:
+    """sha256 of the key text, as the page shows it next to the key: compare at a glance."""
+    return sha256_hex("".join(key.split()).encode("ascii"))
+
+
+def _run(a: argparse.Namespace, chain: Any, slugs: list[str], props: list[Proposal], network: str) -> int:
+    as_of = a.as_of if a.as_of is not None else int(chain.tip_height())
+    if a.cmd == "verify" and a.api and a.as_of is None:
+        app_tip = _get_json(a.api.rstrip("/") + "/api/health").get("tip_height")
+        if isinstance(app_tip, int) and app_tip <= as_of:
+            as_of = app_tip  # compare at the height the app has synced to
+        elif isinstance(app_tip, int):
+            print(f"note: the app is at {app_tip}, your wallet at {as_of}: wait for your wallet to sync",
+                  file=sys.stderr)
+    txs = chain.list_transactions()
     res = audit(txs, slugs, props, as_of, require_anchor=a.require_anchor)
 
     if a.cmd == "receipt":
@@ -504,16 +542,23 @@ def main(argv: list[str] | None = None) -> int:
         for name, data in report_files(res, start, network).items():
             (out / name).write_bytes(data)
         print((out / "SHA256SUMS").read_text(), end="")
-        print(f"heights {start}..{res.as_of}; reproduce: python -m core.audit report --from-height {start} "
+        src = "--mock" if a.mock else "--zecd" if a.zecd else f"--ufvk {a.ufvk} --birthday {a.birthday}"
+        print(f"heights {start}..{res.as_of}; reproduce: python -m core.audit report {src} --from-height {start} "
               f"--as-of {res.as_of} (same chain data -> same sha256)")
         return 0
 
+    if a.ufvk:
+        from .auditor import read_ufvk
+
+        print(f"viewing key sha256 {ufvk_fingerprint(read_ufvk(a.ufvk))} (compare with the fund's page)")
     _print_summary(res, network)
     _print_checks("Invariants (chain rows only):", res.checks)
     lines: list[tuple[str, bool, str]] = []
     if a.api or a.mock:
         summaries, api_props = api_snapshot(a.api, slugs) if a.api else inprocess_snapshot(slugs)
         lines = compare_with_api(res, summaries, api_props)
+        addrs = {slug: s["campaign"]["address"] for slug, s in summaries.items() if s and "campaign" in s}
+        lines += address_checks(chain, addrs)
         _print_checks(f"App vs chain ({a.api or 'in-process app on its own demo chain'}):", lines)
     ok = res.ok and all(x for _, x, _ in lines)
     n = len(res.checks) + len(lines)
