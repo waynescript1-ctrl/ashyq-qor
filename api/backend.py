@@ -17,6 +17,7 @@ from typing import Any
 
 from core import address as addr_mod
 from core import audit as audit_mod
+from core.crowd import crowd_estimate
 from core import explorer as explorer_mod
 from core import health as health_mod
 from core import votekey
@@ -352,6 +353,7 @@ class Backend:
             "viewing_key_sha256": audit_mod.ufvk_fingerprint(self.viewing_key) if self.viewing_key else None,
             "viewing_key_birthday": self.birthday,
             "tip_height": self.store.get_tip(),
+            "crowd": crowd_estimate(self.store.list_ledger(slug, "in")),
         }
 
     def campaigns(self) -> list[dict]:
@@ -510,7 +512,9 @@ class Backend:
             raise BackendError(409 if "already used" in str(e) else 422, str(e)) from None
         if self.s.mock_autopay is not None:
             self._autopay.append((time.time() + self.s.mock_autopay, "in", amount_zat or 10_000_000, req.memo))
-        return req.to_dict()
+        out = req.to_dict()
+        out["crowd"] = crowd_estimate(self.store.list_ledger(slug, "in"), req.amount_zat, req.donor_code)
+        return out
 
     def vote_request(self, pid: int, choice: str, *, vote_key: str | None = None, level: int | None = None,
                      seed: str | None = None, lang: str = "kk") -> dict | None:

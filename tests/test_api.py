@@ -295,3 +295,13 @@ def test_fund_file_is_reloaded_when_it_changes(tmp_path):
         os.utime(f, (st.st_atime, st.st_mtime + 10))
         c.app.state.backend.sync()  # reload keeps the campaign's address
         assert c.get("/api/campaigns/su-auyl").json()["campaign"]["address"] == addr
+
+
+def test_crowd_estimate_in_summary_and_request(client):
+    d = client.get("/api/campaigns/baspana-almaty").json()
+    c = d["crowd"]
+    assert set(c) == {"days", "donors", "gifts", "similar", "blends"} and c["similar"] is None
+    assert c["donors"] <= len({t["donor_code"] for t in d["in"] if t["kind"] == "donation"})
+    r = client.post("/api/campaigns/baspana-almaty/request", json={"amount_zat": 25_000_000}).json()
+    assert set(r["crowd"]) == set(c) and isinstance(r["crowd"]["similar"], int)
+    assert r["crowd"]["donors"] == c["donors"]
