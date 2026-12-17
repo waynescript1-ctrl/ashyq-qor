@@ -692,3 +692,15 @@ body.b4 main a.btn.ghost { color: var(--night-ink); }
   .pulse.mine { transition: opacity .7s var(--ease), transform 1.4s var(--ease), box-shadow 1.4s var(--ease); }
 }
 html { overflow-x: clip; }
+
+.ask { margin-top: 18px; max-width: 70ch; }
+.ask-ex { list-style: none; display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 0; padding: 0; }
+.ask-ex .btn { text-align: left; font-weight: 500; }
+.ask-out { margin-top: 18px; }
+.ask-out:empty { display: none; }
+.ask-a { font-size: 17px; line-height: 1.55; }
+.ask-h { font: 600 18px/1.3 var(--serif); margin: 14px 0 6px; }
+.ask-src { margin: 0 0 8px; padding-left: 18px; overflow-wrap: anywhere; }
+.ask-src a { display: inline-flex; align-items: center; min-height: 32px; }
+.ask .inline input { flex: 1 1 14em; min-width: 0; }
+@media (max-width: 480px) { .nav-ask { display: none; } }

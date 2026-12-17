@@ -27,6 +27,7 @@ PAGES = {
     "audit": ("#/audit", ".audit-cols"),
     "vote-link": ("#/c/baspana-almaty/vote/2", "#vote-seed"),  # the bot's deep link: key form open on P2
     "donate": ("#/c/baspana-almaty/donate", "#don-form"),
+    "ask": ("#/ask", "#ask-form"),
     "missing": ("#/c/no-such-fund", ".void"),
 }
 EXIT_UNAVAILABLE = 3

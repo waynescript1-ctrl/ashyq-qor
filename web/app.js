@@ -1120,6 +1120,48 @@ python infra/live.py status</code></pre>
       <p><a class="btn" href="#/">${t("f_cta")}</a></p>`;
   }
 
+  // the offline helper (core/ask.py): a stored, checked answer with its sources, or an honest "I do not know"
+  function renderAsk() {
+    setTitle(t("ask_title"));
+    const chips = [1, 2, 3].map((n) => `<li><button type="button" class="btn ghost" data-ask="${esc(t("ask_ex" + n))}">${t("ask_ex" + n)}</button></li>`).join("");
+    main.innerHTML = `
+      <nav class="crumbs"><a href="#/">${t("all")}</a></nav>
+      <h1 class="camp-title">${t("ask_title")}</h1>
+      <p class="audit-lead">${t("ask_lead")}</p>
+      <section class="panel find ask" aria-labelledby="ask-h">
+        <h2 id="ask-h" class="sr-only">${t("ask_title")}</h2>
+        <form id="ask-form" class="find-row" autocomplete="off">
+          <label for="ask-in" class="hint">${t("ask_label")}</label>
+          <div class="inline"><input id="ask-in" name="q" maxlength="400" required spellcheck="false"><button class="btn">${t("ask_btn")}</button></div>
+        </form>
+        <p class="hint">${t("ask_ex_t")}</p>
+        <ul class="ask-ex">${chips}</ul>
+        <div id="ask-out" class="ask-out" role="region" aria-live="polite" aria-atomic="true" aria-label="${t("ask_title")}"></div>
+      </section>`;
+    const out = document.getElementById("ask-out"), input = document.getElementById("ask-in");
+    const link = (u) => (/^https:\/\//.test(u) ? `<a href="${esc(u)}" rel="noopener noreferrer" target="_blank">${esc(u.replace(/^https:\/\//, ""))}</a>` : `<code>${esc(u)}</code>`);
+    const list = (srcs) => `<ul class="ask-src">${srcs.map((u) => `<li>${link(u)}</li>`).join("")}</ul>`;
+    async function go(q) {
+      q = q.trim();
+      if (!q) { input.focus(); return; }
+      input.value = q;
+      out.innerHTML = `<p class="hint">${t("ask_busy")}</p>`;
+      try {
+        const r = await api(`/api/ask?q=${encodeURIComponent(q)}&lang=${state.lang}`);
+        if (r.answered) {
+          out.innerHTML = `<p class="ask-a">${esc(r.answer)}</p>${r.note ? `<p class="hint">${esc(r.note)}</p>` : ""}
+            <h3 class="ask-h">${t("ask_src")}</h3>${list(r.sources)}<p class="hint">${t("ask_note")} ${t("ask_conf", { p: Math.round(r.confidence * 100) })}</p>`;
+        } else {
+          const sim = (r.suggestions || []).map((x) => `<li><button type="button" class="btn ghost" data-ask="${esc(x)}">${esc(x)}</button></li>`).join("");
+          out.innerHTML = `<h3 class="ask-h">${t("ask_unknown_t")}</h3><p>${esc(r.answer)}</p><p class="hint">${t("ask_look")}</p>${list(r.sources)}
+            ${sim ? `<p class="hint">${t("ask_similar")}</p><ul class="ask-ex">${sim}</ul>` : ""}`;
+        }
+      } catch { out.innerHTML = `<p class="flag" role="alert">${t("ask_err")}</p>`; }
+    }
+    document.getElementById("ask-form").addEventListener("submit", (ev) => { ev.preventDefault(); go(input.value); });
+    main.querySelector(".ask").addEventListener("click", (ev) => { const b = ev.target.closest("[data-ask]"); if (b) go(b.dataset.ask); });
+  }
+
   // theme: data-theme on <html> is set before first paint by theme-init.js; the button flips it and remembers
   const theme = () => document.documentElement.getAttribute?.("data-theme") === "light" ? "light" : "dark";
   const knotSrc = () => (theme() === "light" ? "knot-light.webp" : "knot.webp");
@@ -1195,6 +1237,7 @@ python infra/live.py status</code></pre>
   function route() {
     if (location.hash === "#/audit") { stopPoll(); return renderAudit().then(autoReceipt); }
     if (location.hash === "#/start") { stopPoll(); return renderFund(); }
+    if (location.hash === "#/ask") { stopPoll(); return renderAsk(); }
     const tl = location.hash.match(/^#\/c\/([\w-]+)\/timeline$/);
     if (tl) { stopPoll(); return renderTimeline(tl[1]); }
     const m = location.hash.match(/^#\/c\/([\w-]+)(?:\/(donate|vote)(?:\/(\d{1,9}))?)?$/);
