@@ -18,8 +18,8 @@ Let not your left hand know what your right hand gives.
 </table>
 
 [![CI](https://github.com/waynescript1-ctrl/ashyq-qor/actions/workflows/ci.yml/badge.svg)](.github/workflows/ci.yml)
-![tests: 849 passed](https://img.shields.io/badge/tests-849%20passed-2ea44f)
-![red team: 0 of 37 attacks accepted](https://img.shields.io/badge/red%20team-0%20of%2037%20accepted-2ea44f)
+![tests: 850 passed](https://img.shields.io/badge/tests-850%20passed-2ea44f)
+![own red team: 0 of 37 attacks accepted](https://img.shields.io/badge/own%20red%20team-0%20of%2037%20accepted-2ea44f)
 ![network: Zcash testnet](https://img.shields.io/badge/network-Zcash%20testnet-f4b728)
 ![Python 3.12+](https://img.shields.io/badge/python-3.12%2B-3776ab)
 [![license: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
@@ -27,12 +27,17 @@ Let not your left hand know what your right hand gives.
 </div>
 
 - **What it is.** A donation page and a Telegram bot for small funds (an animal shelter, a village school). Donors pay from their own Zcash wallet; the fund spends only on what donors voted for, with a receipt in every spend.
-- **Why it cannot be faked.** The fund publishes its viewing key. Anyone can import it into a read-only wallet, see every donation and spend with its memo, and recompute the totals and votes. `python -m core.audit verify` does this from the key and a start block alone and prints PASS or FAIL per number. The server holds no spending key.
+- **What anyone can check.** The fund publishes its viewing key. Anyone can import it into a read-only wallet, see every donation and spend with its memo, and recompute the totals and votes; `python -m core.audit verify` does this from the key and a start block alone and prints PASS or FAIL per number. The chain proves that a payment with that memo happened, when, and for how much. It does not prove that a receipt text is true or that the goods were bought: receipts are the fund's own words. The server holds no spending key.
+- **Limits, in short** (full list: [7. Project Limitations](#7-project-limitations)).
+  - Testnet only; the live run so far is one scenario, and its spend was paid too early (now flagged by the rules).
+  - A published viewing key is permanent: the fund uses a dedicated account and everyone sees its whole history.
+  - A vote is a public mandate, not a multisig: a spend that ignores it is flagged, not blocked.
+  - Self-reviewed, no third-party audit; the red team and the audit script are written by the authors.
 - **What is different.** The giver is never named (a donor code, not a person), yet the books are open and donors vote, weighted by what they gave. Each donation is a thread in a felt carpet (*текемет*): the threads are visible, the weavers are not, and you find your own thread by your code.
 
 ## Contents
 
-[30-second tour](#30-second-tour) · [Quick start](#quick-start) · [Live testnet run](#live-testnet-run) · [Beyond the basics](#beyond-the-basics) · [1. Team](#1-team) · [2. Project Description](#2-project-description) · [3. Zcash Integration](#3-zcash-integration) · [4. Installation](#4-installation) · [5. Running the Project](#5-running-the-project) · [6. Testing](#6-testing) · [7. Project Limitations](#7-project-limitations) · [8. Demo](#8-demo) · [Built before the event vs during](#built-before-the-event-vs-during-the-event) · [AI tools](#use-of-ai-tools) · [Licenses](#third-party-code-and-licenses) · [What's next](#whats-next) · [All docs](docs/README.md)
+[30-second tour](#30-second-tour) · [Quick start](#quick-start) · [What Zcash gives](#what-zcash-gives-this-fund) · [Live testnet run](#live-testnet-run) · [Beyond the basics](#beyond-the-basics) · [1. Team](#1-team) · [2. Project Description](#2-project-description) · [3. Zcash Integration](#3-zcash-integration) · [4. Installation](#4-installation) · [5. Running the Project](#5-running-the-project) · [6. Testing](#6-testing) · [7. Project Limitations](#7-project-limitations) · [8. Demo](#8-demo) · [Built before the event vs during](#built-before-the-event-vs-during-the-event) · [AI tools](#use-of-ai-tools) · [Licenses](#third-party-code-and-licenses) · [What's next](#whats-next) · [All docs](docs/README.md)
 
 ## 30-second tour
 
@@ -86,7 +91,22 @@ python -m tools demo                                # then open http://127.0.0.1
 
 Windows PowerShell 5.1 has no `&&`: run the `git clone` and `cd` as two lines, and activate with `.venv\Scripts\Activate.ps1`. A two-minute walkthrough of the page: [docs/TRY_IT.md](docs/TRY_IT.md). Running a fund of your own: open `#/start` on the page.
 
-**Status.** The whole flow (two donations, a proposal, two weighted votes, a replayed vote key that is ignored, a spend naming the proposal) passes end to end on a private regtest chain with real zecd wallets and zebra 8.0.0 ([log](infra/README.md#works)). An independent audit from only the published viewing key and its start block passes on public testnet (13/13 at block 4,754,128). Category: Governance & Coordination. Network: Zcash testnet only.
+**Status.** The whole flow (two donations, a proposal, two weighted votes, a replayed vote key that is ignored, a spend naming the proposal) passes end to end on a private regtest chain with real zecd wallets and zebra 8.0.0 ([log](infra/README.md#works)). A recount from only the published viewing key and its start block (a throwaway watch-only wallet, independent of our server; the script is ours, not a third-party audit) passes on public testnet (13/13 at block 4,754,128). Category: Governance & Coordination. Network: Zcash testnet only.
+
+## What Zcash gives this fund
+
+| What Zcash gives a fund that a transparent chain cannot | What is still public |
+|---|---|
+| A donor is not linkable to the fund's address or to their other gifts | That the fund received some amount in some block. A donor who reuses a code or writes identifying text links their own gifts; with few donors, timing alone can point to someone |
+| Amounts and memos are readable only by the fund and by anyone it shows its viewing key to | Everything, to whoever holds the key. This fund publishes it, so donations, votes, spends and receipts are public by choice |
+| The fund proves its books without exposing donors: totals, votes and spends are recomputed from the key | The fund's whole account history, forever: a published key cannot be revoked. Receipt texts stay the fund's own words |
+| Selective publication: the same key can be published to everyone or shown to one auditor | Which of the two the fund chose is itself visible: a fund that publishes nothing cannot be checked |
+
+How this differs from existing approaches ([docs/PRIOR_ART.md](docs/PRIOR_ART.md)):
+
+- **ECC's viewing-key essay** suggests that a charity may publish its viewing key; we add the donor flow, spends with receipts, donor voting and a recompute tool.
+- **Monero General Fund** publishes a view key so incoming funds can be checked; here every spend also carries a memo saying what it was for, under a proposal donors voted on.
+- **zecdonations** (ZecHub Hackathon 2025) has campaign pages with a shielded address and a goal, but no published key, donor codes, spend accounting or voting.
 
 ## Live testnet run
 
@@ -109,12 +129,15 @@ On 17 Dec 2026 the whole scenario ran on public testnet with `infra/live.py`: si
 
 ## Beyond the basics
 
+
+<details><summary>Show all extras and the command that proves each</summary>
+
 Everything below goes past the template's requirements. Each row names the command or file that shows it.
 
 | What | Proof |
 |---|---|
 | **Viewing-key audit.** Starts from only the public UFVK and its birthday, runs a throwaway watch-only wallet, recomputes every total and vote from chain rows, prints PASS or FAIL per number. PASS 13/13 on public testnet, <!--n:audit_mock-->PASS: 40/40 checks<!--/n--> on the demo chain | `python -m core.audit verify --mock`; `make verify-testnet` |
-| **Red team.** <!--n:redteam_accepted-->0<!--/n--> of <!--n:redteam_total-->37<!--/n--> attacks accepted: forged, replayed and double votes, late votes, votes on unconfirmed or foreign weight, under and overpayment, confusable and oversized memos, outside anchors, spends nobody approved, a reorg. Each goes through sync, tally and the audit | `python -m tools redteam` |
+| **Red team.** <!--n:redteam_accepted-->0<!--/n--> of <!--n:redteam_total-->37<!--/n--> attacks accepted (the attack set was written by the authors; add yours in `tools/redteam.py`): forged, replayed and double votes, late votes, votes on unconfirmed or foreign weight, under and overpayment, confusable and oversized memos, outside anchors, spends nobody approved, a reorg. Each goes through sync, tally and the audit | `python -m tools redteam` |
 | **Finality rule.** A spend mined before the vote result is final (deadline + 10 blocks) is flagged `before_finality` and not counted; the live script refuses to send one. Born from a real mistake in our testnet run | `pytest tests/unit/test_governance.py -k finality`; [docs/LIVE_RUN.md](docs/LIVE_RUN.md) |
 | **Hashed monthly reports.** `report.csv`, `report.json` and `SHA256SUMS`; the same chain rows give the same bytes, so the page and the command print the same hash. Cells that start with `=`, `+`, `-` or `@` are quoted | `python -m core.audit report --mock --month 2026-12 --out reports`; `pytest tests/test_report_api.py` |
 | **Offline audit.** `export` writes rows, campaigns, proposals and the app's answers into one hashed file; `verify --from-export` recomputes everything later with no network; an edited file is refused | `python -m core.audit export --mock --out snap.json`, then `python -m core.audit verify --from-export snap.json` |
@@ -127,7 +150,7 @@ Everything below goes past the template's requirements. Each row names the comma
 | **Unstoppable Wallet fixes.** Four patches so a ZIP-321 link keeps its memo and refuses unknown `req-` parameters, with before and after screenshots (not yet submitted) | [docs/UNSTOPPABLE_FIXES.md](docs/UNSTOPPABLE_FIXES.md), `docs/img/unstoppable-*.png` |
 | **Regression table.** Every problem found (security review, live run, red team, crash tests) mapped to the test that pins it; a test fails if a named test is renamed or deleted | [docs/REGRESSIONS.md](docs/REGRESSIONS.md); `pytest tests/test_regressions.py` |
 | **Data and privacy.** What is stored where, for how long, how to delete it; PRIVACY.md in kk, ru and en | [docs/DATA.md](docs/DATA.md), [PRIVACY.md](PRIVACY.md); `pytest tests/test_privacy_doc.py` |
-| **Docs that cannot lie.** Every command, path, link and anchor in the docs exists, numbers are generated, and no overclaims ("untraceable", "guaranteed") | `python -m tools docs`; `python -m tools promises`; `python -m tools numbers --check` |
+| **Docs checked by tests.** Every command, path, link and anchor in the docs exists, numbers are generated, and no overclaims ("untraceable", "guaranteed") | `python -m tools docs`; `python -m tools promises`; `python -m tools numbers --check` |
 | **Build timeline.** The "built before / during the event" section below is generated from `git log`, and a test keeps it equal | `python -m tools timeline --check` |
 | **Pre-submission gate.** Clean tree, `main` pushed, README sections against the event template, relative links, demo video length, secret scan, tests | `python -m tools submitcheck` |
 | **One pipeline, one verdict.** Doctor, tests with coverage, red team, audit, bench, i18n, a11y, secret scan of every commit, pip-audit, screenshots; writes a self-contained HTML report | `python -m tools pipeline`; [docs/pipeline/REPORT.md](docs/pipeline/REPORT.md) |
@@ -142,6 +165,8 @@ Everything below goes past the template's requirements. Each row names the comma
 | **Three languages, accessible.** kk, ru, en checked for missing keys; contrast 4.5:1, labelled fields, skip link | `python -m tools i18n`; `python -m tools a11y` |
 | **Threshold custody design** (2 of 3 with re-randomized FROST). Not implemented | [docs/FUTURE_FROST.md](docs/FUTURE_FROST.md) |
 | **CI** on Ubuntu and Windows: tests, audit, pip-audit, gitleaks | [.github/workflows/ci.yml](.github/workflows/ci.yml) |
+
+</details>
 
 ## 1. Team
 
@@ -231,6 +256,9 @@ The price of openness: **a published UFVK is permanent and cannot be revoked.** 
 
 ## 4. Installation
 
+
+<details><summary>Installation steps</summary>
+
 - Prerequisites:
   - Python 3.12+ and Git
   - Node.js (optional: only for the page-rendering security tests, skipped without it)
@@ -247,7 +275,12 @@ python -m venv .venv
 pip install -r requirements-dev.txt
 ```
 
+</details>
+
 ## 5. Running the Project
+
+
+<details><summary>Running the project</summary>
 
 - Configuration requirements: none for the offline demo (`CHAIN=mock` is the default). The variables are listed in [CONTRACT.md](CONTRACT.md#api-api-json). `.env` files are git-ignored; no secret is needed to run the public page.
 - Commands to run the project:
@@ -264,7 +297,12 @@ Every `python -m tools <command>` has a `make <command>` twin (`make help` lists
 
 On testnet the watch-only wallet is created on first start from the public UFVK and its birthday (`infra/fund.birthday.txt`) and syncs through testnet.zec.rocks in about a minute. Campaigns and proposals come from `infra/fund.json`. The fund's spending wallet and a donor wallet are separate containers ([infra/README.md](infra/README.md)).
 
+</details>
+
 ## 6. Testing
+
+
+<details><summary>Testing steps and expected results</summary>
 
 - Steps to test the project:
 
@@ -276,9 +314,11 @@ python infra/regtest/run_regtest.py      # private regtest chain in Docker, abou
 python infra/regtest/run_live_regtest.py # the infra/live.py scenario on regtest, about 3 min
 ```
 
-- Expected results: <!--n:tests_passed-->849<!--/n--> passed, <!--n:tests_skipped-->1<!--/n--> skipped (an optional QR decode test that needs `pyzbar`). The regtest run ends with `REGTEST E2E OK` after checking the API's tally and totals against the chain and both wallets' balances ([sample output](infra/README.md#works)); the live regtest run ends with `AUDIT PASS` and `LIVE REGTEST OK`. On the demo chain `python -m core.audit verify --mock` ends with <!--n:audit_mock-->PASS: 40/40 checks<!--/n-->.
+- Expected results: <!--n:tests_passed-->850<!--/n--> passed, <!--n:tests_skipped-->1<!--/n--> skipped (an optional QR decode test that needs `pyzbar`). The regtest run ends with `REGTEST E2E OK` after checking the API's tally and totals against the chain and both wallets' balances ([sample output](infra/README.md#works)); the live regtest run ends with `AUDIT PASS` and `LIVE REGTEST OK`. On the demo chain `python -m core.audit verify --mock` ends with <!--n:audit_mock-->PASS: 40/40 checks<!--/n-->.
 
 Speed on one laptop core (<!--n:bench_os-->Windows 11<!--/n-->, Python <!--n:bench_python-->3.13<!--/n-->, `python -m tools bench`): syncing <!--n:bench_rows-->20,000<!--/n--> chain rows takes <!--n:bench_sync_s-->0.24<!--/n--> s. The page is <!--n:page_files-->9<!--/n--> files, <!--n:page_kb-->390<!--/n--> KB, with <!--n:page_third_party-->0<!--/n--> third-party requests. Every number in this README is regenerated by `python -m tools numbers`, and a test fails when one drifts. The full benchmark, the audit commands and a command per claim: [docs/VERIFY.md](docs/VERIFY.md).
+
+</details>
 
 ## 7. Project Limitations
 
