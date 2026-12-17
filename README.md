@@ -30,7 +30,7 @@ Let not your left hand know what your right hand gives.
 
 ## Contents
 
-[30-second tour](#30-second-tour) · [Quick start](#quick-start) · [Live testnet run](#live-testnet-run) · [1. Team](#1-team) · [2. Project Description](#2-project-description) · [3. Zcash Integration](#3-zcash-integration) · [4. Installation](#4-installation) · [5. Running the Project](#5-running-the-project) · [6. Testing](#6-testing) · [7. Project Limitations](#7-project-limitations) · [8. Demo](#8-demo) · [Built before the event vs during](#built-before-the-event-vs-during-the-event) · [AI tools](#use-of-ai-tools) · [Licenses](#third-party-code-and-licenses) · [What's next](#whats-next) · [All docs](docs/README.md)
+[30-second tour](#30-second-tour) · [Quick start](#quick-start) · [Live testnet run](#live-testnet-run) · [Beyond the basics](#beyond-the-basics) · [1. Team](#1-team) · [2. Project Description](#2-project-description) · [3. Zcash Integration](#3-zcash-integration) · [4. Installation](#4-installation) · [5. Running the Project](#5-running-the-project) · [6. Testing](#6-testing) · [7. Project Limitations](#7-project-limitations) · [8. Demo](#8-demo) · [Built before the event vs during](#built-before-the-event-vs-during-the-event) · [AI tools](#use-of-ai-tools) · [Licenses](#third-party-code-and-licenses) · [What's next](#whats-next) · [All docs](docs/README.md)
 
 ## 30-second tour
 
@@ -104,6 +104,39 @@ On 17 Dec 2026 the whole scenario ran on public testnet with `infra/live.py`: si
 **One mistake in that run.** The spend was mined at height 4,755,292, three blocks after P1's deadline (4,755,289) and before the result was final (deadline + 10 = 4,755,299). `live.py spend` only printed a note and sent it, and the audit passed because it checks that the app and the recount agree, not when the fund paid.
 
 **What changed.** `live.py spend` now refuses (exit 2) until the result is final. The tally flags a spend mined at or before deadline + 10 as `before_finality` and leaves it out of `spent_zat` ([SECURITY_REVIEW F-28](docs/SECURITY_REVIEW.md)). The rows above are left as recorded. Recounted under the current rules, P1 is still approved, the spend `93ab1049…` carries `before_finality`, and `python -m core.audit verify` reports "P1 spends backed by the vote" as FAIL for it. We checked this on the recorded rows, not yet against the live wallet.
+
+## Beyond the basics
+
+Everything below goes past the template's requirements. Each row names the command or file that shows it.
+
+| What | Proof |
+|---|---|
+| **Viewing-key audit.** Starts from only the public UFVK and its birthday, runs a throwaway watch-only wallet, recomputes every total and vote from chain rows, prints PASS or FAIL per number. PASS 13/13 on public testnet, <!--n:audit_mock-->PASS: 39/39 checks<!--/n--> on the demo chain | `python -m core.audit verify --mock`; `make verify-testnet` |
+| **Red team.** <!--n:redteam_accepted-->0<!--/n--> of <!--n:redteam_total-->37<!--/n--> attacks accepted: forged, replayed and double votes, late votes, votes on unconfirmed or foreign weight, under and overpayment, confusable and oversized memos, outside anchors, spends nobody approved, a reorg. Each goes through sync, tally and the audit | `python -m tools redteam` |
+| **Finality rule.** A spend mined before the vote result is final (deadline + 10 blocks) is flagged `before_finality` and not counted; the live script refuses to send one. Born from a real mistake in our testnet run | `pytest tests/unit/test_governance.py -k finality`; [docs/LIVE_RUN.md](docs/LIVE_RUN.md) |
+| **Hashed monthly reports.** `report.csv`, `report.json` and `SHA256SUMS`; the same chain rows give the same bytes, so the page and the command print the same hash. Cells that start with `=`, `+`, `-` or `@` are quoted | `python -m core.audit report --mock --month 2026-12 --out reports`; `pytest tests/test_report_api.py` |
+| **Offline audit.** `export` writes rows, campaigns, proposals and the app's answers into one hashed file; `verify --from-export` recomputes everything later with no network; an edited file is refused | `python -m core.audit export --mock --out snap.json`, then `python -m core.audit verify --from-export snap.json` |
+| **Draft ZIP for public-fund memos.** Memo grammar, vote keys, tally rules and 54 test vectors that the code is tested against | [docs/ZIP_DRAFT_PUBLIC_FUND_MEMOS.md](docs/ZIP_DRAFT_PUBLIC_FUND_MEMOS.md); `pytest tests/test_zip_draft_vectors.py` |
+| **The audit in plain words** (kk, ru, en). 4 to 6 sentences a donor can read. Numbers and verdicts come only from `core.audit`; an optional local model may reword them and its text is dropped unless every number survives | `python -m tools explain baspana-almaty --lang kk` |
+| **Ecosystem findings.** 10 things we hit on Zcash, each with evidence, impact and status | [docs/ECOSYSTEM_FINDINGS.md](docs/ECOSYSTEM_FINDINGS.md) |
+| **Unstoppable Wallet fixes.** Four patches so a ZIP-321 link keeps its memo and refuses unknown `req-` parameters, with before and after screenshots (not yet submitted) | [docs/UNSTOPPABLE_FIXES.md](docs/UNSTOPPABLE_FIXES.md), `docs/img/unstoppable-*.png` |
+| **Regression table.** Every problem found (security review, live run, red team, crash tests) mapped to the test that pins it; a test fails if a named test is renamed or deleted | [docs/REGRESSIONS.md](docs/REGRESSIONS.md); `pytest tests/test_regressions.py` |
+| **Data and privacy.** What is stored where, for how long, how to delete it; PRIVACY.md in kk, ru and en | [docs/DATA.md](docs/DATA.md), [PRIVACY.md](PRIVACY.md); `pytest tests/test_privacy_doc.py` |
+| **Docs that cannot lie.** Every command, path, link and anchor in the docs exists, numbers are generated, and no overclaims ("untraceable", "guaranteed") | `python -m tools docs`; `python -m tools promises`; `python -m tools numbers --check` |
+| **Build timeline.** The "built before / during the event" section below is generated from `git log`, and a test keeps it equal | `python -m tools timeline --check` |
+| **Pre-submission gate.** Clean tree, `main` pushed, README sections against the event template, relative links, demo video length, secret scan, tests | `python -m tools submitcheck` |
+| **One pipeline, one verdict.** Doctor, tests with coverage, red team, audit, bench, i18n, a11y, secret scan of every commit, pip-audit, screenshots; writes a self-contained HTML report | `python -m tools pipeline`; [docs/pipeline/REPORT.md](docs/pipeline/REPORT.md) |
+| **Bot secret guard.** A pasted seed phrase, spending key, private viewing key or bot token is deleted from the chat and never stored or logged | `pytest tests/test_bot_guard.py` |
+| **The bot never holds a vote key.** With a public page, Donate and Vote in Telegram are deep links; the key is made and used in the donor's browser | `pytest tests/test_bot_web_keys.py` |
+| **Vote-deadline reminders.** Opt-in per campaign, about a day and an hour before the deadline, then the result; `/forget` deletes it | `pytest tests/test_bot_reminders.py` |
+| **Sync health banner.** The page warns when the node stops answering or the chain tip stops moving; `/api/health` says why and since when | `pytest tests/test_health_api.py` |
+| **Explorer link for every txid** and an `explorer` column in `report.csv` (none on the demo chain, whose txids exist nowhere) | `pytest tests/test_explorer_timeline_export.py -k explorer` |
+| **Campaign timeline.** Donations, proposals, votes with weight, decisions and spends in one block-ordered list | open `#/c/baspana-almaty/timeline` |
+| **Printable A4 poster** per campaign: Kazakh and Russian title, a QR, three steps, how to check the books | `python -m tools poster baspana-almaty --url https://your.fund` |
+| **Rate limits that a forged `X-Forwarded-For` cannot dodge**; every container image pinned by digest | `pytest tests/test_client_ip.py tests/test_image_pins.py` |
+| **Three languages, accessible.** kk, ru, en checked for missing keys; contrast 4.5:1, labelled fields, skip link | `python -m tools i18n`; `python -m tools a11y` |
+| **Threshold custody design** (2 of 3 with re-randomized FROST). Not implemented | [docs/FUTURE_FROST.md](docs/FUTURE_FROST.md) |
+| **CI** on Ubuntu and Windows: tests, audit, pip-audit, gitleaks | [.github/workflows/ci.yml](.github/workflows/ci.yml) |
 
 ## 1. Team
 
