@@ -156,6 +156,11 @@ Zcash started as the Zerocash paper (IEEE S&P 2014, [paper](http://zerocash-proj
 - **The watch-only wallet's data directory holds the decrypted history.** For a public fund that is public anyway, but it is a reason not to reuse that machine's wallet for anything private.
 - **Trust in the light server.** On testnet the app syncs through testnet.zec.rocks (the only testnet light server that worked for us). It learns the watch-only wallet's IP and timing; it cannot spend or forge notes, but it could withhold blocks. Point `ZECD_SERVER` at your own node to remove this.
 
+### Contributing back to the ecosystem
+
+- [docs/ECOSYSTEM_FINDINGS.md](docs/ECOSYSTEM_FINDINGS.md): what we ran into while building on Zcash (a wallet that drops ZIP-321 memos, parsers that disagree, a faucet on a fork, viewing-key guidance for public funds), with evidence, impact on users, what we fixed here and what is still open.
+- [docs/ZIP_DRAFT_PUBLIC_FUND_MEMOS.md](docs/ZIP_DRAFT_PUBLIC_FUND_MEMOS.md): the memo format, vote keys and tally rules written up as a ZIP-style draft (not submitted), so other funds, wallets and explorers can read the same books the same way. Its test vectors come from `core/` and `pytest tests/test_zip_draft_vectors.py` keeps the draft and the code in step.
+
 ## 4. Installation
 
 - Prerequisites:
@@ -210,7 +215,7 @@ python infra/regtest/run_regtest.py      # private regtest chain in Docker, abou
 python infra/regtest/run_live_regtest.py # the infra/live.py scenario commands on regtest, about 3 min
 ```
 
-- Expected results: <!--n:tests_passed-->620<!--/n--> passed, <!--n:tests_skipped-->1<!--/n--> skipped (the skip is an optional QR decode test that needs `pyzbar`); the regtest run ends with `REGTEST E2E OK` after checking the API's tally and totals against the chain and both wallets' balances (sample output in [infra/README.md](infra/README.md#works)); the live regtest run ends with `AUDIT PASS` and `LIVE REGTEST OK`.
+- Expected results: <!--n:tests_passed-->678<!--/n--> passed, <!--n:tests_skipped-->1<!--/n--> skipped (the skip is an optional QR decode test that needs `pyzbar`); the regtest run ends with `REGTEST E2E OK` after checking the API's tally and totals against the chain and both wallets' balances (sample output in [infra/README.md](infra/README.md#works)); the live regtest run ends with `AUDIT PASS` and `LIVE REGTEST OK`.
 
 Recompute the tally without the server (offline):
 

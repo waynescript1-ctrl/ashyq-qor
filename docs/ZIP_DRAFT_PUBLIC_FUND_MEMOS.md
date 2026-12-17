@@ -1,0 +1,543 @@
+```
+ZIP: Unassigned
+Title: Memo Formats for Publicly Auditable Funds
+Owners: Ashyq Qor contributors
+Status: Draft (not submitted)
+Category: Standards / Wallet
+Created: 2026-12-17
+License: MIT
+Discussions-To: not yet opened
+```
+
+# Memo Formats for Publicly Auditable Funds
+
+## Terminology
+
+The key words "MUST", "MUST NOT", "SHOULD", "SHOULD NOT" and "MAY" are to be interpreted as
+described in BCP 14 [RFC 2119, RFC 8174] when, and only when, they appear in all capitals.
+
+- **Fund**: one Zcash account (one spending key) that receives donations for one or more
+  campaigns and publishes its Unified Full Viewing Key (UFVK, ZIP 316).
+- **Campaign**: a named purpose inside a fund, identified by a **slug**.
+- **Donor code**: 8 Crockford base32 characters that a donor puts in a donation memo. It names a
+  donation, not a person.
+- **Vote key seed**: 16 Crockford base32 characters (80 bits) known only to the donor. The donor
+  code is derived from it.
+- **Proposal**: a spend the fund asks its donors to approve, with a deadline block height.
+- **Anchor**: a memo the fund sends to itself that pins a proposal's text by its SHA-256 digest.
+- **Row**: one transaction as the fund's viewing key shows it, in one direction: txid,
+  direction (`in` or `out`), amount in zatoshi, block height (or none if unmined),
+  confirmations, memo.
+- **Tip**: the height of the most recent block the reader has seen.
+
+## Abstract
+
+This proposal defines a text format for Zcash memos sent to and from a fund that publishes its
+viewing key: donations, spends (optionally under a proposal), votes and proposal anchors. It
+defines how donor codes are derived from a secret vote key so that public codes cannot be used to
+vote by anyone else, and how anyone holding the viewing key computes the same tally. It gives
+wallet recommendations for ZIP 321 payment links that carry such memos, privacy and security
+considerations, a reference implementation and test vectors.
+
+## Motivation
+
+A shielded fund that publishes its UFVK lets anyone see every donation and every spend with its
+memo, while the donors' own addresses and balances stay private. That is useful only if the memos
+mean the same thing to every reader. Today each project invents its own text, so explorers and
+wallets cannot show "donation to campaign X" or "spend under proposal 3", and an auditor needs
+custom code per fund.
+
+A shared format lets a donor check their own donation in any wallet that imports the key, lets an
+explorer label rows, and lets two independent auditors get the same totals and the same vote
+result from the same chain data. Voting needs one more piece: donor codes are public to every key
+holder, so a vote must prove knowledge of something that is not public. A hash chain over a
+secret seed does this without any new cryptography on chain.
+
+The format is implemented in the Ashyq Qor project and exercised end to end on a private regtest
+chain with real zecd wallets. Its known problems and open choices are listed under Open questions.
+
+## Requirements
+
+- Every memo MUST fit in one 512-byte memo field (ZIP 302) as UTF-8 text.
+- A reader MUST NOT raise or stop on any memo: unknown or malformed memos are classified, not
+  rejected.
+- Two readers that follow this document MUST classify every memo identically, byte for byte;
+  in particular, Unicode look-alikes MUST NOT produce a valid structural field.
+- The tally MUST be a pure function of the fund's rows, the published proposals and the tip
+  height, so anyone holding the viewing key can recompute it.
+- A donor's vote MUST NOT be castable by someone who only knows the donor code, and a vote seen
+  on chain MUST NOT be reusable by someone else.
+- Nothing in a memo identifies a person unless the donor writes it there.
+
+## Specification
+
+### Memo encoding
+
+An AQ1 memo is a UTF-8 string of at most 512 bytes. It is placed in the memo field as a ZIP 302
+text memo: the UTF-8 bytes, padded with zero bytes to 512 bytes. Its first byte is `A` (0x41),
+so it is always a text memo in ZIP 302 terms.
+
+In a ZIP 321 payment link the memo is carried in the `memo` parameter as base64url without
+padding of the same UTF-8 bytes (without the zero padding), as ZIP 321 requires.
+
+### Versioning
+
+The prefix `AQ1` names the format and its version. A future change that an AQ1 reader would
+misread MUST use a different prefix (for example `AQ2`). AQ1 readers classify memos with any
+other prefix as `foreign`. Adding a new marker (a new third field) is also a breaking change for
+older readers (they would try to read it as a donor code and fail, giving `foreign`), which is
+the safe outcome.
+
+### Grammar (canonical form written by senders)
+
+ABNF per RFC 5234, with `%s"..."` for case-sensitive strings (RFC 7405). Senders MUST produce
+exactly this form.
+
+```abnf
+aq1-memo     = donation / spend / vote / anchor
+
+donation     = prefix SEP slug SEP donor-code SEP [ text ]
+spend        = prefix SEP slug SEP %s"OUT" SEP [ proposal-ref SEP ] text
+vote         = prefix SEP slug SEP %s"VOTE" SEP proposal-ref SEP donor-code SEP choice SEP level "." vote-key
+anchor       = prefix SEP slug SEP %s"PROP" SEP proposal-ref SEP digest
+
+prefix       = %s"AQ1"
+SEP          = %x7C                                  ; "|"
+
+slug         = slug-end [ 0*46slug-mid slug-end ]   ; 1 to 48 characters
+slug-end     = %x61-7A / DIGIT                       ; a-z 0-9
+slug-mid     = slug-end / "-"
+
+donor-code   = 8crockford
+vote-key     = 16crockford
+crockford    = DIGIT / %x41-48 / %x4A-4B / %x4D-4E / %x50-54 / %x56-5A
+                                                     ; 0-9 and A-Z without I L O U:
+                                                     ; 0123456789ABCDEFGHJKMNPQRSTVWXYZ
+
+proposal-ref = %s"P" proposal-id
+proposal-id  = %x31-39 0*8DIGIT                      ; 1 .. 999999999, no leading zero
+
+choice       = %s"yes" / %s"no"
+level        = "0" / ( %x31-39 0*2DIGIT )            ; no leading zero; valid levels are 0..64
+
+digest       = 64( DIGIT / %x61-66 )                 ; SHA-256, lower-case hex
+
+text         = word *( SP word )                      ; single spaces, no leading or trailing space
+word         = 1*text-char
+text-char    = <any Unicode scalar value except U+0000 and characters for which
+                Python's str.isspace() is true, encoded as UTF-8>
+```
+
+Additional rules for senders:
+
+- The whole memo MUST be at most 512 bytes of UTF-8.
+- A donation always has four fields: the separator before an empty note is still written
+  (`AQ1|slug|CODE|`).
+- `text` (the donation note or the spend receipt) MAY contain `|`; readers split only at the
+  first three separators. A spend's receipt MUST NOT be empty.
+- A spend without a proposal reference MUST NOT have a receipt that starts with `P` or `p`
+  followed by digits, optional spaces or tabs, and `|`: readers would take it as a proposal
+  reference. (The reference generator does not refuse such a receipt yet; see Open questions.)
+- When a note or receipt is too long, a sender MAY cut it at a UTF-8 character boundary so the
+  memo fits; it MUST NOT cut the structural fields.
+- The structural fields (prefix, slug, markers, donor code, proposal reference, choice, level,
+  vote key, digest) are plain ASCII.
+
+Size bounds that follow from the grammar, with a 48-character slug and a 9-digit proposal id:
+a vote memo is at most 102 bytes, an anchor 133 bytes; a donation leaves at least 450 bytes for
+the note and a spend under a proposal at least 444 bytes for the receipt.
+
+### Reading a memo (normative, more tolerant than the grammar)
+
+Readers accept small variations people make when they type a memo by hand. A reader MUST apply
+these steps in order and MUST give the result stated. "Trim" means removing leading and trailing
+U+0020 and U+0009 only; "Unicode trim" means removing leading and trailing characters for which
+`str.isspace()` is true.
+
+1. **Field bytes to text.** Given the 512 memo field bytes: if the first byte is 0xF5 or higher,
+   the memo is not text (ZIP 302); the result is `empty`. Otherwise remove trailing zero bytes and
+   decode UTF-8. (The reference implementation replaces invalid sequences with U+FFFD; see
+   Open questions.)
+2. Unicode-trim the text. If nothing is left, the result is `empty`.
+3. If the text is longer than 512 bytes of UTF-8 it did not come from a memo field; the result
+   is `foreign`.
+4. Split the text at the first three `|` into at most four parts. If there are fewer than three
+   parts, or any of the first three parts contains a non-ASCII character, the result is
+   `foreign`.
+5. The trimmed first part, upper-cased, MUST be `AQ1`; otherwise `foreign`.
+6. The trimmed second part, lower-cased, is the slug; it MUST match `slug`; otherwise `foreign`.
+7. The trimmed third part is the marker. The fourth part, Unicode-trimmed, is the rest (empty if
+   there is no fourth part).
+8. **Spend.** If the marker upper-cased is `OUT`: if the rest matches
+   `[Pp] proposal-id *(SP/HTAB) "|" *(SP/HTAB) receipt`, the result is a spend under that
+   proposal with that receipt (Unicode-trimmed); otherwise a spend with the rest as receipt
+   (which MAY be empty when read).
+9. **Vote.** If the marker upper-cased is `VOTE`: the rest MUST be ASCII and split at every `|`
+   into exactly four trimmed fields: a proposal id with an optional `P`/`p`; a donor code
+   (normalised as in step 11); `yes` or `no` in any case; and, after upper-casing,
+   `1*3DIGIT "." 16crockford` (level 0..999, the key itself is not normalised). Otherwise
+   `foreign`.
+10. **Anchor.** If the marker upper-cased is `PROP`: the rest MUST be ASCII and split at every
+    `|` into exactly two trimmed fields: a proposal id with an optional `P`/`p`, and exactly 64
+    lower-case hex digits (upper-case hex is `foreign`). Otherwise `foreign`.
+11. **Donation.** Otherwise the marker is read as a donor code: upper-case it, map `I` and `L`
+    to `1` and `O` to `0`, remove `-` and spaces. The result MUST be 8 Crockford characters, or
+    9 where the 9th is the Crockford check symbol of the first 8 (below) and matches. Otherwise
+    `foreign`. The rest is the note (MAY be empty, and the fourth field MAY be missing).
+
+Readers SHOULD keep the exact memo text for display and audit, and SHOULD show the note and
+receipt with control, format (including bidi and zero-width), surrogate, private-use and
+unassigned characters (Unicode categories Cc, Cf, Cs, Co, Cn) removed and whitespace collapsed.
+
+### Donor codes and their alphabet
+
+Crockford base32: `0123456789ABCDEFGHJKMNPQRSTVWXYZ` (no `I`, `L`, `O`, `U`). A code has 8
+characters (40 bits). When a donor code is generated without a vote key (no voting), it MUST be
+drawn from a cryptographically secure random source and MUST NOT be derived from any identifier
+of the donor. With voting it is derived from the vote key seed (next section).
+
+Optional check symbol for printed codes: interpret the 8 characters as a big-endian base-32
+number `v`; the check symbol is `(CROCKFORD + "*~$=U")[v mod 37]`. A reader that accepts a 9th
+character MUST verify it.
+
+A sender SHOULD use a fresh code for every payment request. Reusing a code links the donations
+that share it (Privacy considerations).
+
+### Vote keys: a hash chain over a secret seed
+
+```
+crockford(b)   big-endian base32 of the bytes b (len(b)*8 divisible by 5), Crockford alphabet
+seed           16 Crockford characters (80 random bits), kept by the donor only
+step(k)        = crockford( SHA-256( "AQ1-vote-step|" || ASCII(k) )[0..10) )      -> 16 chars
+key(seed, j)   = step^(64 - j)(seed)                     for j = 0 .. 64  (CHAIN_LEN = 64)
+donor_code     = crockford( PBKDF2-HMAC-SHA256( P = ASCII(key(seed, 0)),
+                                                S = "AQ1-donor-code",
+                                                c = 100000, dkLen = 5 ) )          -> 8 chars
+```
+
+`key(seed, 64)` is the seed itself, and `step(key(seed, j)) = key(seed, j - 1)`. A vote at level
+`j` reveals `key(seed, j)`. Anyone verifies it by computing `step^j` of the revealed key and
+checking that its PBKDF2 output is the donor code. Going from level `j` to `j + 1` requires a
+SHA-256 preimage, so a revealed key cannot be turned into a fresh one. Each donor can vote up to
+65 times (levels 0..64) across all proposals.
+
+The seed SHOULD be generated on the donor's device and SHOULD NOT be sent to any server; a
+service that builds vote links needs only the key being revealed. The seed MAY be shown as
+`XXXX-XXXX-XXXX-XXXX`; readers of a typed key apply the same normalisation as for donor codes
+(upper case, `I`/`L` to `1`, `O` to `0`, no `-` or spaces) before use.
+
+### Proposals and anchors
+
+A proposal has the fields `id` (positive integer), `campaign_slug`, `title_kk`, `title_ru`,
+`title_en`, `amount_zat`, `recipient`, `deadline_height`, `created_at`, and optionally
+`quorum_bps` (0..10000). The title fields are the reference implementation's three languages; a
+different deployment would change the field set, and with it every digest (Open questions).
+
+Its digest is the lower-case hex SHA-256 of the UTF-8 bytes of its canonical JSON: all fields
+except `created_at`, and without `quorum_bps` when it is 0; keys sorted; separators `", "` and
+`": "`; non-ASCII characters written as themselves, not escaped. (This is Python's
+`json.dumps(doc, sort_keys=True, ensure_ascii=False)`.)
+
+The fund anchors a proposal by sending `AQ1|<slug>|PROP|P<id>|<digest>` to an address of its own
+account. Only rows in the `out` direction count as anchors (anyone can send an `in` row with any
+memo, but only the spending key creates an outgoing transaction). Among confirmed outgoing
+anchors for a (slug, id), in chain order, the first one is **the anchor**. Flags:
+`not_anchored` (none), `anchor_mismatch` (any anchor names a different digest), `anchored_late`
+(the first anchor was mined above `deadline_height`). A fund SHOULD anchor before voting opens.
+
+### Rows and directions
+
+A reader MUST classify memos by direction:
+
+- `donation` and `vote` memos count only on `in` rows.
+- `spend` and `anchor` memos count only on `out` rows.
+- Any other combination, a `foreign` or `empty` memo, or a slug the fund did not publish is
+  `other`: the amount still counts in the totals, but the row gives no vote weight and no
+  proposal link.
+- The amount of a row is what the chain shows: for `in`, the sum of the notes the account
+  received in that transaction; for `out`, everything that left the account including the fee.
+  It is never the amount a payment link asked for.
+- A transaction the account sends only to itself (such as an anchor) MUST appear as one `out` row
+  whose amount is the fee and whose memo is the memo sent, and MUST NOT appear as an `in` row.
+  Otherwise the fund could give its own codes vote weight, and the published balance would not
+  match the wallet.
+
+### Tally rules
+
+Inputs: the published proposals, all rows of the fund's account, and the tip height. A row is
+**confirmed** when it has a block height and at least one confirmation.
+
+**Weight.** The weight of a donor code for proposal P is the sum of the amounts of confirmed
+`in` rows with a `donation` memo naming P's campaign and that code, mined at a height
+`<= P.deadline_height`. Votes, spends and donations to other campaigns give no weight.
+
+**Order.** Vote rows are processed in order of (block height, txid), where txid is the
+lower-case hex string as the wallet reports it; unmined rows come last.
+
+**Vote status.** For each vote row in order, the first matching status applies:
+
+1. `pending` - the row is not confirmed.
+2. `no_weight` - the code has no confirmed donation in any campaign (checked before the slow key
+   check, so junk votes are cheap to reject).
+3. `bad_key` - `verify(key, level, code)` fails (level outside 0..64 fails too).
+4. `stale_key` - `level` is not greater than the highest level of any earlier verified vote of
+   this code, on any proposal (replay protection).
+5. From here on the vote's level becomes the code's highest verified level, even if the vote
+   does not count below.
+6. `unknown_proposal` - no published proposal has this id.
+7. `wrong_campaign` - the memo's slug differs from the proposal's campaign.
+8. `late` - mined above `deadline_height`.
+9. `no_weight` - the code's weight for this proposal is 0.
+10. `counted` - otherwise. An earlier `counted` vote of the same code on the same proposal
+    becomes `replaced`: one code, one vote per proposal, the last one wins.
+
+**Result.** `yes_zat` and `no_zat` are the sums of the weights of the counted votes by choice.
+`eligible_zat` is the total weight of all codes for the proposal's campaign at height
+`min(tip, deadline_height)`. With `quorum_bps > 0`,
+`quorum_zat = ceil(eligible_zat * quorum_bps / 10000)`.
+
+- `open` while `tip < deadline_height`.
+- Otherwise: `no_votes` if no vote was counted; else `approved` if `yes_zat > no_zat`, else
+  `rejected`; then `no_quorum` if `yes_zat + no_zat < quorum_zat`.
+- A reader MAY require an anchor: then an `approved` proposal without an anchor, or with
+  `anchor_mismatch` or `anchored_late`, becomes `not_anchored`.
+- **Finality.** The result is `finalized` once `tip >= deadline_height + 10`. Before that a
+  reorganisation can still change it; readers MUST roll back rows above a lower tip and recount.
+
+**Spends under a proposal.** An `out` row with memo `OUT|P<id>|...` is listed under
+proposal `<id>`. It is flagged `wrong_campaign` if its slug differs from the proposal's
+campaign, `before_deadline` if the proposal is still `open`, and `not_approved` if the proposal
+ended in any status other than `approved`. Unflagged confirmed spends add up to `spent_zat`;
+if `spent_zat > amount_zat` the proposal is flagged `over_amount`. Flags record what happened;
+the chain cannot stop a fund from spending.
+
+**Vote payment.** A vote is a shielded payment to a fund address with the vote memo. The
+reference implementation asks for 10 000 zatoshi. The tally does not depend on the vote's
+amount; its coins are part of what the fund received.
+
+### Wallet recommendations for ZIP 321 links with memos
+
+These are recommendations for any wallet; they are not specific to AQ1.
+
+1. **Never drop a memo silently.** A wallet that cannot carry the `memo` of a link SHOULD refuse
+   the link or show a clear warning before the payment, not pay without it. A memo is often the
+   only way the recipient can match the payment.
+2. **Show the decoded memo before sending**, as text, on the confirmation screen, distinct from
+   the address and the label. If the memo is not valid UTF-8 or not a ZIP 302 text memo, say so.
+3. **Do not render control, bidi or zero-width characters** from a memo or label as formatting.
+   Show them escaped or drop them, so a memo cannot disguise what it says.
+4. **Keep the memo editable only on purpose.** If the user edits a memo that came from a link,
+   show that it no longer matches the request.
+5. **Refuse what you do not support**, as ZIP 321 requires for `req-` parameters; and refuse
+   multi-recipient links (`address.1=`) explicitly rather than paying only the first recipient.
+6. **Say who can read it.** For a payment to an address whose owner has published a viewing key,
+   the memo and amount are public. A wallet MAY recognise an `AQ1|` memo and show "donation to
+   campaign X, code Y" or "vote yes on proposal N", but MUST still show the raw text.
+7. **Senders of links** SHOULD use one recipient, lower-case parameter names, a canonical amount,
+   unpadded base64url, and no empty `label=`/`message=`, since some wallets refuse these even
+   where ZIP 321 allows them.
+
+## Privacy considerations
+
+**What a published UFVK reveals.** Anyone holding the fund's UFVK sees, for that account, forever
+and including the past: every received note (amount, block height, memo), every outgoing note
+(amount, recipient address and memo, recovered with the outgoing viewing key), fees and timing.
+A UFVK cannot be revoked; the only way to stop future visibility is to move the money to a new
+account. The data directory of a watch-only wallet holds this decrypted history. A fund MUST
+therefore use a dedicated account that has never held private activity, and SHOULD publish the
+birthday height next to the key so auditors scan from the right place.
+
+**What it does not reveal.** Donors' addresses, balances and other transactions. A donation
+shows that some shielded note of that amount arrived with that memo, not who sent it. A
+viewing-key holder also cannot prove who sent a payment.
+
+**Linkability of donor codes.**
+- Codes from different seeds are unlinkable to each other. A donor who reuses a code (or a
+  seed) links those donations publicly.
+- A vote links its code's donations to a choice, and its level hints at how many times that
+  code has voted before.
+- Amount and timing can identify a donor in a small fund, or to anyone who knows when and how
+  much they gave. Senders SHOULD tell donors that the note is public and SHOULD NOT suggest
+  writing a name.
+- A service that issues codes (web page, bot) learns request timing and network metadata. It
+  SHOULD NOT store any link between a code and a person, and SHOULD generate the seed on the
+  donor's device.
+
+**Light servers.** A watch-only wallet in light mode reveals its IP and timing to the server. An
+auditor who wants to avoid that runs their own node.
+
+## Security considerations
+
+- **Forged votes.** Donor codes are public to every key holder, so a vote has to reveal a key of
+  the code's hash chain. Brute-forcing a different base key that maps to a 40-bit code costs
+  about 2^40 PBKDF2 evaluations of 100 000 iterations each. That is acceptable for testnet
+  amounts; for mainnet a longer code or a memory-hard function SHOULD be considered.
+- **Replay.** A revealed key is accepted once: later votes of the code need a higher level. A
+  copy of a vote seen in the mempool can be mined in the same block and win the txid order once;
+  the donor recovers by voting again at the next level, which the copier cannot produce.
+- **Fund edits a proposal.** The anchor pins the digest on chain before voting; mismatches and
+  late anchors are flagged.
+- **Fund ignores the vote.** Votes are a public mandate, not a multisig: a spend against the
+  result is flagged (`not_approved`, `over_amount`), not prevented. Binding spends needs
+  threshold custody (for example FROST) outside this format.
+- **Fund votes for itself.** Self-transfers never become `in` rows, so the fund cannot create
+  weight by paying itself. It can still donate from another wallet like anyone else.
+- **Spam.** Votes are memos anyone can send. Codes without any confirmed donation are rejected
+  before the PBKDF2 check; key checks SHOULD be cached.
+- **Confusables.** Structural fields are ASCII only, so a full-width `Ａ`, a Kelvin sign or a
+  dotless `ı` never produce a valid field after case folding.
+- **Oversized or truncated memos.** A text longer than one memo field is `foreign`. A wallet
+  that truncates a memo produces `foreign` or a shorter note, never a different code.
+- **Self-reported receipts.** The chain proves that a spend happened, its amount and its memo,
+  not what was bought. A future version MAY carry a hash of the receipt document.
+- **Reorganisations.** Results are final only after `deadline_height + 10`; readers recount
+  after a rollback.
+- **Slugs are per fund.** A slug means something only inside one fund's account; the same slug
+  in another fund's memo is unrelated.
+
+## Reference implementation
+
+In this repository (MIT):
+
+| Part | File |
+|---|---|
+| Memo grammar, reading, donor codes, check symbol | `core/memo.py` |
+| Vote-key hash chain and PBKDF2 donor codes | `core/votekey.py` (Python), `web/votekey.js` (browser, same vectors) |
+| Proposal digest, tally, anchors, spends under proposals | `core/governance.py` |
+| Row classification by direction | `core/sync.py` (`classify_tx`), `core/chain_zecd.py` (self-transfers) |
+| ZIP 321 links, base64url memo, wallet compatibility checks | `core/zip321.py` |
+| Independent audit from viewing-key rows | `core/audit.py` |
+
+Commands:
+
+```bash
+pytest tests/test_zip_draft_vectors.py          # the vectors on this page, against core/
+pytest tests/unit/test_memo.py tests/unit/test_governance.py tests/unit/test_zip321.py
+python -m tools redteam                          # forged, replayed, late, confusable and oversized memos
+python -m core.audit verify --mock               # recompute totals and tallies from rows only
+```
+
+## Test vectors
+
+Generated with the reference implementation (`core.memo`, `core.votekey`, `core.governance`,
+`core.zip321`) and checked by `tests/test_zip_draft_vectors.py`, which reads the blocks below
+from this file. One JSON object per line.
+
+`aq1-encode`: a sender function, its arguments, the memo it produces, its UTF-8 length, and the
+ZIP 321 `memo` parameter value.
+
+`aq1-parse`: a memo (text, or `memo_hex` of the bytes, zero-padded to `pad_to`) and what a reader
+gets. Fields not listed are empty. `repeat_x` appends that many `x` to `memo`; `text` `x*N` means
+N times `x`.
+
+`aq1-votekey`, `aq1-verify`: the hash chain for a published test seed (never use it for real).
+
+`aq1-digest`: a proposal, its digest and its anchor memo.
+
+`aq1-check-symbol`: Crockford check symbols.
+
+```json aq1-encode
+{"fn": "donation_memo", "args": ["baspana-almaty", "7kq2-m9xd", ""], "kwargs": {}, "memo": "AQ1|baspana-almaty|7KQ2M9XD|", "bytes": 28, "zip321_memo": "QVExfGJhc3BhbmEtYWxtYXR5fDdLUTJNOVhEfA"}
+{"fn": "donation_memo", "args": ["baspana-almaty", "7KQ2M9XD", "  for   the\nshelter "], "kwargs": {}, "memo": "AQ1|baspana-almaty|7KQ2M9XD|for the shelter", "bytes": 43, "zip321_memo": "QVExfGJhc3BhbmEtYWxtYXR5fDdLUTJNOVhEfGZvciB0aGUgc2hlbHRlcg"}
+{"fn": "donation_memo", "args": ["auyl-mektep", "05VA0QHP", "Мысықтарға сәлем"], "kwargs": {}, "memo": "AQ1|auyl-mektep|05VA0QHP|Мысықтарға сәлем", "bytes": 56, "zip321_memo": "QVExfGF1eWwtbWVrdGVwfDA1VkEwUUhQfNCc0YvRgdGL0pvRgtCw0YDSk9CwINGB05nQu9C10Lw"}
+{"fn": "spend_memo", "args": ["auyl-mektep", "invoice 118, 40 books"], "kwargs": {}, "memo": "AQ1|auyl-mektep|OUT|invoice 118, 40 books", "bytes": 41, "zip321_memo": "QVExfGF1eWwtbWVrdGVwfE9VVHxpbnZvaWNlIDExOCwgNDAgYm9va3M"}
+{"fn": "spend_memo", "args": ["baspana-almaty", "receipt 12, dog food 10 kg"], "kwargs": {"proposal_id": 1}, "memo": "AQ1|baspana-almaty|OUT|P1|receipt 12, dog food 10 kg", "bytes": 52, "zip321_memo": "QVExfGJhc3BhbmEtYWxtYXR5fE9VVHxQMXxyZWNlaXB0IDEyLCBkb2cgZm9vZCAxMCBrZw"}
+{"fn": "vote_memo", "args": ["baspana-almaty", 1, "05VA0QHP", "yes", 0, "7NS9NANXQWWV3HWA"], "kwargs": {}, "memo": "AQ1|baspana-almaty|VOTE|P1|05VA0QHP|yes|0.7NS9NANXQWWV3HWA", "bytes": 58, "zip321_memo": "QVExfGJhc3BhbmEtYWxtYXR5fFZPVEV8UDF8MDVWQTBRSFB8eWVzfDAuN05TOU5BTlhRV1dWM0hXQQ"}
+{"fn": "vote_memo", "args": ["baspana-almaty", 1, "05VA0QHP", "no", 1, "N287TZHAERKN66K9"], "kwargs": {}, "memo": "AQ1|baspana-almaty|VOTE|P1|05VA0QHP|no|1.N287TZHAERKN66K9", "bytes": 57, "zip321_memo": "QVExfGJhc3BhbmEtYWxtYXR5fFZPVEV8UDF8MDVWQTBRSFB8bm98MS5OMjg3VFpIQUVSS042Nks5"}
+{"fn": "anchor_memo", "args": ["baspana-almaty", 1, "fa5facd07f7b43058606b6460ff411d6412cd1f0e34f0164809960926e4dd419"], "kwargs": {}, "memo": "AQ1|baspana-almaty|PROP|P1|fa5facd07f7b43058606b6460ff411d6412cd1f0e34f0164809960926e4dd419", "bytes": 91, "zip321_memo": "QVExfGJhc3BhbmEtYWxtYXR5fFBST1B8UDF8ZmE1ZmFjZDA3ZjdiNDMwNTg2MDZiNjQ2MGZmNDExZDY0MTJjZDFmMGUzNGYwMTY0ODA5OTYwOTI2ZTRkZDQxOQ"}
+```
+
+```json aq1-parse
+{"memo": "AQ1|baspana-almaty|7KQ2M9XD|", "kind": "donation", "slug": "baspana-almaty", "code": "7KQ2M9XD", "text": ""}
+{"memo": "AQ1|baspana-almaty|7KQ2M9XD|for the shelter", "kind": "donation", "slug": "baspana-almaty", "code": "7KQ2M9XD", "text": "for the shelter"}
+{"memo": "AQ1|auyl-mektep|05VA0QHP|Мысықтарға сәлем", "kind": "donation", "slug": "auyl-mektep", "code": "05VA0QHP", "text": "Мысықтарға сәлем"}
+{"memo": "AQ1|auyl-mektep|OUT|invoice 118, 40 books", "kind": "spend", "slug": "auyl-mektep", "text": "invoice 118, 40 books"}
+{"memo": "AQ1|baspana-almaty|OUT|P1|receipt 12, dog food 10 kg", "kind": "spend", "slug": "baspana-almaty", "text": "receipt 12, dog food 10 kg", "proposal": 1}
+{"memo": "AQ1|baspana-almaty|VOTE|P1|05VA0QHP|yes|0.7NS9NANXQWWV3HWA", "kind": "vote", "slug": "baspana-almaty", "code": "05VA0QHP", "proposal": 1, "choice": "yes", "level": 0, "key": "7NS9NANXQWWV3HWA"}
+{"memo": "AQ1|baspana-almaty|VOTE|P1|05VA0QHP|no|1.N287TZHAERKN66K9", "kind": "vote", "slug": "baspana-almaty", "code": "05VA0QHP", "proposal": 1, "choice": "no", "level": 1, "key": "N287TZHAERKN66K9"}
+{"memo": "AQ1|baspana-almaty|PROP|P1|fa5facd07f7b43058606b6460ff411d6412cd1f0e34f0164809960926e4dd419", "kind": "anchor", "slug": "baspana-almaty", "text": "fa5facd07f7b43058606b6460ff411d6412cd1f0e34f0164809960926e4dd419", "proposal": 1}
+{"memo": "aq1 | Baspana-Almaty | 7kq2-m9xd | hi", "kind": "donation", "slug": "baspana-almaty", "code": "7KQ2M9XD", "text": "hi"}
+{"memo": "AQ1|baspana-almaty|7KQ2M9XD", "kind": "donation", "slug": "baspana-almaty", "code": "7KQ2M9XD", "text": ""}
+{"memo": "AQ1|baspana-almaty|7KQ2M9XDZ|x", "kind": "foreign", "slug": "baspana-almaty"}
+{"memo": "AQ1|baspana-almaty|7KQ2M9XDF|x", "kind": "donation", "slug": "baspana-almaty", "code": "7KQ2M9XD", "text": "x"}
+{"memo": "AQ1|baspana-almaty|OUT|P1", "kind": "spend", "slug": "baspana-almaty", "text": "P1"}
+{"memo": "AQ1|baspana-almaty|OUT|p7 | receipt", "kind": "spend", "slug": "baspana-almaty", "text": "receipt", "proposal": 7}
+{"memo": "AQ1|baspana-almaty|OUT|", "kind": "spend", "slug": "baspana-almaty", "text": ""}
+{"memo": "AQ1|baspana-almaty|VOTE|1|05VA0QHP|YES|0.7ns9nanxqwwv3hwa", "kind": "vote", "slug": "baspana-almaty", "code": "05VA0QHP", "proposal": 1, "choice": "yes", "level": 0, "key": "7NS9NANXQWWV3HWA"}
+{"memo": "AQ1|baspana-almaty|VOTE|P1|05VA0QHP|maybe|0.7NS9NANXQWWV3HWA", "kind": "foreign", "slug": "baspana-almaty"}
+{"memo": "AQ1|baspana-almaty|VOTE|P1|05VA0QHP|yes|0.7NS9NANXQWWV3HWA|extra", "kind": "foreign", "slug": "baspana-almaty"}
+{"memo": "AQ1|baspana-almaty|VOTE|P0|05VA0QHP|yes|0.7NS9NANXQWWV3HWA", "kind": "foreign", "slug": "baspana-almaty"}
+{"memo": "AQ1|baspana-almaty|VOTE|P1|05VA0QHP|yes|1000.7NS9NANXQWWV3HWA", "kind": "foreign", "slug": "baspana-almaty"}
+{"memo": "AQ1|baspana-almaty|PROP|P1|FA5FACD07F7B43058606B6460FF411D6412CD1F0E34F0164809960926E4DD419", "kind": "foreign", "slug": "baspana-almaty"}
+{"memo": "AQ1|baspana-almaty|PROP|P1|abc", "kind": "foreign", "slug": "baspana-almaty"}
+{"memo": "\uff21Q1|baspana-almaty|7KQ2M9XD|", "kind": "foreign"}
+{"memo": "AQ1|baspana-almaty|7KQ2M9X\u212a|", "kind": "foreign"}
+{"memo": "AQ1|Baspana_Almaty|7KQ2M9XD|", "kind": "foreign"}
+{"memo": "AQ2|baspana-almaty|7KQ2M9XD|", "kind": "foreign"}
+{"memo": "Thanks for the coffee", "kind": "foreign"}
+{"memo": "   ", "kind": "empty"}
+{"memo": "AQ1|a|7KQ2M9XD|", "kind": "donation", "slug": "a", "code": "7KQ2M9XD", "text": "x*497", "repeat_x": 497}
+{"memo": "AQ1|a|7KQ2M9XD|", "kind": "foreign", "repeat_x": 498}
+{"memo_hex": "4151317c62617370616e612d616c6d6174797c374b51324d3958447c6869", "kind": "donation", "slug": "baspana-almaty", "code": "7KQ2M9XD", "text": "hi", "pad_to": 512}
+{"memo_hex": "f6", "kind": "empty", "pad_to": 512}
+{"memo_hex": "4151317c617c374b51324d3958447cc328", "kind": "donation", "slug": "a", "code": "7KQ2M9XD", "text": "\ufffd(", "pad_to": 512}
+{"memo_hex": "c3287c617c374b51324d3958447c", "kind": "foreign", "pad_to": 512}
+{"memo_hex": "ff4141414141414141", "kind": "empty", "pad_to": 512}
+{"memo_hex": "f54141414141414141", "kind": "empty", "pad_to": 512}
+```
+
+```json aq1-votekey
+{"seed": "0123456789ABCDEF", "chain_len": 64, "pbkdf2_iterations": 100000, "key_64": "0123456789ABCDEF", "key_2": "DHC64W3JGR7VMFZA", "key_1": "N287TZHAERKN66K9", "key_0": "7NS9NANXQWWV3HWA", "step_key_1": "7NS9NANXQWWV3HWA", "donor_code": "05VA0QHP", "seed_formatted": "0123-4567-89AB-CDEF"}
+```
+
+```json aq1-verify
+{"key": "7NS9NANXQWWV3HWA", "level": 0, "code": "05VA0QHP", "ok": true}
+{"key": "N287TZHAERKN66K9", "level": 1, "code": "05VA0QHP", "ok": true}
+{"key": "N287TZHAERKN66K9", "level": 0, "code": "05VA0QHP", "ok": false}
+{"key": "0123456789ABCDEF", "level": 64, "code": "05VA0QHP", "ok": true}
+{"key": "7NS9NANXQWWV3HWA", "level": 0, "code": "7KQ2M9XD", "ok": false}
+```
+
+```json aq1-digest
+{"proposal": {"id": 1, "campaign_slug": "baspana-almaty", "title_kk": "Мысықтарға жем", "title_ru": "Корм для кошек", "title_en": "Cat food", "amount_zat": 90000000, "recipient": "utest1example", "deadline_height": 4754400, "created_at": "2026-12-17T00:00:00+00:00", "quorum_bps": 2000}, "digest": "fa5facd07f7b43058606b6460ff411d6412cd1f0e34f0164809960926e4dd419", "anchor_memo": "AQ1|baspana-almaty|PROP|P1|fa5facd07f7b43058606b6460ff411d6412cd1f0e34f0164809960926e4dd419"}
+```
+
+```json aq1-check-symbol
+{"code": "7KQ2M9XD", "check": "F"}
+{"code": "05VA0QHP", "check": "Z"}
+{"code": "00000000", "check": "0"}
+```
+
+## Open questions
+
+1. **Prefix.** `AQ1` is this project's name. If other funds adopt the format, a neutral prefix
+   could be chosen; readers would then accept both during a transition.
+2. **Invalid UTF-8.** ZIP 302 says a reader reports an error when text decoding fails. The
+   reference implementation replaces invalid sequences, so a donation with a damaged note is
+   still counted (its structural fields must be ASCII, so damage there makes it `foreign`).
+   Should the format require rejection instead?
+3. **Receipts that look like proposal references.** The reference `spend_memo` does not refuse a
+   receipt starting with `P<digits>|` when no proposal is given. Should the generator refuse it,
+   or should the grammar require an explicit marker for plain spends?
+4. **Proposal fields.** The digest covers three fixed title languages. A general format would
+   use a list of titles or a single document hash.
+5. **Code length.** 40-bit codes with PBKDF2 are fine for small testnet funds. Mainnet funds may
+   want 50- or 60-bit codes and a memory-hard function; both change the grammar and the vectors.
+6. **Finality depth.** 10 blocks matches the reference implementation's reorg margin; the right
+   value depends on the network's current finality guarantees.
+7. **Vote cost.** Each vote is a separate transaction with a fee. Batching or a cheaper signal
+   would need a different design.
+8. **Ordering inside a block.** Txid order lets a mempool copier win once (Security
+   considerations). An order based on the transaction's position in the block would remove
+   that, but light-client APIs do not always expose it.
+
+## References
+
+- ZIP 302: Standardized Memo Field Format, https://zips.z.cash/zip-0302
+- ZIP 316: Unified Addresses and Unified Viewing Keys, https://zips.z.cash/zip-0316
+- ZIP 317: Proportional Transfer Fee Mechanism, https://zips.z.cash/zip-0317
+- ZIP 321: Payment Request URIs, https://zips.z.cash/zip-0321
+- RFC 5234 (ABNF), RFC 7405 (case-sensitive strings in ABNF), RFC 8018 (PBKDF2)
+- Crockford's Base32, https://www.crockford.com/base32.html
+- zecd watch-only guide, https://zecd.org/guide/watch-only.html
+- What we found while building this: [ECOSYSTEM_FINDINGS.md](ECOSYSTEM_FINDINGS.md)
