@@ -127,8 +127,8 @@ over its canonical JSON without the `sha256` field.
 | Method | Path | Result |
 |---|---|---|
 | GET | `/api/campaigns` | `[{campaign, raised_zat, spent_zat, balance_zat, pending_in_zat, donations, spends, in_amounts, out_amounts, proposals, proposals_open}]` |
-| GET | `/api/campaigns/{slug}` | `{campaign, raised_zat, spent_zat, balance_zat, pending_in_zat, pending_out_zat, votes_zat, in:[LedgerTx], out:[LedgerTx], proposals:[Tally], viewing_key, viewing_key_birthday, tip_height}` |
-| POST | `/api/campaigns/{slug}/request` `{amount_zat, note?, donor_code?, lang?}` | PaymentRequest (409 code already used, 422 bad input) |
+| GET | `/api/campaigns/{slug}` | `{campaign, raised_zat, spent_zat, balance_zat, pending_in_zat, pending_out_zat, votes_zat, in:[LedgerTx], out:[LedgerTx], proposals:[Tally], viewing_key, viewing_key_birthday, tip_height, crowd:{days, donors, gifts, similar, blends}}` |
+| POST | `/api/campaigns/{slug}/request` `{amount_zat, note?, donor_code?, lang?}` | PaymentRequest + `crowd` for that amount (409 code already used, 422 bad input) |
 | POST | `/api/lookup` `{donor_code}` | LedgerTx + `reconciliation`, or 404 `{detail: not_found}` (unknown, unpaid and malformed codes look the same) |
 | GET | `/api/lookup/{donor_code}` | same, kept for old clients (puts the code in the URL: avoid) |
 | GET | `/api/proposals?campaign=slug` | `[Tally]` |

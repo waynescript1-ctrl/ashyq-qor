@@ -669,6 +669,7 @@ zecd run</code></pre>
             <a class="btn" href="${esc(r.uri)}">${t("open_wallet")}</a>
             <button class="btn ghost" data-copy-text="${esc(r.uri)}" aria-label="${t("copy")}: ${t("step_pay")}">${t("copy")}</button>
           </div>
+          ${r.crowd && r.crowd.similar != null ? `<p class="crowd" role="note">${t(r.crowd.blends ? "crowd_blend" : "crowd_few", { n: num(r.crowd.similar) })}${r.crowd.blends ? "" : ` <button class="mini-copy" id="new-code">${t("crowd_new")}</button>`}</p>` : ""}
           <details class="manual">
             <summary>${t("manual")}</summary>
             <dl class="plain">
@@ -709,7 +710,8 @@ zecd run</code></pre>
     const btn = f.querySelector("button.big");
     btn.disabled = true; msg.className = "msg"; msg.textContent = t("making_key");
     try {
-      state.request = await requestWithKey(zat, f.querySelector("#don-note").value);
+      state.note = f.querySelector("#don-note").value;
+      state.request = await requestWithKey(zat, state.note);
     } catch { msg.textContent = t("load_error"); btn.disabled = false; return; }
     renderDonate();
     document.getElementById("donate").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
@@ -1003,6 +1005,12 @@ zecd run</code></pre>
     }
     const rl = ev.target.closest("[data-receipt-code]");
     if (rl) { ev.preventDefault(); state.receiptCode = rl.dataset.receiptCode; state.receipt = null; location.hash = "#/audit"; return; }
+    if (ev.target.id === "new-code") {
+      ev.target.disabled = true;
+      try { const r = state.request; stopPoll(); state.request = await requestWithKey(r.amount_zat, state.note || ""); renderDonate(); startPoll(); }
+      catch { ev.target.disabled = false; }
+      return;
+    }
     if (ev.target.id === "don-again") { stopPoll(); state.request = null; renderDonate(); return; }
     const vb = ev.target.closest("[data-vote]");
     if (vb) { state.vote = { pid: +vb.dataset.vote, stage: "key" }; refreshProp(state.vote.pid); return; }

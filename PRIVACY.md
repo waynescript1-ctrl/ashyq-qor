@@ -9,6 +9,10 @@ code and this page disagree, the code wins and this page has a bug.
 
 ## Қазақша
 
+### Төлем «көпшілікте» қаншалықты жасырылады
+
+Донор тек жазбадағы 8 таңбалы кодпен көрінеді. Донор аз болса, уақыты мен сомасы арқылы төлемді адамға байлауға болады. Төлем панелі ашық кітаптан (`core/crowd.py`) шамамен есептейді: соңғы 30 күндегі әртүрлі донор кодтарының саны және сомасы ±20 % ішіндегі басқа төлемдер. Басқа деректер қолданылмайды. 3 және одан көп ұқсас төлем болса, «араласады» делінеді, әйтпесе «көзге түсуі мүмкін» делінеді. Бұл төлемді анонимді етпейді: бақылаушы уақытты, сыртқы мәліметті де біле алады. Жаңа донор кодын бір басумен алуға болады.
+
 ### Не қайда сақталады
 
 | Қайда | Не | Кім көреді | Қанша уақыт |
@@ -42,6 +46,10 @@ code and this page disagree, the code wins and this page has a bug.
 
 ## Русский
 
+### Насколько платёж «в толпе»
+
+Донор виден только 8-значным кодом в подписи. Когда доноров мало, время и сумма могут связать платёж с человеком. Панель оплаты прикидывает по открытой книге (`core/crowd.py`): сколько разных кодов донора было за последние 30 дней и сколько чужих платежей лежит в пределах ±20 % от вашей суммы. Ничего сверх того, что страница и так показывает. Три похожих платежа и больше: «затеряется», иначе: «может выделяться». Это не делает платёж анонимным: наблюдатель может знать время и другие обстоятельства. Новый код донора берётся в один клик.
+
 ### Что где хранится
 
 | Где | Что | Кто видит | Сколько |
@@ -74,6 +82,10 @@ code and this page disagree, the code wins and this page has a bug.
 ---
 
 ## English
+
+### How well a gift blends in
+
+A donor shows up only as the 8-character code in the memo. With few donors, timing and amount can tie a gift to a person. The payment panel makes a rough guess from the public ledger (`core/crowd.py`): how many distinct donor codes gave in the last 30 days, and how many gifts of other donors lie within +-20 % of your amount. Only confirmed donations are counted, nothing beyond what the page already lists. Three or more similar gifts reads "blends in", fewer reads "may stand out". It does not make a gift anonymous: an observer may know the time or other circumstances, and one extra gift changes the count. A new donor code takes one tap.
 
 ### What is stored where
 
