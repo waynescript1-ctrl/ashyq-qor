@@ -9,8 +9,10 @@
   poster    printable A4 poster for a campaign (kk/ru, QR, how to check the books): poster <slug> --url URL
   i18n      kk / ru / en completeness of the page and the bot
   a11y      contrast, labels, alt text, skip link, zoom (static checks)
-  secrets   secret scan of git-tracked files
+  secrets   secret scan of git-tracked files (--history: every commit too)
+  shots     screenshots of the key pages at 1440 and 390 px (needs Playwright)
   check     everything a reviewer runs offline: doctor, i18n, a11y, secrets, verify, tests
+  pipeline  the whole pipeline with one verdict and a report: docs/pipeline/REPORT.md + .html
 """
 
 from __future__ import annotations
@@ -60,6 +62,10 @@ def main(argv: list[str] | None = None) -> int:
         from .a11y_check import main as run
     elif cmd == "secrets":
         from .secrets_scan import main as run
+    elif cmd == "shots":
+        from .shots import main as run
+    elif cmd == "pipeline":
+        from .pipeline import main as run
     elif cmd == "verify":
         from core.audit import main as audit_main
 

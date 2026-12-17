@@ -181,12 +181,13 @@ The watch-only wallet is created on first start from the public UFVK and its bir
 
 ```bash
 python -m tools check                    # doctor, i18n, a11y, secret scan, independent audit, red team, tests: one PASS/FAIL
+python -m tools pipeline                 # all of that plus coverage, bench, history scan, pip-audit, screenshots: docs/pipeline/REPORT.html
 pytest                                   # offline, about 15 s
 python infra/regtest/run_regtest.py      # private regtest chain in Docker, about 3 min
 python infra/regtest/run_live_regtest.py # the infra/live.py scenario commands on regtest, about 3 min
 ```
 
-- Expected results: <!--n:tests_passed-->564<!--/n--> passed, <!--n:tests_skipped-->1<!--/n--> skipped (the skip is an optional QR decode test that needs `pyzbar`); the regtest run ends with `REGTEST E2E OK` after checking the API's tally and totals against the chain and both wallets' balances (sample output in [infra/README.md](infra/README.md#works)); the live regtest run ends with `AUDIT PASS` and `LIVE REGTEST OK`.
+- Expected results: <!--n:tests_passed-->580<!--/n--> passed, <!--n:tests_skipped-->1<!--/n--> skipped (the skip is an optional QR decode test that needs `pyzbar`); the regtest run ends with `REGTEST E2E OK` after checking the API's tally and totals against the chain and both wallets' balances (sample output in [infra/README.md](infra/README.md#works)); the live regtest run ends with `AUDIT PASS` and `LIVE REGTEST OK`.
 
 Recompute the tally without the server (offline):
 
@@ -260,6 +261,7 @@ Live check on testnet: open a campaign, request a payment link, save the vote ke
 | Sync health monitor: the page shows a banner when the node stops answering or the chain tip stops moving, `/api/health` says why (`down`, `stale_tip`) and since when; the state survives a restart | `pytest tests/test_health_api.py tests/unit/test_health.py`; screenshots `web/shots/*-health-*.png` |
 | Vote-deadline reminders in the bot: opt-in per campaign ("Remind me before voting closes"), about a day and an hour before the deadline and the result after it; the bot stores chat ↔ campaign, never a donor code; `/forget` deletes it | `pytest tests/test_bot_reminders.py`; `/remind` in `python -m bot --dry-run` |
 | Printable A4 poster per campaign: Kazakh and Russian title, a QR to the campaign page, three steps, and how to check the books without trusting the fund (SHA-256 fingerprint of the viewing key, birthday, audit command); one SVG with the font inside, nothing fetched; the demo sheet says DEMO | `python -m tools poster baspana-almaty --url https://your.fund`; `pytest tests/test_poster.py`; `web/shots/poster-baspana-almaty.png` |
+| Full pipeline, one verdict: doctor, tests with coverage, red team, independent audit (demo chain; testnet when a zecd answers), bench, i18n, a11y, secret scan of the tree and every commit, pip-audit, screenshots at 1440/390 px, README numbers; writes `docs/pipeline/REPORT.md` and a self-contained `REPORT.html` with PASS/FAIL/SKIP, time and key numbers per stage (every SKIP says why); CI runs it and uploads the report | `python -m tools pipeline` (or `make pipeline`); [docs/pipeline/REPORT.md](docs/pipeline/REPORT.md); `pytest tests/test_pipeline.py` |
 | One-command tools on any OS: doctor, demo, verify, bench | `python -m tools check` |
 | Measured performance | `python -m tools bench` |
 | Accessibility pass: keyboard focus, contrast, screen-reader labels | `python -m tools a11y` |

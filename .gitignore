@@ -17,3 +17,7 @@ infra/secrets/
 
 # printed posters (python -m tools poster)
 /poster-*.svg
+.venv-pipeline/
+# pipeline logs carry local paths; CI uploads them with the report
+docs/pipeline/logs/
+.coverage

@@ -1,9 +1,9 @@
-# Same commands without make (Windows):  python -m tools <doctor|demo|verify|bench|redteam|i18n|a11y|secrets|check>
+# Same commands without make (Windows):  python -m tools <doctor|demo|verify|bench|redteam|i18n|a11y|secrets|shots|check|pipeline>
 PY ?= $(shell command -v python3 >/dev/null 2>&1 && echo python3 || echo python)
 UFVK ?= infra/fund.ufvk.txt
 BIRTHDAY ?= $(shell cat infra/fund.birthday.txt 2>/dev/null)
 
-.PHONY: help install doctor demo verify verify-testnet report bench redteam numbers i18n a11y secrets test check regtest up
+.PHONY: help install doctor demo verify verify-testnet report bench redteam numbers i18n a11y secrets shots test check pipeline regtest up
 
 help:            ## list the commands
 	@grep -E '^[a-z-]+:.*##' $(MAKEFILE_LIST) | sed 's/:.*## /\t/'
@@ -41,14 +41,20 @@ i18n:            ## kk / ru / en completeness of the page and the bot
 a11y:            ## contrast, labels, alt text, skip link, zoom (static checks)
 	$(PY) -m tools a11y
 
-secrets:         ## secret scan of git-tracked files
-	$(PY) -m tools secrets
+secrets:         ## secret scan of git-tracked files and of every commit
+	$(PY) -m tools secrets --history
+
+shots:           ## screenshots of the key pages at 1440 and 390 px (needs Playwright)
+	$(PY) -m tools shots
 
 test:            ## offline test suite
 	$(PY) -m pytest -q
 
 check:           ## everything above that runs offline, in one go
 	$(PY) -m tools check
+
+pipeline:        ## full pipeline, one verdict, docs/pipeline/REPORT.md + REPORT.html; ARGS="--venv --skip-bench"
+	$(PY) -m tools pipeline $(ARGS)
 
 regtest:         ## private regtest chain in Docker, real zecd wallets, ~3 min
 	$(PY) infra/regtest/run_regtest.py

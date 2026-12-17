@@ -1,0 +1,191 @@
+{
+ "verdict": "PASS",
+ "started": "2026-12-17T03:49:42+00:00",
+ "duration_s": 71.9,
+ "stages": [
+  {
+   "key": "venv",
+   "title": "Fresh virtual environment",
+   "status": "SKIP",
+   "summary": "uses the current interpreter; --venv builds a fresh .venv-pipeline first",
+   "duration_s": 0.0,
+   "numbers": {},
+   "artifacts": []
+  },
+  {
+   "key": "doctor",
+   "title": "Doctor",
+   "status": "PASS",
+   "summary": "13 pass, 2 warn, 0 fail",
+   "duration_s": 1.4,
+   "numbers": {
+    "checks": "16",
+    "warnings": "2"
+   },
+   "artifacts": [
+    "logs/doctor.txt"
+   ]
+  },
+  {
+   "key": "tests",
+   "title": "Tests and coverage",
+   "status": "PASS",
+   "summary": "580 passed, 1 skipped, 91 warnings; line coverage 85% (core, api, bot, tools)",
+   "duration_s": 41.3,
+   "numbers": {
+    "passed": "580",
+    "skipped": "1",
+    "coverage": "85%"
+   },
+   "artifacts": [
+    "logs/tests.txt"
+   ]
+  },
+  {
+   "key": "redteam",
+   "title": "Red team",
+   "status": "PASS",
+   "summary": "0 of 37 attacks accepted",
+   "duration_s": 1.3,
+   "numbers": {
+    "attacks": "37",
+    "accepted": "0"
+   },
+   "artifacts": [
+    "logs/redteam.txt"
+   ]
+  },
+  {
+   "key": "audit-demo",
+   "title": "Independent audit, demo chain",
+   "status": "PASS",
+   "summary": "demo chain vs the app: PASS 39/39 checks",
+   "duration_s": 1.0,
+   "numbers": {
+    "checks": "39",
+    "passed": "39"
+   },
+   "artifacts": [
+    "logs/audit-demo.txt"
+   ]
+  },
+  {
+   "key": "audit-testnet",
+   "title": "Independent audit, testnet (read-only)",
+   "status": "SKIP",
+   "summary": "no watch-only zecd answers (ZecdError: ZECD_RPC_PASSWORD is not set (env or infra/.env)); set ZECD_URL and ZECD_RPC_PASSWORD",
+   "duration_s": 0.1,
+   "numbers": {},
+   "artifacts": []
+  },
+  {
+   "key": "bench",
+   "title": "Benchmark",
+   "status": "PASS",
+   "summary": "2,000 rows synced in 0.02 s, 1,000 votes tallied in 0.69 s cold (quick sizes; --full-bench for the README sizes)",
+   "duration_s": 2.6,
+   "numbers": {
+    "rows": "2,000",
+    "sync_s": "0.02",
+    "rows_per_s": "82,306",
+    "audit_s": "0.03",
+    "votes": "1,000",
+    "tally_cold_s": "0.69",
+    "tally_warm_s": "0.10",
+    "page_kb": "423",
+    "third_party": "0"
+   },
+   "artifacts": [
+    "logs/bench.txt"
+   ]
+  },
+  {
+   "key": "i18n",
+   "title": "kk / ru / en",
+   "status": "PASS",
+   "summary": "14 passed, 0 warnings, 0 failed",
+   "duration_s": 0.1,
+   "numbers": {
+    "passed": "14",
+    "failed": "0"
+   },
+   "artifacts": [
+    "logs/i18n.txt"
+   ]
+  },
+  {
+   "key": "a11y",
+   "title": "Accessibility",
+   "status": "PASS",
+   "summary": "26 passed, 0 warnings, 0 failed",
+   "duration_s": 0.1,
+   "numbers": {
+    "passed": "26",
+    "failed": "0"
+   },
+   "artifacts": [
+    "logs/a11y.txt"
+   ]
+  },
+  {
+   "key": "secrets",
+   "title": "Secret scan, tree and history",
+   "status": "PASS",
+   "summary": "5 passed, 0 warnings, 0 failed; working tree and 30 commits; gitleaks not on PATH (CI runs it)",
+   "duration_s": 0.5,
+   "numbers": {
+    "passed": "5",
+    "failed": "0",
+    "commits": "30"
+   },
+   "artifacts": [
+    "logs/secrets.txt"
+   ]
+  },
+  {
+   "key": "pip-audit",
+   "title": "Dependency vulnerabilities",
+   "status": "PASS",
+   "summary": "no known vulnerabilities in requirements-dev.txt",
+   "duration_s": 11.0,
+   "numbers": {
+    "vulnerabilities": "0"
+   },
+   "artifacts": [
+    "logs/pip-audit.txt"
+   ]
+  },
+  {
+   "key": "screenshots",
+   "title": "Screenshots 1440 / 390",
+   "status": "PASS",
+   "summary": "6 screenshots (1440 and 390 px)",
+   "duration_s": 5.3,
+   "numbers": {
+    "files": "6"
+   },
+   "artifacts": [
+    "logs/screenshots.txt",
+    "shots/desktop-audit.png",
+    "shots/desktop-campaign.png",
+    "shots/desktop-list.png",
+    "shots/mobile-audit.png",
+    "shots/mobile-campaign.png",
+    "shots/mobile-list.png"
+   ]
+  },
+  {
+   "key": "numbers",
+   "title": "README numbers",
+   "status": "PASS",
+   "summary": "every README number matches the repository",
+   "duration_s": 7.1,
+   "numbers": {
+    "drifted": "0"
+   },
+   "artifacts": [
+    "logs/numbers.txt"
+   ]
+  }
+ ]
+}
