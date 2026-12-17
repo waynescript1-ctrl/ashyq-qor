@@ -26,6 +26,8 @@ PAIRS = [
     ("--qyzyl", "--card", "errors, money out", 4.5), ("#FFFFFF", "--ink", "buttons", 4.5),
     ("--ink", "--altyn", "vote button", 4.5), ("#6B4700", "--altyn-wash", "demo banner", 4.5),
     ("#667085", "#FFFFFF", "input placeholders", 4.5),
+    ("--night-ink", "--night", "home text (B4)", 4.5), ("--night-ink-2", "--night", "home secondary (B4)", 4.5),
+    ("--night-mute", "--night", "home labels (B4)", 4.5), ("--pulse", "--night", "home found / focus (B4)", 4.5),
     ("--kok", "--paper", "focus ring on light", 3.0), ("--altyn", "--ink", "focus ring on dark", 3.0),
 ]
 

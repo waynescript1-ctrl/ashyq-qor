@@ -201,9 +201,35 @@
           <span class="btn card-cta" aria-hidden="true">${t("help_btn")} →</span>
         </a></li>`;
     }).join("");
+    // instrument panel: live totals across every campaign
+    const sum = (a) => a.reduce((s, x) => s + x, 0);
+    const inZat = sum(state.list.map((c) => c.raised_zat));
+    const outZat = sum(state.list.map((c) => sum(c.out_amounts)));
+    const txN = sum(state.list.map((c) => c.donations + (c.spends || 0)));
+    const tip = state.health?.tip_height;
+    const pulses = [12, 31, 47, 63, 78, 22, 55, 88].map((p, i) =>
+      `<i class="pulse${i === 6 ? " out" : ""}" data-d="${p}"></i>`).join("");
     main.innerHTML = `
+      <section class="b4-hero" aria-labelledby="b4-h">
+        <figure class="knot" aria-hidden="true"><img src="knot.webp" alt="" width="695" height="660" decoding="async">${pulses}<i class="pulse mine" id="pulse-mine"></i></figure>
+        <div class="b4-col">
+          <h1 id="b4-h" class="b4-h"><span>${t("b4_h1")}</span> <span>${t("b4_h2")}</span></h1>
+          <p class="b4-lede">${t("b4_lede")}</p>
+          <dl class="b4-panel">
+            <div><dt>${t("p_in")}</dt><dd>${zec(inZat)} <small>ZEC</small></dd></div>
+            <div><dt>${t("p_out")}</dt><dd>${zec(outZat)} <small>ZEC</small></dd></div>
+            <div><dt>${t("p_tx")}</dt><dd>${num(txN)}</dd></div>
+            <div><dt>${t("p_block")}</dt><dd id="p-tip">${tip ? num(tip) : "—"}</dd></div>
+          </dl>
+          <form id="home-find" class="home-find" autocomplete="off">
+            <label for="hf-code">${t("hf_lbl")}</label>
+            <span class="hf-row"><input id="hf-code" spellcheck="false" autocapitalize="characters" placeholder="QMG4K8YH" maxlength="12"><button class="btn">${t("hf_btn")}</button></span>
+            <p class="msg" id="hf-msg" role="status"></p>
+          </form>
+        </div>
+      </section>
       <section class="intro">
-        <h1>${t("hero")}</h1>
+        <h2 class="intro-h">${t("hero")}</h2>
         <p>${t("hero_sub")}</p>
         <div class="how" aria-labelledby="how-h">
           <h2 id="how-h" class="sr-only">${t("how_title")}</h2>
@@ -215,7 +241,31 @@
         <h2 id="camps-h">${t("list_title")}</h2>
         ${rows ? `<ul class="camp-list">${rows}</ul>` : `<p class="empty-note">${t("no_campaigns")} <a href="#/start">${t("how_fund")}</a></p>`}
       </section>`;
+    main.querySelectorAll(".pulse[data-d]").forEach((el) => { el.style.setProperty("--d", el.dataset.d); });
+    main.querySelector("#home-find")?.addEventListener("submit", submitHomeFind);
     drawListStrips();
+  }
+
+  // the home lookup: one donor code lights its own pulse on the knot, nothing else changes
+  async function submitHomeFind(ev) {
+    ev.preventDefault();
+    const raw = document.getElementById("hf-code").value;
+    const code = normCode(raw);
+    const msg = document.getElementById("hf-msg");
+    const pulse = document.getElementById("pulse-mine");
+    msg.className = "msg"; pulse.classList.remove("lit");
+    if (!looksLikeCode(code)) { msg.textContent = codeError(raw); return; }
+    try {
+      const tx = await postJson("/api/lookup", { donor_code: code });
+      const c = state.list.find((x) => x.campaign.slug === tx.campaign_slug);
+      state.highlight = code;
+      void pulse.offsetWidth; pulse.classList.add("lit");
+      msg.className = "msg ok";
+      msg.textContent = t("hf_found", { amount: zec(tx.amount_zat), camp: c ? title(c.campaign) : tx.campaign_slug || "" }) + " ";
+      if (tx.campaign_slug) msg.insertAdjacentHTML("beforeend", `<a href="#/c/${esc(tx.campaign_slug)}">${t("help_btn")} →</a>`);
+    } catch (e) {
+      msg.textContent = e.status === 429 ? t("too_many") : t("not_found");
+    }
   }
 
   function drawListStrips() {
@@ -585,6 +635,7 @@ zecd run</code></pre>
             <input id="don-note" maxlength="80" autocomplete="off">
             <small>${t("note_hint")}</small>
           </label>
+          <p class="memo-warn" role="note">${t("memo_warn")}</p>
           <p class="msg" id="don-msg" role="alert"></p>
           <button class="btn big">${t("get_link")}</button>
           ${walletHelp()}
@@ -613,6 +664,7 @@ zecd run</code></pre>
           <h3>${t("step_pay")}</h3>
           <p class="hint">${t("scan")}</p>
           <div class="qr"><img data-qr="${esc(r.uri)}" alt="QR: ${esc(r.uri)}" width="220" height="220"></div>
+          <p class="memo-warn" role="note">${t("memo_warn")}</p>
           <div class="uri-row">
             <a class="btn" href="${esc(r.uri)}">${t("open_wallet")}</a>
             <button class="btn ghost" data-copy-text="${esc(r.uri)}">${t("copy")}</button>
@@ -1075,6 +1127,8 @@ python infra/live.py status</code></pre>
     const demo = document.getElementById("demo-banner");
     if (demo) demo.hidden = state.meta.chain !== "mock";
     showHealth();
+    const tipEl = document.getElementById("p-tip");
+    if (tipEl && state.health?.tip_height) tipEl.textContent = num(state.health.tip_height);
   }
 
   // sync health (core/health.py): say so when the numbers may be an old picture of the chain
@@ -1122,6 +1176,7 @@ python infra/live.py status</code></pre>
   }
 
   function route() {
+    document.body.classList?.toggle("b4", !/^#\/(audit|start|c\/)/.test(location.hash));
     if (location.hash === "#/audit") { stopPoll(); return renderAudit().then(autoReceipt); }
     if (location.hash === "#/start") { stopPoll(); return renderFund(); }
     const tl = location.hash.match(/^#\/c\/([\w-]+)\/timeline$/);

@@ -68,11 +68,11 @@
   "source": "python -m tools bench (page weight is deterministic)"
  },
  "page_gzip_kb": {
-  "text": "345",
+  "text": "347",
   "source": "python -m tools bench (page weight is deterministic)"
  },
  "page_kb": {
-  "text": "460",
+  "text": "471",
   "source": "python -m tools bench (page weight is deterministic)"
  },
  "page_third_party": {
