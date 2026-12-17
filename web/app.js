@@ -198,16 +198,22 @@
             <span>${tn("donations_n", c.donations)}</span>
             ${c.spends ? `<span>${tn("spends_n", c.spends)}</span>` : ""}
           </p>
+          <span class="btn card-cta" aria-hidden="true">${t("help_btn")} →</span>
         </a></li>`;
     }).join("");
     main.innerHTML = `
       <section class="intro">
         <h1>${t("hero")}</h1>
         <p>${t("hero_sub")}</p>
+        <div class="how" aria-labelledby="how-h">
+          <h2 id="how-h" class="sr-only">${t("how_title")}</h2>
+          <ol class="how-steps"><li>${t("how_1")}</li><li>${t("how_2")}</li><li>${t("how_3")}</li></ol>
+          <p class="how-links"><a href="#/audit">${t("how_check")}</a> <a href="#/start">${t("how_fund")}</a></p>
+        </div>
       </section>
       <section class="camps" aria-labelledby="camps-h">
         <h2 id="camps-h">${t("list_title")}</h2>
-        <ul class="camp-list">${rows}</ul>
+        ${rows ? `<ul class="camp-list">${rows}</ul>` : `<p class="empty-note">${t("no_campaigns")} <a href="#/start">${t("how_fund")}</a></p>`}
       </section>`;
     drawListStrips();
   }
@@ -243,6 +249,7 @@
     main.innerHTML = `
       <nav class="crumbs"><a href="#/">${t("all")}</a> · <a href="#/c/${esc(c.slug)}/timeline">${t("tl_link")}</a></nav>
       <h1 class="camp-title">${esc(title(c))}</h1>
+      <p class="cta-row"><a class="btn big cta" href="#donate" data-goto-donate>${t("cta_donate")}</a> <a class="btn ghost" href="#ver-h" data-goto-verify>${t("cta_check")}</a></p>
       <div class="figs">
         ${fig("f-in", d.raised_zat, t("raised"))}
         ${fig("f-out", d.spent_zat, t("spent"))}
@@ -295,7 +302,7 @@
         <td class="code" data-l="${t("col_code")}"><span title="${t("tx")} ${esc(tx.txid)}">${tx.donor_code === state.highlight ? esc(tx.donor_code) : mask(tx.donor_code)}</span></td>
         <td class="note${tx.kind === "other" ? " other" : ""}" data-l="${t("col_note")}">${esc(tx.kind === "other" ? otherNote(tx) : tx.note)}</td>
         <td class="cf ${tx.confirmations > 0 ? "" : "pend"}" data-l="${t("col_conf")}">${conf(tx.confirmations)}${exLink(tx.txid)}</td>
-      </tr>`).join("") : `<tr><td colspan="5" class="empty">${t("empty_in")}</td></tr>`) + vsum;
+      </tr>`).join("") : `<tr><td colspan="5" class="empty">${t("empty_in")} <a href="#donate" data-goto-donate>${t("cta_donate")}</a></td></tr>`) + vsum;
     return `<section class="ledger l-in" aria-labelledby="in-h">
       <h2 id="in-h">${t("in_title")} <span class="count">${num(rows.length)}${votes.length ? ` · ${tn("votes_count", votes.length)}` : ""}</span></h2>
       <table><thead><tr><th>${t("col_amount")}</th><th>${t("col_when")}</th><th>${t("col_code")}</th><th>${t("col_note")}</th><th>${t("col_conf")}</th></tr></thead>
@@ -329,6 +336,9 @@
       <tbody>${body}</tbody></table></section>`;
   }
 
+  // "What is this?": a plain-words term with its technical name one tap away (works without hover, on phones too)
+  const whatIs = (key, cls = "") => `<details class="what ${cls}"><summary>${t("vk_what")}</summary><p>${t(key)}</p></details>`;
+
   function verifyBlock(vk, birthday, fp) {
     const bd = birthday != null ? num(birthday) : "?";
     const rawBd = birthday != null ? String(birthday) : "<height>";
@@ -336,25 +346,29 @@
       <div class="verify-in">
         <h2 id="ver-h">${t("verify_title")}</h2>
         <p class="lead">${t("verify_lead")}</p>
+        <ol class="steps">
+          <li>${t("v1")}</li><li>${t("v2", { h: bd })}</li><li>${t("v3")}</li>
+        </ol>
         <div class="vk">
-          <label for="vk">${t("vk_label")}</label>
+          <p class="vk-head"><label for="vk">${t("vk_label")}</label></p>
+          ${whatIs("vk_what_a", "dark")}
           <textarea id="vk" readonly rows="3" spellcheck="false">${esc(vk)}</textarea>
           <div class="vk-row">
             <button class="btn light" data-copy="#vk">${t("copy")}</button>
             <p class="bday"><span>${t("birthday")}</span> <b>${bd}</b> <button class="mini-copy dark" data-copy-text="${esc(rawBd)}">${t("copy")}</button></p>
           </div>
           <p class="bday-why">${t("birthday_why")}</p>
-          ${fp ? `<p class="vk-fp"><span>${t("vk_fp")}</span> <code>${esc(fp)}</code></p>` : ""}
-        </div>
-        <ol class="steps">
-          <li>${t("v1")}</li><li>${t("v2", { h: bd })}</li><li>${t("v3")}</li>
-        </ol>
-        <div class="rescan">
-          <p>${t("rescan_cli")}</p>
-          <pre><code>zecd init --ufvk=&lt;${t("vk_label").toLowerCase()}&gt; --birthday=${esc(rawBd)}
-zecd run</code></pre>
         </div>
         <p class="vnote">${t("v_note")}</p>
+        <details class="tech dark">
+          <summary>${t("tech_more")}</summary>
+          ${fp ? `<p class="vk-fp"><span>${t("vk_fp")}</span> <code>${esc(fp)}</code></p>` : ""}
+          <div class="rescan">
+            <p>${t("rescan_cli")}</p>
+            <pre><code>zecd init --ufvk=&lt;ufvk&gt; --birthday=${esc(rawBd)}
+zecd run</code></pre>
+          </div>
+        </details>
       </div>
     </section>`;
   }
@@ -367,23 +381,27 @@ zecd run</code></pre>
     if (!box || !state.camp) return;
     const props = [...(state.camp.proposals || [])].sort((a, b) =>
       (STATUS_ORDER[a.status] ?? 9) - (STATUS_ORDER[b.status] ?? 9) || b.proposal.id - a.proposal.id);
-    if (!props.length) { box.innerHTML = ""; box.hidden = true; return; }
     box.hidden = false;
-    box.innerHTML = `
+    const head = `
       <div class="gov-head">
         <h2 id="gov-h">${t("gov_title")}</h2>
         <p class="lead">${t("gov_lead")}</p>
-      </div>
+      </div>`;
+    if (!props.length) {  // empty state: say what will happen here and what the visitor can do now
+      box.innerHTML = `${head}<p class="empty-note">${t("gov_empty")} <a href="#donate" data-goto-donate>${t("cta_donate")}</a></p>`;
+      return;
+    }
+    box.innerHTML = `${head}
       <ol class="props">${props.map(propCard).join("")}</ol>
-      <aside class="recompute" aria-labelledby="rc-h">
-        <h3 id="rc-h">${t("rc_title")}</h3>
+      <details class="recompute">
+        <summary><span id="rc-h">${t("rc_title")}</span> · ${t("tech_more")}</summary>
         <ul>
           <li>${t("rc_1")}</li><li>${t("rc_2")}</li><li>${t("rc_3")}</li><li>${t("rc_4")}</li>
         </ul>
         <p>${t("rc_cmd")}</p>
         <pre><code>python -m core.governance proposals.json</code></pre>
         <p class="hint">${t("rc_json")} <a href="/api/proposals?campaign=${encodeURIComponent(state.camp.campaign.slug)}">/api/proposals?campaign=${esc(state.camp.campaign.slug)}</a></p>
-      </aside>`;
+      </details>`;
     applyWidths(box);
     loadQrs(box);
   }
@@ -456,6 +474,7 @@ zecd run</code></pre>
         <label for="vote-seed">${t("vk_enter")}</label>
         <input id="vote-seed" maxlength="24" spellcheck="false" autocapitalize="characters" placeholder="XXXX-XXXX-XXXX-XXXX" value="${esc(v.typed || "")}">
         <p class="hint">${t("vk_enter_hint")}</p>
+        <p class="hint">${t("vk_none")} <a href="#donate" data-goto-donate>${t("cta_donate")}</a></p>
         ${err}
         <div class="row"><button class="btn" ${v.busy ? "disabled" : ""}>${v.busy ? t("vk_checking") : t("vk_next")}</button>
         <button type="button" class="btn ghost" data-vote-cancel>${t("cancel")}</button></div>
@@ -506,6 +525,7 @@ zecd run</code></pre>
     const v = state.vote;
     v.typed = document.getElementById("vote-seed").value;
     const seed = VK && VK.normalize(v.typed);
+    if (!seed && looksLikeCode(v.typed)) { v.error = t("ve_is_code"); return refreshProp(v.pid); }
     if (!seed) { v.error = t("ve_bad_seed"); return refreshProp(v.pid); }
     if (!VK.available()) { v.error = t("ve_no_crypto"); return refreshProp(v.pid); }
     v.busy = true; v.error = ""; refreshProp(v.pid);
@@ -568,12 +588,28 @@ zecd run</code></pre>
           </label>
           <p class="msg" id="don-msg" role="alert"></p>
           <button class="btn big">${t("get_link")}</button>
+          ${walletHelp()}
         </form>`;
       return;
     }
+    const seedTxt = r.seed ? (VK ? VK.format(r.seed) : r.seed) : "";
+    // the code and the key come first: they are shown once, and the payment can wait
     box.innerHTML = `
       <h2 id="don-h">${t("donate_title")}</h2>
       <ol class="pay">
+        <li>
+          <h3>${t("step_code")}</h3>
+          <p class="seed-lbl">${t("code_lbl")}</p>
+          <p class="code-big"><span>${esc(r.donor_code)}</span><button class="mini-copy" data-copy-text="${esc(r.donor_code)}">${t("copy")}</button></p>
+          <p class="hint">${t("code_hint")}</p>
+          ${r.seed ? `<div class="seed-box">
+            <p class="seed-lbl">${t("seed_label")}</p>
+            <p class="seed"><code>${esc(seedTxt)}</code><button class="mini-copy" data-copy-text="${esc(seedTxt)}">${t("copy")}</button></p>
+            <p class="hint">${t(r.seed_local ? "seed_hint" : "seed_hint_server")}</p>
+          </div>` : ""}
+          <p class="save-warn">${t("save_warn")}</p>
+          <button class="btn ghost" data-copy-text="${esc(t("both_text", { code: r.donor_code, key: seedTxt || "—" }))}">${t("copy_both")}</button>
+        </li>
         <li>
           <h3>${t("step_pay")}</h3>
           <p class="hint">${t("scan")}</p>
@@ -582,26 +618,26 @@ zecd run</code></pre>
             <a class="btn" href="${esc(r.uri)}">${t("open_wallet")}</a>
             <button class="btn ghost" data-copy-text="${esc(r.uri)}">${t("copy")}</button>
           </div>
-          <dl class="plain">
-            <dt>${t("address")}</dt><dd><code>${esc(r.address)}</code> <button class="mini-copy" data-copy-text="${esc(r.address)}">${t("copy")}</button></dd>
-            <dt>${t("amount")}</dt><dd><code>${zec(r.amount_zat, 8)} ZEC</code></dd>
-            <dt>${t("memo")}</dt><dd><code>${esc(r.memo)}</code> <button class="mini-copy" data-copy-text="${esc(r.memo)}">${t("copy")}</button></dd>
-          </dl>
-        </li>
-        <li>
-          <h3>${t("step_code")}</h3>
-          <p class="code-big"><span>${esc(r.donor_code)}</span><button class="mini-copy" data-copy-text="${esc(r.donor_code)}">${t("copy")}</button></p>
-          <p class="hint">${t("code_hint")}</p>
-          ${r.seed ? `<div class="seed-box">
-            <p class="seed-lbl">${t("seed_label")}</p>
-            <p class="seed"><code>${esc(VK ? VK.format(r.seed) : r.seed)}</code><button class="mini-copy" data-copy-text="${esc(VK ? VK.format(r.seed) : r.seed)}">${t("copy")}</button></p>
-            <p class="hint">${t(r.seed_local ? "seed_hint" : "seed_hint_server")}</p>
-          </div>` : ""}
+          <details class="manual">
+            <summary>${t("manual")}</summary>
+            <dl class="plain">
+              <dt>${t("address")}</dt><dd><code>${esc(r.address)}</code> <button class="mini-copy" data-copy-text="${esc(r.address)}">${t("copy")}</button></dd>
+              <dt>${t("amount")}</dt><dd><code>${zec(r.amount_zat, 8)} ZEC</code></dd>
+              <dt>${t("memo")}</dt><dd><code>${esc(r.memo)}</code> <button class="mini-copy" data-copy-text="${esc(r.memo)}">${t("copy")}</button></dd>
+            </dl>
+          </details>
+          ${walletHelp()}
         </li>
       </ol>
-      <p class="status ${r.done ? "ok" : "wait"}" role="status">${r.done ? t("received") : t("waiting")}</p>
+      <p class="status ${r.done ? "ok" : "wait"}" role="status">${r.done ? `${t("received")} <a href="#gov" data-goto-gov>${t("to_vote")} →</a>` : t("waiting")}</p>
       <button class="btn ghost" id="don-again">${t("new_request")}</button>`;
     loadQrs(box);
+  }
+
+  // for someone who has never held a coin: what a wallet is, which ones work, and (off main net) that coins are test coins
+  function walletHelp() {
+    const test = state.meta.chain === "mock" || state.meta.network !== "mainnet";
+    return `<details class="wallet-help"><summary>${t("wallet_q")}</summary><p>${t("wallet_a")}</p>${test ? `<p>${t("wallet_test")}</p>` : ""}</details>`;
   }
 
   function parseAmount(s) {
@@ -659,19 +695,27 @@ zecd run</code></pre>
         state.highlight = r.donor_code;
         await loadCampaign(r.campaign_slug);
         await renderCampaign(r.campaign_slug);
+        // the page was rebuilt: bring the donor back to the "received" message instead of leaving them lost
+        document.querySelector("#donate .status")?.scrollIntoView({ block: "center" });
       } catch { /* still waiting */ }
     }, 4000);
   }
   function stopPoll() { if (state.pollTimer) clearInterval(state.pollTimer); state.pollTimer = null; }
 
   // ------------------------------------------------------------ find my donation
+  // donor codes (8) and vote keys (16) use the same letters; people mix them up, so say which one is needed
+  const normCode = (raw) => String(raw || "").trim().toUpperCase().replace(/[\s-]/g, "").replace(/O/g, "0").replace(/[IL]/g, "1");
+  const looksLikeCode = (raw) => /^[0-9A-HJKMNP-TV-Z]{8}$/.test(normCode(raw));
+  const looksLikeKey = (raw) => /^[0-9A-HJKMNP-TV-Z]{16}$/.test(normCode(raw));
+  const codeError = (raw) => (looksLikeKey(raw) ? t("code_is_key") : t("bad_code"));
+
   async function submitFind(ev) {
     ev.preventDefault();
     const raw = document.getElementById("code-in").value;
-    const code = raw.trim().toUpperCase().replace(/[\s-]/g, "").replace(/O/g, "0").replace(/[IL]/g, "1");
+    const code = normCode(raw);
     const msg = document.getElementById("find-msg");
     msg.className = "msg";
-    if (!/^[0-9A-HJKMNP-TV-Z]{8}$/.test(code)) { msg.textContent = t("bad_code"); return; }
+    if (!looksLikeCode(code)) { msg.textContent = codeError(raw); return; }
     try {
       const tx = await postJson("/api/lookup", { donor_code: code });
       if (tx.campaign_slug && tx.campaign_slug !== state.camp.campaign.slug) {
@@ -736,6 +780,14 @@ zecd run</code></pre>
       <nav class="crumbs"><a href="#/">${t("all")}</a></nav>
       <h1 class="camp-title">${t("audit_title")}</h1>
       <p class="audit-lead">${t("audit_lead")}</p>
+      <section class="panel check3" aria-labelledby="chk-h">
+        <h2 id="chk-h">${t("chk_title")}</h2>
+        <ol class="how-steps">
+          <li>${t("chk_1")} <a href="/api/report/report.csv${q}" download>report.csv</a></li>
+          <li>${t("chk_2")} ${whatIs("vk_what_a")}</li>
+          <li>${t("chk_3")} <a href="#rc2-h" data-goto-receipt>${t("rc2_title")} ↓</a></li>
+        </ol>
+      </section>
       <div class="audit-cols">
         <section class="panel report" aria-labelledby="rep-h">
           <h2 id="rep-h">${t("rep_title")}</h2>
@@ -813,11 +865,11 @@ zecd run</code></pre>
   async function submitReceipt(ev) {
     ev.preventDefault();
     const raw = document.getElementById("rc-code").value;
-    const code = raw.trim().toUpperCase().replace(/[\s-]/g, "").replace(/O/g, "0").replace(/[IL]/g, "1");
+    const code = normCode(raw);
     const msg = document.getElementById("rc-msg");
     msg.className = "msg";
     state.receiptCode = code;
-    if (!/^[0-9A-HJKMNP-TV-Z]{8}$/.test(code)) { msg.textContent = t("bad_code"); return; }
+    if (!looksLikeCode(code)) { msg.textContent = codeError(raw); return; }
     try {
       state.receipt = await postJson("/api/receipt", { donor_code: code });
       document.getElementById("rc-out").innerHTML = receiptHtml(state.receipt);
@@ -894,6 +946,10 @@ zecd run</code></pre>
     const ch = ev.target.closest("[data-choice]");
     if (ch && state.vote) { chooseVote(ch.dataset.choice); return; }
     if (ev.target.closest("[data-goto-gov]")) { ev.preventDefault(); document.getElementById("gov")?.scrollIntoView({ block: "start" }); return; }
+    if (ev.target.closest("[data-goto-donate]")) { ev.preventDefault(); deepLink("donate"); return; }
+    if (ev.target.closest("[data-goto-verify]")) { ev.preventDefault(); document.getElementById("ver-h")?.scrollIntoView({ block: "start" }); return; }
+    if (ev.target.closest("[data-goto-receipt]")) { ev.preventDefault(); document.getElementById("rc2-h")?.scrollIntoView({ block: "start" }); document.getElementById("rc-code")?.focus({ preventScroll: true }); return; }
+    if (ev.target.closest("[data-retry]")) { state.list = null; state.camp = null; state.audit = null; route(); return; }
     const gp = ev.target.closest("[data-goto-prop]");
     if (gp) { ev.preventDefault(); gotoProp(gp.dataset.gotoProp); return; }
     const gt = ev.target.closest("[data-goto-tx]");
@@ -984,8 +1040,34 @@ zecd run</code></pre>
       <ol class="timeline">${ev.map(timelineItem).join("") || `<li class="empty">${t("empty_in")}</li>`}</ol>`;
   }
 
-  function renderMissing() { main.innerHTML = `<div class="void"><h1>${t("no_campaign")}</h1><p><a href="#/">${t("all")}</a></p></div>`; }
-  function renderError() { main.innerHTML = `<div class="void"><h1>${t("load_error")}</h1></div>`; }
+  function renderMissing() { main.innerHTML = `<div class="void"><h1>${t("no_campaign")}</h1><p><a class="btn" href="#/">${t("all")}</a></p></div>`; }
+  function renderError() {
+    main.innerHTML = `<div class="void"><h1>${t("load_error")}</h1><p><button type="button" class="btn" data-retry>${t("retry")}</button></p></div>`;
+  }
+
+  // ------------------------------------------------------------ for funds: how to open a fundraiser, propose, report
+  function renderFund() {
+    setTitle(t("f_title"));
+    const step = (n) => `<li><h2>${t(`f${n}_t`)}</h2><p>${t(`f${n}`)}</p>${n === 3 ? `<pre><code>AQ1|&lt;slug&gt;|OUT|P&lt;N&gt;|&lt;receipt&gt;</code></pre><p class="hint">${t("f3_after")}</p>` : ""}</li>`;
+    main.innerHTML = `
+      <nav class="crumbs"><a href="#/">${t("all")}</a></nav>
+      <h1 class="camp-title">${t("f_title")}</h1>
+      <p class="audit-lead">${t("f_lead")}</p>
+      <ol class="fund-steps">${[1, 2, 3].map(step).join("")}</ol>
+      <section class="panel fund-pub" aria-labelledby="fpub-h">
+        <h2 id="fpub-h">${t("f_pub_t")}</h2>
+        <ul><li>${t("f_pub_yes")}</li><li>${t("f_pub_no")}</li></ul>
+        <p class="flag">${t("f_warn")}</p>
+      </section>
+      <details class="tech recompute">
+        <summary>${t("f_ops")}</summary>
+        <p>${t("f_ops_lead")}</p>
+        <pre><code>python infra/live.py propose --draft 1 --hours 48
+python infra/live.py spend --proposal 1 --receipt "Invoice 4471: 120 kg of food"
+python infra/live.py status</code></pre>
+      </details>
+      <p><a class="btn" href="#/">${t("f_cta")}</a></p>`;
+  }
 
   function applyChrome() {
     document.documentElement.lang = state.lang;
@@ -1042,6 +1124,7 @@ zecd run</code></pre>
 
   function route() {
     if (location.hash === "#/audit") { stopPoll(); return renderAudit().then(autoReceipt); }
+    if (location.hash === "#/start") { stopPoll(); return renderFund(); }
     const tl = location.hash.match(/^#\/c\/([\w-]+)\/timeline$/);
     if (tl) { stopPoll(); return renderTimeline(tl[1]); }
     const m = location.hash.match(/^#\/c\/([\w-]+)(?:\/(donate|vote)(?:\/(\d{1,9}))?)?$/);

@@ -43,11 +43,11 @@ button, input, textarea { font: inherit; color: inherit; }
   display: flex; align-items: center; gap: 14px;
 }
 .brand { display: inline-flex; align-items: center; gap: 10px; color: var(--ink); text-decoration: none; font: 600 21px/1 var(--serif); letter-spacing: -0.01em; white-space: nowrap; }
-@media (max-width: 420px) { .brand { font-size: 19px; gap: 8px; } .top { gap: 10px; } .net { font-size: 11.5px; padding: 1px 7px; } .langs button { padding: 7px 9px; min-width: 40px; } }
+@media (max-width: 420px) { .brand { font-size: 19px; gap: 8px; } .top { gap: 10px; } .net { font-size: 13px; padding: 1px 7px; } .langs button { padding: 7px 9px; min-width: 40px; } }
 .brand-mark { width: 28px; height: 28px; color: var(--ink); }
-.net { font-size: 12.5px; color: var(--ink-2); border: 1px solid var(--line); border-radius: 99px; padding: 2px 9px; }
+.net { font-size: 13.5px; color: var(--ink-2); border: 1px solid var(--line); border-radius: 99px; padding: 2px 9px; }
 .langs { margin-left: auto; display: flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: var(--card); }
-.langs button { border: 0; background: none; padding: 7px 12px; font-size: 14px; cursor: pointer; color: var(--ink-2); min-width: 44px; min-height: 36px; }
+.langs button { border: 0; background: none; padding: 7px 12px; font-size: 14.5px; cursor: pointer; color: var(--ink-2); min-width: 44px; min-height: 44px; }
 .langs button + button { border-left: 1px solid var(--line); }
 .langs button[aria-pressed="true"] { background: var(--ink); color: #fff; }
 
@@ -70,10 +70,11 @@ main:focus, main:focus-visible { outline: none; }
 .camp-figs .fig-in { color: var(--kok); }
 .camp-figs b { font-weight: 600; }
 @media (min-width: 900px) {
-  .camp a { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); grid-template-areas: "t s" "t f"; column-gap: 48px; align-items: start; }
+  .camp a { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); grid-template-areas: "t s" "c f"; column-gap: 48px; align-items: start; }
   .camp h3 { grid-area: t; }
   .camp-strip { grid-area: s; padding-top: 6px; }
   .camp-figs { grid-area: f; }
+  .card-cta { grid-area: c; }
 }
 
 /* ---------------------------------------------------------------- strip */
@@ -402,3 +403,58 @@ td.cf .ext { display: block; margin: 2px 0 0; }
 .tl p { overflow-wrap: anywhere; }
 .tl .hint { font-size: 13.5px; color: var(--ink-3); }
 .tl .pref { font-weight: 700; }
+
+/* ---------------------------------------------------------------- plain-words layer: first screen, calls to action, help */
+.how { margin-top: 26px; }
+.how-steps { margin: 0; padding: 0; list-style: none; counter-reset: h; display: grid; gap: 10px; max-width: 64ch; }
+.how-steps > li { counter-increment: h; position: relative; padding-left: 38px; font-size: 16.5px; line-height: 1.45; }
+.how-steps > li::before { content: counter(h); position: absolute; left: 0; top: 0; width: 26px; height: 26px; border-radius: 50%; background: var(--kok); color: #fff; display: grid; place-items: center; font-size: 14px; font-weight: 600; }
+.how-links { margin-top: 14px; display: flex; flex-wrap: wrap; gap: 4px 22px; font-size: 15.5px; font-weight: 600; }
+.how-links a, .foot a, .crumbs a, .file-head a { display: inline-flex; align-items: center; min-height: 44px; }
+.card-cta { justify-self: start; align-self: start; min-height: 44px; background: var(--kok); }
+.camp a:hover .card-cta { background: #0A4C5E; }
+.cta-row { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; }
+.cta-row .btn.big { width: auto; padding: 12px 24px; }
+.empty-note { margin-top: 14px; padding: 14px 16px; background: var(--card); border: 1.5px dashed var(--line); border-radius: 6px; color: var(--ink-2); font-size: 15px; max-width: 70ch; }
+.save-warn { margin: 10px 0; padding: 10px 12px; border-left: 3px solid var(--altyn); background: var(--altyn-wash); color: #5A3D00; font-size: 14.5px; font-weight: 600; }
+details.what, details.wallet-help, details.manual, details.tech { margin-top: 10px; font-size: 14.5px; }
+details.what summary, details.wallet-help summary, details.manual summary, details.tech summary, details.recompute summary, .votes summary { display: flex; align-items: center; min-height: 44px; cursor: pointer; font-weight: 600; list-style-position: inside; }
+details.what summary, details.wallet-help summary, details.manual summary, details.tech summary, details.recompute summary { display: list-item; padding: 11px 0; line-height: 1.4; }
+details.what { display: inline-block; margin: 0; }
+details.what summary { color: var(--kok); padding: 11px 0; }
+details.what[open] { display: block; }
+details.what p, details.wallet-help p { margin-top: 4px; color: var(--ink-2); line-height: 1.5; max-width: 62ch; }
+details.wallet-help p + p { margin-top: 8px; }
+details.what.dark summary, details.tech.dark summary { color: var(--altyn); }
+details.what.dark p { color: #DCE1E7; }
+details.tech.dark { display: grid; gap: 10px; color: #DCE1E7; }
+details.tech.dark[open] > summary { margin-bottom: 6px; }
+.vk-head { display: flex; flex-wrap: wrap; align-items: center; gap: 0 14px; }
+.vk-head details[open] { flex-basis: 100%; }
+details.recompute { display: block; }
+details.recompute[open] > * + * { margin-top: 8px; }
+.fund-steps { list-style: none; margin: 24px 0 0; padding: 0; counter-reset: f; display: grid; gap: 14px; max-width: 860px; }
+.fund-steps > li { counter-increment: f; position: relative; background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 18px 20px 18px 62px; }
+.fund-steps > li::before { content: counter(f); position: absolute; left: 20px; top: 18px; width: 28px; height: 28px; border-radius: 50%; background: var(--ink); color: #fff; display: grid; place-items: center; font-weight: 600; font-size: 14px; }
+.fund-steps h2 { font: 600 19px/1.3 var(--serif); margin-bottom: 6px; }
+.fund-steps p { color: var(--ink-2); max-width: 66ch; }
+.fund-steps pre, details.tech pre { margin-top: 10px; overflow-x: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
+.fund-pub { margin-top: 18px; max-width: 860px; }
+.fund-pub ul { margin: 8px 0 12px; padding-left: 20px; display: grid; gap: 6px; color: var(--ink-2); }
+.check3 { margin-top: 18px; }
+.check3 h2 { font-size: 19px; margin-bottom: 12px; }
+.check3 .how-steps > li { font-size: 15.5px; }
+
+/* tap targets: at least 44 px for every control, without changing how text lines are laid out */
+.mini-copy { min-height: 44px; min-width: 44px; padding: 8px 12px; font-size: 14px; }
+.nav-audit { min-height: 44px; }
+.skip { min-height: 44px; }
+.brand { min-height: 44px; }
+.rep-period select { min-height: 44px; }
+/* small links inside text keep their look; an invisible frame makes the hit area 44 px tall */
+.pref, a.txid, .ext, .p-foot a, tr.vote-sum a, .hint a, .ok a, .msg a, .how-steps a { position: relative; }
+.pref::after, a.txid::after, .ext::after, .p-foot a::after, tr.vote-sum a::after, .hint a::after, .ok a::after, .msg a::after, .how-steps a::after { content: ""; position: absolute; inset: -14px -6px; }
+/* readable sizes: nothing under 13.5 px */
+td .kzt, .chip small, .txid, .ext, .p-foot, .pref { font-size: 13.5px; }
+.elig, .votes ul, thead th, .pst, .tl-meta, .rep-figs dt, .pst-inline, .prop-meta .kzt, .flag { font-size: 13.5px; }
+code.sha { font-size: 13.5px; }
