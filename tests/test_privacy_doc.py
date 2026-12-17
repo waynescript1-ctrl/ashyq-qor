@@ -27,7 +27,8 @@ def test_server_tables_are_the_documented_ones():
 
 
 def test_bot_tables_and_retention_are_the_documented_ones():
-    assert tables(BotStore(":memory:").db) == {"chat_lang", "watches", "reminders", "reminders_sent"}
+    assert tables(BotStore(":memory:").db) == {"chat_lang", "watches", "reminders", "reminders_sent", "follows", "my_codes", "notif_sent",
+                                          "notif_log", "bot_meta"}
     days = WATCH_TTL // 86400
     for s in (f"ең көбі {days} күн", f"не дольше {days} дней", f"at most {days} days"):
         assert s in DOC
