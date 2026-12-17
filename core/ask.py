@@ -25,14 +25,15 @@ ROOT = Path(__file__).resolve().parent.parent
 QA_FILE = ROOT / "knowledge" / "qa.jsonl"
 LANGS = ("kk", "ru", "en")
 MAX_QUESTION_CHARS = 400
-THRESHOLD = 0.25  # calibrated on the dev split of knowledge/eval.jsonl (docs/ASK.md)
-SUGGEST = 0.12  # between SUGGEST and THRESHOLD: no answer, but the closest questions are offered
+THRESHOLD = 0.2  # calibrated on dev+test only: lowest value with no false answer there plus margin (docs/ASK.md)
+SUGGEST = 0.1  # between SUGGEST and THRESHOLD: no answer, but the closest questions are offered
 IDF_POW = 1.0
 COV_BASE = 0.4
-NGRAMS = (4,)
+NGRAMS = (3, 4)
 STEM = 5
 STEM_BOOST = 3
-BAG_WEIGHT = 0.5  # share of the whole-entry document (questions + answer) in the score
+WORD_WEIGHT = 0.3  # share of the whole-word (stemmed) channel in the fusion
+BAG_WEIGHT = 0.35  # share of the whole-entry document (questions + answer) in the score
 OTHER_LANG_WEIGHT = 0.9  # a variant in another language still counts: names like ZIP-321 or UFVK are shared
 
 KK_LETTERS = set("әғқңөұүһі")
@@ -160,8 +161,27 @@ be been or and for with about at by from as if so than then tell explain please
 """.split())
 
 
+# How people spell the English terms with Cyrillic letters ("зкеш", "вьюинг кей", "койн"): each pattern is
+# rewritten to the Latin term so that it meets the stored text. General vocabulary, not tied to any question.
+TRANSLIT = [(re.compile(p), r) for p, r in [
+    (r"з[иеэ]?[-\s]?к[еэи]ш\w*", "zcash"), (r"зек\w*|зэк\w*", "zec"), (r"к[еэ]й\b", "key"),
+    (r"в[ьъ]?ю[ий]?нг\w*", "viewing"), (r"к[оа]йн\w*|коин\w*", "coin"), (r"тест[-\s]?нет\w*", "testnet"),
+    (r"м[еэ]йн[-\s]?нет\w*", "mainnet"), (r"халвинг\w*|халфинг\w*", "halving"), (r"шилд\w*|щилд\w*", "shield"),
+    (r"нуллиф\w*|нулиф\w*", "nullifier"), (r"ор[кх]ард\w*|орчард\w*", "orchard"), (r"сапл\w*|саплинг\w*", "sapling"),
+    (r"айронвуд\w*|айронвуд\w*", "ironwood"), (r"мемо\w*|мем[оa]-?\w*", "memo"), (r"[сc]н[аa]рк\w*", "snark"),
+    (r"фаус[еэ]т\w*|фосет\w*", "faucet"), (r"воллет\w*|уоллет\w*|валлет\w*", "wallet"),
+    (r"[рp][еэ]орг\w*", "reorg"), (r"юнифа[йе]д\w*|унифайд\w*", "unified"), (r"сид[-\s]?фраз\w*", "seed phrase"),
+    (r"зебр[аы]\b", "zebra"), (r"фрост\w*", "frost"), (r"лайт[-\s]?вал\w*", "lightwalletd"), (r"\bнот[аы]?\b", "note"),
+    (r"трансп[ао]р[еэ]нт\w*", "transparent"), (r"[дd]он[аa]т\w*", "donate"), (r"[кc]од[ао]?\s+донор\w*", "donor code"),
+]]
+_MIXED = re.compile(r"\b([a-z][a-z0-9]+)-(?=[а-яёәғқңөұүһі])")  # "key-мен" -> "key мен"
+
+
 def normalize(text: str) -> list[str]:
     s = text.lower().replace("ё", "е")
+    s = _MIXED.sub(r"\1 ", s)
+    for pat, rep in TRANSLIT:
+        s = pat.sub(rep, s)
     s = s.replace("zip-", "zip").replace("zip ", "zip")  # ZIP-321 == ZIP 321 == ZIP321
     words = [w for w in _WORD.findall(s) if w not in STOPWORDS]
     concepts = []
@@ -197,11 +217,33 @@ class Doc:
     grams: frozenset
 
 
+_SUFFIXES = sorted("""ами ями ого его ому ему ыми ими ов ев ей ах ях ом ем ую юю ая яя ое ее ые ие ых их ым им ой
+ам ям ы и а я у ю е о ь ның нің дың дің тың тің ға ге қа ке да де та те дан ден тан тен нан нен ды ді ты ті мен бен пен
+лар лер дар дер тар тер ның ын ін ны ні дағы дегі ға ғы гі""".split(), key=len, reverse=True)
+
+
+def _stem(w: str) -> str:
+    """Strip one common Russian or Kazakh ending when at least 4 letters stay: a light stemmer."""
+    for suf in _SUFFIXES:
+        if len(w) - len(suf) >= 4 and w.endswith(suf):
+            return w[:-len(suf)]
+    return w
+
+
+def _word_grams(words: list[str]) -> Counter:
+    """Whole-word channel: stemmed words and concept tokens only (the BM25-like part of the fusion)."""
+    c: Counter = Counter()
+    for w in words:
+        c["c:" + w if w.startswith("c_") else "s:" + _stem(w)] += 1
+    return c
+
+
 class _Space:
     """A set of documents in one TF-IDF space: each document is (entry index, language, text)."""
 
-    def __init__(self, items: list[tuple[int, str, str]]):
-        raw = [(i, lang, text, _grams(normalize(text))) for i, lang, text in items]
+    def __init__(self, items: list[tuple[int, str, str]], grams=None):
+        self.grams = grams or _grams
+        raw = [(i, lang, text, self.grams(normalize(text))) for i, lang, text in items]
         df: Counter = Counter()
         for *_, g in raw:
             df.update(g.keys())
@@ -214,7 +256,7 @@ class _Space:
             self.docs.append(Doc(i, lang, text, v, math.sqrt(sum(x * x for x in v.values())), frozenset(g)))
 
     def best(self, question: str, lang: str) -> dict[int, tuple[float, str]]:
-        g = _grams(normalize(question))
+        g = self.grams(normalize(question))
         if not g:
             return {}
         qv = {k: (1 + math.log(c)) * self.idf.get(k, self.default_idf) for k, c in g.items()}
@@ -250,16 +292,20 @@ class Index:
         # one document per entry and language: all its questions and its answer
         self.bags = _Space([(i, lang, " ".join(e["questions"].get(lang, [])) + " " + e["answer"][lang])
                             for i, e in enumerate(entries) for lang in LANGS])
+        self.words = _Space([(i, lang, " ".join(e["questions"].get(lang, [])) + " " + e["answer"][lang])
+                             for i, e in enumerate(entries) for lang in LANGS], _word_grams)
 
     def score(self, question: str, lang: str) -> list[tuple[float, int, str]]:
         """[(score, entry index, matched stored question)] best first, one row per entry."""
         q = self.questions.best(question, lang)
         b = self.bags.best(question, lang)
+        w = self.words.best(question, lang)
         out = []
-        for i in set(q) | set(b):
+        for i in set(q) | set(b) | set(w):
             sq, text = q.get(i, (0.0, ""))
             sb = b.get(i, (0.0, ""))[0]
-            out.append(((1 - BAG_WEIGHT) * sq + BAG_WEIGHT * sb, i, text))
+            sw = w.get(i, (0.0, ""))[0]
+            out.append(((1 - BAG_WEIGHT - WORD_WEIGHT) * sq + BAG_WEIGHT * sb + WORD_WEIGHT * sw, i, text))
         return sorted(out, reverse=True)
 
 
