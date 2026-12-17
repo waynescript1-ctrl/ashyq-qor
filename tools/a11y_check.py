@@ -23,12 +23,12 @@ PAIRS = [
     ("--ink-3", "--paper", "hints, table heads", 4.5), ("--ink-3", "--card", "hints in panels", 4.5),
     ("--ink-3", "--altyn-wash", "hints on your highlighted row", 4.5), ("--ink-3", "--kok-wash", "hints on teal wash", 4.5),
     ("--kok", "--paper", "links, money in", 4.5), ("--kok", "--card", "links in panels", 4.5),
-    ("--qyzyl", "--card", "errors, money out", 4.5), ("#FFFFFF", "--ink", "buttons", 4.5),
-    ("--ink", "--altyn", "vote button", 4.5), ("#6B4700", "--altyn-wash", "demo banner", 4.5),
-    ("#667085", "#FFFFFF", "input placeholders", 4.5),
+    ("--qyzyl", "--card", "errors, money out", 4.5), ("--night", "--ink", "buttons", 4.5),
+    ("--night", "--altyn", "vote button", 4.5), ("--ink", "--altyn-wash", "demo banner", 4.5),
+    ("#8A8A8F", "--card", "input placeholders", 4.5),
     ("--night-ink", "--night", "home text (B4)", 4.5), ("--night-ink-2", "--night", "home secondary (B4)", 4.5),
     ("--night-mute", "--night", "home labels (B4)", 4.5), ("--pulse", "--night", "home found / focus (B4)", 4.5),
-    ("--kok", "--paper", "focus ring on light", 3.0), ("--altyn", "--ink", "focus ring on dark", 3.0),
+    ("--kok", "--paper", "focus ring", 3.0),
 ]
 
 

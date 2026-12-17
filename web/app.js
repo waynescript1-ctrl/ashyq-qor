@@ -116,8 +116,8 @@
   // Donations are woven left to right as stripes on the top row, in arrival order.
   // What is not yet raised toward the goal stays as bare warp threads.
   // The bottom row is the fund's spending on the same scale.
-  const IN_COLORS = ["#0E5E73", "#1A8299", "#0A4A5B", "#3A9DB0", "#126E85"];
-  const OUT_COLORS = ["#A3302B", "#C14A3B", "#7C231F"];
+  const IN_COLORS = ["#FFD36A", "#C9A24A", "#E6BC5A", "#A8863C", "#F2C860"];
+  const OUT_COLORS = ["#FF5A46", "#C7402F", "#E24D3B"];
 
   function strip({ ins, outs, goal, width, mini = false, highlight = null }) {
     const W = Math.max(200, Math.floor(width));
@@ -1176,7 +1176,6 @@ python infra/live.py status</code></pre>
   }
 
   function route() {
-    document.body.classList?.toggle("b4", !/^#\/(audit|start|c\/)/.test(location.hash));
     if (location.hash === "#/audit") { stopPoll(); return renderAudit().then(autoReceipt); }
     if (location.hash === "#/start") { stopPoll(); return renderFund(); }
     const tl = location.hash.match(/^#\/c\/([\w-]+)\/timeline$/);
