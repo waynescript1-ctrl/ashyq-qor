@@ -39,7 +39,7 @@ def test_stages_run_in_declared_order(tmp_path):
 def test_real_pipeline_order_is_the_documented_one():
     keys = [s.key for s in pipeline.STAGES]
     assert keys == ["venv", "doctor", "tests", "redteam", "audit-demo", "audit-testnet", "bench", "i18n", "a11y",
-                    "secrets", "pip-audit", "screenshots", "numbers"]
+                    "secrets", "pip-audit", "screenshots", "numbers", "docs", "promises"]
     doc = pipeline.__doc__
     assert [k for k in keys if re.search(rf"^  {re.escape(k)}\s", doc, re.M)] == keys
 

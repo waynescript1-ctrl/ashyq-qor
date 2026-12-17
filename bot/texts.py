@@ -83,6 +83,7 @@ T: dict[str, dict[str, str]] = {
         "QR сканерленбесе, әмиянға арналған сілтеме:\n<code>{uri}</code>\n\n"
         "Немесе қолмен:\nМекенжай: <code>{address}</code>\nСома: <code>{amount}</code> ZEC\n"
         "Memo: <code>{memo}</code>\n\n"
+        "Есте сақтаңыз: сома мен memo блокчейнде мәңгі қалады, оларды ешкім өшіре алмайды. Memo-ға атыңызды, телефоныңызды жазбаңыз.\n\n"
         "Хабар беру үшін бот тек «осы чат ↔ код» байланысын сақтайды. Өшіру: /forget",
         "ru": "Ваш код: <b>{code}</b>\n"
         "Сохраните его: по коду вы найдёте свой перевод. Код не связан ни с вашим именем, ни с кошельком.\n\n"
@@ -90,6 +91,7 @@ T: dict[str, dict[str, str]] = {
         "Если QR не сканируется, ссылка для кошелька:\n<code>{uri}</code>\n\n"
         "Или вручную:\nАдрес: <code>{address}</code>\nСумма: <code>{amount}</code> ZEC\n"
         "Memo: <code>{memo}</code>\n\n"
+        "Важно: сумма и memo остаются в блокчейне навсегда, удалить их не сможет никто. Не пишите в memo имя или телефон.\n\n"
         "Чтобы написать вам, бот хранит только связь «этот чат ↔ код». Удалить: /forget",
         "en": "Your code: <b>{code}</b>\n"
         "Save it: you find your donation with it. The code is not linked to your name or your wallet.\n\n"
@@ -97,6 +99,7 @@ T: dict[str, dict[str, str]] = {
         "If the QR doesn't scan, the wallet link:\n<code>{uri}</code>\n\n"
         "Or by hand:\nAddress: <code>{address}</code>\nAmount: <code>{amount}</code> ZEC\n"
         "Memo: <code>{memo}</code>\n\n"
+        "Note: the amount and memo stay on the blockchain forever; nobody can delete them. Don't put your name or phone in a memo.\n\n"
         "To message you, the bot keeps only “this chat ↔ code”. Delete it: /forget",
     },
     "check_ask": {
@@ -224,12 +227,15 @@ T: dict[str, dict[str, str]] = {
     "web_donate": {
         "kk": "Төлем бетте жасалады: батырманы басыңыз. Дауыс беру кілті сіздің браузеріңізде жасалады, "
         "ол ботқа да, серверге де жіберілмейді.\n"
+        "Есте сақтаңыз: сома мен memo блокчейнде мәңгі қалады, оларды ешкім өшіре алмайды. Memo-ға атыңызды, телефоныңызды жазбаңыз.\n"
         "Төлегеннен кейін «Төлемімді тексеру» батырмасын басып, кодты жіберіңіз.",
         "ru": "Оплата делается на странице: нажмите кнопку ниже. Ключ голоса создаётся в вашем браузере, "
         "ключ не уходит ни боту, ни серверу.\n"
+        "Важно: сумма и memo остаются в блокчейне навсегда, удалить их не сможет никто. Не пишите в memo имя или телефон.\n"
         "После оплаты нажмите «Проверить мой платёж» и пришлите код.",
         "en": "You pay on the page: tap the button below. Your vote key is made in your browser; "
         "the key never reaches the bot or the server.\n"
+        "Note: the amount and memo stay on the blockchain forever; nobody can delete them. Don't put your name or phone in a memo.\n"
         "After paying, tap “Check my donation” and send your code.",
     },
     "web_vote": {

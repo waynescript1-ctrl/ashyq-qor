@@ -1,9 +1,9 @@
-# Same commands without make (Windows):  python -m tools <doctor|demo|verify|bench|redteam|i18n|a11y|secrets|shots|check|pipeline>
+# Same commands without make (Windows):  python -m tools <doctor|demo|verify|bench|redteam|docs|promises|i18n|a11y|secrets|shots|check|pipeline>
 PY ?= $(shell command -v python3 >/dev/null 2>&1 && echo python3 || echo python)
 UFVK ?= infra/fund.ufvk.txt
 BIRTHDAY ?= $(shell cat infra/fund.birthday.txt 2>/dev/null)
 
-.PHONY: help install doctor demo verify verify-testnet report bench redteam numbers i18n a11y secrets shots test check pipeline regtest up
+.PHONY: help install doctor demo verify verify-testnet report bench redteam numbers docs promises i18n a11y secrets shots test check pipeline regtest up
 
 help:            ## list the commands
 	@grep -E '^[a-z-]+:.*##' $(MAKEFILE_LIST) | sed 's/:.*## /\t/'
@@ -34,6 +34,12 @@ redteam:         ## adversarial chain rows through sync, tally and audit: "0 of 
 
 numbers:         ## regenerate every number the README states (docs/numbers.json); NUMBERS_ARGS=--check to only compare
 	$(PY) -m tools numbers $(NUMBERS_ARGS)
+
+docs:            ## every command, path, link and anchor in the docs exists; numbers match
+	$(PY) -m tools docs
+
+promises:        ## no overclaims ("fully anonymous", "guaranteed", ...) in docs, page and bot texts
+	$(PY) -m tools promises
 
 i18n:            ## kk / ru / en completeness of the page and the bot
 	$(PY) -m tools i18n

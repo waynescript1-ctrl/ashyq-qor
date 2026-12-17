@@ -21,6 +21,8 @@ Stages, in order:
   pip-audit      known vulnerabilities in the pinned dependencies (needs pip-audit and network)
   screenshots    key pages at 1440 and 390 px in headless Chromium (needs Playwright)
   numbers        every number in the README still matches the repository
+  docs           every command, path, link and anchor in the docs exists
+  promises       no overclaims ("fully anonymous", "guaranteed", ...) in docs, page and bot texts
 
     python -m tools pipeline                       # everything that can run here
     python -m tools pipeline --skip-bench --skip-screenshots
@@ -331,6 +333,20 @@ def st_numbers(c: Ctx) -> Result:
                   {"drifted": str(len(drift))}, [c.log("numbers")])
 
 
+def _lint_result(c: Ctx, key: str, code: int, text: str) -> Result:
+    m = _last(r"^(PASS|FAIL): (.+)$", text)
+    n = _last(r"^FAIL: (\d+) problem", text)
+    return Result(_verdict(code), m[2] if m else "no summary", {"problems": n[1] if n else "0"}, [c.log(key)])
+
+
+def st_docs(c: Ctx) -> Result:
+    return _lint_result(c, "docs", *c.py("docs", "-m", "tools", "docs"))
+
+
+def st_promises(c: Ctx) -> Result:
+    return _lint_result(c, "promises", *c.py("promises", "-m", "tools", "promises"))
+
+
 STAGES: list[Stage] = [
     Stage("venv", "Fresh virtual environment", st_venv, optional=True,
           why_off="uses the current interpreter; --venv builds a fresh .venv-pipeline first"),
@@ -346,6 +362,8 @@ STAGES: list[Stage] = [
     Stage("pip-audit", "Dependency vulnerabilities", st_pip_audit),
     Stage("screenshots", "Screenshots 1440 / 390", st_screenshots),
     Stage("numbers", "README numbers", st_numbers),
+    Stage("docs", "Docs tell the truth", st_docs),
+    Stage("promises", "No overclaims", st_promises),
 ]
 
 

@@ -17,7 +17,7 @@ code and this page disagree, the code wins and this page has a bug.
 | Қор серверінің SQLite базасы (`data/`) | Тізбектен оқылған жолдар (жоғарыдағыдай); төлем сұраулары: донор коды, жинақ, сома, memo, уақыт | Сервер операторы | Оператор `data/` өшіргенше. Тізбектегі жолдарды кез келген адам қарау кілтімен қайта құра алады |
 | Сервер | IP мекенжайлары | Ешкім: access log өшірулі (`api/__main__.py`), лимит үшін IP тек жадта (`api/ratelimit.py`) | Соңғы сұраудан кейін шамамен бір минут |
 | Браузеріңіз | Тіл (`localStorage`). Құпия дауыс кілті браузерде жасалады, серверге тек одан шыққан донор коды жіберіледі | Тек сіз | Тілді браузер деректерімен бірге өшіресіз; кілтті сіз өзіңіз сақтайсыз, бетте сақталмайды |
-| Telegram-бот (`bot/` SQLite) | Чат тілі; «чат ↔ донор коды», «қабылданды» хабары жіберілгенше (ең көбі 7 күн); «чат ↔ жинақ» дауыс беру туралы еске салуды сұрасаңыз | Бот операторы. Хабарламаларды Telegram өзі де көреді | `/forget` бәрін бірден өшіреді; ботты бұғаттасаңыз да |
+| Telegram-бот (SQLite `data/bot.sqlite`) | Чат тілі; «чат ↔ донор коды», «қабылданды» хабары жіберілгенше (ең көбі 7 күн); «чат ↔ жинақ» дауыс беру туралы еске салуды сұрасаңыз | Бот операторы. Хабарламаларды Telegram өзі де көреді | `/forget` бәрін бірден өшіреді; ботты бұғаттасаңыз да |
 
 Бот seed-фразаны, жұмсау кілтін, жеке қарау кілтін немесе бот токенін көрсе, хабарламаны
 өшіреді, ешқайда жазбайды, журналға тек түрін жазады (`bot/guard.py`).
@@ -50,7 +50,7 @@ code and this page disagree, the code wins and this page has a bug.
 | SQLite сервера фонда (`data/`) | Строки, прочитанные из цепочки (как выше); запросы на оплату: код донора, сбор, сумма, memo, время | Оператор сервера | Пока оператор не удалит `data/`. Строки цепочки любой восстановит ключом просмотра |
 | Сервер | IP-адреса | Никто: access log выключен (`api/__main__.py`), для лимитов IP только в памяти (`api/ratelimit.py`) | Около минуты после последнего запроса |
 | Ваш браузер | Язык (`localStorage`). Секретный ключ голоса создаётся в браузере, на сервер уходит только выведенный из него код донора | Только вы | Язык стирается с данными сайта; ключ храните вы, страница его не сохраняет |
-| Telegram-бот (SQLite в `bot/`) | Язык чата; «чат ↔ код донора», пока не придёт сообщение «получено» (не дольше 7 дней); «чат ↔ сбор», если вы попросили напоминать о голосовании | Оператор бота. Сообщения видит и сам Telegram | `/forget` удаляет всё сразу; блокировка бота тоже |
+| Telegram-бот (SQLite `data/bot.sqlite`) | Язык чата; «чат ↔ код донора», пока не придёт сообщение «получено» (не дольше 7 дней); «чат ↔ сбор», если вы попросили напоминать о голосовании | Оператор бота. Сообщения видит и сам Telegram | `/forget` удаляет всё сразу; блокировка бота тоже |
 
 Если в чат прислать seed-фразу, ключ трат, свой ключ просмотра или токен бота, бот удалит
 сообщение, нигде его не сохранит и запишет в журнал только вид секрета (`bot/guard.py`).
@@ -83,7 +83,7 @@ code and this page disagree, the code wins and this page has a bug.
 | The fund server's SQLite (`data/`) | Rows read from the chain (as above); payment requests: donor code, campaign, amount, memo, time | The server operator | Until the operator deletes `data/`. The chain rows can be rebuilt by anyone with the viewing key |
 | The server | IP addresses | Nobody: the access log is off (`api/__main__.py`); rate limits keep IPs in memory only (`api/ratelimit.py`) | About a minute after the last request |
 | Your browser | Language (`localStorage`). The secret vote key is made in the browser; the server only gets the donor code derived from it | Only you | The language goes with the site data; you keep the key, the page does not store it |
-| Telegram bot (SQLite in `bot/`) | Chat language; `chat ↔ donor code` until the "received" message is sent (at most 7 days); `chat ↔ campaign` if you asked for vote reminders | The bot operator. Telegram itself also sees the messages | `/forget` deletes it all at once; so does blocking the bot |
+| Telegram bot (SQLite `data/bot.sqlite`) | Chat language; `chat ↔ donor code` until the "received" message is sent (at most 7 days); `chat ↔ campaign` if you asked for vote reminders | The bot operator. Telegram itself also sees the messages | `/forget` deletes it all at once; so does blocking the bot |
 
 If someone sends a seed phrase, spending key, their own viewing key or a bot token to the bot,
 it deletes the message, stores it nowhere and logs only the kind of secret (`bot/guard.py`).

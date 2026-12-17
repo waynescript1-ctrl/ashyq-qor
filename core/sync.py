@@ -88,10 +88,12 @@ def sync(
     prune_unmined: bool = False,
     now: str | None = None,
 ) -> SyncResult:
+    # read everything from the chain first; then write in ONE transaction, so a crash or an
+    # exception half-way (power cut, killed process, bad row) leaves the store as it was and
+    # the next run starts from the same cursor (re-running is idempotent: upsert by txid)
     tip = int(chain.tip_height())
     cursor = store.get_cursor()
     reorg = cursor is not None and tip < cursor
-    rolled_back = store.unmine_above(tip) if reorg else 0
     if cursor is None:
         since = None
     else:
@@ -105,14 +107,16 @@ def sync(
         if tx.block_height is not None and tx.block_height > tip:
             tx = replace(tx, block_height=None, confirmations=0)
         unique[(tx.txid, tx.direction)] = classify_tx(tx, known)
-    counts = store.upsert_many(unique.values())
-    dropped = store.drop_unmined_missing(set(unique)) if prune_unmined else 0
-    store.refresh_confirmations(tip)
 
     at = now or utc_now_iso()
-    store.set_cursor(tip)
-    store.set_meta("tip_height", str(tip))
-    store.set_meta("last_sync", at)
+    with store.transaction():
+        rolled_back = store.unmine_above(tip) if reorg else 0
+        counts = store.upsert_many(unique.values())
+        dropped = store.drop_unmined_missing(set(unique)) if prune_unmined else 0
+        store.refresh_confirmations(tip)
+        store.set_cursor(tip)
+        store.set_meta("tip_height", str(tip))
+        store.set_meta("last_sync", at)
     return SyncResult(
         tip_height=tip,
         since_height=since,

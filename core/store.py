@@ -9,8 +9,9 @@ from __future__ import annotations
 
 import sqlite3
 import threading
+from contextlib import contextmanager
 from pathlib import Path
-from typing import Any, Iterable, Literal
+from typing import Any, Iterable, Iterator, Literal
 
 from .memo import normalize_donor_code, MemoError
 from .models import Campaign, LedgerTx, PaymentRequest, Proposal, utc_now_iso
@@ -106,6 +107,7 @@ class Store:
         if self.path != ":memory:":
             Path(self.path).parent.mkdir(parents=True, exist_ok=True)
         self._lock = threading.RLock()
+        self._tx_depth = 0
         self.conn = sqlite3.connect(self.path, check_same_thread=False, isolation_level=None)
         self.conn.row_factory = sqlite3.Row
         self.conn.execute("PRAGMA journal_mode=WAL" if self.path != ":memory:" else "PRAGMA journal_mode=MEMORY")
@@ -134,6 +136,28 @@ class Store:
                 conn.close()
             except Exception:
                 pass
+
+    @contextmanager
+    def transaction(self) -> Iterator["Store"]:
+        """All writes inside commit together or not at all; nested blocks join the outer one."""
+        with self._lock:
+            if self._tx_depth:
+                self._tx_depth += 1
+                try:
+                    yield self
+                finally:
+                    self._tx_depth -= 1
+                return
+            self.conn.execute("BEGIN IMMEDIATE")
+            self._tx_depth = 1
+            try:
+                yield self
+                self.conn.execute("COMMIT")
+            except BaseException:
+                self.conn.execute("ROLLBACK")
+                raise
+            finally:
+                self._tx_depth = 0
 
     def __enter__(self) -> "Store":
         return self
@@ -205,15 +229,9 @@ class Store:
 
     def upsert_many(self, txs: Iterable[LedgerTx]) -> dict[str, int]:
         counts = {"inserted": 0, "updated": 0, "unchanged": 0}
-        with self._lock:
-            self.conn.execute("BEGIN")
-            try:
-                for tx in txs:
-                    counts[self.upsert_tx(tx)] += 1
-                self.conn.execute("COMMIT")
-            except BaseException:
-                self.conn.execute("ROLLBACK")
-                raise
+        with self.transaction():
+            for tx in txs:
+                counts[self.upsert_tx(tx)] += 1
         return counts
 
     def get_tx(self, txid: str, direction: str = "in") -> LedgerTx | None:
