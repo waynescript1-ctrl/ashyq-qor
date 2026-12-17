@@ -6,6 +6,7 @@ Start with the [project README](../README.md). Everything below is reference.
 |---|---|
 | [TRY_IT.md](TRY_IT.md) | click through the page in two minutes |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | see the modules, the data flow and the trust boundary |
+| [NETWORK_UPGRADES.md](NETWORK_UPGRADES.md) | see which Zcash upgrades the fund runs on, how Orchard and Ironwood payments are counted, and what we have not verified |
 | [THREAT_MODEL.md](THREAT_MODEL.md) | know what Zcash enforces, what you must trust and what cannot be hidden |
 | [SECURITY_REVIEW.md](SECURITY_REVIEW.md) | read the findings of the internal review and their fixes (F-01 to F-28) |
 | [REGRESSIONS.md](REGRESSIONS.md) | map every problem found so far to the test that pins it |

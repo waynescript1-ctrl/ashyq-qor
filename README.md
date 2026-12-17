@@ -286,6 +286,7 @@ Speed on one laptop core (<!--n:bench_os-->Windows 11<!--/n-->, Python <!--n:ben
   - A vote is a public mandate, not a multisig: the chain cannot stop the fund from spending against it; the page flags such spends. Threshold (FROST) custody is future work ([design note](docs/FUTURE_FROST.md)).
   - The check that an address belongs to the key needs the auditor's own zecd (`--ufvk` starts one in Docker). The page shows the key's fingerprint but cannot run the check in the browser.
 - Known issues and trust limits (details in [docs/THREAT_MODEL.md](docs/THREAT_MODEL.md)):
+  - **Network upgrades ([docs/NETWORK_UPGRADES.md](docs/NETWORK_UPGRADES.md)).** We run on testnet, which is on NU8. zecd 0.11.0-rc1 is a pre-release whose release notes do not mention NU8 or Ironwood; that it works with them is verified only by our own live run on 2026-12-17. Main net was not tested. ZIP 318 (Orchard to Ironwood migration) and ZIP 326 (wallet changes) are drafts. The fund uses Orchard-only Unified Addresses; after NU6.3 payments to their Orchard receiver land in the Ironwood pool, and the ledger and the report count both pools. Donor wallets must support NU6.3 and NU8; Sapling-only and transparent addresses are not used by the fund.
   - **Testnet only, no third-party audit.** Internal review and residual risks: [docs/SECURITY_REVIEW.md](docs/SECURITY_REVIEW.md). Reporting: [SECURITY.md](SECURITY.md). Data and deletion: [PRIVACY.md](PRIVACY.md) (kk/ru/en).
   - **The UFVK is permanent and all-or-nothing.**
   - **Spend receipts are self-reported.**
