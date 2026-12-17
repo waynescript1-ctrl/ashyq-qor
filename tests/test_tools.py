@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from tools import bench, demo, doctor, i18n_check, secrets_scan
+from tools import a11y_check, bench, demo, doctor, i18n_check, secrets_scan
 from tools.__main__ import main as tools_main
 from tools.report import Check, emit
 
@@ -130,3 +130,22 @@ def test_tools_dispatch(capsys):
     assert "doctor" in capsys.readouterr().out
     assert tools_main(["nope"]) == 2
     assert tools_main(["secrets"]) == 0
+
+
+def test_a11y_all_checks_pass():
+    checks = a11y_check.run_checks()
+    assert not [c for c in checks if c.status != "PASS"], [c for c in checks if c.status != "PASS"]
+
+
+def test_contrast_math():
+    assert round(a11y_check.contrast("#000000", "#FFFFFF"), 1) == 21.0
+    assert a11y_check.contrast("#777777", "#FFFFFF") < 4.5 < a11y_check.contrast("#595959", "#FFFFFF")
+
+
+def test_a11y_catches_problems():
+    bad = {c.name: c.status for c in a11y_check.check_templates('<input id="x"> <img src="a.png">')}
+    assert bad["form fields have labels"] == "FAIL" and bad["images have alt text"] == "FAIL"
+    ok = {c.name: c.status for c in a11y_check.check_templates('<label for="x">X</label><input id="x"><img alt="" src="a">')}
+    assert ok["form fields have labels"] == "PASS" and ok["images have alt text"] == "PASS"
+    html = {c.name: c.status for c in a11y_check.check_html('<meta name="viewport" content="width=device-width, user-scalable=no">')}
+    assert html["zoom not blocked"] == "FAIL" and html["page language set"] == "FAIL"

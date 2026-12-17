@@ -14,8 +14,16 @@ class Check:
     detail: str = ""
 
 
+def safe_stdout() -> None:
+    """A Windows console or pipe in cp1252 cannot print Kazakh letters: replace, never crash."""
+    enc = (getattr(sys.stdout, "encoding", "") or "").lower().replace("-", "")
+    if enc != "utf8" and hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(errors="replace")
+
+
 def emit(checks: list[Check], *, as_json: bool = False, title: str = "") -> int:
     """Print the checks; exit code 1 if any FAIL."""
+    safe_stdout()
     if as_json:
         print(json.dumps([asdict(c) for c in checks], ensure_ascii=False, indent=1))
     else:

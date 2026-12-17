@@ -42,7 +42,8 @@ globalThis.matchMedia = () => ({ matches: true });
 globalThis.fetch = async (url, opts) => {
   const key = Object.keys(payload).find((k) => url === k || url.startsWith(k + "?"));
   const body = key ? payload[key] : { detail: "missing" };
-  return { ok: !!key, status: key ? 200 : 404, json: async () => body, blob: async () => ({}) };
+  return { ok: !!key, status: key ? 200 : 404, json: async () => body, blob: async () => ({}),
+           arrayBuffer: async () => new TextEncoder().encode(JSON.stringify(body)).buffer };
 };
 globalThis.URL.createObjectURL = () => "blob:stub";
 

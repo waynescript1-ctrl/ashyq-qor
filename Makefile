@@ -1,9 +1,9 @@
-# Same commands without make (Windows):  python -m tools <doctor|demo|verify|bench|i18n|secrets|check>
+# Same commands without make (Windows):  python -m tools <doctor|demo|verify|bench|i18n|a11y|secrets|check>
 PY ?= $(shell command -v python3 >/dev/null 2>&1 && echo python3 || echo python)
 UFVK ?= infra/fund.ufvk.txt
 BIRTHDAY ?= $(shell cat infra/fund.birthday.txt 2>/dev/null)
 
-.PHONY: help install doctor demo verify verify-testnet report bench i18n secrets test check regtest up
+.PHONY: help install doctor demo verify verify-testnet report bench i18n a11y secrets test check regtest up
 
 help:            ## list the commands
 	@grep -E '^[a-z-]+:.*##' $(MAKEFILE_LIST) | sed 's/:.*## /\t/'
@@ -31,6 +31,9 @@ bench:           ## sync speed, tally of 10,000 vote memos, page weight
 
 i18n:            ## kk / ru / en completeness of the page and the bot
 	$(PY) -m tools i18n
+
+a11y:            ## contrast, labels, alt text, skip link, zoom (static checks)
+	$(PY) -m tools a11y
 
 secrets:         ## secret scan of git-tracked files
 	$(PY) -m tools secrets

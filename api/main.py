@@ -332,7 +332,9 @@ def create_app(settings: Settings | None = None, *, run_sync_loop: bool = True, 
 
     @app.get("/api/meta")
     def meta():
-        return {"zec_kzt": settings.zec_kzt, "network": settings.network, "chain": settings.chain}
+        chain = "mock" if backend.report_network.startswith("demo") else settings.chain
+        return {"zec_kzt": settings.zec_kzt, "network": settings.network, "chain": chain,
+                "viewing_key_birthday": backend.birthday}
 
     def _qr(data: str) -> Response:
         if not data.startswith("zcash:"):

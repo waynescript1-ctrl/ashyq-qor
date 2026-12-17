@@ -105,3 +105,13 @@ def test_report_follows_new_blocks():
     assert after["files"]["report.csv"]["sha256"] != before["files"]["report.csv"]["sha256"]
     doc = json.loads(A.canonical_json({"x": 1}))
     assert doc == {"x": 1}
+
+
+def test_meta_says_demo_and_birthday(client):
+    m = client.get("/api/meta").json()
+    assert m["chain"] == "mock" and m["viewing_key_birthday"] == 3_150_000
+
+
+def test_receipt_has_titles_in_three_languages(client):
+    doc = client.post("/api/receipt", json={"donor_code": demo_voter_code("aigerim")}).json()
+    assert set(doc["proposals"][0]["titles"]) == {"kk", "ru", "en"}

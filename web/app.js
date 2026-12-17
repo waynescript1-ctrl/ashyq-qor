@@ -121,7 +121,8 @@
     const px = (z) => (z / scale) * W;
     const topH = mini ? 22 : 76, gap = mini ? 3 : 18, botH = mini ? 9 : 34, pad = mini ? 0 : 14;
     const yTop = pad, yBot = pad + topH + gap, H = yBot + botH + (mini ? 0 : 6);
-    let s = `<svg class="strip${mini ? " mini" : ""}" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-hidden="${mini}">`;
+    const label = mini ? "" : ` aria-label="${esc(`${t("raised")} ${zec(raised)} ZEC, ${t("spent")} ${zec(spent)} ZEC, ${t("goal")} ${zec(goal || 0)} ZEC`)}"`;
+    let s = `<svg class="strip${mini ? " mini" : ""}" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-hidden="${mini}"${label}>`;
 
     // bare warp threads for the unraised part of the goal
     const rx = px(raised);
@@ -674,11 +675,161 @@ zecd run</code></pre>
       await renderCampaign(state.camp.campaign.slug);
       const m = document.getElementById("find-msg");
       m.className = "msg ok";
-      m.textContent = `${t("found")} ${zec(tx.amount_zat)} ZEC, ${when(tx.seen_at)}, ${conf(tx.confirmations)}.`;
+      m.textContent = `${t("found")} ${zec(tx.amount_zat)} ZEC, ${when(tx.seen_at)}, ${conf(tx.confirmations)}. `;
+      // the code goes to the receipt page through memory, never through the URL
+      m.insertAdjacentHTML("beforeend", `<a href="#/audit" data-receipt-code="${esc(code)}">${t("find_receipt")} →</a>`);
       document.getElementById("strip").scrollIntoView({ block: "center" });
     } catch (e) {
       msg.textContent = e.status === 429 ? t("too_many") : t("not_found");
     }
+  }
+
+  // ------------------------------------------------------------ audit page: report files and receipts
+  // Everything shown here comes from core/audit.py, which reads chain rows only. The page also
+  // hashes the JSON file it downloaded and compares it with the published SHA-256.
+  async function sha256Hex(buf) {
+    if (!window.crypto?.subtle) return null;
+    const d = await crypto.subtle.digest("SHA-256", buf);
+    return [...new Uint8Array(d)].map((b) => b.toString(16).padStart(2, "0")).join("");
+  }
+
+  async function loadAudit(month) {
+    const q = month ? `?month=${encodeURIComponent(month)}` : "";
+    const manifest = await api(`/api/report${q}`);
+    const r = await fetch(`/api/report/report.json${q}`, { referrerPolicy: "no-referrer" });
+    if (!r.ok) throw new Error("report");
+    const buf = await r.arrayBuffer();
+    const hash = await sha256Hex(buf);
+    const doc = JSON.parse(new TextDecoder().decode(buf));
+    state.audit = { month: month || "", manifest, doc, hashOk: hash === null ? null : hash === manifest.files["report.json"].sha256 };
+  }
+
+  async function renderAudit() {
+    setTitle(t("audit_title"));
+    if (!state.audit) {
+      main.innerHTML = `<p class="loading">…</p>`;
+      try { await loadAudit(""); } catch { return renderError(); }
+    }
+    if (!state.list) { try { state.list = await api("/api/campaigns"); } catch { state.list = []; } }
+    const { manifest: m, doc } = state.audit;
+    const q = m.month ? `?month=${encodeURIComponent(m.month)}` : "";
+    const fund = doc.period.fund;
+    const files = ["report.csv", "report.json"].map((n) => `
+      <li>
+        <p class="file-head"><a href="/api/report/${n}${q}" download>${n}</a> <span class="hint">${num(m.files[n].bytes)} B</span>
+          ${n === "report.json" && state.audit.hashOk ? `<span class="ok-mark">✓ ${t("rep_hash_ok")}</span>` : ""}</p>
+        <p><span class="sr-only">SHA-256 </span><code class="sha">${esc(m.files[n].sha256)}</code></p>
+      </li>`).join("");
+    const months = m.months.map((x) => `<option value="${esc(x)}" ${x === m.month ? "selected" : ""}>${esc(x)}</option>`).join("");
+    // on the demo chain the testnet command still applies to the real fund key in infra/
+    const demo = state.meta.chain === "mock";
+    const bday = demo ? "$(cat infra/fund.birthday.txt)" : (state.meta.viewing_key_birthday ?? "<birthday>");
+    const apiArg = demo ? "" : ` --api ${location.origin}`;
+    main.innerHTML = `
+      <nav class="crumbs"><a href="#/">${t("all")}</a></nav>
+      <h1 class="camp-title">${t("audit_title")}</h1>
+      <p class="audit-lead">${t("audit_lead")}</p>
+      <div class="audit-cols">
+        <section class="panel report" aria-labelledby="rep-h">
+          <h2 id="rep-h">${t("rep_title")}</h2>
+          <p class="hint">${t("rep_lead")}</p>
+          <div class="rep-period">
+            <label for="rep-month">${t("rep_period")}</label>
+            <select id="rep-month"><option value="" ${m.month ? "" : "selected"}>${t("rep_all")}</option>${months}</select>
+            <span class="hint">${t("rep_heights", { a: num(m.from_height), b: num(m.as_of_height) })} · ${esc(m.network)}</span>
+          </div>
+          <dl class="rep-figs">
+            <div><dt>${t("rep_in")}</dt><dd><b>${zec(fund.in_zat)}</b> ZEC</dd></div>
+            <div><dt>${t("rep_out")}</dt><dd><b>${zec(fund.out_zat)}</b> ZEC</dd></div>
+            <div><dt>${t("rep_bal")}</dt><dd><b>${zec(doc.closing.fund.balance_zat)}</b> ZEC</dd></div>
+            <div><dt>${t("rep_rows_lbl")}</dt><dd><b>${num(fund.rows)}</b></dd></div>
+          </dl>
+          <ul class="files" aria-label="${t("rep_title")}">${files}
+            <li><p class="file-head"><a href="/api/report/SHA256SUMS${q}" download>SHA256SUMS</a></p><p class="hint">${t("rep_sums")}</p></li>
+          </ul>
+          <p>${t("rep_cmd")}</p>
+          <pre><code>${esc(m.command)}</code></pre>
+        </section>
+        <section class="panel rcpt find" aria-labelledby="rc2-h">
+          <h2 id="rc2-h">${t("rc2_title")}</h2>
+          <p class="hint">${t("rc2_lead")}</p>
+          <form id="rc-form" class="find-row" autocomplete="off">
+            <label for="rc-code" class="sr-only">${t("col_code")}</label>
+            <div class="inline">
+              <input id="rc-code" name="code" maxlength="12" spellcheck="false" autocapitalize="characters" placeholder="A1B2C3D4" value="${esc(state.receiptCode || "")}">
+              <button class="btn">${t("rc2_btn")}</button>
+            </div>
+            <p class="msg" id="rc-msg" role="status"></p>
+          </form>
+          <div id="rc-out" aria-live="polite">${state.receipt ? receiptHtml(state.receipt) : ""}</div>
+        </section>
+      </div>
+      <section class="recompute self" aria-labelledby="v2-h">
+        <h2 id="v2-h">${t("ver2_title")}</h2>
+        <ol>
+          <li>${t("ver2_1")}<pre><code>python -m core.audit verify --mock</code></pre></li>
+          <li>${t("ver2_2")}<pre><code>python -m core.audit verify --ufvk infra/fund.ufvk.txt --birthday ${esc(bday)}${esc(apiArg)}</code></pre></li>
+          <li>${t("ver2_3")}<pre><code>${esc(m.command)}</code></pre></li>
+        </ol>
+      </section>`;
+  }
+
+  function campTitle(slug) {
+    const c = (state.list || []).find((x) => x.campaign.slug === slug);
+    return c ? title(c.campaign) : slug;
+  }
+
+  function receiptHtml(r) {
+    const gifts = r.donations.map((g) => `
+      <li>
+        <p class="rc-line"><b>${zec(g.amount_zat)} ZEC</b> · ${esc(campTitle(g.campaign))} · ${g.block_height != null ? t("rc2_block", { h: num(g.block_height) }) : t("pending")}</p>
+        <p class="txid">${t("tx")} <code>${esc(g.txid)}</code></p>
+        <p class="${g.in_total ? "ok-mark" : "wait-mark"}">${g.in_total ? `✓ ${t("rc2_in_total", { c: esc(campTitle(g.campaign)), v: zec(g.campaign_raised_zat) })}` : t("rc2_pending")}</p>
+      </li>`).join("");
+    const props = r.proposals.map((p) => {
+      const last = p.votes[p.votes.length - 1];
+      const how = p.counted_as ? `✓ ${t("rc2_counted", { c: t(p.counted_as) })}, ${zec(p.counted_weight_zat)} ZEC`
+        : last ? t("rc2_not_counted", { s: t("vs_" + last.status) }) : t("rc2_not_voted");
+      const ttl = (p.titles && (p.titles[state.lang] || p.titles.en)) || p.title_en;
+      return `<li><p class="rc-line"><span class="pid">P${Number(p.id)}</span> ${esc(ttl)} <span class="pst-inline">${t("ps_" + p.status)}</span></p>
+        <p class="rc-how">${t("rc2_weight", { v: zec(p.weight_zat) })} · ${how}</p>
+        <p class="hint">${t("yes")} ${zec(p.yes_zat)} ZEC · ${t("no")} ${zec(p.no_zat)} ZEC</p></li>`;
+    }).join("");
+    return `
+      <h3>${t("rc2_gifts")} · <code>${esc(r.donor_code)}</code></h3>
+      <ul class="rc-list">${gifts}</ul>
+      ${props ? `<h3>${t("rc2_props")}</h3><ul class="rc-list">${props}</ul>` : ""}
+      <p class="hint">${t("rc2_sha")}: <code class="sha">${esc(r.sha256)}</code></p>
+      <button type="button" class="btn ghost" data-dl-receipt>${t("rc2_dl")}</button>`;
+  }
+
+  async function submitReceipt(ev) {
+    ev.preventDefault();
+    const raw = document.getElementById("rc-code").value;
+    const code = raw.trim().toUpperCase().replace(/[\s-]/g, "").replace(/O/g, "0").replace(/[IL]/g, "1");
+    const msg = document.getElementById("rc-msg");
+    msg.className = "msg";
+    state.receiptCode = code;
+    if (!/^[0-9A-HJKMNP-TV-Z]{8}$/.test(code)) { msg.textContent = t("bad_code"); return; }
+    try {
+      state.receipt = await postJson("/api/receipt", { donor_code: code });
+      document.getElementById("rc-out").innerHTML = receiptHtml(state.receipt);
+      msg.textContent = "";
+    } catch (e) {
+      state.receipt = null;
+      document.getElementById("rc-out").innerHTML = "";
+      msg.textContent = e.status === 429 ? t("too_many") : t("rc2_none");
+    }
+  }
+
+  function downloadReceipt() {
+    const r = state.receipt;
+    if (!r) return;
+    const url = URL.createObjectURL(new Blob([JSON.stringify(r, null, 1) + "\n"], { type: "application/json" }));
+    const a = document.createElement("a");
+    a.href = url; a.download = `ashyq-qor-receipt-${r.donor_code}.json`;
+    document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 2000);
   }
 
   // ------------------------------------------------------------ wiring
@@ -696,6 +847,13 @@ zecd run</code></pre>
   main.addEventListener("submit", (ev) => {
     if (ev.target.id === "don-form") submitDonate(ev);
     else if (ev.target.id === "vote-key-form") submitVoteKey(ev);
+    else if (ev.target.id === "rc-form") submitReceipt(ev);
+  });
+  main.addEventListener("change", async (ev) => {
+    if (ev.target.id !== "rep-month") return;
+    try { await loadAudit(ev.target.value); } catch { return renderError(); }
+    await renderAudit();
+    document.getElementById("rep-month")?.focus();
   });
   main.addEventListener("input", (ev) => {
     if (ev.target.id === "amt-custom" && ev.target.value) main.querySelectorAll("input[name=amt]").forEach((r) => (r.checked = false));
@@ -711,6 +869,9 @@ zecd run</code></pre>
       }
       return;
     }
+    if (ev.target.closest("[data-dl-receipt]")) { downloadReceipt(); return; }
+    const rl = ev.target.closest("[data-receipt-code]");
+    if (rl) { ev.preventDefault(); state.receiptCode = rl.dataset.receiptCode; state.receipt = null; location.hash = "#/audit"; return; }
     if (ev.target.id === "don-again") { stopPoll(); state.request = null; renderDonate(); return; }
     const vb = ev.target.closest("[data-vote]");
     if (vb) { state.vote = { pid: +vb.dataset.vote, stage: "key" }; refreshProp(state.vote.pid); return; }
@@ -745,6 +906,14 @@ zecd run</code></pre>
     document.documentElement.lang = state.lang;
     document.querySelectorAll("[data-i18n]").forEach((el) => (el.textContent = t(el.dataset.i18n)));
     document.querySelectorAll("[data-lang]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.lang === state.lang)));
+    const demo = document.getElementById("demo-banner");
+    if (demo) demo.hidden = state.meta.chain !== "mock";
+  }
+
+  // opened from "Find my donation": show that code's receipt right away
+  async function autoReceipt() {
+    const f = document.getElementById("rc-form");
+    if (f && state.receiptCode && !state.receipt) f.requestSubmit ? f.requestSubmit() : submitReceipt({ preventDefault() {}, target: f });
   }
 
   document.querySelector(".langs").addEventListener("click", (ev) => {
@@ -757,6 +926,7 @@ zecd run</code></pre>
   });
 
   function route() {
+    if (location.hash === "#/audit") { stopPoll(); return renderAudit().then(autoReceipt); }
     const m = location.hash.match(/^#\/c\/([\w-]+)/);
     if (m) { if (state.camp?.campaign.slug !== m[1]) state.vote = null; return renderCampaign(m[1]); }
     stopPoll();
@@ -767,10 +937,11 @@ zecd run</code></pre>
   addEventListener("resize", () => { clearTimeout(rz); rz = setTimeout(() => { drawStrip(); drawListStrips(); }, 120); });
   addEventListener("hashchange", () => {
     if (location.hash && !location.hash.startsWith("#/")) return;  // in-page anchors (#prop-1, #tx-...)
+    if (location.hash === "#/audit") state.audit = null;  // fresh report every time the page is opened
     route(); main.focus({ preventScroll: true }); scrollTo(0, 0); });
 
   applyChrome();
-  api("/api/meta").then((m) => { state.meta = m; }).catch(() => {}).finally(route);
+  api("/api/meta").then((m) => { state.meta = m; applyChrome(); }).catch(() => {}).finally(route);
   // keep the ledger fresh while the page is open
   setInterval(async () => {
     if (document.hidden || !state.camp || !location.hash.startsWith("#/c/")) return;

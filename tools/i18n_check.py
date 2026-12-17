@@ -20,7 +20,7 @@ CYRILLIC = re.compile(r"[Ѐ-ӿ]")
 KK_LETTERS = re.compile(r"[әғқңөұүһіӘҒҚҢӨҰҮҺІ]")
 # identical kk/ru values that are fine: names, units, codes, language names
 # (Kazakh uses the same loan words: код, блок, транзакция, мин)
-SAME_OK = {"locale", "lang_name", "net", "memo", "col_note", "kzt", "brand", "block", "col_code", "tx", "dur_m"}
+SAME_OK = {"locale", "lang_name", "net", "memo", "col_note", "kzt", "brand", "block", "col_code", "tx", "dur_m", "rep_file"}
 _STR = r'"((?:[^"\\]|\\.)*)"'
 
 

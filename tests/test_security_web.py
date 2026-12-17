@@ -104,6 +104,22 @@ def test_anchor_rows_are_labelled_not_shown_as_raw_hashes(tmp_path):
         assert bad not in page, bad
 
 
+@pytest.mark.skipif(NODE is None, reason="node is not installed")
+def test_audit_page_escapes_hostile_report(tmp_path):
+    """The report manifest and file come from the app: every string is escaped on the audit page."""
+    manifest = {"month": A, "months": [P, A], "from_height": 1, "as_of_height": 2, "network": P,
+                "files": {"report.csv": {"sha256": A, "bytes": 1}, "report.json": {"sha256": P, "bytes": 2}},
+                "command": "python -m core.audit " + P}
+    doc = {"period": {"fund": {"in_zat": 1, "out_zat": 1, "rows": 1}}, "closing": {"fund": {"balance_zat": 0}}}
+    page = "\n".join(_render(tmp_path, "#/audit", {
+        "/api/meta": {"zec_kzt": None, "network": "testnet", "chain": "mock", "viewing_key_birthday": A},
+        "/api/report": manifest, "/api/report/report.json": doc, "/api/campaigns": [],
+    }))
+    assert "rep-month" in page and "rc-form" in page, "the audit page did not render"
+    for bad in BAD:
+        assert bad not in page, bad
+
+
 def test_page_works_under_strict_csp():
     """No inline <script>, no inline event handlers, no style="" (style-src 'self' would drop them)."""
     index = (WEB / "index.html").read_text(encoding="utf-8")

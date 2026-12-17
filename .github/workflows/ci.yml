@@ -7,6 +7,9 @@ on:
 permissions:
   contents: read
 
+env:
+  PYTHONUTF8: "1"
+
 jobs:
   test:
     name: tests (${{ matrix.os }}, Python ${{ matrix.python }})
@@ -33,6 +36,8 @@ jobs:
         run: python -m core.audit verify --mock
       - name: kk / ru / en completeness
         run: python -m tools i18n
+      - name: Accessibility (contrast, labels, alt text)
+        run: python -m tools a11y
       - name: Tests (offline, mock chain)
         run: python -m pytest -q -rs
       - name: Benchmark (quick sizes)

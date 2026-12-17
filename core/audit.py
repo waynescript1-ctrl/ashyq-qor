@@ -316,6 +316,7 @@ def receipt(a: Audit, code: str) -> dict[str, Any] | None:
         counted = next((v for v in mine if v["status"] == "counted"), None)
         props.append({
             "id": pid, "title_en": t["proposal"]["title_en"], "status": t["status"],
+            "titles": {lang: t["proposal"][f"title_{lang}"] for lang in ("kk", "ru", "en")},
             "weight_zat": weight, "yes_zat": t["yes_zat"], "no_zat": t["no_zat"],
             "votes": [{k: v[k] for k in ("txid", "choice", "level", "block_height", "weight_zat", "status")} for v in mine],
             "counted_as": counted["choice"] if counted else None,
@@ -453,6 +454,8 @@ def main(argv: list[str] | None = None) -> int:
     c.add_argument("code")
 
     a = ap.parse_args(argv)
+    if hasattr(sys.stdout, "reconfigure") and (sys.stdout.encoding or "").lower().replace("-", "") != "utf8":
+        sys.stdout.reconfigure(errors="replace")  # memos may hold any script; never crash a cp1252 console
     if a.ufvk and a.birthday is None:
         ap.error("--ufvk needs --birthday")
     if not (a.mock or a.zecd or a.ufvk):
