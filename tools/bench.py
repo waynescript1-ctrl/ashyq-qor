@@ -118,8 +118,14 @@ def page_assets() -> list[Path]:
 
 def bench_page() -> dict:
     files = page_assets()
-    raw = sum(f.stat().st_size for f in files)
-    gz = sum(len(gzip.compress(f.read_bytes(), 9)) for f in files)
+    # Text assets are measured with LF line endings so a Windows checkout
+    # (core.autocrlf) and Linux CI report the same size.
+    def _bytes(f):
+        b = f.read_bytes()
+        return b if f.suffix == ".woff2" else b.replace(b"\r\n", b"\n")
+
+    raw = sum(len(_bytes(f)) for f in files)
+    gz = sum(len(gzip.compress(_bytes(f), 9)) for f in files)
     from fastapi.testclient import TestClient
 
     from api.backend import Settings
