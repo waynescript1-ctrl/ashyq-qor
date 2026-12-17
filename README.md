@@ -1,6 +1,6 @@
 # Ashyq Qor (Ашық қор, "Open Fund")
 
-<!-- CI badge, once the repository is public: [![CI](<repository URL>/actions/workflows/ci.yml/badge.svg)](<repository URL>/actions/workflows/ci.yml) -->
+<!-- CI badge goes here once the repository is public (actions/workflows/ci.yml/badge.svg) -->
 
 - **What it is:** a donation page and Telegram bot where every coin in and out is public, no donor is ever named, and **donors vote on what the money is spent on**.
 - **Who it is for:** shelters, village schools and volunteer groups that want to prove they spend honestly, and donors (a student, a grandmother in Pavlodar) who want to check without giving their name.
@@ -15,7 +15,7 @@ More screenshots, before and after the plain-words pass: [web/shots/ux/](web/sho
 ### Quick start (under five minutes, offline, no Docker, no keys)
 
 ```bash
-git clone <repository URL> ashyq-qor && cd ashyq-qor
+git clone https://github.com/waynescript1-ctrl/ashyq-qor.git ashyq-qor && cd ashyq-qor
 python -m venv .venv && . .venv/bin/activate        # Windows: .venv\Scripts\activate
 pip install -r requirements-dev.txt
 python -m tools demo                                # same on every OS; or: make demo
@@ -24,7 +24,7 @@ python -m tools demo                                # same on every OS; or: make
 On Windows PowerShell (5.1 has no `&&`):
 
 ```powershell
-git clone <repository URL> ashyq-qor; cd ashyq-qor
+git clone https://github.com/waynescript1-ctrl/ashyq-qor.git ashyq-qor; cd ashyq-qor
 python -m venv .venv; .venv\Scripts\Activate.ps1   # if scripts are blocked: Set-ExecutionPolicy -Scope Process Bypass
 pip install -r requirements-dev.txt
 python -m tools demo
@@ -191,7 +191,7 @@ Zcash started as the Zerocash paper (IEEE S&P 2014, [paper](http://zerocash-proj
 - Installation steps:
 
 ```bash
-git clone <repository URL> ashyq-qor
+git clone https://github.com/waynescript1-ctrl/ashyq-qor.git ashyq-qor
 cd ashyq-qor
 python -m venv .venv
 . .venv/bin/activate              # Windows: .venv\Scripts\activate
@@ -234,7 +234,7 @@ python infra/regtest/run_regtest.py      # private regtest chain in Docker, abou
 python infra/regtest/run_live_regtest.py # the infra/live.py scenario commands on regtest, about 3 min
 ```
 
-- Expected results: <!--n:tests_passed-->737<!--/n--> passed, <!--n:tests_skipped-->1<!--/n--> skipped (the skip is an optional QR decode test that needs `pyzbar`); the regtest run ends with `REGTEST E2E OK` after checking the API's tally and totals against the chain and both wallets' balances (sample output in [infra/README.md](infra/README.md#works)); the live regtest run ends with `AUDIT PASS` and `LIVE REGTEST OK`.
+- Expected results: <!--n:tests_passed-->749<!--/n--> passed, <!--n:tests_skipped-->1<!--/n--> skipped (the skip is an optional QR decode test that needs `pyzbar`); the regtest run ends with `REGTEST E2E OK` after checking the API's tally and totals against the chain and both wallets' balances (sample output in [infra/README.md](infra/README.md#works)); the live regtest run ends with `AUDIT PASS` and `LIVE REGTEST OK`.
 
 Recompute the tally without the server (offline):
 
@@ -324,11 +324,12 @@ Live check on testnet: open a campaign, request a payment link, save the vote ke
 | Accessibility pass: keyboard focus, contrast, screen-reader labels | `python -m tools a11y` |
 | Three languages, checked for missing keys and placeholders | `python -m tools i18n` |
 | CI on Ubuntu and Windows: tests, audit, pip-audit, gitleaks | `.github/workflows/ci.yml` |
+| Pre-submission gate: clean tree, `main` pushed to `origin`, the full commit hash, README sections against the event template, relative links, demo video at most 3:00 (ffprobe), secret scan, tests; the "built before / during" section below is generated from `git log` and a test keeps it equal | `python -m tools submitcheck --video demo.mp4`; `python -m tools timeline --check`; `pytest tests/test_submitcheck.py` |
 
 ## 7. Project Limitations
 
 - Incomplete features:
-  - No live testnet run with real TAZ yet (regtest end to end only; see Status).
+  - One live testnet run so far (six transactions, [docs/LIVE_RUN.md](docs/LIVE_RUN.md)); its spend was mined before the vote result was final, which the current rules flag (see "Live testnet run"). Main net is not supported yet.
   - Proposals are published by the fund in `infra/fund.json`. The on-chain anchor is checked and flagged, but blocks approval only with `REQUIRE_ANCHOR=1`; the fund has to send each anchor itself.
   - Quorum is opt-in per proposal (`quorum_bps`); without it a proposal passes with more yes weight than no weight among those who voted.
   - A vote is a public mandate, not a multisig: the chain cannot stop the fund from spending against it; the page flags such spends. Threshold (FROST) custody is future work ([design note](docs/FUTURE_FROST.md)).
@@ -353,10 +354,61 @@ Live check on testnet: open a campaign, request a payment link, save the vote ke
 
 ## Built before the event vs during the event
 
-Starting early was allowed by the event rules, provided it is disclosed.
+Starting before the event was allowed by the rules, provided it is disclosed. The project was started on 16 December 2026; the lists below are generated from the commit history, so anyone can check them with `git log`.
 
-- **Before the event (16–17 December 2026):** everything in this repository up to and including the commit that contains this section: the core library, the watch-only zecd integration, the regtest and testnet stacks, governance (proposals, vote keys, tally, anchors, quorum), the API, the web page, the Telegram bot, the tests and the documentation. The commit history shows the dates.
-- **During the event (19–20 December 2026):** listed here as it happens (planned: the live testnet run with real TAZ and its txids, the demo video, fixes from that run).
+<!--timeline:begin-->
+Generated by `python -m tools timeline` from `git log --no-merges` through commit `1c610a905c4ae9b1fcfabf96c069d3324dd04b17`. The event started 2026-12-19 11:00 (UTC+5); each commit is placed by its commit time.
+
+**Before the event:** 39 commits, 2026-12-16 23:19 to 2026-12-17 18:46.
+
+<details><summary>Before the event: all 39 commits</summary>
+
+| Commit | Time (UTC+5) | Subject |
+|---|---|---|
+| `8acb9c3` | 2026-12-16 23:19 | Initial structure and module contract |
+| `78a2599` | 2026-12-16 23:23 | Add README, threat model, architecture, demo script, CI and e2e test skeleton |
+| `8aa052e` | 2026-12-16 23:27 | Add Telegram bot: campaigns, ZIP-321 donation QR, donor-code lookup, notifications |
+| `d9b3b16` | 2026-12-16 23:29 | Core: ZIP 321 URIs, address checks, AQ1 memos, QR, SQLite store, mock chain and sync |
+| `748ac47` | 2026-12-16 23:29 | Bot demo campaigns: add created_at required by core model |
+| `4b68502` | 2026-12-16 23:31 | Add public API and campaign page |
+| `57e3334` | 2026-12-16 23:38 | e2e: derive campaign from memo when checking totals |
+| `a02c18a` | 2026-12-16 23:48 | Chain layer: zecd testnet stack, watch-only ZecdChain adapter, regtest end-to-end |
+| `ae00253` | 2026-12-17 00:10 | Governance core: vote keys, proposals, tally, reconciliation; API on core |
+| `0132cd6` | 2026-12-17 00:23 | Donors decide: proposals and votes end to end; one-command run; regtest e2e with governance |
+| `d43bc3d` | 2026-12-17 00:23 | Keep shell scripts LF; test count in README |
+| `15a110d` | 2026-12-17 03:07 | Security review: headers and strict API, POST-only donor codes, rate limits, proposal anchors, quorum, bot hardening, pinned deps |
+| `e9b5bf1` | 2026-12-17 05:51 | README to the submission template; honest status, history, prior art, trust table |
+| `3abdeb3` | 2026-12-17 07:01 | infra/live.py: live scenario commands, generated proposal deadlines, wallet-safe ZIP-321 links |
+| `bb2074d` | 2026-12-17 07:43 | Independent audit: totals, tally, reports and receipts from chain rows only |
+| `f721979` | 2026-12-17 07:48 | One-command tools on any OS: doctor, demo, verify, bench, i18n, secrets; CI on Linux and Windows |
+| `0959cfc` | 2026-12-17 07:57 | Audit page: report files with SHA-256, donor receipts, demo banner, accessibility pass |
+| `648c056` | 2026-12-17 08:04 | Auditor checks that each campaign address belongs to the viewing key; key fingerprint on the page |
+| `7184c1a` | 2026-12-17 08:05 | README: one-command tools, independent audit with testnet result, benchmark, proofs for each extra |
+| `a4e6841` | 2026-12-17 08:13 | Red-team trap suite: 37 adversarial chain rows through sync, tally and audit, none accepted |
+| `018fbd3` | 2026-12-17 08:19 | Bot secret guard: pasted seed phrases, spending keys, private viewing keys and bot tokens are deleted and never kept |
+| `1eda440` | 2026-12-17 08:22 | README numbers are generated and checked: python -m tools numbers |
+| `7ab8495` | 2026-12-17 08:29 | Sync health monitor on the page and /api/health; opt-in vote-deadline reminders in the bot |
+| `5b418e2` | 2026-12-17 08:32 | Printable A4 campaign poster: python -m tools poster &lt;slug> |
+| `2a154ba` | 2026-12-17 08:35 | PRIVACY.md in Kazakh, Russian and English |
+| `4e5770e` | 2026-12-17 08:37 | bench: measure text assets with LF endings so Windows and CI agree |
+| `99a9c72` | 2026-12-17 08:51 | Full pipeline with one verdict: python -m tools pipeline |
+| `cc929c4` | 2026-12-17 08:57 | Close residual risks: bot relays deep links, images pinned by digest, explicit proxy trust |
+| `7e051af` | 2026-12-17 09:06 | Explorer links, offline audit from an export, campaign timeline, FROST design note |
+| `d218a22` | 2026-12-17 11:49 | Plain words on the page: first screen says what, how and why; donate, vote and check flows explain themselves |
+| `5ed3657` | 2026-12-17 11:51 | Bot speaks like a person: plain words, buttons instead of commands |
+| `5d0930b` | 2026-12-17 11:56 | README first screen, CONTRIBUTING, usability notes and before/after screenshots |
+| `ab51035` | 2026-12-17 11:58 | Pipeline report and screenshots after the plain-words pass |
+| `ae64e80` | 2026-12-17 13:58 | Fresh-clone pass: pipeline keeps screenshots, docs match the page |
+| `76b29c7` | 2026-12-17 15:29 | Ecosystem findings and a draft ZIP for public fund memos |
+| `c97e704` | 2026-12-17 15:55 | First live testnet run: donations, anchored proposal, votes, spend, audit pass |
+| `d2784b4` | 2026-12-17 16:49 | Refuse and flag spends made before a proposal result is final |
+| `65d6615` | 2026-12-17 18:12 | Atomic sync, data doc, regression table, docs and promise checks |
+| `1c610a9` | 2026-12-17 18:46 | Explain a campaign's audit in plain words, offline |
+
+</details>
+
+**During the event:** no commits yet.
+<!--timeline:end-->
 
 ## Use of AI tools
 
@@ -382,7 +434,7 @@ Project license: MIT, see [LICENSE](LICENSE).
 
 ## What's next
 
-- A live testnet run with real TAZ and published txids; then a dedicated main-net account per fund.
+- A second live testnet run under the current finality rule; then a dedicated main-net account per fund.
 - Threshold (FROST) custody so the fund's spends need several keyholders, closer to binding the vote ([design note](docs/FUTURE_FROST.md)).
 - The same audit in the browser (WebAssembly light client), so an auditor needs no Docker.
 - Receipt hashes in spend memos (hash of the invoice document), and disclosure of a single donation instead of the whole account key.

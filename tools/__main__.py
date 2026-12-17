@@ -16,6 +16,8 @@
   shots     screenshots of the key pages at 1440 and 390 px (needs Playwright)
   check     everything a reviewer runs offline: doctor, i18n, a11y, secrets, verify, tests
   pipeline  the whole pipeline with one verdict and a report: docs/pipeline/REPORT.md + .html
+  timeline  README "built before / during the event" from git history (--check: compare only)
+  submitcheck  pre-submission gate: clean, pushed main, full hash, README template, links, video <= 3:00, secrets, tests
 """
 
 from __future__ import annotations
@@ -76,6 +78,10 @@ def main(argv: list[str] | None = None) -> int:
         from .shots import main as run
     elif cmd == "pipeline":
         from .pipeline import main as run
+    elif cmd == "timeline":
+        from .timeline import main as run
+    elif cmd == "submitcheck":
+        from .submitcheck import main as run
     elif cmd == "verify":
         from core.audit import main as audit_main
 

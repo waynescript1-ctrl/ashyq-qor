@@ -1,9 +1,9 @@
-# Same commands without make (Windows):  python -m tools <doctor|demo|verify|bench|redteam|docs|promises|i18n|a11y|secrets|shots|check|pipeline>
+# Same commands without make (Windows):  python -m tools <doctor|demo|verify|bench|redteam|docs|promises|i18n|a11y|secrets|shots|check|pipeline|timeline|submitcheck>
 PY ?= $(shell command -v python3 >/dev/null 2>&1 && echo python3 || echo python)
 UFVK ?= infra/fund.ufvk.txt
 BIRTHDAY ?= $(shell cat infra/fund.birthday.txt 2>/dev/null)
 
-.PHONY: help install doctor demo verify verify-testnet report bench redteam numbers docs promises i18n a11y secrets shots test check pipeline regtest up
+.PHONY: help install doctor demo verify verify-testnet report bench redteam numbers docs promises i18n a11y secrets shots test check pipeline timeline submitcheck regtest up
 
 help:            ## list the commands
 	@grep -E '^[a-z-]+:.*##' $(MAKEFILE_LIST) | sed 's/:.*## /\t/'
@@ -58,6 +58,12 @@ test:            ## offline test suite
 
 check:           ## everything above that runs offline, in one go
 	$(PY) -m tools check
+
+timeline:        ## README "built before / during the event" from git history
+	$(PY) -m tools timeline
+
+submitcheck:     ## pre-submission gate: clean pushed main, full hash, README template, links, video, secrets, tests; ARGS="--video demo.mp4"
+	$(PY) -m tools submitcheck $(ARGS)
 
 pipeline:        ## full pipeline, one verdict, docs/pipeline/REPORT.md + REPORT.html; ARGS="--venv --skip-bench"
 	$(PY) -m tools pipeline $(ARGS)

@@ -23,6 +23,8 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0  # the README's "built before / during" section is checked against the full history
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python }}
