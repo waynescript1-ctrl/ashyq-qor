@@ -17,6 +17,7 @@ Start with the [project README](../README.md). Everything below is reference.
 | [ECOSYSTEM_FINDINGS.md](ECOSYSTEM_FINDINGS.md) | read what we hit while building on Zcash (10 findings with evidence) |
 | [UNSTOPPABLE_FIXES.md](UNSTOPPABLE_FIXES.md) | see the Unstoppable Wallet ZIP-321 fixes with before and after screenshots |
 | [ZIP_DRAFT_PUBLIC_FUND_MEMOS.md](ZIP_DRAFT_PUBLIC_FUND_MEMOS.md) | implement the memo format and tally rules, with test vectors |
+| [ASK.md](ASK.md) | ask about Zcash and the fund offline (kk, ru, en), see how it works and its measured accuracy |
 | [FUTURE_FROST.md](FUTURE_FROST.md) | read the design for threshold (2 of 3) custody; not implemented |
 | [USABILITY.md](USABILITY.md) | see the plain-words pass with before and after screenshots |
 | [DEMO_SCRIPT.md](DEMO_SCRIPT.md) | follow the demo script |

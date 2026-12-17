@@ -26,6 +26,7 @@ from fastapi.responses import JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
+from core import ask as ask_mod
 from core.memo import SLUG_RE
 from core.models import MAX_MONEY_ZAT
 from core.qr import qr_svg as make_qr_svg
@@ -239,6 +240,12 @@ def create_app(settings: Settings | None = None, *, run_sync_loop: bool = True, 
         if data is None:
             raise HTTPException(404, "campaign_not_found")
         return data
+
+    @app.get("/api/ask", dependencies=[limit("ask")])
+    def ask(q: str = Query(min_length=1, max_length=ask_mod.MAX_QUESTION_CHARS), lang: Lang | None = None):
+        # offline helper (core/ask.py): retrieval over knowledge/qa.jsonl, no language model; an answer always
+        # carries its sources, and a question with no close match gets "I do not know" and where to look
+        return ask_mod.ask(q, lang)
 
     @app.post("/api/campaigns/{slug}/request", dependencies=[limit("request")])
     def create_request(slug: str, body: RequestIn):

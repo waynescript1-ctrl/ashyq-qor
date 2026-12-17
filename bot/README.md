@@ -34,7 +34,7 @@ In dry-run, type messages as the user would; `!N` presses button N, `!pay last 0
 
 ## Commands
 
-`/start` (language, then menu), `/campaigns`, `/check [code]`, `/verify`, `/remind` (vote-deadline reminders: list and turn off), `/about`, `/forget`, `/lang`. A bare 8-character code sent at any time is treated as a lookup.
+`/start` (language, then menu), `/campaigns`, `/check [code]`, `/verify`, `/explain <campaign>` (the audit in plain words), `/ask <question>` (the offline helper about Zcash and the fund, [docs/ASK.md](../docs/ASK.md): a stored answer with its sources, or "I do not know"; the question is not stored), `/remind` (vote-deadline reminders: list and turn off), `/about`, `/forget`, `/lang`. A bare 8-character code sent at any time is treated as a lookup.
 
 ## What the bot stores, and why
 

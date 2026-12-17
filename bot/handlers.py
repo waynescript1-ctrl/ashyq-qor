@@ -23,6 +23,7 @@ from aiogram.types import (
 from bot import guard
 from bot.backend import BackendError, FundBackend, VoteRejected
 from bot.common import format_seed, norm_code, qr_png_bytes, zat_to_zec_str, zec_to_zat
+from core import ask as ask_mod
 from core.models import Campaign, LedgerTx
 from bot.storage import BotStore
 from bot.texts import CHOOSE_LANG, LANG_BUTTONS, LANGS, T, pick_lang, t
@@ -821,6 +822,21 @@ async def cmd_explain(message: Message, command: CommandObject, store: BotStore,
     except BackendError:
         text = t("error", lang)
     await message.answer(text, reply_markup=back_kb(lang))
+
+
+@router.message(Command("ask"))
+async def cmd_ask(message: Message, command: CommandObject, store: BotStore) -> None:
+    """/ask <question>: the offline helper (core/ask.py): a stored, reviewed answer with its sources, or "I do not know"."""
+    lang = lang_of(store, message.chat.id, message.from_user and message.from_user.language_code)
+    q = (command.args or "").strip()
+    if not q:
+        await message.answer(t("ask_usage", lang), reply_markup=back_kb(lang))
+        return
+    res = ask_mod.ask(q, lang)  # the chat language wins: the answer is shown in the language the chat uses
+    parts = [html.escape(res["answer"]), "", f"<b>{t('ask_sources', lang)}</b>:"] + [html.escape(f"- {x}") for x in res["sources"]]
+    if not res["answered"] and res.get("suggestions"):
+        parts += ["", f"<b>{t('ask_similar', lang)}</b>:"] + [html.escape(f"- {x}") for x in res["suggestions"]]
+    await message.answer("\n".join(parts), reply_markup=back_kb(lang), disable_web_page_preview=True)
 
 
 @router.message(Command("about"))
