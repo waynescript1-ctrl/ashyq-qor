@@ -84,6 +84,13 @@ def _read_text(path: Path) -> str | None:
         return None
 
 
+def _mtime(path: str | Path) -> float | None:
+    try:
+        return Path(path).stat().st_mtime
+    except OSError:
+        return None
+
+
 def _slug(v: Any) -> str:
     try:
         return validate_slug(v)
@@ -149,6 +156,7 @@ class Backend:
             bday = _read_text(infra / "fund.birthday.txt")
             self.birthday = settings.viewing_key_birthday or (int(bday) if bday else None)
         self._fund_pending: str | None = settings.fund_file or None
+        self._fund_mtime: float | None = None
         self._load_pending_fund()
 
     def _load_pending_fund(self) -> None:
@@ -156,14 +164,23 @@ class Backend:
         if not self._fund_pending:
             return
         try:
+            mtime = _mtime(self._fund_pending)
             self.load_fund_file(self._fund_pending)
             self._fund_pending = None
+            self._fund_mtime = mtime
         except (OSError, ValueError, KeyError):
             raise
         except Exception as exc:
             # public (/api/health): only the kind of failure; details go to the server log
             self.last_error = f"fund_file_waits_for_wallet: {type(exc).__name__}"
             log.warning("fund file waits for the wallet: %s: %s", type(exc).__name__, exc)
+
+    def _watch_fund_file(self) -> None:
+        """The fund publishes a new proposal by rewriting FUND_FILE (infra/live.py propose):
+        reload it on the next sync when its modification time changed, no restart needed."""
+        f = self.s.fund_file
+        if f and not self._fund_pending and self._fund_mtime is not None and _mtime(f) != self._fund_mtime:
+            self._fund_pending = f
 
     # ------------------------------------------------------------ setup
     def load_fund_file(self, path: str | Path) -> None:
@@ -216,6 +233,7 @@ class Backend:
     def sync(self) -> int:
         try:
             with self._lock:
+                self._watch_fund_file()
                 self._load_pending_fund()
                 if self._fund_pending:
                     return 0

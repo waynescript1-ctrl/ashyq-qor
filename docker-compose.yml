@@ -37,6 +37,8 @@ services:
       - ZEC_KZT=${ZEC_KZT:-}
     volumes:
       - app-data:/app/data
+      # infra/live.py propose rewrites this file in place; the app reloads it on the next sync
+      - ./infra/fund.json:/app/infra/fund.json:ro
     # the app only writes its SQLite file: everything else is read-only, no extra privileges
     read_only: true
     tmpfs: [/tmp]

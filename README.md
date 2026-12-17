@@ -177,9 +177,10 @@ The watch-only wallet is created on first start from the public UFVK and its bir
 ```bash
 pytest                                   # offline, about 15 s
 python infra/regtest/run_regtest.py      # private regtest chain in Docker, about 3 min
+python infra/regtest/run_live_regtest.py # the infra/live.py scenario commands on regtest, about 3 min
 ```
 
-- Expected results: `386 passed, 1 skipped` (the skip is an optional QR decode test that needs `pyzbar`); the regtest run ends with `REGTEST E2E OK` after checking the API's tally and totals against the chain and both wallets' balances (sample output in [infra/README.md](infra/README.md#works)).
+- Expected results: `397 passed, 1 skipped` (the skip is an optional QR decode test that needs `pyzbar`); the regtest run ends with `REGTEST E2E OK` after checking the API's tally and totals against the chain and both wallets' balances (sample output in [infra/README.md](infra/README.md#works)); the live regtest run ends with `AUDIT PASS` and `LIVE REGTEST OK`.
 
 Recompute the tally without the server (offline):
 

@@ -128,7 +128,8 @@ when a client exceeds the rate limits (`RATE_LIMIT=0` turns them off). Every res
 strict CSP and the other headers listed in SECURITY.md; `/api/*` is `Cache-Control: no-store`.
 
 Config: `CHAIN=mock|zecd`, `ASHYQ_DB`, `SYNC_INTERVAL`, `FUND_FILE` (campaigns + proposals JSON,
-`address: "auto"` takes a fresh address from the watch-only wallet), `VIEWING_KEY`,
+`address: "auto"` takes a fresh address from the watch-only wallet; `drafts` are ignored by the app;
+the file is reloaded on the next sync when it changes, see `infra/live.py propose`), `VIEWING_KEY`,
 `VIEWING_KEY_BIRTHDAY` (default `infra/fund.ufvk.txt`, `infra/fund.birthday.txt`), `ZECD_URL`,
 `ZECD_RPC_PASSWORD`, `MOCK_AUTOPAY` (mock demo: requests and votes are "paid" after N seconds),
 `ZCASH_NETWORK` (campaign addresses must match it), `RATE_LIMIT`, `REQUIRE_ANCHOR`,

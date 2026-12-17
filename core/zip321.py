@@ -151,9 +151,10 @@ def _payment_params(p: Payment, suffix: str, validate: bool, include_address: bo
         if info is not None and not info.supports_memo:
             raise Zip321Error(f"{info.kind} address cannot receive a memo")
         out.append(f"memo{suffix}={encode_memo(p.memo)}")
-    if p.label is not None:
+    # an empty label/message ("label=") is refused by Zodl's parser: leave it out instead
+    if p.label:
         out.append(f"label{suffix}={_qencode(p.label)}")
-    if p.message is not None:
+    if p.message:
         out.append(f"message{suffix}={_qencode(p.message)}")
     for key, val in p.other.items():
         if not re.match(r"^[A-Za-z][A-Za-z0-9+-]*$", key) or key.lower().startswith("req-"):
@@ -274,3 +275,53 @@ def _build_payment(idx: int, slot: dict[str, str | None], validate: bool) -> Pay
             raise Zip321Error(f"unsupported required parameter '{name}{sfx}'")
         p.other[name] = None if v is None else _qdecode(v, f"{name}{sfx}")
     return p
+
+
+# --- wallet compatibility ----------------------------------------------------
+
+# Parameters every wallet we checked understands (Zodl/Zashi Android+iOS, Zingo mobile+PC,
+# librustzcash zip321). Zingo refuses a URI with any other parameter name.
+WALLET_PARAMS = ("amount", "memo", "label", "message")
+# Address prefixes the Zodl parsers know (Kotlin org.zecdev.zip321 / Swift ZcashPaymentURI).
+# ZIP 316 revision 2 prefixes (zu, zutest, tu, tutest) are not in their lists yet.
+WALLET_HRPS = ("u", "utest", "zs", "ztestsapling")
+
+
+def wallet_compat_issues(uri: str) -> list[str]:
+    """Why a valid ZIP 321 URI may still fail in Zodl (Zashi) or Zingo; [] means none known.
+
+    Checks what the wallets actually accept (infra/README.md, "Wallet QR compatibility"):
+    exactly one payment with the address after ``zcash:``, lower-case parameter names from
+    :data:`WALLET_PARAMS` only (no ``req-``), no empty values, a ``u``/``utest`` (or Sapling)
+    address and a non-zero amount. (Memo only to a shielded address is already enforced by
+    :func:`parse_uri`.)
+    """
+    try:
+        payments = parse_uri(uri)
+    except Zip321Error as e:
+        return [f"not a valid ZIP 321 URI: {e}"]
+    issues: list[str] = []
+    if not uri.startswith(SCHEME):
+        issues.append("scheme is not lower-case 'zcash:' (librustzcash requires it exactly)")
+    if len(payments) != 1:
+        issues.append(f"{len(payments)} payments: Zodl and Zingo mobile accept only one recipient")
+    rest = uri[len(SCHEME):]
+    hier, _, query = rest.partition("?")
+    if not hier:
+        issues.append("address is in an address= parameter, not after 'zcash:'")
+    for part in filter(None, query.split("&")):
+        key, eq, value = part.partition("=")
+        name = key.split(".")[0]
+        if name != name.lower():
+            issues.append(f"parameter {key!r} is not lower case (librustzcash ignores it)")
+        if name.lower() not in WALLET_PARAMS and name.lower() != "address":
+            issues.append(f"parameter {key!r} is unknown to Zingo (it refuses the whole URI)")
+        if not eq or value == "":
+            issues.append(f"parameter {key!r} has an empty value (Zodl refuses it)")
+    p = payments[0]
+    hrp = p.address.lower().rpartition("1")[0]
+    if hrp not in WALLET_HRPS:
+        issues.append(f"address prefix {hrp!r} is not known to Zodl's URI parser; use a u/utest address")
+    if p.amount_zat == 0:
+        issues.append("amount is 0")
+    return issues

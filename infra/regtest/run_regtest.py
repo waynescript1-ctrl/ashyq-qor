@@ -125,11 +125,11 @@ def wait_ledger(chain: ZecdChain, txid: str, direction: str, timeout: int = 120)
     return None
 
 
-def main() -> int:
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--keep", action="store_true", help="leave the stack running")
-    a = ap.parse_args()
+def bring_up() -> str:
+    """Steps 1-4: fresh chain, donor with Orchard coinbase, fund and watch-only wallets.
 
+    Returns the fund's UFVK. Also used by run_live_regtest.py.
+    """
     print("[1] fresh regtest chain; zebra with a placeholder miner (no blocks yet)")
     dc("down", "-v", "--remove-orphans", check=False)
     write_zebra_conf(PLACEHOLDER_MINER)
@@ -165,6 +165,15 @@ def main() -> int:
         wait_synced(w, tip)
     bal = rpc("donor").call("getbalance")
     print(f"    tip {tip}, donor balance {bal} ZEC")
+    return ufvk
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--keep", action="store_true", help="leave the stack running")
+    a = ap.parse_args()
+
+    ufvk = bring_up()
 
     watch = ZecdChain(rpc("watch"))
     ok = True

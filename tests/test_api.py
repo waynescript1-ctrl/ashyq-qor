@@ -265,3 +265,33 @@ def test_fund_file_with_auto_address(tmp_path):
         d = c.get("/api/campaigns/su-auyl").json()
         assert d["campaign"]["address"].startswith("utest1")
         assert d["proposals"][0]["status"] == "open" and d["proposals"][0]["blocks_left"] == 50
+
+
+def test_fund_file_is_reloaded_when_it_changes(tmp_path):
+    import os
+
+    from core.chain_mock import demo_address
+
+    class Watch(MockChain):
+        def new_address(self):
+            return demo_address("from-watch-wallet")
+
+    doc = {"campaigns": [{"slug": "su-auyl", "title_kk": "Су", "title_ru": "Вода", "title_en": "Water",
+                          "address": "auto", "goal_zat": 2 * ZEC}], "proposals": []}
+    f = tmp_path / "fund.json"
+    f.write_text(json.dumps(doc, ensure_ascii=False), encoding="utf-8")
+    with make_client(chain=Watch(fixtures=False, tip=DEMO_TIP), fund_file=str(f)) as c:
+        assert c.get("/api/proposals").json() == []
+        doc["proposals"].append({"id": 3, "campaign_slug": "su-auyl", "title_kk": "Құбыр", "title_ru": "Труба",
+                                 "title_en": "Pipe", "amount_zat": ZEC, "recipient": "ЖШС Су",
+                                 "deadline_height": DEMO_TIP + 30})
+        f.write_text(json.dumps(doc, ensure_ascii=False), encoding="utf-8")
+        st = f.stat()
+        os.utime(f, (st.st_atime, st.st_mtime + 5))
+        c.app.state.backend.sync()
+        [t] = c.get("/api/proposals").json()
+        assert t["proposal"]["id"] == 3 and t["blocks_left"] == 30
+        addr = c.get("/api/campaigns/su-auyl").json()["campaign"]["address"]
+        os.utime(f, (st.st_atime, st.st_mtime + 10))
+        c.app.state.backend.sync()  # reload keeps the campaign's address
+        assert c.get("/api/campaigns/su-auyl").json()["campaign"]["address"] == addr

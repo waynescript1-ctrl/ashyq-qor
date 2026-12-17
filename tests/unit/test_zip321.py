@@ -199,7 +199,8 @@ def test_roundtrip_property_random_payments():
             ps.append(Payment(rng.choice([SAPLING_TEST, UA]), amt, mem, label, msg))
         back = parse_uri(build_uri(ps))
         assert [(p.address, p.amount_zat, p.memo, p.label, p.message) for p in back] == [
-            (p.address, p.amount_zat, p.memo, p.label, p.message) for p in ps
+            # an empty label/message is left out (wallets refuse "label=")
+            (p.address, p.amount_zat, p.memo, p.label or None, p.message or None) for p in ps
         ]
 
 
@@ -272,3 +273,45 @@ def test_paramindex_need_not_be_sequential_and_sorted():
 def test_parse_without_validation():
     [p] = parse_uri("zcash:abc123?amount=1", validate_addresses=False)
     assert p.address == "abc123"
+
+
+# ---- what Zodl (Zashi) and Zingo accept (infra/README.md) -------------------
+
+
+def test_our_links_suit_the_wallets():
+    from core.governance import VOTE_AMOUNT_ZAT
+    from core.memo import donation_memo, vote_memo
+    from core.zip321 import wallet_compat_issues
+
+    memo = donation_memo("baspana-almaty", "05VA0QHP", "Сәлем")
+    assert wallet_compat_issues(payment_uri(UA, 25_000_000, memo, label="Баспана")) == []
+    vote = vote_memo("baspana-almaty", 1, "05VA0QHP", "yes", 1, "N287TZHAERKN66K9")
+    uri = payment_uri(UA, VOTE_AMOUNT_ZAT, vote, label="P1: 120 kg")
+    assert wallet_compat_issues(uri) == []
+    assert "=" not in uri.split("memo=")[1].split("&")[0]  # base64url without padding
+    assert "amount=0.0001&" in uri
+
+
+def test_empty_label_and_message_are_left_out():
+    uri = payment_uri(UA, 1, "x", label="", message="")
+    assert "label" not in uri and "message" not in uri
+
+
+def test_wallet_compat_issues_flag_what_wallets_refuse():
+    from core import bech32
+    from core.zip321 import wallet_compat_issues
+
+    def has(uri, word):
+        return any(word in i for i in wallet_compat_issues(uri))
+
+    multi = build_uri([Payment(UA, 100), Payment(SAPLING_TEST, 200)])
+    assert has(multi, "only one recipient") and has(multi, "address= parameter")
+    assert has("zcash:" + UA + "?Amount=1", "not lower case")
+    assert has("ZCASH:" + UA + "?amount=1", "scheme")
+    assert has("zcash:" + UA + "?amount=1&foo=bar", "unknown to Zingo")
+    assert has("zcash:" + UA + "?amount=1&label=", "empty value")
+    assert has("zcash:" + UA + "?amount=1&req-x=1", "not a valid ZIP 321 URI")
+    assert has("zcash:" + UA + "?amount=0", "amount is 0")
+    zutest = bech32.encode("zutest", bytes(range(48)), bech32.Encoding.BECH32M)
+    assert has("zcash:" + zutest + "?amount=1", "prefix 'zutest'")
+    assert has("zcash:" + T_TEST + "?amount=1&memo=QQ", "not a valid ZIP 321 URI")  # memo to transparent
