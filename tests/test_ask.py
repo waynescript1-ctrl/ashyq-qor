@@ -237,3 +237,10 @@ def test_bot_ask_command():
         assert "Источники" in h.last_text() and "только на чтение" in h.last_text()
 
     asyncio.run(go())
+
+
+def test_nonsense_is_refused_in_every_language():
+    for q in ("zzzqqq blorf", "asdkjh", "xxxxx yyyyy", "lorem ipsum dolor", "ыыы ййй"):
+        for lang in ("kk", "ru", "en"):
+            r = A.ask(q, lang)
+            assert r["answered"] is False and r["sources"], (q, lang, r["confidence"])

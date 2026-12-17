@@ -27,7 +27,7 @@ const byId = (id) => { if (!els.has(id)) els.set(id, makeEl(id)); return els.get
 globalThis.window = globalThis;
 globalThis.document = {
   title: "", documentElement: { lang: "" }, hidden: false,
-  getElementById: byId,
+  getElementById: byId, addEventListener() {},
   querySelector: (sel) => byId(sel),
   querySelectorAll: () => [],
   createElement: () => makeEl("x"), body: { append() {} },
