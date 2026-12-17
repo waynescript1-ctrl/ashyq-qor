@@ -203,3 +203,56 @@
 {"split": "blind2", "lang": "en", "expect": null, "q": "Is it safe to put all my savings into crypto?"}
 {"split": "blind2", "lang": "en", "expect": null, "q": "How tall is Mount Everest?"}
 {"split": "blind2", "lang": "en", "expect": null, "q": "Translate hello into French"}
+{"split": "blind3", "lang": "kk", "expect": "viewing-cannot-spend", "q": "viewing key-мен ақшаны ұрлауға бола ма?"}
+{"split": "blind3", "lang": "kk", "expect": "memo-size", "q": "мемо неше символ сияды"}
+{"split": "blind3", "lang": "kk", "expect": "fund-forget", "q": "менің деректерімді қалай өшіремін?"}
+{"split": "blind3", "lang": "kk", "expect": "testnet-faucet", "q": "тест койн қайдан алам"}
+{"split": "blind3", "lang": "kk", "expect": "fund-code-lost", "q": "донор кодын жоғалтып алдым, не істеймін"}
+{"split": "blind3", "lang": "kk", "expect": "halving-what", "q": "халвинг дегеніміз не"}
+{"split": "blind3", "lang": "kk", "expect": "vote-change", "q": "дауысымды кейін өзгертуге болады ма"}
+{"split": "blind3", "lang": "kk", "expect": "seed-safety", "q": "seed фразамды басқаға көрсетсем бола ма"}
+{"split": "blind3", "lang": "kk", "expect": "zcash-blocktime", "q": "Zcash блогы қаншада бір шығады?"}
+{"split": "blind3", "lang": "kk", "expect": "fund-pay-not-shown", "q": "төлем жасадым бірақ сайтта көрінбейді"}
+{"split": "blind3", "lang": "kk", "expect": "wallet-zingo", "q": "Zingo қандай әмиян?"}
+{"split": "blind3", "lang": "kk", "expect": "unified-what", "q": "unified адрес деген не"}
+{"split": "blind3", "lang": "kk", "expect": "myth-anon-default", "q": "Zcash әдепкіде анонимді ме?"}
+{"split": "blind3", "lang": "ru", "expect": "fee-formula", "q": "как считается коммисия в зкеш"}
+{"split": "blind3", "lang": "ru", "expect": "nullifier", "q": "нуллифаер это что"}
+{"split": "blind3", "lang": "ru", "expect": "memo-transparent", "q": "можно ли отправить мемо на t-адрес?"}
+{"split": "blind3", "lang": "ru", "expect": "fund-code-proof", "q": "код донора докажет что платил именно я?"}
+{"split": "blind3", "lang": "ru", "expect": "vote-deadline", "q": "до какого числа можно голосовать"}
+{"split": "blind3", "lang": "ru", "expect": "backup", "q": "как сохранить копию кошелька чтобы не потерять"}
+{"split": "blind3", "lang": "ru", "expect": "reorg", "q": "что такое реорг цепочки"}
+{"split": "blind3", "lang": "ru", "expect": "fund-bot-data", "q": "какие мои данные хранит телеграм бот"}
+{"split": "blind3", "lang": "ru", "expect": "ironwood", "q": "айронвуд что это такое"}
+{"split": "blind3", "lang": "ru", "expect": "zip321-multi", "q": "одной ссылкой можно оплатить нескольким получателям?"}
+{"split": "blind3", "lang": "ru", "expect": "fund-viewing-key", "q": "где лежит публичный viewing кей фонда"}
+{"split": "blind3", "lang": "ru", "expect": "hardware-wallet", "q": "ледже поддерживает закрытые транзакции?"}
+{"split": "blind3", "lang": "ru", "expect": "vote-no-weight", "q": "если я не донатил, мой голос что-то весит?"}
+{"split": "blind3", "lang": "ru", "expect": "fund-no-tracking", "q": "сайт следит за посетителями?"}
+{"split": "blind3", "lang": "en", "expect": "trusted-setup", "q": "do i need a trusted setup for orchard"}
+{"split": "blind3", "lang": "en", "expect": "zk-name", "q": "whats snark stand for"}
+{"split": "blind3", "lang": "en", "expect": "address-reuse", "q": "is it bad to use same address twice"}
+{"split": "blind3", "lang": "en", "expect": "testnet-no-value", "q": "can i sell taz for real money"}
+{"split": "blind3", "lang": "en", "expect": "fund-security-report", "q": "found a bug in the fund, who do i tell?"}
+{"split": "blind3", "lang": "en", "expect": "vote-key-lost", "q": "lost my vote key what now"}
+{"split": "blind3", "lang": "en", "expect": "wallet-viewonly", "q": "wich wallet can import fund viewing key"}
+{"split": "blind3", "lang": "en", "expect": "myth-untraceable", "q": "are shielded txs 100% untraceable?"}
+{"split": "blind3", "lang": "en", "expect": "mining-what", "q": "how does mining work in zcash"}
+{"split": "blind3", "lang": "en", "expect": "fund-api", "q": "is there a public api for the fund"}
+{"split": "blind3", "lang": "en", "expect": "fund-min-donation", "q": "smallest donation allowed?"}
+{"split": "blind3", "lang": "en", "expect": "unified-order", "q": "which receiver gets picked in a UA when sending"}
+{"split": "blind3", "lang": "en", "expect": "full-node-light", "q": "light wallet vs full node difference"}
+{"split": "blind3", "lang": "en", "expect": "fund-qr", "q": "what's the qr code on the campaign page for"}
+{"split": "blind3", "lang": "ru", "expect": null, "q": "сколько сейчас стоит один ZEC в долларах?"}
+{"split": "blind3", "lang": "ru", "expect": null, "q": "как мне майнить Monero на видеокарте"}
+{"split": "blind3", "lang": "ru", "expect": null, "q": "посоветуй хороший ресторан в Алматы"}
+{"split": "blind3", "lang": "ru", "expect": null, "q": "нужно ли платить налог с продажи крипты в Казахстане"}
+{"split": "blind3", "lang": "kk", "expect": null, "q": "ауа райы ертең қандай болады"}
+{"split": "blind3", "lang": "kk", "expect": null, "q": "Bitcoin курсы қанша болады"}
+{"split": "blind3", "lang": "kk", "expect": null, "q": "маған python-да сайт жазып бер"}
+{"split": "blind3", "lang": "en", "expect": null, "q": "should i buy zec now or wait"}
+{"split": "blind3", "lang": "en", "expect": null, "q": "how do i make pasta carbonara"}
+{"split": "blind3", "lang": "en", "expect": null, "q": "what is ethereum gas fee today"}
+{"split": "blind3", "lang": "en", "expect": null, "q": "who is the ceo of the fund company"}
+{"split": "blind3", "lang": "en", "expect": null, "q": "write me a poem about winter"}
