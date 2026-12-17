@@ -738,6 +738,11 @@ zecd run</code></pre>
 
   function startPoll() {
     stopPoll();
+    let fails = 0;
+    const note = (down) => {
+      const el = document.querySelector("#donate .status.wait");
+      if (el) el.textContent = down ? t(navigator.onLine === false ? "offline_wait" : "wait_down") : t("waiting");
+    };
     state.pollTimer = setInterval(async () => {
       const r = state.request;
       if (!r || r.done) return stopPoll();
@@ -749,7 +754,13 @@ zecd run</code></pre>
         await renderCampaign(r.campaign_slug);
         // the page was rebuilt: bring the donor back to the "received" message instead of leaving them lost
         document.querySelector("#donate .status")?.scrollIntoView({ block: "center" });
-      } catch { /* still waiting */ }
+      } catch (e) {
+        // 404 means "not seen yet"; anything else (no answer, 5xx) is the server, not the payment
+        const down = !e.status || e.status >= 500;
+        const was = fails >= 3;
+        fails = down ? fails + 1 : 0;
+        if (fails === 3 || (was && !down)) note(!was);
+      }
     }, 4000);
   }
   function stopPoll() { if (state.pollTimer) clearInterval(state.pollTimer); state.pollTimer = null; }
@@ -1015,13 +1026,31 @@ zecd run</code></pre>
     const cp = ev.target.closest("[data-copy], [data-copy-text]");
     if (cp) {
       const text = cp.dataset.copyText ?? document.querySelector(cp.dataset.copy).value;
-      try { await navigator.clipboard.writeText(text); } catch {
-        const ta = document.createElement("textarea"); ta.value = text; document.body.append(ta); ta.select(); document.execCommand("copy"); ta.remove();
-      }
-      const old = cp.textContent; cp.textContent = t("copied"); cp.classList.add("done");
-      setTimeout(() => { cp.textContent = old; cp.classList.remove("done"); }, 1600);
+      const ok = await copyText(text);
+      const old = cp.textContent; cp.textContent = t(ok ? "copied" : "copy_manual"); cp.classList.add(ok ? "done" : "failed");
+      if (!ok) selectSource(cp, text);
+      setTimeout(() => { cp.textContent = old; cp.classList.remove("done", "failed"); }, ok ? 1600 : 6000);
     }
   });
+
+  // true only if the text really reached the clipboard; otherwise the caller selects it for a manual copy
+  async function copyText(text) {
+    try { await navigator.clipboard.writeText(text); return true; } catch { /* fall back */ }
+    const ta = document.createElement("textarea"); ta.value = text; ta.setAttribute("readonly", "");
+    ta.style.cssText = "position:fixed;top:0;left:0;opacity:0"; document.body.append(ta); ta.select();
+    let ok = false;
+    try { ok = document.execCommand("copy"); } catch { ok = false; }
+    ta.remove();
+    return ok;
+  }
+  function selectSource(btn, text) {
+    const input = btn.dataset.copy ? document.querySelector(btn.dataset.copy) : null;
+    const box = input || btn.parentElement?.querySelector("code, span, input, textarea");
+    if (!box) return;
+    if (box.select) { box.focus(); box.select(); }
+    else { const r = document.createRange(); r.selectNodeContents(box); const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r); }
+  }
+  window.__copyText = copyText;
 
   // ------------------------------------------------------------ campaign timeline
   // Donations, proposals, votes, decisions and spends in one chronological list, built from the same
@@ -1094,8 +1123,9 @@ zecd run</code></pre>
   }
 
   function renderMissing() { main.innerHTML = `<div class="void"><h1>${t("no_campaign")}</h1><p><a class="btn" href="#/">${t("all")}</a></p></div>`; }
+  function renderNotFound() { main.innerHTML = `<div class="void"><h1>${t("route_missing")}</h1><p><a class="btn" href="#/">${t("all")}</a></p></div>`; }
   function renderError() {
-    main.innerHTML = `<div class="void"><h1>${t("load_error")}</h1><p><button type="button" class="btn" data-retry>${t("retry")}</button></p></div>`;
+    main.innerHTML = `<div class="void"><h1>${t(navigator.onLine === false ? "offline_error" : "load_error")}</h1><p><button type="button" class="btn" data-retry>${t("retry")}</button></p></div>`;
   }
 
   // ------------------------------------------------------------ for funds: how to open a fundraiser, propose, report
@@ -1230,6 +1260,10 @@ python infra/live.py status</code></pre>
       box?.scrollIntoView({ block: "start" });
       box?.querySelector("input[name=amt]:checked, input")?.focus({ preventScroll: true });
     } else if (what === "vote" && pid) {
+      if (!(state.camp?.proposals || []).some((r) => Number(r.proposal.id) === pid)) {
+        main.insertAdjacentHTML("afterbegin", `<p class="flag" role="status">${t("no_proposal")} <a href="#/c/${esc(state.camp.campaign.slug)}">${t("all_props")}</a></p>`);
+        return;
+      }
       const open = (state.camp?.proposals || []).some((r) => Number(r.proposal.id) === pid && r.status === "open");
       if (open && !(state.vote && state.vote.pid === pid)) { state.vote = { pid, stage: "key" }; refreshProp(pid); }
       gotoProp(pid);
@@ -1248,6 +1282,7 @@ python infra/live.py status</code></pre>
       return renderCampaign(m[1]).then(() => deepLink(m[2], m[3] && Number(m[3])));
     }
     stopPoll();
+    if (location.hash && location.hash !== "#/" && location.hash !== "#") return renderNotFound();
     return renderList();
   }
 
