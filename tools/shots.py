@@ -23,6 +23,7 @@ WIDTHS = {"desktop": (1440, 900), "mobile": (390, 844)}
 PAGES = {
     "list": ("#/", ".camp-list .camp"),
     "campaign": ("#/c/baspana-almaty", "#gov .props"),
+    "timeline": ("#/c/baspana-almaty/timeline", ".timeline .tl"),
     "audit": ("#/audit", ".audit-cols"),
     "vote-link": ("#/c/baspana-almaty/vote/2", "#vote-seed"),  # the bot's deep link: key form open on P2
 }

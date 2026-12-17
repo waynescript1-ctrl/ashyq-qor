@@ -82,7 +82,7 @@ def test_report_neutralises_spreadsheet_formulas():
     chain.add_tx("in", 1000, "=HYPERLINK(\"http://x\",\"click\")", mined=True)
     chain.add_tx("in", 1000, "@SUM(A1)", mined=True)
     rows = list(csv.reader(io.StringIO(A.report_csv(run(chain)).decode())))
-    memos = [r[-1] for r in rows[1:]]
+    memos = [r[A.CSV_COLUMNS.index("memo")] for r in rows[1:]]
     assert "'=HYPERLINK(\"http://x\",\"click\")" in memos and "'@SUM(A1)" in memos
     assert not any(cell.startswith(("=", "+", "@")) for r in rows for cell in r)
 
@@ -202,3 +202,23 @@ def test_address_check_reports_an_old_zecd():
 
 def test_fingerprint_ignores_whitespace():
     assert A.ufvk_fingerprint("uviewtest1 abc\n") == A.ufvk_fingerprint("uviewtest1abc") == A.sha256_hex(b"uviewtest1abc")
+
+
+def test_report_links_every_txid_to_the_explorer_of_its_network():
+    from core.explorer import tx_template, tx_url
+
+    a = run()
+    test = list(csv.DictReader(io.StringIO(A.report_csv(a, 0, "testnet").decode())))
+    assert test and all(r["explorer"] == f"https://testnet.cipherscan.app/tx/{r['txid']}" for r in test)
+    demo = list(csv.DictReader(io.StringIO(A.report_csv(a, 0, "demo (MockChain)").decode())))
+    assert all(r["explorer"] == "" for r in demo)  # demo txids exist nowhere: no link
+    assert json.loads(A.report_files(a, 0, "mainnet")["report.json"])["explorer_tx"] == "https://cipherscan.app/tx/{txid}"
+    assert tx_template("regtest") is None and tx_template("testnet", "off") is None
+    assert tx_url("not-a-txid", tx_template("testnet")) == ""
+    assert tx_url("<script>", "https://x.example/tx/{txid}") == ""
+    for bad in ("http://x.example/{txid}", "https://x.example/tx/", "javascript:{txid}"):
+        try:
+            tx_template("testnet", bad)
+        except ValueError:
+            continue
+        raise AssertionError(bad)

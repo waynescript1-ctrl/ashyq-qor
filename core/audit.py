@@ -11,6 +11,8 @@ their own wallet can run this and get the same numbers, byte for byte.
     python -m core.audit verify --ufvk KEY --birthday H --api URL   # throwaway zecd from the key alone
     python -m core.audit report --mock --out reports/  # CSV + JSON + SHA256SUMS
     python -m core.audit receipt --mock 7KQ2M9XD       # what one donor code proves
+    python -m core.audit export --zecd --api URL --out snap.json   # chain rows + the app's answers, one file
+    python -m core.audit verify --from-export snap.json            # the same audit later, with no network
 
 Rules (same as the app, CONTRACT.md):
 
@@ -38,6 +40,7 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any, Iterable
 
+from .explorer import tx_template, tx_url
 from .governance import load_proposal, tally_all
 from .memo import MemoError, normalize_donor_code, parse_memo
 from .models import LedgerTx, Proposal, ZAT_PER_ZEC
@@ -45,7 +48,7 @@ from .sync import classify_tx
 
 REPORT_FORMAT = "ashyq-qor-report/1"
 CSV_COLUMNS = ["block_height", "txid", "direction", "kind", "campaign", "amount_zat", "amount_zec",
-               "donor_code", "proposal", "choice", "memo"]
+               "donor_code", "proposal", "choice", "memo", "explorer"]
 _FORMULA_START = ("=", "+", "-", "@", "\t", "\r")
 
 
@@ -216,7 +219,10 @@ def report_rows(a: Audit, from_height: int = 0) -> list[LedgerTx]:
     return [r for r in a.rows if r.block_height is not None and from_height <= r.block_height <= a.as_of]
 
 
-def report_csv(a: Audit, from_height: int = 0) -> bytes:
+def report_csv(a: Audit, from_height: int = 0, network: str = "testnet") -> bytes:
+    """One row per chain row; the last column links the txid in the public explorer of ``network``
+    (empty on the demo chain and regtest, which have none)."""
+    tpl = tx_template(network)
     buf = io.StringIO()
     w = csv.writer(buf, lineterminator="\n")
     w.writerow(CSV_COLUMNS)
@@ -224,7 +230,8 @@ def report_csv(a: Audit, from_height: int = 0) -> bytes:
         pm = parse_memo(r.memo_raw)
         w.writerow([r.block_height, r.txid, r.direction, r.kind, r.campaign_slug or "", r.amount_zat,
                     _zec(r.amount_zat), r.donor_code or "",
-                    f"P{pm.proposal_id}" if pm.proposal_id else "", pm.choice or "", _csv_safe(r.memo_raw)])
+                    f"P{pm.proposal_id}" if pm.proposal_id else "", pm.choice or "", _csv_safe(r.memo_raw),
+                    tx_url(r.txid, tpl)])
     return buf.getvalue().encode("utf-8")
 
 
@@ -241,6 +248,7 @@ def report_doc(a: Audit, from_height: int = 0, network: str = "testnet") -> dict
     return {
         "format": REPORT_FORMAT,
         "network": network,
+        "explorer_tx": tx_template(network),  # {txid} -> public explorer page; null without one
         "from_height": from_height,
         "as_of_height": a.as_of,
         "period": {"fund": flows(None), "campaigns": {s: flows(s) for s in a.slugs}},
@@ -268,7 +276,7 @@ def sha256_hex(data: bytes) -> str:
 
 def report_files(a: Audit, from_height: int = 0, network: str = "testnet") -> dict[str, bytes]:
     """report.csv, report.json and SHA256SUMS (sha256sum -c compatible)."""
-    files = {"report.csv": report_csv(a, from_height), "report.json": canonical_json(report_doc(a, from_height, network))}
+    files = {"report.csv": report_csv(a, from_height, network), "report.json": canonical_json(report_doc(a, from_height, network))}
     sums = "".join(f"{sha256_hex(b)}  {name}\n" for name, b in files.items())
     files["SHA256SUMS"] = sums.encode("ascii")
     return files
@@ -385,12 +393,70 @@ def inprocess_snapshot(slugs: Iterable[str]) -> tuple[dict[str, dict[str, Any]],
     return summaries, props
 
 
+# --- offline export ----------------------------------------------------------
+
+EXPORT_FORMAT = "ashyq-qor-export/1"
+_ROW_FIELDS = ("txid", "direction", "amount_zat", "memo_raw", "block_height", "seen_at")
+
+
+def export_doc(txs: Iterable[LedgerTx], tip: int, slugs: Iterable[str], proposals: Iterable[Proposal], network: str,
+               app: tuple[dict[str, Any], list[dict[str, Any]]] | None = None) -> dict[str, Any]:
+    """Everything an audit needs, in one file: the raw chain rows (only what a viewing key shows; campaign,
+    donor code and kind are re-derived from the memo on import), the published campaigns and proposals,
+    and optionally the app's own answers to compare with. ``rows_sha256`` lets two people check they
+    hold the same snapshot."""
+    rows = sorted(({k: getattr(t, k) for k in _ROW_FIELDS} for t in txs),
+                  key=lambda r: (r["block_height"] if r["block_height"] is not None else 1 << 62, r["txid"], r["direction"]))
+    doc: dict[str, Any] = {
+        "format": EXPORT_FORMAT, "network": network, "tip_height": int(tip), "slugs": sorted(set(slugs)),
+        "proposals": [p.to_dict() for p in proposals], "rows": rows,
+        "rows_sha256": sha256_hex(canonical_json(rows)),
+    }
+    if app is not None:
+        doc["app"] = {"campaigns": app[0], "proposals": app[1]}
+    return doc
+
+
+class ExportChain:
+    """A chain adapter over an export file: no network, no wallet."""
+
+    def __init__(self, doc: dict[str, Any]):
+        if not isinstance(doc, dict) or doc.get("format") != EXPORT_FORMAT:
+            raise ValueError(f"not an {EXPORT_FORMAT} file")
+        if sha256_hex(canonical_json(doc["rows"])) != doc.get("rows_sha256"):
+            raise ValueError("rows_sha256 does not match the rows: the file was changed after export")
+        self.doc = doc
+
+    def tip_height(self) -> int:
+        return int(self.doc["tip_height"])
+
+    def list_transactions(self) -> list[LedgerTx]:
+        out = []
+        for r in self.doc["rows"]:
+            h = r.get("block_height")
+            if (r.get("direction") not in ("in", "out") or type(r.get("amount_zat")) is not int or r["amount_zat"] < 0
+                    or not (h is None or type(h) is int)):
+                raise ValueError(f"bad row {str(r.get('txid'))[:16]}")
+            out.append(LedgerTx(txid=str(r["txid"]), campaign_slug=None, direction=r["direction"],
+                                amount_zat=r["amount_zat"], memo_raw=str(r.get("memo_raw") or ""), donor_code=None,
+                                note="", block_height=h, confirmations=0, seen_at=str(r.get("seen_at") or "")))
+        return out
+
+
+def load_export(path: str | Path) -> ExportChain:
+    return ExportChain(json.loads(Path(path).read_text(encoding="utf-8")))
+
+
 # --- CLI ---------------------------------------------------------------------
 
 
 def _source(a: argparse.Namespace):
     """(chain, slugs, proposals, network) for the chosen source."""
-    if a.mock:
+    if getattr(a, "from_export", None):
+        chain = load_export(a.from_export)
+        slugs, props = list(chain.doc["slugs"]), [load_proposal(p) for p in chain.doc["proposals"]]
+        network = chain.doc["network"]
+    elif a.mock:
         from .chain_mock import DEMO_CAMPAIGNS, MockChain
 
         chain: Any = MockChain()
@@ -439,6 +505,7 @@ def main(argv: list[str] | None = None) -> int:
         src.add_argument("--mock", action="store_true", help="the built-in demo chain (DEMO DATA)")
         src.add_argument("--zecd", action="store_true", help="your watch-only zecd (ZECD_URL, ZECD_RPC_PASSWORD)")
         src.add_argument("--ufvk", help="start a throwaway watch-only zecd from this UFVK (or a file holding it)")
+        src.add_argument("--from-export", metavar="FILE", help="an export file (python -m core.audit export): no network")
         p.add_argument("--birthday", type=int, help="birthday height of the UFVK (with --ufvk)")
         p.add_argument("--server", default="zecrocks", help="lightwalletd for --ufvk (default: zecrocks)")
         p.add_argument("--sync-timeout", type=int, default=600, help="seconds to wait for --ufvk to sync")
@@ -461,13 +528,18 @@ def main(argv: list[str] | None = None) -> int:
     c = sub.add_parser("receipt", help="what one donor code proves")
     common(c)
     c.add_argument("code")
+    e = sub.add_parser("export", help="chain rows, campaigns, proposals (and the app's answers) into one file")
+    common(e)
+    e.add_argument("--api", help="also store this running app's answers, to compare offline later; with --mock "
+                                 "the default is an in-process app")
+    e.add_argument("--out", required=True, help="output JSON file")
 
     a = ap.parse_args(argv)
     if hasattr(sys.stdout, "reconfigure") and (sys.stdout.encoding or "").lower().replace("-", "") != "utf8":
         sys.stdout.reconfigure(errors="replace")  # memos may hold any script; never crash a cp1252 console
     if a.ufvk and a.birthday is None:
         ap.error("--ufvk needs --birthday")
-    if not (a.mock or a.zecd or a.ufvk):
+    if not (a.mock or a.zecd or a.ufvk or a.from_export):
         a.mock = True
         print("no source given: using the demo chain (--mock). DEMO DATA, not real coins.", file=sys.stderr)
     try:
@@ -518,6 +590,16 @@ def _run(a: argparse.Namespace, chain: Any, slugs: list[str], props: list[Propos
             print(f"note: the app is at {app_tip}, your wallet at {as_of}: wait for your wallet to sync",
                   file=sys.stderr)
     txs = chain.list_transactions()
+    if a.cmd == "export":
+        app = None
+        if a.api or a.mock:
+            app = api_snapshot(a.api, slugs) if a.api else inprocess_snapshot(slugs)
+        doc = export_doc(txs, as_of, slugs, props, network, app)
+        Path(a.out).write_bytes(canonical_json(doc))
+        print(f"{a.out}: {len(doc['rows'])} rows at block {as_of}, rows sha256 {doc['rows_sha256']}"
+              + (", with the app's answers" if app else "")
+              + f"\ncheck it anywhere, offline: python -m core.audit verify --from-export {a.out}")
+        return 0
     res = audit(txs, slugs, props, as_of, require_anchor=a.require_anchor)
 
     if a.cmd == "receipt":
@@ -554,7 +636,15 @@ def _run(a: argparse.Namespace, chain: Any, slugs: list[str], props: list[Propos
     _print_summary(res, network)
     _print_checks("Invariants (chain rows only):", res.checks)
     lines: list[tuple[str, bool, str]] = []
-    if a.api or a.mock:
+    if a.from_export and not a.api:
+        app = chain.doc.get("app")
+        print(f"offline: export of {network} at block {chain.tip_height()}, rows sha256 {chain.doc['rows_sha256']}")
+        if app:
+            lines = compare_with_api(res, app["campaigns"], app["proposals"])
+            _print_checks("App vs chain (the app's answers stored in the export):", lines)
+        else:
+            print("\nthe export holds no app answers: only the invariants were checked")
+    elif a.api or a.mock:
         summaries, api_props = api_snapshot(a.api, slugs) if a.api else inprocess_snapshot(slugs)
         lines = compare_with_api(res, summaries, api_props)
         addrs = {slug: s["campaign"]["address"] for slug, s in summaries.items() if s and "campaign" in s}

@@ -187,7 +187,7 @@ python infra/regtest/run_regtest.py      # private regtest chain in Docker, abou
 python infra/regtest/run_live_regtest.py # the infra/live.py scenario commands on regtest, about 3 min
 ```
 
-- Expected results: <!--n:tests_passed-->599<!--/n--> passed, <!--n:tests_skipped-->1<!--/n--> skipped (the skip is an optional QR decode test that needs `pyzbar`); the regtest run ends with `REGTEST E2E OK` after checking the API's tally and totals against the chain and both wallets' balances (sample output in [infra/README.md](infra/README.md#works)); the live regtest run ends with `AUDIT PASS` and `LIVE REGTEST OK`.
+- Expected results: <!--n:tests_passed-->613<!--/n--> passed, <!--n:tests_skipped-->1<!--/n--> skipped (the skip is an optional QR decode test that needs `pyzbar`); the regtest run ends with `REGTEST E2E OK` after checking the API's tally and totals against the chain and both wallets' balances (sample output in [infra/README.md](infra/README.md#works)); the live regtest run ends with `AUDIT PASS` and `LIVE REGTEST OK`.
 
 Recompute the tally without the server (offline):
 
@@ -210,6 +210,8 @@ python -m core.audit verify --ufvk infra/fund.ufvk.txt --birthday 4752783 --api 
                                                        # throwaway watch-only zecd from the public key; PASS 13/13 on testnet
 python -m core.audit report --mock --month 2026-12 --out reports   # report.csv, report.json, SHA256SUMS
 python -m core.audit receipt --mock EM0XNZNH           # what a donor code proves (demo voter "dana")
+python -m core.audit export --mock --out snap.json      # rows + campaigns + proposals + the app's answers, one file
+python -m core.audit verify --from-export snap.json     # the same audit later, on any machine, with no network
 ```
 
 On the demo chain `verify --mock` ends with <!--n:audit_mock-->PASS: 39/39 checks<!--/n-->.
@@ -224,7 +226,7 @@ Benchmark (`python -m tools bench`, <!--n:bench_os-->Windows 11<!--/n-->, Python
 | Independent audit of <!--n:bench_rows-->20,000<!--/n--> rows | <!--n:bench_audit_s-->0.31<!--/n--> s |
 | Tally of <!--n:bench_votes-->10,000<!--/n--> vote memos from <!--n:bench_donors-->250<!--/n--> donors | <!--n:bench_tally_cold_s-->8.5<!--/n--> s cold (PBKDF2 for each new key, ~<!--n:bench_pbkdf2_ms-->31<!--/n--> ms), <!--n:bench_tally_warm_s-->0.9<!--/n--> s warm |
 | <!--n:bench_spam_votes-->10,000<!--/n--> spam votes from codes that never donated | <!--n:bench_spam_s-->0.15<!--/n--> s, all rejected as `no_weight` |
-| Page weight | <!--n:page_files-->8<!--/n--> files, <!--n:page_kb-->424<!--/n--> KB (<!--n:page_gzip_kb-->335<!--/n--> KB gzip, fonts included), <!--n:page_third_party-->0<!--/n--> third-party requests; campaign JSON <!--n:campaign_json_kb-->16<!--/n--> KB |
+| Page weight | <!--n:page_files-->8<!--/n--> files, <!--n:page_kb-->434<!--/n--> KB (<!--n:page_gzip_kb-->338<!--/n--> KB gzip, fonts included), <!--n:page_third_party-->0<!--/n--> third-party requests; campaign JSON <!--n:campaign_json_kb-->16<!--/n--> KB |
 
 Live check on testnet: open a campaign, request a payment link, save the vote key, pay the QR from a testnet wallet, wait one or two blocks (about 25 s each), find the donation by its code, vote on the open proposal, and import the published UFVK with its birthday into an independent wallet to compare.
 
@@ -265,6 +267,10 @@ Live check on testnet: open a campaign, request a payment link, save the vote ke
 | The bot never holds a vote key: with a public page, Donate and Vote in Telegram are deep links (`#/c/<slug>/donate`, `#/c/<slug>/vote/<pid>`) and the key is made and used in the donor's browser; old or forged buttons never ask for a key | `pytest tests/test_bot_web_keys.py`; `docs/pipeline/shots/desktop-vote-link.png` |
 | Rate limits cannot be dodged with a forged `X-Forwarded-For`: it is read only from proxies listed in `TRUSTED_PROXIES` (empty by default, `*` refused), rightmost untrusted hop | `pytest tests/test_client_ip.py` |
 | Every container image pinned by digest (app base, watch wallet, zecd, zebra, gitleaks in CI) | `pytest tests/test_image_pins.py` |
+| Explorer link for every txid: ledger rows, spends, anchors and receipts on the page link to CipherScan (testnet), and `report.csv` has an `explorer` column (`report.json` the URL template); none on the demo chain, whose txids exist nowhere; `EXPLORER_TX_URL` overrides or turns it off | `pytest tests/test_explorer_timeline_export.py -k explorer`; `pytest tests/unit/test_audit.py -k explorer` |
+| Offline audit: `export` writes chain rows, campaigns, proposals and the app's answers into one hashed file; `verify --from-export` recomputes everything with no network (also `receipt`, `report`); an edited file is refused | `python -m core.audit export --mock --out snap.json && python -m core.audit verify --from-export snap.json`; `pytest tests/test_explorer_timeline_export.py -k export` |
+| Campaign timeline: donations, proposals (when pinned on chain), votes with weight and status, decisions at the deadline and spends in one block-ordered list, kk/ru/en | open `#/c/baspana-almaty/timeline`; `docs/pipeline/shots/desktop-timeline.png`; `pytest tests/test_explorer_timeline_export.py -k timeline` |
+| Threshold custody design (future work, not implemented): how 2 of 3 custodians would sign spends with re-randomized FROST, each refusing anything the vote did not approve | [docs/FUTURE_FROST.md](docs/FUTURE_FROST.md) |
 | One-command tools on any OS: doctor, demo, verify, bench | `python -m tools check` |
 | Measured performance | `python -m tools bench` |
 | Accessibility pass: keyboard focus, contrast, screen-reader labels | `python -m tools a11y` |
@@ -277,7 +283,7 @@ Live check on testnet: open a campaign, request a payment link, save the vote ke
   - No live testnet run with real TAZ yet (regtest end to end only; see Status).
   - Proposals are published by the fund in `infra/fund.json`. The on-chain anchor is checked and flagged, but blocks approval only with `REQUIRE_ANCHOR=1`; the fund has to send each anchor itself.
   - Quorum is opt-in per proposal (`quorum_bps`); without it a proposal passes with more yes weight than no weight among those who voted.
-  - A vote is a public mandate, not a multisig: the chain cannot stop the fund from spending against it; the page flags such spends. Threshold (FROST) custody is future work.
+  - A vote is a public mandate, not a multisig: the chain cannot stop the fund from spending against it; the page flags such spends. Threshold (FROST) custody is future work ([design note](docs/FUTURE_FROST.md)).
   - The address-belongs-to-key check needs the auditor's own zecd (`--ufvk` starts one in Docker); the page itself shows the key's fingerprint but cannot run the check in the browser.
 - Known issues and trust limits (details in [docs/THREAT_MODEL.md](docs/THREAT_MODEL.md)):
   - **Testnet only**, not audited by a third party (internal review and residual risks: [docs/SECURITY_REVIEW.md](docs/SECURITY_REVIEW.md); reporting: [SECURITY.md](SECURITY.md); what data exists where and how to delete it: [PRIVACY.md](PRIVACY.md), kk/ru/en).
@@ -329,7 +335,7 @@ Project license: MIT, see [LICENSE](LICENSE).
 ## What's next
 
 - A live testnet run with real TAZ and published txids; then a dedicated main-net account per fund.
-- Threshold (FROST) custody so the fund's spends need several keyholders, closer to binding the vote.
+- Threshold (FROST) custody so the fund's spends need several keyholders, closer to binding the vote ([design note](docs/FUTURE_FROST.md)).
 - The same audit in the browser (WebAssembly light client), so an auditor needs no Docker.
 - Receipt hashes in spend memos (hash of the invoice document), and disclosure of a single donation instead of the whole account key.
 

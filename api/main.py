@@ -170,6 +170,7 @@ def create_app(settings: Settings | None = None, *, run_sync_loop: bool = True, 
     settings = settings or Settings.from_env()
     trusted = parse_trusted(settings.trusted_proxies)  # a bad value stops the start, it is never guessed
     backend = Backend(settings, chain=chain)
+    backend.explorer_tx  # noqa: B018  an invalid EXPLORER_TX_URL stops the start too
     limiter = RateLimiter()
 
     async def sync_loop() -> None:
@@ -341,7 +342,7 @@ def create_app(settings: Settings | None = None, *, run_sync_loop: bool = True, 
     def meta():
         chain = "mock" if backend.report_network.startswith("demo") else settings.chain
         return {"zec_kzt": settings.zec_kzt, "network": settings.network, "chain": chain,
-                "viewing_key_birthday": backend.birthday}
+                "viewing_key_birthday": backend.birthday, "explorer_tx": backend.explorer_tx}
 
     def _qr(data: str) -> Response:
         if not data.startswith("zcash:"):

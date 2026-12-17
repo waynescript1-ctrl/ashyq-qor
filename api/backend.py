@@ -17,6 +17,7 @@ from typing import Any
 
 from core import address as addr_mod
 from core import audit as audit_mod
+from core import explorer as explorer_mod
 from core import health as health_mod
 from core import votekey
 from core.chain_mock import MockChain, seed_demo
@@ -45,6 +46,7 @@ class Settings:
     chain_factory: str = ""
     fund_file: str = ""
     rate_limit: bool = True  # per-client limits on lookups, requests and votes (api/ratelimit.py)
+    explorer_tx: str = ""  # EXPLORER_TX_URL: https://...{txid}, "off", or "" for the network's default (core/explorer.py)
     trusted_proxies: str = ""  # proxies whose X-Forwarded-For is believed (api/clientip.py); empty: none
     require_anchor: bool = False  # a proposal must be anchored on chain to pass (core/governance.py)
     stale_tip_s: int = health_mod.STALE_TIP_S  # chain tip unchanged this long -> banner (core/health.py)
@@ -62,6 +64,7 @@ class Settings:
         bday = os.environ.get("VIEWING_KEY_BIRTHDAY", "").strip()
         return cls(
             rate_limit=flag("RATE_LIMIT", True),
+            explorer_tx=os.environ.get("EXPLORER_TX_URL", "").strip(),
             trusted_proxies=os.environ.get("TRUSTED_PROXIES", os.environ.get("FORWARDED_ALLOW_IPS", "")).strip(),
             require_anchor=flag("REQUIRE_ANCHOR", False),
             chain=os.environ.get("CHAIN", "mock").strip().lower(),
@@ -412,6 +415,13 @@ class Backend:
     def report_network(self) -> str:
         # the same label `python -m core.audit` writes, so both produce identical bytes
         return "demo (MockChain)" if isinstance(self.chain, MockChain) else self.s.network
+
+    @property
+    def explorer_tx(self) -> str | None:
+        """Explorer URL template for the page; none on the demo chain unless set explicitly."""
+        if isinstance(self.chain, MockChain) and not self.s.explorer_tx:
+            return None
+        return explorer_mod.tx_template(self.s.network, self.s.explorer_tx)
 
     def _audit(self, as_of: int | None = None):
         tip = self.store.get_tip() or 0

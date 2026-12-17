@@ -1,7 +1,7 @@
 {
  "verdict": "PASS",
- "started": "2026-12-17T03:49:42+00:00",
- "duration_s": 71.9,
+ "started": "2026-12-17T04:04:58+00:00",
+ "duration_s": 88.3,
  "stages": [
   {
    "key": "venv",
@@ -30,10 +30,10 @@
    "key": "tests",
    "title": "Tests and coverage",
    "status": "PASS",
-   "summary": "580 passed, 1 skipped, 91 warnings; line coverage 85% (core, api, bot, tools)",
-   "duration_s": 41.3,
+   "summary": "613 passed, 1 skipped, 110 warnings; line coverage 85% (core, api, bot, tools)",
+   "duration_s": 46.1,
    "numbers": {
-    "passed": "580",
+    "passed": "613",
     "skipped": "1",
     "coverage": "85%"
    },
@@ -60,7 +60,7 @@
    "title": "Independent audit, demo chain",
    "status": "PASS",
    "summary": "demo chain vs the app: PASS 39/39 checks",
-   "duration_s": 1.0,
+   "duration_s": 1.1,
    "numbers": {
     "checks": "39",
     "passed": "39"
@@ -83,16 +83,16 @@
    "title": "Benchmark",
    "status": "PASS",
    "summary": "2,000 rows synced in 0.02 s, 1,000 votes tallied in 0.69 s cold (quick sizes; --full-bench for the README sizes)",
-   "duration_s": 2.6,
+   "duration_s": 2.5,
    "numbers": {
     "rows": "2,000",
     "sync_s": "0.02",
-    "rows_per_s": "82,306",
+    "rows_per_s": "82,303",
     "audit_s": "0.03",
     "votes": "1,000",
     "tally_cold_s": "0.69",
     "tally_warm_s": "0.10",
-    "page_kb": "423",
+    "page_kb": "434",
     "third_party": "0"
    },
    "artifacts": [
@@ -131,12 +131,12 @@
    "key": "secrets",
    "title": "Secret scan, tree and history",
    "status": "PASS",
-   "summary": "5 passed, 0 warnings, 0 failed; working tree and 30 commits; gitleaks not on PATH (CI runs it)",
-   "duration_s": 0.5,
+   "summary": "5 passed, 0 warnings, 0 failed; working tree and 32 commits; gitleaks not on PATH (CI runs it)",
+   "duration_s": 0.6,
    "numbers": {
     "passed": "5",
     "failed": "0",
-    "commits": "30"
+    "commits": "32"
    },
    "artifacts": [
     "logs/secrets.txt"
@@ -147,7 +147,7 @@
    "title": "Dependency vulnerabilities",
    "status": "PASS",
    "summary": "no known vulnerabilities in requirements-dev.txt",
-   "duration_s": 11.0,
+   "duration_s": 20.5,
    "numbers": {
     "vulnerabilities": "0"
    },
@@ -159,19 +159,23 @@
    "key": "screenshots",
    "title": "Screenshots 1440 / 390",
    "status": "PASS",
-   "summary": "6 screenshots (1440 and 390 px)",
-   "duration_s": 5.3,
+   "summary": "10 screenshots (1440 and 390 px)",
+   "duration_s": 7.2,
    "numbers": {
-    "files": "6"
+    "files": "10"
    },
    "artifacts": [
     "logs/screenshots.txt",
     "shots/desktop-audit.png",
     "shots/desktop-campaign.png",
     "shots/desktop-list.png",
+    "shots/desktop-timeline.png",
+    "shots/desktop-vote-link.png",
     "shots/mobile-audit.png",
     "shots/mobile-campaign.png",
-    "shots/mobile-list.png"
+    "shots/mobile-list.png",
+    "shots/mobile-timeline.png",
+    "shots/mobile-vote-link.png"
    ]
   },
   {
@@ -179,7 +183,7 @@
    "title": "README numbers",
    "status": "PASS",
    "summary": "every README number matches the repository",
-   "duration_s": 7.1,
+   "duration_s": 7.3,
    "numbers": {
     "drifted": "0"
    },

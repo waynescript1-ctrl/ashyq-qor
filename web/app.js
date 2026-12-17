@@ -65,6 +65,12 @@
   const mask = (code) => (code ? `${esc(String(code).slice(0, 4))}····` : "");
   const shortTx = (id) => { const s = String(id ?? ""); return `${esc(s.slice(0, 8))}…${esc(s.slice(-6))}`; };
   const conf = (n) => (n > 0 ? t("conf_n", { n: num(n) }) : t("pending"));
+  // public block explorer (core/explorer.py, /api/meta explorer_tx); none on the demo chain
+  function exLink(txid) {
+    const tpl = state.meta.explorer_tx;
+    if (typeof tpl !== "string" || !/^https:\/\/[^"<>\s]+$/.test(tpl) || !/^[0-9a-f]{64}$/.test(String(txid ?? ""))) return "";
+    return ` <a class="ext" href="${esc(tpl.replace("{txid}", txid))}" target="_blank" rel="noopener noreferrer" title="${t("explorer_hint")}">${t("explorer")}<span aria-hidden="true"> ↗</span></a>`;
+  }
   const VK = window.AQVoteKey;
   // target block spacing on Zcash since NU7 (ZIP 218); only used for the "≈ time left" hint
   const BLOCK_SECONDS = 25;
@@ -235,7 +241,7 @@
         ${kzt(zat) ? `<p class="kzt">${kzt(zat)}</p>` : ""}
       </div>`;
     main.innerHTML = `
-      <nav class="crumbs"><a href="#/">${t("all")}</a></nav>
+      <nav class="crumbs"><a href="#/">${t("all")}</a> · <a href="#/c/${esc(c.slug)}/timeline">${t("tl_link")}</a></nav>
       <h1 class="camp-title">${esc(title(c))}</h1>
       <div class="figs">
         ${fig("f-in", d.raised_zat, t("raised"))}
@@ -288,7 +294,7 @@
         <td class="when" data-l="${t("col_when")}">${when(tx.seen_at)}</td>
         <td class="code" data-l="${t("col_code")}"><span title="${t("tx")} ${esc(tx.txid)}">${tx.donor_code === state.highlight ? esc(tx.donor_code) : mask(tx.donor_code)}</span></td>
         <td class="note${tx.kind === "other" ? " other" : ""}" data-l="${t("col_note")}">${esc(tx.kind === "other" ? otherNote(tx) : tx.note)}</td>
-        <td class="cf ${tx.confirmations > 0 ? "" : "pend"}" data-l="${t("col_conf")}">${conf(tx.confirmations)}</td>
+        <td class="cf ${tx.confirmations > 0 ? "" : "pend"}" data-l="${t("col_conf")}">${conf(tx.confirmations)}${exLink(tx.txid)}</td>
       </tr>`).join("") : `<tr><td colspan="5" class="empty">${t("empty_in")}</td></tr>`) + vsum;
     return `<section class="ledger l-in" aria-labelledby="in-h">
       <h2 id="in-h">${t("in_title")} <span class="count">${num(rows.length)}${votes.length ? ` · ${tn("votes_count", votes.length)}` : ""}</span></h2>
@@ -314,7 +320,7 @@
       <tr id="tx-${esc(tx.txid)}">
         <td class="amt" data-l="${t("col_amount")}"><b>${zec(tx.amount_zat)}</b> ZEC${kzt(tx.amount_zat) ? `<span class="kzt">${kzt(tx.amount_zat)}</span>` : ""}</td>
         <td class="when" data-l="${t("col_when")}">${when(tx.seen_at)}</td>
-        <td class="note receipt" data-l="${t("col_receipt")}">${tx.kind === "anchor" ? anchorNote(tx) : `${spendRef(tx.memo_raw) ? `<a class="pref" href="#prop-${spendRef(tx.memo_raw)}" data-goto-prop="${spendRef(tx.memo_raw)}">P${spendRef(tx.memo_raw)}</a> ` : ""}${esc(tx.note)}`}<span class="txid">${t("tx")} ${shortTx(tx.txid)}</span></td>
+        <td class="note receipt" data-l="${t("col_receipt")}">${tx.kind === "anchor" ? anchorNote(tx) : `${spendRef(tx.memo_raw) ? `<a class="pref" href="#prop-${spendRef(tx.memo_raw)}" data-goto-prop="${spendRef(tx.memo_raw)}">P${spendRef(tx.memo_raw)}</a> ` : ""}${esc(tx.note)}`}<span class="txid">${t("tx")} ${shortTx(tx.txid)}${exLink(tx.txid)}</span></td>
         <td class="cf ${tx.confirmations > 0 ? "" : "pend"}" data-l="${t("col_conf")}">${conf(tx.confirmations)}</td>
       </tr>`).join("") : `<tr><td colspan="4" class="empty">${t("empty_out")}</td></tr>`;
     return `<section class="ledger l-out" aria-labelledby="out-h">
@@ -400,14 +406,14 @@ zecd run</code></pre>
     const spends = r.spends.map((sp) => `
       <li class="${sp.flag ? "warn" : ""}">
         <b>${zec(sp.amount_zat)} ZEC</b> ${esc(sp.note)}
-        <a class="txid" href="#tx-${esc(sp.txid)}" data-goto-tx="${esc(sp.txid)}">${t("tx")} ${shortTx(sp.txid)}</a>
+        <a class="txid" href="#tx-${esc(sp.txid)}" data-goto-tx="${esc(sp.txid)}">${t("tx")} ${shortTx(sp.txid)}</a>${exLink(sp.txid)}
         ${sp.flag ? `<span class="flag">${t("flag_" + sp.flag)}</span>` : ""}
       </li>`).join("");
     const over = r.flags.includes("over_amount") ? `<p class="flag">${t("flag_over_amount")}</p>` : "";
     const ANCHOR_FLAGS = ["not_anchored", "anchor_mismatch", "anchored_late"];
     const anchorFlags = r.flags.filter((f) => ANCHOR_FLAGS.includes(f)).map((f) => `<span class="flag">${t("flag_" + f)}</span>`).join(" ");
     const anchor = r.anchor && r.anchor.matches
-      ? `<p class="p-anchor">${t("p_anchor", { h: num(r.anchor.block_height) })} <a class="txid" href="#tx-${esc(r.anchor.txid)}" data-goto-tx="${esc(r.anchor.txid)}">${t("tx")} ${shortTx(r.anchor.txid)}</a></p>`
+      ? `<p class="p-anchor">${t("p_anchor", { h: num(r.anchor.block_height) })} <a class="txid" href="#tx-${esc(r.anchor.txid)}" data-goto-tx="${esc(r.anchor.txid)}">${t("tx")} ${shortTx(r.anchor.txid)}</a>${exLink(r.anchor.txid)}</p>`
       : "";
     const quorum = r.quorum_zat ? `<p class="elig">${t("p_quorum", { v: zec(r.quorum_zat) })}</p>` : "";
     const votes = r.votes.map((v) => `
@@ -784,7 +790,7 @@ zecd run</code></pre>
     const gifts = r.donations.map((g) => `
       <li>
         <p class="rc-line"><b>${zec(g.amount_zat)} ZEC</b> · ${esc(campTitle(g.campaign))} · ${g.block_height != null ? t("rc2_block", { h: num(g.block_height) }) : t("pending")}</p>
-        <p class="txid">${t("tx")} <code>${esc(g.txid)}</code></p>
+        <p class="txid">${t("tx")} <code>${esc(g.txid)}</code>${exLink(g.txid)}</p>
         <p class="${g.in_total ? "ok-mark" : "wait-mark"}">${g.in_total ? `✓ ${t("rc2_in_total", { c: esc(campTitle(g.campaign)), v: zec(g.campaign_raised_zat) })}` : t("rc2_pending")}</p>
       </li>`).join("");
     const props = r.proposals.map((p) => {
@@ -871,6 +877,14 @@ zecd run</code></pre>
       return;
     }
     if (ev.target.closest("[data-dl-receipt]")) { downloadReceipt(); return; }
+    const tp = ev.target.closest("[data-tl-prop]");
+    if (tp) {  // from the timeline to the proposal's card on the campaign page
+      ev.preventDefault();
+      const pid = tp.dataset.tlProp;
+      location.hash = `#/c/${state.camp.campaign.slug}`;
+      setTimeout(() => gotoProp(pid), 60);
+      return;
+    }
     const rl = ev.target.closest("[data-receipt-code]");
     if (rl) { ev.preventDefault(); state.receiptCode = rl.dataset.receiptCode; state.receipt = null; location.hash = "#/audit"; return; }
     if (ev.target.id === "don-again") { stopPoll(); state.request = null; renderDonate(); return; }
@@ -899,6 +913,76 @@ zecd run</code></pre>
       setTimeout(() => { cp.textContent = old; cp.classList.remove("done"); }, 1600);
     }
   });
+
+  // ------------------------------------------------------------ campaign timeline
+  // Donations, proposals, votes, decisions and spends in one chronological list, built from the same
+  // campaign answer the page already has (every item is a chain row or a rule applied to chain rows).
+  function timelineEvents(d) {
+    const seen = new Map([...d.in, ...d.out].map((x) => [x.txid + x.direction, x]));
+    const at = (txid, dir) => seen.get(txid + dir)?.seen_at || null;
+    const ev = [];
+    for (const tx of d.in) {
+      if (tx.kind === "vote") continue;  // listed below with their proposal, weight and status
+      ev.push({ h: tx.block_height, at: tx.seen_at, kind: tx.kind === "donation" ? "donation" : "other", tx });
+    }
+    for (const tx of d.out) {
+      if (tx.kind === "anchor") continue;  // shown as the proposal's "text pinned" event
+      ev.push({ h: tx.block_height, at: tx.seen_at, kind: "spend", tx, pid: spendRef(tx.memo_raw) });
+    }
+    for (const r of d.proposals || []) {
+      const p = r.proposal, pid = Number(p.id);
+      if (r.anchor && r.anchor.matches) ev.push({ h: r.anchor.block_height, at: at(r.anchor.txid, "out"), kind: "proposal", r, pid, txid: r.anchor.txid });
+      else ev.push({ h: null, at: p.created_at, kind: "proposal", r, pid, offchain: true });
+      for (const v of r.votes) ev.push({ h: v.block_height, at: at(v.txid, "in"), kind: "vote", r, pid, v, txid: v.txid });
+      if (r.status !== "open") ev.push({ h: p.deadline_height, at: null, kind: "decision", r, pid });
+    }
+    const ORDER = { proposal: 0, donation: 1, other: 1, vote: 2, decision: 3, spend: 4 };
+    const key = (e) => (e.h == null ? Infinity : e.h);
+    return ev.sort((a, b) => key(a) - key(b) || ORDER[a.kind] - ORDER[b.kind] || String(a.at).localeCompare(String(b.at)));
+  }
+
+  function timelineItem(e) {
+    const pref = (pid) => `<a class="pref" href="#/c/${esc(state.camp.campaign.slug)}" data-tl-prop="${pid}">P${pid}</a>`;
+    const ptitle = (r) => esc(r.proposal[`title_${state.lang}`] || r.proposal.title_en);
+    const txline = (txid) => (txid ? `<span class="txid">${t("tx")} ${shortTx(txid)}${exLink(txid)}</span>` : "");
+    let body = "";
+    if (e.kind === "donation" || e.kind === "other") {
+      const tx = e.tx;
+      body = `<p><b>${zec(tx.amount_zat)} ZEC</b>${e.kind === "donation" ? ` · <code>${mask(tx.donor_code)}</code>` : ""}${tx.note ? ` · ${esc(e.kind === "other" ? otherNote(tx) : tx.note)}` : ""}</p>${txline(tx.txid)}`;
+    } else if (e.kind === "spend") {
+      body = `<p><b>${zec(e.tx.amount_zat)} ZEC</b> ${e.pid ? pref(e.pid) + " " : ""}${esc(e.tx.note)}</p>${txline(e.tx.txid)}`;
+    } else if (e.kind === "proposal") {
+      body = `<p>${pref(e.pid)} ${ptitle(e.r)} · <b>${zec(e.r.proposal.amount_zat)} ZEC</b></p>
+        <p class="hint">${e.offchain ? t("tl_not_anchored") : t("tl_anchored")} · ${t("tl_deadline", { h: num(e.r.proposal.deadline_height) })}</p>${txline(e.txid)}`;
+    } else if (e.kind === "vote") {
+      const v = e.v;
+      body = `<p>${pref(e.pid)} <code>${mask(v.donor_code)}</code> ${t(v.choice === "yes" ? "yes" : "no")}${v.weight_zat ? ` · ${zec(v.weight_zat)} ZEC` : ""} · <span class="vst">${t("vs_" + v.status)}</span></p>${txline(v.txid)}`;
+    } else if (e.kind === "decision") {
+      const r = e.r;
+      body = `<p>${pref(e.pid)} ${ptitle(r)}: <b>${t("ps_" + r.status)}</b></p>
+        <p class="hint">${t("yes")} ${zec(r.yes_zat)} ZEC · ${t("no")} ${zec(r.no_zat)} ZEC</p>`;
+    }
+    const place = e.h != null ? t("tl_block", { h: num(e.h) }) : e.offchain ? t("tl_offchain") : t("pending");
+    return `<li class="tl tl-${e.kind}">
+      <p class="tl-meta"><span class="tl-kind">${t("tl_" + e.kind)}</span> <span>${place}</span>${e.at ? ` <span class="tl-when">${when(e.at)}</span>` : ""}</p>
+      ${body}</li>`;
+  }
+
+  async function renderTimeline(slug) {
+    if (!state.camp || state.camp.campaign.slug !== slug) {
+      main.innerHTML = `<p class="loading">…</p>`;
+      stopPoll(); state.request = null;
+      try { await loadCampaign(slug); } catch (e) { return e.status === 404 ? renderMissing() : renderError(); }
+    }
+    const d = state.camp, c = d.campaign;
+    setTitle(`${t("tl_title")}: ${title(c)}`);
+    const ev = timelineEvents(d);
+    main.innerHTML = `
+      <nav class="crumbs"><a href="#/">${t("all")}</a> · <a href="#/c/${esc(c.slug)}">${esc(title(c))}</a></nav>
+      <h1 class="camp-title">${t("tl_title")}</h1>
+      <p class="audit-lead">${t("tl_lead")}</p>
+      <ol class="timeline">${ev.map(timelineItem).join("") || `<li class="empty">${t("empty_in")}</li>`}</ol>`;
+  }
 
   function renderMissing() { main.innerHTML = `<div class="void"><h1>${t("no_campaign")}</h1><p><a href="#/">${t("all")}</a></p></div>`; }
   function renderError() { main.innerHTML = `<div class="void"><h1>${t("load_error")}</h1></div>`; }
@@ -958,6 +1042,8 @@ zecd run</code></pre>
 
   function route() {
     if (location.hash === "#/audit") { stopPoll(); return renderAudit().then(autoReceipt); }
+    const tl = location.hash.match(/^#\/c\/([\w-]+)\/timeline$/);
+    if (tl) { stopPoll(); return renderTimeline(tl[1]); }
     const m = location.hash.match(/^#\/c\/([\w-]+)(?:\/(donate|vote)(?:\/(\d{1,9}))?)?$/);
     if (m) {
       if (state.camp?.campaign.slug !== m[1]) state.vote = null;
@@ -984,6 +1070,8 @@ zecd run</code></pre>
     const before = JSON.stringify([state.camp.in.length, state.camp.out.length, state.camp.in[0]?.confirmations]);
     try { await loadCampaign(state.camp.campaign.slug); } catch { return; }
     const after = JSON.stringify([state.camp.in.length, state.camp.out.length, state.camp.in[0]?.confirmations]);
-    if (before !== after && !state.request && !state.vote) renderCampaign(state.camp.campaign.slug);
+    if (before !== after && !state.request && !state.vote) {
+      if (location.hash.endsWith("/timeline")) renderTimeline(state.camp.campaign.slug); else renderCampaign(state.camp.campaign.slug);
+    }
   }, 30000);
 })();
