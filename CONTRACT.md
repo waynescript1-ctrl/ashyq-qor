@@ -16,6 +16,7 @@ Language: Python 3.12+. All amounts in zatoshi (int). 1 ZEC = 100_000_000 zat. N
 - donor_code: 8 chars Crockford base32, never linked to a person. Since the vote layer it is
   **derived from a secret vote key seed** (below), so it is still random to everyone else.
 - Parsing never raises: unknown or malformed memos are `foreign`, empty ones `empty` (`core/memo.py`).
+  A memo longer than 512 bytes (UTF-8) cannot come from a memo field and is `foreign` as well.
 - `core/sync.py` stores the kind of every row: `donation`, `vote`, `spend`, `other`
   (no/foreign/malformed memo, unknown campaign, memo kind does not match direction).
 - The amount of a row is always what the chain says the fund received (sum of the notes of that

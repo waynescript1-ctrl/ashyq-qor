@@ -15,7 +15,8 @@ they come back as ``kind="foreign"`` with empty fields. The structural fields
 (prefix, slug, marker, code, proposal id, choice, key, digest) must be plain
 ASCII: a memo that only matches after Unicode case folding (Kelvin sign,
 dotless i, full-width digits) is ``foreign``, so an auditor who implements this
-format byte for byte gets exactly the same ledger as this code.
+format byte for byte gets exactly the same ledger as this code. A "memo" longer
+than the 512-byte memo field cannot come from the chain and is ``foreign`` too.
 """
 
 from __future__ import annotations
@@ -250,6 +251,12 @@ def memo_to_text(memo: str | bytes | None) -> str:
     return ""
 
 
+def _over_field(memo: str | bytes | None, text: str) -> bool:
+    if isinstance(memo, (bytes, bytearray, memoryview)):
+        return len(bytes(memo).rstrip(b"\x00")) > MEMO_MAX_BYTES
+    return len(text.encode("utf-8", "surrogatepass")) > MEMO_MAX_BYTES
+
+
 def parse_memo(memo: str | bytes | None) -> ParsedMemo:
     """Parse any memo. Never raises."""
     try:
@@ -259,6 +266,10 @@ def parse_memo(memo: str | bytes | None) -> ParsedMemo:
     stripped = raw.strip()
     if not stripped:
         return ParsedMemo("empty", None, None, "", raw)
+    if _over_field(memo, raw):
+        # a Zcash memo field holds 512 bytes: a longer "memo" did not come from the chain
+        # (a broken or hostile source), so it credits nobody
+        return ParsedMemo("foreign", None, None, stripped, raw)
     parts = stripped.split(SEP, 3)
     if len(parts) < 3 or not all(p.isascii() for p in parts[:3]) or parts[0].strip(_ASCII_WS).upper() != PREFIX:
         return ParsedMemo("foreign", None, None, stripped, raw)

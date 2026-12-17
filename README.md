@@ -180,13 +180,13 @@ The watch-only wallet is created on first start from the public UFVK and its bir
 - Steps to test the project:
 
 ```bash
-python -m tools check                    # doctor, i18n, a11y, secret scan, independent audit, tests: one PASS/FAIL
+python -m tools check                    # doctor, i18n, a11y, secret scan, independent audit, red team, tests: one PASS/FAIL
 pytest                                   # offline, about 15 s
 python infra/regtest/run_regtest.py      # private regtest chain in Docker, about 3 min
 python infra/regtest/run_live_regtest.py # the infra/live.py scenario commands on regtest, about 3 min
 ```
 
-- Expected results: `455 passed, 1 skipped` (the skip is an optional QR decode test that needs `pyzbar`); the regtest run ends with `REGTEST E2E OK` after checking the API's tally and totals against the chain and both wallets' balances (sample output in [infra/README.md](infra/README.md#works)); the live regtest run ends with `AUDIT PASS` and `LIVE REGTEST OK`.
+- Expected results: `497 passed, 1 skipped` (the skip is an optional QR decode test that needs `pyzbar`); the regtest run ends with `REGTEST E2E OK` after checking the API's tally and totals against the chain and both wallets' balances (sample output in [infra/README.md](infra/README.md#works)); the live regtest run ends with `AUDIT PASS` and `LIVE REGTEST OK`.
 
 Recompute the tally without the server (offline):
 
@@ -251,6 +251,7 @@ Live check on testnet: open a campaign, request a payment link, save the vote ke
 | Item | Prove it |
 |---|---|
 | Independent auditor: only the UFVK and birthday, a throwaway watch-only wallet, PASS/FAIL per number | `make verify-testnet` or the `--ufvk` command above |
+| Red-team trap suite: 0 of 37 attacks accepted (forged, replayed and double votes, late votes, votes on unconfirmed or foreign weight, under/overpayment, foreign and confusable memos, oversized memos, outside anchors, spends nobody approved, a reorg); each goes through sync, tally and the independent audit, and the app must still agree with the audit | `python -m tools redteam` |
 | Audit page with downloadable, hashed monthly reports (CSV, JSON, SHA256SUMS) | open `#/audit`; `make report` gives the same hashes |
 | Donor receipt by code (code in the request body, never in a URL) | `python -m core.audit receipt --mock EM0XNZNH`; "My donation receipt" on `#/audit` |
 | One-command tools on any OS: doctor, demo, verify, bench | `python -m tools check` |
