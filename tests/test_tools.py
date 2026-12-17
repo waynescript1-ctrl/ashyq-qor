@@ -125,6 +125,18 @@ def test_demo_prepares_a_fresh_labelled_database(tmp_path, capsys, monkeypatch):
     assert os.environ["CHAIN"] == "mock" and os.environ["ASHYQ_DB"] == str(db)
 
 
+def test_demo_labels_the_flagged_spends_moment_as_mock(tmp_path, capsys, monkeypatch):
+    for k in ("CHAIN", "ASHYQ_DB", "MOCK_AUTOPAY", "SYNC_INTERVAL", "MOCK_FLAGGED_SPENDS"):
+        monkeypatch.setenv(k, os.environ.get(k, ""))
+    assert demo.main(["--dry-run", "--db", str(tmp_path / "d.sqlite")]) == 0
+    out = capsys.readouterr().out
+    assert "MOCK MOMENT" in out and "before_finality" in out and "not_approved" in out
+    assert os.environ["MOCK_FLAGGED_SPENDS"] == "1"
+    monkeypatch.setenv("MOCK_FLAGGED_SPENDS", "")
+    assert demo.main(["--dry-run", "--plain", "--db", str(tmp_path / "e.sqlite")]) == 0
+    assert "MOCK MOMENT" not in capsys.readouterr().out and os.environ["MOCK_FLAGGED_SPENDS"] == ""
+
+
 def test_tools_dispatch(capsys):
     assert tools_main(["--help"]) == 0
     assert "doctor" in capsys.readouterr().out

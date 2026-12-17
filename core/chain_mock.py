@@ -9,6 +9,7 @@ The real fund addresses come from infra configuration.
 from __future__ import annotations
 
 import hashlib
+import os
 from dataclasses import dataclass, replace
 from datetime import datetime, timedelta, timezone
 
@@ -215,12 +216,28 @@ def _demo_raw() -> list[_Raw]:
     return out
 
 
+def _flagged_spend_rows(first_index: int) -> list[_Raw]:
+    """MOCK DATA, only with MOCK_FLAGGED_SPENDS=1 (the scripted demo): two spends the rules do not count.
+
+    P1 is paid at +62, before its result is final (+66): ``before_finality``. P3 was rejected, yet a spend
+    names it: ``not_approved``. Both appear in the audit and are left out of the counted spend."""
+    rows = [
+        ("0.1", spend_memo("baspana-almaty", "Ерте төлем: нәтиже бекітілместен бұрын (mock)", proposal_id=1), BASE_HEIGHT + 62),
+        ("0.4", spend_memo("baspana-almaty", "Шарбақ материалдары, ұсыныс қабылданбаған (mock)", proposal_id=3), BASE_HEIGHT + 104),
+    ]
+    return [_Raw(demo_txid(first_index + i), "out", _zec(a), m, h, height_time(h)) for i, (a, m, h) in enumerate(rows)]
+
+
 class MockChain:
     """In-memory chain. Confirmations are derived from the current tip."""
 
-    def __init__(self, *, tip: int = DEMO_TIP, fixtures: bool = True):
+    def __init__(self, *, tip: int = DEMO_TIP, fixtures: bool = True, flagged_spends: bool | None = None):
         self._tip = tip
         self._txs: list[_Raw] = _demo_raw() if fixtures else []
+        if flagged_spends is None:
+            flagged_spends = os.environ.get("MOCK_FLAGGED_SPENDS", "").strip().lower() in ("1", "true", "yes")
+        if fixtures and flagged_spends:
+            self._txs += _flagged_spend_rows(len(self._txs))
         self._n = len(self._txs)
         self.campaigns: list[Campaign] = [replace(c) for c in DEMO_CAMPAIGNS] if fixtures else []
         self.proposals: list[Proposal] = [replace(p) for p in DEMO_PROPOSALS] if fixtures else []

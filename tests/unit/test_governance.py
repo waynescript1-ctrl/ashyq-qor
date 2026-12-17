@@ -335,3 +335,20 @@ def test_weight_counts_repeated_code_and_ignores_unconfirmed():
     ]
     t = tally(replace(P2, deadline_height=100), rows, 14)
     assert t.yes_zat == 5 * ZEC and t.yes_voters == 1
+
+
+def test_scripted_demo_flagged_spends_are_flagged_and_not_counted(monkeypatch):
+    """MOCK_FLAGGED_SPENDS=1 (the scripted demo) adds a spend before finality and one for a rejected proposal."""
+    from core.chain_mock import MockChain
+
+    chain = MockChain(flagged_spends=True)
+    t = tally_all(DEMO_PROPOSALS, chain.list_transactions(), chain.tip_height())
+    flags = {s["flag"] for r in t.values() for s in r.spends if "flag" in s}
+    assert flags == {"before_finality", "not_approved"}
+    assert "before_finality" in t[1].flags and "not_approved" in t[3].flags
+    assert t[1].spent_zat == P1.amount_zat and t[3].spent_zat == 0  # left out of the counted spend
+    plain = MockChain(flagged_spends=False)
+    assert not any("flag" in s for r in tally_all(DEMO_PROPOSALS, plain.list_transactions(), plain.tip_height()).values()
+                   for s in r.spends)
+    monkeypatch.setenv("MOCK_FLAGGED_SPENDS", "1")
+    assert len(MockChain().list_transactions()) == len(chain.list_transactions())

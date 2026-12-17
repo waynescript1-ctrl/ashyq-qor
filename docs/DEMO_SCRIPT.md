@@ -26,6 +26,17 @@ Labels in quotes are the page's own English labels (switch the page to "Eng" bef
 | 2:25–2:40 | Failure case: in the wallet, send the same vote memo again (copied with "Copy" next to "Note (memo)"). Caption "≈ 1 block later". P1 → "Votes" → the new row says "reused key, ignored". Then "Find my donation" with `ZZZZZZZZ` → "No donation with this code." | "A copied vote is ignored, and a wrong code finds nothing. Underpayment, foreign memos, reorgs and thirty-seven attacks in all are covered by tests that run offline." | «Скопированный голос не засчитывается, неверный код ничего не находит. Недоплата, чужие memo, откаты цепочки — всего тридцать семь атак — покрыты тестами, которые идут без сети.» |
 | 2:40–3:00 | README, section "What the network enforces and what you trust the operator for", then "7. Project Limitations" | "Limits: testnet only; a published viewing key is permanent, so the fund uses a dedicated account; receipts are the fund's own words, and the vote is a public mandate, not a multisig. Donors stay private, the books stay open." | «Ограничения: только testnet; опубликованный ключ просмотра вечен, поэтому у фонда отдельный счёт; чеки — слова фонда, а голосование — публичный мандат, не мультиподпись. Доноры скрыты, книги открыты.» |
 
+## Mock moment: a spend the rules do not count (offline demo only)
+
+In the offline demo (`python -m tools demo`) the scripted run includes one clearly labelled **MOCK** moment: two mock spends that the rules do not count. On testnet this is not shown, because the live script refuses to send such a spend.
+
+1. Say on camera: "These two rows are mock data, not real payments." The yellow "DEMO DATA" banner stays in frame.
+2. P1 "Payments": a spend paid before the result was final, shown with the flag `before_finality`. P3 "Payments": a spend naming a rejected proposal, shown with `not_approved`. Neither adds to "spent" on its proposal (P1 stays at 0.9 ZEC, P3 at 0).
+3. Terminal: `MOCK_FLAGGED_SPENDS=1 python -m core.audit verify --mock`. The audit prints two FAIL lines under "spends backed by the vote", one per flagged spend, and the totals still match the app. The FAIL is the audit doing its job.
+4. Narration: "A spend that nobody approved, or that was paid before the result was final, is flagged in the books and left out of the counted spend. An auditor sees it without trusting us."
+
+`python -m tools demo --plain` starts the same demo without these two rows.
+
 The English narration is about 310 words, about 2:15 at a calm 140 words a minute, which leaves room for the cuts; if a line overruns its slot, drop its last sentence rather than speeding up.
 
 ## Shot checklist
