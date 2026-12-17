@@ -21,6 +21,7 @@ KK_LETTERS = re.compile(r"[әғқңөұүһіӘҒҚҢӨҰҮҺІ]")
 # identical kk/ru values that are fine: names, units, codes, language names
 # (Kazakh uses the same loan words: код, блок, транзакция, мин)
 SAME_OK = {"locale", "lang_name", "net", "memo", "col_note", "kzt", "brand", "block", "col_code", "tx", "dur_m", "rep_file"}
+REQUIRED_PAGE = ("quote_tr", "quote_src")  # the closing line from Abai in the page footer
 _STR = r'"((?:[^"\\]|\\.)*)"'
 
 
@@ -82,7 +83,10 @@ def check_table(name: str, table: dict[str, dict[str, str]]) -> list[Check]:
 
 def run_checks() -> list[Check]:
     web = parse_web_i18n((ROOT / "web" / "i18n.js").read_text(encoding="utf-8"))
-    return check_table("page", web) + check_table("bot", bot_texts())
+    quote = [f"{lang}:{k}" for lang in LANGS for k in REQUIRED_PAGE if not web.get(lang, {}).get(k, "").strip()]
+    quote_check = Check("FAIL" if quote else "PASS", "page: closing quote translated in kk, ru, en",
+                        ", ".join(quote) or "quote_tr, quote_src x 3 languages")
+    return check_table("page", web) + [quote_check] + check_table("bot", bot_texts())
 
 
 def main(argv: list[str] | None = None) -> int:
