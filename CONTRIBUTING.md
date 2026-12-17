@@ -23,10 +23,16 @@ security tests are skipped without it); Docker is only needed for the testnet st
 | `api/` | FastAPI app (`main.py`), its settings and polling loop (`backend.py`), rate limits, client IP rules. `python -m api` runs it |
 | `web/` | The public page: plain HTML, CSS and JavaScript, no build step. `i18n.js` has every string in kk, ru and en; `votekey.js` mirrors `core/votekey.py`; `shots/` holds screenshots |
 | `bot/` | Telegram bot (aiogram): `handlers.py` (flows and buttons), `texts.py` (every message in kk, ru, en), `guard.py` (deletes pasted secrets), `reminders.py`. `python -m bot --dry-run` runs it in the console |
-| `tools/` | One-command helpers: `python -m tools <doctor, demo, check, pipeline, i18n, a11y, numbers, shots, redteam, bench, poster, secrets>` (each has a `make` twin) |
+| `tools/` | One-command helpers: `python -m tools <doctor, demo, check, pipeline, i18n, a11y, numbers, docs, promises, explain, shots, redteam, bench, poster, secrets, timeline, submitcheck>` (each has a `make` twin) |
 | `infra/` | Testnet and regtest stacks: Docker files, the fund's public viewing key and birthday, `fund.json` (campaigns and proposals), `live.py` (propose, vote, spend, audit on a real chain) |
 | `tests/` | `unit/` for `core`, top-level files for the API, bot, page and tools, `e2e/` for whole scenarios |
-| `docs/` | Architecture, threat model, security review, demo script, the generated `numbers.json` and pipeline report |
+| `docs/` | Everything long: architecture, threat model, security review, claim-by-claim checks, the generated `numbers.json` and pipeline report. [docs/README.md](docs/README.md) is the index |
+
+## Good first contributions
+
+- A string in `web/i18n.js` or `bot/texts.py` that reads like a translation. Fix it in kk first.
+- A new adversarial chain row for `python -m tools redteam` (see `tools/redteam.py`): the app must reject it and still agree with the audit.
+- A wallet or explorer that does not read our memos: add it to [docs/ECOSYSTEM_FINDINGS.md](docs/ECOSYSTEM_FINDINGS.md) with evidence.
 
 ## Checks before you push
 
@@ -34,6 +40,8 @@ security tests are skipped without it); Docker is only needed for the testnet st
 python -m tools check       # doctor, i18n, a11y, secret scan, independent audit, red team, tests: one PASS/FAIL
 python -m tools pipeline    # all of that plus coverage, bench, history scan, pip-audit, screenshots; docs/pipeline/REPORT.html
 python -m tools numbers     # regenerate every number the README states (a test fails when one drifts)
+python -m tools docs        # every command, path, link and anchor in the docs exists
+python -m tools promises    # no overclaims in docs, page and bot texts
 ```
 
 Screenshots need `pip install playwright && python -m playwright install chromium`; without them

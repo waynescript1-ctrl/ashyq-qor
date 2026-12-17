@@ -1,4 +1,12 @@
+* text=auto
 *.sh text eol=lf
 Dockerfile text eol=lf
 Makefile text eol=lf
 bot/bip39_english.txt text eol=lf
+*.md text eol=lf
+*.py text eol=lf
+*.json text eol=lf
+*.yml text eol=lf
+*.png binary
+*.woff2 binary
+*.svg text eol=lf
