@@ -523,14 +523,14 @@ T: dict[str, dict[str, str]] = {
         "en": "“{title}”: voting on P{pid} is over: {status}. Yes {yes} ZEC, no {no} ZEC.",
     },
     "fol_audit_pass": {
-        "kk": "«{title}»: тәуелсіз тексеру нәтижесі өзгерді: FAIL → PASS.",
-        "ru": "«{title}»: результат независимой проверки изменился: FAIL → PASS.",
-        "en": "“{title}”: the independent audit result changed: FAIL → PASS.",
+        "kk": "«{title}»: кілттен қайта санау нәтижесі өзгерді: FAIL → PASS.",
+        "ru": "«{title}»: результат пересчёта по ключу просмотра изменился: FAIL → PASS.",
+        "en": "“{title}”: the recount from the viewing key changed: FAIL → PASS.",
     },
     "fol_audit_fail": {
-        "kk": "«{title}»: тәуелсіз тексеру нәтижесі өзгерді: PASS → FAIL. Өзіңіз тексеріңіз: /verify.",
-        "ru": "«{title}»: результат независимой проверки изменился: PASS → FAIL. Проверьте сами: /verify.",
-        "en": "“{title}”: the independent audit result changed: PASS → FAIL. Check it yourself: /verify.",
+        "kk": "«{title}»: кілттен қайта санау нәтижесі өзгерді: PASS → FAIL. Өзіңіз тексеріңіз: /verify.",
+        "ru": "«{title}»: результат пересчёта по ключу просмотра изменился: PASS → FAIL. Проверьте сами: /verify.",
+        "en": "“{title}”: the recount from the viewing key changed: PASS → FAIL. Check it yourself: /verify.",
     },
     "fol_mine_don": {
         "kk": "Сіздің кодыңыз <code>{code}</code>: {amount} ZEC түсімі расталды, блок {height} («{title}»).",
