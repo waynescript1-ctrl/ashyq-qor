@@ -186,7 +186,7 @@ python infra/regtest/run_regtest.py      # private regtest chain in Docker, abou
 python infra/regtest/run_live_regtest.py # the infra/live.py scenario commands on regtest, about 3 min
 ```
 
-- Expected results: <!--n:tests_passed-->559<!--/n--> passed, <!--n:tests_skipped-->1<!--/n--> skipped (the skip is an optional QR decode test that needs `pyzbar`); the regtest run ends with `REGTEST E2E OK` after checking the API's tally and totals against the chain and both wallets' balances (sample output in [infra/README.md](infra/README.md#works)); the live regtest run ends with `AUDIT PASS` and `LIVE REGTEST OK`.
+- Expected results: <!--n:tests_passed-->564<!--/n--> passed, <!--n:tests_skipped-->1<!--/n--> skipped (the skip is an optional QR decode test that needs `pyzbar`); the regtest run ends with `REGTEST E2E OK` after checking the API's tally and totals against the chain and both wallets' balances (sample output in [infra/README.md](infra/README.md#works)); the live regtest run ends with `AUDIT PASS` and `LIVE REGTEST OK`.
 
 Recompute the tally without the server (offline):
 
@@ -275,7 +275,7 @@ Live check on testnet: open a campaign, request a payment link, save the vote ke
   - A vote is a public mandate, not a multisig: the chain cannot stop the fund from spending against it; the page flags such spends. Threshold (FROST) custody is future work.
   - The address-belongs-to-key check needs the auditor's own zecd (`--ufvk` starts one in Docker); the page itself shows the key's fingerprint but cannot run the check in the browser.
 - Known issues and trust limits (details in [docs/THREAT_MODEL.md](docs/THREAT_MODEL.md)):
-  - **Testnet only**, not audited by a third party (internal review and residual risks: [docs/SECURITY_REVIEW.md](docs/SECURITY_REVIEW.md); reporting: [SECURITY.md](SECURITY.md)).
+  - **Testnet only**, not audited by a third party (internal review and residual risks: [docs/SECURITY_REVIEW.md](docs/SECURITY_REVIEW.md); reporting: [SECURITY.md](SECURITY.md); what data exists where and how to delete it: [PRIVACY.md](PRIVACY.md), kk/ru/en).
   - **The UFVK is permanent and all-or-nothing** (see "The cost of transparency").
   - **Spend receipts are self-reported.**
   - **Votes cost 0.0001 ZEC plus the network fee**, and the vote coins stay in the fund.
