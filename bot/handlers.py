@@ -558,7 +558,8 @@ def proposal_text(p: dict, lang: str) -> str:
     return "\n".join(lines)
 
 
-async def proposals_view(slug: str, lang: str, backend: FundBackend) -> tuple[str, InlineKeyboardMarkup]:
+async def proposals_view(slug: str, lang: str, backend: FundBackend,
+                         reminding: bool | None = None) -> tuple[str, InlineKeyboardMarkup]:
     items = await backend.proposals(slug)
     back = btn(t("btn_back", lang), f"camp:{slug}")
     if not items:
@@ -570,6 +571,9 @@ async def proposals_view(slug: str, lang: str, backend: FundBackend) -> tuple[st
             pid = p["proposal"]["id"]
             rows.append([btn(f"P{pid}: {t('btn_yes', lang)}", f"vote:{pid}:yes"),
                          btn(f"P{pid}: {t('btn_no', lang)}", f"vote:{pid}:no")])
+    if reminding is not None:
+        rows.append([btn(t("btn_remind_off", lang), f"remoff:{slug}") if reminding
+                     else btn(t("btn_remind_on", lang), f"remon:{slug}")])
     rows.append([back])
     return text, kb(*rows)
 
@@ -580,11 +584,58 @@ async def cb_proposals(cb: CallbackQuery, state: FSMContext, store: BotStore, ba
     slug = cb.data.split(":", 1)[1]
     lang = lang_of(store, cb.message.chat.id, cb.from_user.language_code)
     try:
-        text, markup = await proposals_view(slug, lang, backend)
+        text, markup = await proposals_view(slug, lang, backend, store.has_reminder(cb.message.chat.id, slug))
     except BackendError:
         log.exception("proposals failed")
         text, markup = t("error", lang), back_kb(lang, f"camp:{slug}")
     await show(cb, text, markup)
+
+
+@router.callback_query(F.data.startswith("remon:") | F.data.startswith("remoff:"))
+async def cb_remind(cb: CallbackQuery, store: BotStore, backend: FundBackend) -> None:
+    """Opt in or out of vote-deadline reminders for one campaign (bot/reminders.py)."""
+    action, slug = cb.data.split(":", 1)
+    lang = lang_of(store, cb.message.chat.id, cb.from_user.language_code)
+    chat_id = cb.message.chat.id
+    if not valid_slug(slug):
+        await cb.answer()
+        return
+    if action == "remon":
+        try:
+            known = await backend.summary(slug) is not None  # never store a forged slug
+        except BackendError:
+            known = False
+        if not known:
+            await show(cb, t("not_found", lang), back_kb(lang, "camps"))
+            return
+        store.add_reminder(chat_id, slug)
+        note = t("remind_on", lang)
+    else:
+        store.drop_reminder(chat_id, slug)
+        note = t("remind_off", lang)
+    try:
+        text, markup = await proposals_view(slug, lang, backend, store.has_reminder(chat_id, slug))
+    except BackendError:
+        text, markup = "", back_kb(lang, f"camp:{slug}")
+    await show(cb, note + ("\n\n" + text if text else ""), markup)
+
+
+@router.message(Command("remind", "reminders"))
+async def cmd_remind(message: Message, store: BotStore, backend: FundBackend) -> None:
+    lang = lang_of(store, message.chat.id, message.from_user and message.from_user.language_code)
+    subs = [slug for _chat, slug in store.reminders(message.chat.id)]
+    if not subs:
+        await message.answer(t("remind_none", lang), reply_markup=kb([btn(t("btn_campaigns", lang), "camps")]))
+        return
+    titles = {}
+    try:
+        titles = {c.slug: title_of(c, lang) for c in await backend.campaigns()}
+    except BackendError:
+        pass
+    lines = [t("remind_list", lang)] + [f"• {html.escape(titles.get(s, s))}" for s in subs]
+    rows = [[btn(f"{t('btn_remind_off', lang)}: {titles.get(s, s)}"[:60], f"remoff:{s}")] for s in subs]
+    rows.append([btn(t("btn_menu", lang), "menu")])
+    await message.answer("\n".join(lines), reply_markup=kb(*rows))
 
 
 @router.callback_query(F.data.startswith("vote:"))

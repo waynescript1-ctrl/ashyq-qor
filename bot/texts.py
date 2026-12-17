@@ -138,11 +138,11 @@ T: dict[str, dict[str, str]] = {
         "The chat ↔ code link is deleted; the code still works for lookups.",
     },
     "forget_done": {
-        "kk": "Дайын. Бұл чат туралы бәрі өшірілді, кодпен байланыстар: {n}. "
+        "kk": "Дайын. Бұл чат туралы бәрі өшірілді, кодпен және еске салумен байланыстар: {n}. "
         "Енді хабарлама келмейді, ал кодтарыңыз іздеуде жұмыс істей береді.",
-        "ru": "Готово. Всё об этом чате удалено, связей с кодами: {n}. "
+        "ru": "Готово. Всё об этом чате удалено, связей с кодами и напоминаний: {n}. "
         "Уведомлений больше не будет, а коды по-прежнему работают в поиске.",
-        "en": "Done. Everything about this chat is deleted, code links removed: {n}. "
+        "en": "Done. Everything about this chat is deleted, code links and reminders removed: {n}. "
         "No more notifications; your codes still work for lookups.",
     },
     "forget_none": {
@@ -389,6 +389,54 @@ T: dict[str, dict[str, str]] = {
         "kk": "Хабарламаны өшіре алмадым: оны өзіңіз өшіріңіз.",
         "ru": "Удалить сообщение не получилось: удалите его сами.",
         "en": "I could not delete the message: please delete it yourself.",
+    },
+    "btn_remind_on": {"kk": "Дауыс беру аяқталар алдында еске салу", "ru": "Напомнить перед концом голосования",
+                      "en": "Remind me before voting closes"},
+    "btn_remind_off": {"kk": "Еске салуды тоқтату", "ru": "Не напоминать", "en": "Stop reminders"},
+    "remind_on": {
+        "kk": "Жарайды: осы жинақтың әр ұсынысы бойынша дауыс беру аяқталуына шамамен бір күн және бір сағат "
+        "қалғанда, сосын нәтиже шыққанда жазамын. Бот тек «осы чат ↔ жинақ» байланысын сақтайды, кодыңызды емес. "
+        "Өшіру: осы батырма немесе /forget",
+        "ru": "Хорошо: по каждому предложению этого сбора напишу примерно за сутки и за час до конца голосования, "
+        "а потом пришлю итог. Бот хранит только связь «этот чат ↔ сбор», не ваш код. "
+        "Отключить: эта же кнопка или /forget",
+        "en": "Done: for every proposal of this campaign I will write about a day and an hour before voting "
+        "closes, then send the result. The bot keeps only “this chat ↔ campaign”, not your code. "
+        "Turn off: the same button or /forget",
+    },
+    "remind_off": {
+        "kk": "Еске салу тоқтатылды, бұл жинақ туралы жазба өшірілді.",
+        "ru": "Напоминания отключены, запись об этом сборе удалена.",
+        "en": "Reminders are off; the record for this campaign is deleted.",
+    },
+    "remind_list": {
+        "kk": "Еске салу қосулы жинақтар:",
+        "ru": "Напоминания включены для сборов:",
+        "en": "Reminders are on for:",
+    },
+    "remind_none": {
+        "kk": "Еске салу қосылмаған. Жинақ → «Ұсыныстар» → «Дауыс беру аяқталар алдында еске салу».",
+        "ru": "Напоминаний нет. Сбор → «Предложения» → «Напомнить перед концом голосования».",
+        "en": "No reminders. Campaign → “Proposals” → “Remind me before voting closes”.",
+    },
+    "rem_open": {
+        "kk": "Еске салу: <b>P{pid}. {title}</b> бойынша дауыс беру шамамен {hours} сағаттан кейін, "
+        "{h} блокта аяқталады ({n} блок қалды; бір блок ~75 секунд, бұл болжам). "
+        "Дауыс беру: жинақ → «Ұсыныстар».",
+        "ru": "Напоминание: голосование по <b>P{pid}. {title}</b> закончится примерно через {hours} ч, "
+        "на блоке {h} (осталось блоков: {n}; блок ~75 секунд, это оценка). "
+        "Проголосовать: сбор → «Предложения».",
+        "en": "Reminder: voting on <b>P{pid}. {title}</b> closes in about {hours} h, at block {h} "
+        "({n} blocks left; a block is ~75 seconds, so this is an estimate). "
+        "To vote: campaign → “Proposals”.",
+    },
+    "rem_closed": {
+        "kk": "<b>P{pid}. {title}</b> бойынша дауыс беру аяқталды: {status}. иә {yes} ZEC / жоқ {no} ZEC. "
+        "Нәтижені қарау кілті бар кез келген адам қайта есептей алады.",
+        "ru": "Голосование по <b>P{pid}. {title}</b> закончилось: {status}. да {yes} ZEC / нет {no} ZEC. "
+        "Итог может пересчитать любой, у кого есть ключ просмотра.",
+        "en": "Voting on <b>P{pid}. {title}</b> has closed: {status}. yes {yes} ZEC / no {no} ZEC. "
+        "Anyone with the viewing key can recompute the result.",
     },
     "error": {
         "kk": "Қазір деректерді ала алмадым. Бір минуттан кейін қайталап көріңіз.",

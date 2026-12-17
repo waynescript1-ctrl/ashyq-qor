@@ -113,7 +113,7 @@ Zcash started as the Zerocash paper (IEEE S&P 2014, [paper](http://zerocash-proj
 
 - **Everyone with the viewing key or the page:** every donation's amount, block and memo (donor code, optional short text); every vote (code, choice, weight); every spend's amount, receipt memo and block; the balance.
 - **The donor only:** the link between their donor code and themselves, and their vote key.
-- **The operator of the bot/web server:** request timing and IP addresses at the moment of a request; the Telegram bot additionally keeps `chat ↔ donor code` until it has sent the "received" message (`bot/README.md`). No access logs are written.
+- **The operator of the bot/web server:** request timing and IP addresses at the moment of a request; the Telegram bot additionally keeps `chat ↔ donor code` until it has sent the "received" message, and `chat ↔ campaign` for chats that asked for vote reminders (`bot/README.md`, [PRIVACY.md](PRIVACY.md)). No access logs are written.
 
 ### What the network enforces and what you trust the operator for
 
@@ -186,7 +186,7 @@ python infra/regtest/run_regtest.py      # private regtest chain in Docker, abou
 python infra/regtest/run_live_regtest.py # the infra/live.py scenario commands on regtest, about 3 min
 ```
 
-- Expected results: <!--n:tests_passed-->541<!--/n--> passed, <!--n:tests_skipped-->1<!--/n--> skipped (the skip is an optional QR decode test that needs `pyzbar`); the regtest run ends with `REGTEST E2E OK` after checking the API's tally and totals against the chain and both wallets' balances (sample output in [infra/README.md](infra/README.md#works)); the live regtest run ends with `AUDIT PASS` and `LIVE REGTEST OK`.
+- Expected results: <!--n:tests_passed-->554<!--/n--> passed, <!--n:tests_skipped-->1<!--/n--> skipped (the skip is an optional QR decode test that needs `pyzbar`); the regtest run ends with `REGTEST E2E OK` after checking the API's tally and totals against the chain and both wallets' balances (sample output in [infra/README.md](infra/README.md#works)); the live regtest run ends with `AUDIT PASS` and `LIVE REGTEST OK`.
 
 Recompute the tally without the server (offline):
 
@@ -223,7 +223,7 @@ Benchmark (`python -m tools bench`, <!--n:bench_os-->Windows 11<!--/n-->, Python
 | Independent audit of <!--n:bench_rows-->20,000<!--/n--> rows | <!--n:bench_audit_s-->0.31<!--/n--> s |
 | Tally of <!--n:bench_votes-->10,000<!--/n--> vote memos from <!--n:bench_donors-->250<!--/n--> donors | <!--n:bench_tally_cold_s-->8.5<!--/n--> s cold (PBKDF2 for each new key, ~<!--n:bench_pbkdf2_ms-->31<!--/n--> ms), <!--n:bench_tally_warm_s-->0.9<!--/n--> s warm |
 | <!--n:bench_spam_votes-->10,000<!--/n--> spam votes from codes that never donated | <!--n:bench_spam_s-->0.15<!--/n--> s, all rejected as `no_weight` |
-| Page weight | <!--n:page_files-->8<!--/n--> files, <!--n:page_kb-->422<!--/n--> KB (<!--n:page_gzip_kb-->334<!--/n--> KB gzip, fonts included), <!--n:page_third_party-->0<!--/n--> third-party requests; campaign JSON <!--n:campaign_json_kb-->16<!--/n--> KB |
+| Page weight | <!--n:page_files-->8<!--/n--> files, <!--n:page_kb-->423<!--/n--> KB (<!--n:page_gzip_kb-->335<!--/n--> KB gzip, fonts included), <!--n:page_third_party-->0<!--/n--> third-party requests; campaign JSON <!--n:campaign_json_kb-->16<!--/n--> KB |
 
 Live check on testnet: open a campaign, request a payment link, save the vote key, pay the QR from a testnet wallet, wait one or two blocks (about 25 s each), find the donation by its code, vote on the open proposal, and import the published UFVK with its birthday into an independent wallet to compare.
 
@@ -257,6 +257,8 @@ Live check on testnet: open a campaign, request a payment link, save the vote ke
 | Audit page with downloadable, hashed monthly reports (CSV, JSON, SHA256SUMS) | open `#/audit`; `make report` gives the same hashes |
 | Donor receipt by code (code in the request body, never in a URL) | `python -m core.audit receipt --mock EM0XNZNH`; "My donation receipt" on `#/audit` |
 | Bot secret guard: a pasted seed phrase, spending key, private viewing key or bot token is deleted from the chat, never stored or logged, and the donor is warned in kk/ru/en | `pytest tests/test_bot_guard.py`; `python -m bot --dry-run`, then paste `abandon ×11 about` |
+| Sync health monitor: the page shows a banner when the node stops answering or the chain tip stops moving, `/api/health` says why (`down`, `stale_tip`) and since when; the state survives a restart | `pytest tests/test_health_api.py tests/unit/test_health.py`; screenshots `web/shots/*-health-*.png` |
+| Vote-deadline reminders in the bot: opt-in per campaign ("Remind me before voting closes"), about a day and an hour before the deadline and the result after it; the bot stores chat ↔ campaign, never a donor code; `/forget` deletes it | `pytest tests/test_bot_reminders.py`; `/remind` in `python -m bot --dry-run` |
 | One-command tools on any OS: doctor, demo, verify, bench | `python -m tools check` |
 | Measured performance | `python -m tools bench` |
 | Accessibility pass: keyboard focus, contrast, screen-reader labels | `python -m tools a11y` |

@@ -5,6 +5,7 @@ Two ways in:
 - on_tx(tx): the sync loop can push a fresh LedgerTx directly.
 
 Stages per watch: waiting -> seen (pending message) -> deleted (confirmed message).
+Each round also sends the vote-deadline reminders chats asked for (bot/reminders.py).
 """
 
 from __future__ import annotations
@@ -17,6 +18,7 @@ from aiogram.exceptions import TelegramForbiddenError
 
 from bot.common import zat_to_zec_str
 from core.models import LedgerTx
+from bot import reminders
 from bot.backend import BackendError, FundBackend
 from bot.storage import WATCH_TTL, BotStore
 from bot.texts import t
@@ -62,6 +64,10 @@ class Notifier:
 
     async def poll_once(self) -> int:
         self.store.purge_expired(ttl=self.ttl)
+        sent = await self._watches_once()
+        return sent + await reminders.send_due(self.bot, self.store, self.backend)
+
+    async def _watches_once(self) -> int:
         sent = 0
         for code, _chat_id, _stage in self.store.watches():
             try:

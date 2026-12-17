@@ -322,7 +322,10 @@ def create_app(settings: Settings | None = None, *, run_sync_loop: bool = True, 
 
     @app.get("/api/health")
     def health():
+        h = backend.health()
         return {
+            "status": h["status"],  # ok | starting | down | stale_tip (core/health.py)
+            "health": h,
             "tip_height": backend.tip_height(),
             "last_sync": backend.last_sync,
             "chain": settings.chain if not settings.chain_factory else "custom",

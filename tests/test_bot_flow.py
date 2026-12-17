@@ -159,7 +159,7 @@ def test_forget_deletes_links_and_language():
         await h.chat.press("amt:auyl-mektep:1000000")
         assert len(h.store.watches()) == 2
         await h.chat.say("/forget")
-        assert "связей с кодами: 2" in h.last_text()
+        assert "связей с кодами и напоминаний: 2" in h.last_text()
         assert h.store.watches() == [] and h.store.get_lang(1001) is None
         await h.chat.say("/forget")
         assert "ничего не хранится" in h.last_text()

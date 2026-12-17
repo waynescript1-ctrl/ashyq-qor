@@ -17,6 +17,7 @@ from typing import Any
 
 from core import address as addr_mod
 from core import audit as audit_mod
+from core import health as health_mod
 from core import votekey
 from core.chain_mock import MockChain, seed_demo
 from core.governance import VOTE_AMOUNT_ZAT, VoteError, build_vote, build_vote_from_seed, key_levels, tally_all, weights
@@ -45,6 +46,7 @@ class Settings:
     fund_file: str = ""
     rate_limit: bool = True  # per-client limits on lookups, requests and votes (api/ratelimit.py)
     require_anchor: bool = False  # a proposal must be anchored on chain to pass (core/governance.py)
+    stale_tip_s: int = health_mod.STALE_TIP_S  # chain tip unchanged this long -> banner (core/health.py)
 
     @classmethod
     def from_env(cls) -> "Settings":
@@ -70,6 +72,7 @@ class Settings:
             mock_autopay=fnum("MOCK_AUTOPAY"),
             chain_factory=os.environ.get("CHAIN_FACTORY", "").strip(),
             fund_file=os.environ.get("FUND_FILE", "").strip(),
+            stale_tip_s=int(fnum("STALE_TIP_SECONDS") or health_mod.STALE_TIP_S),
         )
 
 
@@ -156,6 +159,10 @@ class Backend:
             self.viewing_key = settings.viewing_key or _read_text(infra / "fund.ufvk.txt") or ""
             bday = _read_text(infra / "fund.birthday.txt")
             self.birthday = settings.viewing_key_birthday or (int(bday) if bday else None)
+        try:  # sync health survives a restart (core/health.py)
+            self.health_state: dict = json.loads(self.store.get_meta("health") or "{}")
+        except ValueError:
+            self.health_state = {}
         self._fund_pending: str | None = settings.fund_file or None
         self._fund_mtime: float | None = None
         self._load_pending_fund()
@@ -237,17 +244,31 @@ class Backend:
                 self._watch_fund_file()
                 self._load_pending_fund()
                 if self._fund_pending:
+                    self._health(None, "fund_file_waits_for_wallet")
                     return 0
                 self._run_autopay()
                 r = sync(self.chain, self.store)
             self.last_sync = r.at
             self.last_error = None
+            self._health(r.tip_height, None)
             return r.inserted + r.updated
         except Exception as exc:  # chain node down must not take the page down
             # /api/health is public: show the kind of failure only (no hosts, ports or RPC text)
             self.last_error = type(exc).__name__
+            self._health(None, self.last_error)
             log.warning("sync failed: %s: %s", type(exc).__name__, exc)
             return 0
+
+    def _health(self, tip: int | None, error: str | None) -> None:
+        self.health_state = health_mod.record(self.health_state, tip=tip, error=error)
+        try:
+            self.store.set_meta("health", json.dumps(self.health_state, sort_keys=True))
+        except Exception:  # the store itself may be the problem; the in-memory state still answers
+            pass
+
+    def health(self) -> dict:
+        return health_mod.assess(self.health_state, sync_interval=self.s.sync_interval,
+                                 chain_moves=not isinstance(self.chain, MockChain), stale_tip=self.s.stale_tip_s)
 
     def _run_autopay(self) -> None:
         """Mock demo only: pretend the donor's wallet paid after MOCK_AUTOPAY seconds."""

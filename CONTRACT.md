@@ -132,7 +132,7 @@ over its canonical JSON without the `sha256` field.
 | POST | `/api/voting` `{donor_code}` | `{donor_code, next_level, chain_len, weights:{slug: zat}, vote_amount_zat}`; 404 `not_found` |
 | GET | `/api/voting/{donor_code}` | same, kept for old clients |
 | POST | `/api/proposals/{id}/vote` `{choice, vote_key, level, lang?}` (the seed is never accepted) | `{proposal_id, campaign_slug, address, amount_zat, donor_code, choice, level, memo, uri, weight_zat}`; 409 `voting_closed\|stale_level`, 422 `no_weight\|bad_key\|bad_choice` |
-| GET | `/api/health` | `{tip_height, last_sync, chain, network, error}` |
+| GET | `/api/health` | `{status, health, tip_height, last_sync, chain, network, error}`; `status` is `ok`, `starting`, `down` (3 failed syncs in a row or no good sync for 5 intervals) or `stale_tip` (tip unchanged for `STALE_TIP_SECONDS`, default 900; never on the demo chain); `health` adds `last_ok`, `seconds_since_ok`, `fails_in_a_row`, `last_error` (exception type only), `seconds_since_tip_moved` (`core/health.py`) |
 | GET | `/api/meta` | `{zec_kzt, network, chain (mock on the demo chain), viewing_key_birthday}` |
 | GET | `/api/report?month=YYYY-MM` | `{month, months, from_height, as_of_height, network, files:{report.csv|report.json:{sha256, bytes}}, command}`; 404 `empty_period` |
 | GET | `/api/report/{report.csv\|report.json\|SHA256SUMS}?month=` | the file (attachment); byte-identical to `python -m core.audit report` at the same heights |

@@ -909,6 +909,22 @@ zecd run</code></pre>
     document.querySelectorAll("[data-lang]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.lang === state.lang)));
     const demo = document.getElementById("demo-banner");
     if (demo) demo.hidden = state.meta.chain !== "mock";
+    showHealth();
+  }
+
+  // sync health (core/health.py): say so when the numbers may be an old picture of the chain
+  function showHealth() {
+    const el = document.getElementById("sync-banner");
+    const h = state.health;
+    if (!el) return;
+    if (!h || h.status === "ok" || !["down", "stale_tip", "starting"].includes(h.status)) { el.hidden = true; return; }
+    const secs = h.status === "stale_tip" ? h.seconds_since_tip_moved : h.seconds_since_ok;
+    el.textContent = t(`health_${h.status}`, { min: num(Math.max(1, Math.round((secs || 0) / 60))), h: num(h.tip_height ?? 0) });
+    el.hidden = false;
+  }
+  async function checkHealth() {
+    try { state.health = (await api("/api/health")).health; } catch { return; }  // the page itself is the API: nothing to add
+    showHealth();
   }
 
   // opened from "Find my donation": show that code's receipt right away
@@ -943,6 +959,8 @@ zecd run</code></pre>
 
   applyChrome();
   api("/api/meta").then((m) => { state.meta = m; applyChrome(); }).catch(() => {}).finally(route);
+  checkHealth();
+  setInterval(() => { if (!document.hidden) checkHealth(); }, 60000);
   // keep the ledger fresh while the page is open
   setInterval(async () => {
     if (document.hidden || !state.camp || !location.hash.startsWith("#/c/")) return;
