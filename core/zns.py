@@ -196,3 +196,34 @@ def zns_binding(name: str | None, fund_address: str, resolution: ZnsResolution |
     if resolution.address != fund_address:
         return ZnsBinding("mismatch", f"{name}.zec points to another address: {resolution.address}")
     return ZnsBinding("match", f"{name}.zec points to the fund's address")
+
+
+class ZnsPayError(ValueError):
+    """The name cannot be turned into a payment link; the message says why."""
+
+
+def name_payment_uri(client: ZnsClient, name: str, amount_zat: int | None = None,
+                     memo: str | bytes | None = None, *, expected_address: str | None = None,
+                     registry_key: str | None = None, now: float | None = None) -> str:
+    """ZIP 321 link for a fund given by name: resolve -> address -> ``zcash:`` URI.
+
+    Refuses (ZnsPayError) when the name is not registered, expired, the resolver is down or uses
+    another registry key, and, if ``expected_address`` (the fund's published address) is given,
+    when the name points anywhere else. Nothing is guessed: no link is better than a wrong one.
+    """
+    from .zip321 import Zip321Error, payment_uri
+
+    try:
+        name = normalize(name)
+    except ZnsNameError as e:
+        raise ZnsPayError(str(e)) from None
+    res = client.resolve(name)
+    check_against = expected_address or res.address or ""
+    b = zns_binding(name, check_against, res, registry_key=registry_key, now=now)
+    if b.status != "match":
+        raise ZnsPayError(b.detail)
+    assert res.address
+    try:
+        return payment_uri(res.address, amount_zat, memo)
+    except Zip321Error as e:
+        raise ZnsPayError(str(e)) from None

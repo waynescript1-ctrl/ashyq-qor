@@ -138,3 +138,51 @@ def test_registry_key_unreadable_is_unavailable():
     # key pinned but the resolution never read it
     assert zns_binding("baspana", FUND, client(record()).resolve("baspana"),
                        registry_key=KEY, now=NOW).status == "unavailable"
+
+
+# --- payment link by name -----------------------------------------------------
+
+from core.audit import zns_checks  # noqa: E402
+from core.zip321 import parse_uri  # noqa: E402
+from core.zns import ZnsPayError, name_payment_uri  # noqa: E402
+
+
+def test_payment_link_for_a_name():
+    uri = name_payment_uri(client(record()), "Baspana.zec", 150_000_000, "AQ1|baspana|X7K2", expected_address=FUND)
+    p = parse_uri(uri)[0]
+    assert (p.address, p.amount_zat, p.memo_text) == (FUND, 150_000_000, "AQ1|baspana|X7K2")
+
+
+def test_payment_link_refused_for_unsafe_names():
+    with pytest.raises(ZnsPayError, match="another address"):
+        name_payment_uri(client(record(OTHER)), "baspana", expected_address=FUND)
+    with pytest.raises(ZnsPayError, match="not registered"):
+        name_payment_uri(client(None), "baspana")
+    with pytest.raises(ZnsPayError, match="expired"):
+        name_payment_uri(client(record()), "baspana", now=1_900_000_000)
+    with pytest.raises(ZnsPayError, match="not checked"):
+        name_payment_uri(client(exc=TimeoutError("t")), "baspana")
+    with pytest.raises(ZnsPayError, match="invalid ZNS name"):
+        name_payment_uri(client(record()), "bad name!")
+
+
+# --- audit lines ---------------------------------------------------------------
+
+
+def test_audit_lines_pass_fail_and_warn_never_pass_when_down():
+    names, addrs = {"c1": "baspana"}, {"c1": FUND}
+    ok = zns_checks(names, addrs, client=client(record()), now=NOW)
+    assert ok == [("c1: name resolves to the published fund address", "PASS", "baspana.zec points to the fund's address")]
+    assert zns_checks(names, addrs, client=client(record(OTHER)), now=NOW)[0][1] == "FAIL"
+    down = zns_checks(names, addrs, client=client(exc=TimeoutError("t")), now=NOW)
+    assert down[0][1] == "WARN"
+    assert zns_checks(names, {}, client=client(record()))[0][1] == "WARN"
+    assert zns_checks({}, addrs, client=client(record())) == []  # no name: no line
+
+
+def test_fund_file_zns_fields_are_optional(tmp_path):
+    from core.audit import load_zns
+    f = tmp_path / "fund.json"
+    f.write_text(json.dumps({"zns_registry_key": KEY, "campaigns": [
+        {"slug": "a", "address": FUND, "zns_name": "baspana"}, {"slug": "b", "address": "auto"}]}))
+    assert load_zns(f) == ({"a": "baspana"}, {"a": FUND}, KEY)

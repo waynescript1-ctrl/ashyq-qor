@@ -18,6 +18,7 @@ Every claim the README makes, with the code behind it and a command that checks 
 | No CDN, no analytics, no access logs; API strings escaped on the page | `web/`, `api/__main__.py` | `pytest -k static_page`; `pytest tests/test_security_web.py` |
 | Totals and tally recomputed from chain rows match the app | `core/audit.py` | `python -m core.audit verify --mock` |
 | Campaign addresses belong to the published key | `core/audit.py` (`address_checks`), `core/auditor.py` | `python -m core.audit verify --ufvk infra/fund.ufvk.txt --birthday 4752783 --api <app>` |
+| A campaign's Zcash name (ZNS) points to its published address | `core/zns.py`, `core/audit.py` (`zns_checks`); optional `zns_name` per campaign and `zns_registry_key` in the fund file. Name expired, other address or other registry key: FAIL. Resolver unreachable: WARN, never PASS. No `zns_name`: no line | `python -m core.audit verify --zecd --api <app>` (the line `<slug>: name resolves to the published fund address`) |
 | Report files are reproducible, page and CLI give the same SHA-256 | `core/audit.py`, `api/main.py` | `pytest tests/test_report_api.py` |
 | kk / ru / en complete in the page and the bot | `web/i18n.js`, `bot/texts.py` | `python -m tools i18n` |
 | Contrast 4.5:1, labelled fields, skip link, zoom allowed | `web/style.css`, `web/index.html` | `python -m tools a11y` |

@@ -345,6 +345,20 @@ def load_fund(path: str | Path) -> tuple[list[str], list[Proposal]]:
     return slugs, [load_proposal(p) for p in doc.get("proposals", [])]
 
 
+def load_zns(path: str | Path) -> tuple[dict[str, str], dict[str, str], str | None]:
+    """({slug: zns_name}, {slug: address}, registry key) from the fund file. Optional: a campaign
+    without ``zns_name`` is not checked; ``address: "auto"`` is not a known address here."""
+    doc = json.loads(Path(path).read_text(encoding="utf-8"))
+    names, addrs = {}, {}
+    for c in doc.get("campaigns", []):
+        if c.get("zns_name"):
+            names[c["slug"]] = c["zns_name"]
+        if c.get("address") not in (None, "auto"):
+            addrs[c["slug"]] = c["address"]
+    key = doc.get("zns_registry_key")
+    return names, addrs, key if isinstance(key, str) and key else None
+
+
 def load_proposals_file(path: str | Path) -> list[Proposal]:
     raw = json.loads(Path(path).read_text(encoding="utf-8"))
     items = raw.get("proposals", raw) if isinstance(raw, dict) else raw
@@ -484,6 +498,13 @@ def _print_checks(title: str, lines: list[tuple[str, bool, str]]) -> None:
         print(f"  {'PASS' if ok else 'FAIL'}  {name}: {detail}")
 
 
+def _print_zns(lines: list[tuple[str, str, str]]) -> None:
+    if lines:
+        print("\nZcash names:")
+        for name, state, detail in lines:
+            print(f"  {state}  {name}: {detail}")
+
+
 def _print_summary(a: Audit, network: str) -> None:
     f = a.fund
     print(f"Ashyq Qor audit, {network}, as of block {a.as_of}: {len(a.rows)} rows from the viewing key")
@@ -575,6 +596,33 @@ def address_checks(chain: Any, addresses: dict[str, str]) -> list[tuple[str, boo
     return out
 
 
+def zns_checks(names: dict[str, str], addresses: dict[str, str], *, url: str | None = None,
+               registry_key: str | None = None, client: Any = None,
+               now: float | None = None) -> list[tuple[str, str, str]]:
+    """One line per campaign that has a ZNS name: (check, "PASS" | "FAIL" | "WARN", detail).
+
+    WARN means not checked (resolver down, address unknown here): never a PASS, and it does not
+    fail the audit. Campaigns without a name produce no line."""
+    from .zns import ZnsClient, ZnsNameError, zns_binding
+
+    out = []
+    if names and client is None:
+        client = ZnsClient(url, check_registry=True) if url else ZnsClient(check_registry=True)
+    for slug, name in sorted(names.items()):
+        label = f"{slug}: name resolves to the published fund address"
+        addr = addresses.get(slug)
+        if not addr:
+            out.append((label, "WARN", "the published address is not known here: not checked"))
+            continue
+        try:
+            b = zns_binding(name, addr, client.resolve(name), registry_key=registry_key, now=now)
+        except ZnsNameError as e:
+            out.append((label, "FAIL", str(e)))
+            continue
+        out.append((label, {"match": "PASS", "mismatch": "FAIL"}.get(b.status, "WARN"), b.detail))
+    return out
+
+
 def ufvk_fingerprint(key: str) -> str:
     """sha256 of the key text, as the page shows it next to the key: compare at a glance."""
     return sha256_hex("".join(key.split()).encode("ascii"))
@@ -636,6 +684,7 @@ def _run(a: argparse.Namespace, chain: Any, slugs: list[str], props: list[Propos
     _print_summary(res, network)
     _print_checks("Invariants (chain rows only):", res.checks)
     lines: list[tuple[str, bool, str]] = []
+    addrs_seen: dict[str, str] = {}
     if a.from_export and not a.api:
         app = chain.doc.get("app")
         print(f"offline: export of {network} at block {chain.tip_height()}, rows sha256 {chain.doc['rows_sha256']}")
@@ -649,10 +698,19 @@ def _run(a: argparse.Namespace, chain: Any, slugs: list[str], props: list[Propos
         lines = compare_with_api(res, summaries, api_props)
         addrs = {slug: s["campaign"]["address"] for slug, s in summaries.items() if s and "campaign" in s}
         lines += address_checks(chain, addrs)
+        addrs_seen = addrs
         _print_checks(f"App vs chain ({a.api or 'in-process app on its own demo chain'}):", lines)
-    ok = res.ok and all(x for _, x, _ in lines)
-    n = len(res.checks) + len(lines)
-    print(f"\n{'PASS' if ok else 'FAIL'}: {sum(1 for _, x, _ in res.checks + lines if x)}/{n} checks")
+    zns: list[tuple[str, str, str]] = []
+    if not a.from_export:
+        names, fund_addrs, zkey = load_zns(a.fund) if not a.mock else ({}, {}, None)
+        if names:
+            zns = zns_checks(names, {**fund_addrs, **addrs_seen}, registry_key=zkey)
+            _print_zns(zns)
+    ok = res.ok and all(x for _, x, _ in lines) and not any(st == "FAIL" for _, st, _ in zns)
+    n = len(res.checks) + len(lines) + len(zns)
+    warn = sum(1 for _, st, _ in zns if st == "WARN")
+    passed = sum(1 for _, x, _ in res.checks + lines if x) + sum(1 for _, st, _ in zns if st == "PASS")
+    print(f"\n{'PASS' if ok else 'FAIL'}: {passed}/{n} checks" + (f", {warn} not checked (warning)" if warn else ""))
     return 0 if ok else 1
 
 
