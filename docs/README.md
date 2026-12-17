@@ -12,6 +12,7 @@ Start with the [project README](../README.md). Everything below is reference.
 | [REGRESSIONS.md](REGRESSIONS.md) | map every problem found so far to the test that pins it |
 | [LIVE_RUN.md](LIVE_RUN.md) | see the six real testnet transactions and the spend that came before finality |
 | [VERIFY.md](VERIFY.md) | check each claim yourself: command per claim, audit commands, benchmark |
+| [PHILOSOPHY.md](PHILOSOPHY.md) | why the project carries two lines of Abai |
 | [TRUST.md](TRUST.md) | see what the network enforces, what you trust the operator for, and what publishing a viewing key costs |
 | [PRIOR_ART.md](PRIOR_ART.md) | compare with ECC's viewing-key blog, zecdonations, Monero General Fund and others |
 | [DATA.md](DATA.md) | see what is stored where, for how long, and how to delete it |
