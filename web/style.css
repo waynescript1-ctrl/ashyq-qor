@@ -532,3 +532,11 @@ body.b4 .card-cta { background: var(--night-ink); color: var(--night); }
   .pulse { animation: none; opacity: .8; }
   .pulse.mine { transition: none; }
 }
+
+/* B4 typography on every page: one sans voice for display, instrument-panel numbers */
+.brand, .intro h1, .camp h3, .camp-title, .panel > h2, .ledger h2, .gov-head h2, .prop h3,
+.verify h2, .void h1, .recompute.self h2, .fund-steps h2 { font-family: var(--sans); letter-spacing: -0.025em; }
+.camp-title { font-weight: 500; letter-spacing: -0.03em; }
+.fig .num { font-family: var(--sans); font-weight: 600; letter-spacing: -0.035em; font-variant-numeric: tabular-nums; }
+.ledger td, .prop dd, .camp-figs { font-variant-numeric: tabular-nums; }
+.memo-warn { border-radius: 2px; }
