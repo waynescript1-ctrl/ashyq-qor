@@ -1,46 +1,92 @@
-# Ashyq Qor (Ашық қор, "Open Fund")
+<div align="center">
 
-<!-- CI badge goes here once the repository is public (actions/workflows/ci.yml/badge.svg) -->
+# Ashyq Qor
+**Ашық қор: the open fund**
 
-- **What it is:** a donation page and Telegram bot where every coin in and out is public, no donor is ever named, and **donors vote on what the money is spent on**.
-- **Who it is for:** shelters, village schools and volunteer groups that want to prove they spend honestly, and donors (a student, a grandmother in Pavlodar) who want to check without giving their name.
-- **Why Zcash:** shielded payments hide who gave; a published viewing key lets anyone read the fund's books, both directions with memos, and nobody can spend with it.
+A charity fund on Zcash where the giver stays hidden and every coin's path is public.
 
-| Home: what, how, why on one screen | Donate: save code and key, then pay | Check the fund in three steps |
-|---|---|---|
-| <img src="web/shots/ux/after-mobile-1-home.png" width="240" alt="Home page on a phone: one-line promise, three steps, links to check the fund and to start a fundraiser"> | <img src="web/shots/ux/after-mobile-4-donate-pay.png" width="240" alt="Donation on a phone: donor code and secret vote key with a save-now warning, then the QR"> | <img src="web/shots/ux/after-mobile-10-audit.png" width="240" alt="Audit page on a phone: check the fund in three plain steps"> |
+*«Оң қолың бергенді сол қолың білмесін»*<br>
+Let not your left hand know what your right hand gives.
 
-More screenshots, before and after the plain-words pass: [web/shots/ux/](web/shots/ux/). New here as a developer: [CONTRIBUTING.md](CONTRIBUTING.md). Running a fund: open `#/start` on the page.
+<table>
+<tr>
+<td align="center"><img src="docs/img/hero-dark.png" width="420" alt="Home page, dark theme"><br><sub>Dark theme</sub></td>
+<td align="center"><img src="docs/img/hero-light.png" width="420" alt="Home page, light theme"><br><sub>Light theme (the page follows your system, and has a switch)</sub></td>
+</tr>
+</table>
 
-### Quick start (under five minutes, offline, no Docker, no keys)
+[![CI](https://github.com/waynescript1-ctrl/ashyq-qor/actions/workflows/ci.yml/badge.svg)](.github/workflows/ci.yml)
+![tests: 749 passed](https://img.shields.io/badge/tests-749%20passed-2ea44f)
+![red team: 0 of 37 attacks accepted](https://img.shields.io/badge/red%20team-0%20of%2037%20accepted-2ea44f)
+![network: Zcash testnet](https://img.shields.io/badge/network-Zcash%20testnet-f4b728)
+![Python 3.12+](https://img.shields.io/badge/python-3.12%2B-3776ab)
+[![license: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+
+</div>
+
+- **What it is.** A donation page and a Telegram bot for small funds (an animal shelter, a village school). Donors pay from their own Zcash wallet; the fund spends only on what donors voted for, with a receipt in every spend.
+- **Why it cannot be faked.** The fund publishes its viewing key. Anyone can import it into a read-only wallet, see every donation and spend with its memo, and recompute the totals and votes. `python -m core.audit verify` does this from the key and a start block alone and prints PASS or FAIL per number. The server holds no spending key.
+- **What is different.** The giver is never named (a donor code, not a person), yet the books are open and donors vote, weighted by what they gave. Each donation is a thread in a felt carpet (*текемет*): the threads are visible, the weavers are not, and you find your own thread by your code.
+
+## Contents
+
+[30-second tour](#30-second-tour) · [Quick start](#quick-start) · [Live testnet run](#live-testnet-run) · [Beyond the basics](#beyond-the-basics) · [1. Team](#1-team) · [2. Project Description](#2-project-description) · [3. Zcash Integration](#3-zcash-integration) · [4. Installation](#4-installation) · [5. Running the Project](#5-running-the-project) · [6. Testing](#6-testing) · [7. Project Limitations](#7-project-limitations) · [8. Demo](#8-demo) · [Built before the event vs during](#built-before-the-event-vs-during-the-event) · [AI tools](#use-of-ai-tools) · [Licenses](#third-party-code-and-licenses) · [What's next](#whats-next) · [All docs](docs/README.md)
+
+## 30-second tour
+
+The screenshots show the offline demo (a built-in demo chain, marked DEMO DATA on the page).
+
+<table>
+<tr>
+<td width="34%"><img src="docs/img/tour-donate.png" alt="Donate: donor code and secret vote key, then a QR to pay"></td>
+<td width="66%"><img src="docs/img/tour-thread.png" alt="Timeline: every donation, proposal, vote and spend in block order"></td>
+</tr>
+<tr>
+<td><b>1. Donate.</b> Your browser makes a donor code and a secret vote key (save them), then shows the QR. Scan it in a Zcash wallet; address, amount and memo are filled in.</td>
+<td><b>2. Find your thread.</b> Type your donor code: your donation lights up in the list and on the timeline. Nobody else can tell which one is yours.</td>
+</tr>
+<tr>
+<td colspan="2"><img src="docs/img/tour-vote.png" alt="A spend proposal with yes and no bars and a field for the secret vote key"></td>
+</tr>
+<tr>
+<td colspan="2"><b>3. Vote.</b> Before the fund spends, it proposes the spend. You paste your vote key and choose yes or no; the vote is a 0.0001 ZEC shielded payment, weighted by what that code gave.</td>
+</tr>
+<tr>
+<td colspan="2"><img src="docs/img/tour-audit.png" alt="Audit page: check the fund in three steps, report files with SHA-256, donation receipt"></td>
+</tr>
+<tr>
+<td colspan="2"><b>4. Check it yourself.</b> The audit page gives the month's report (CSV, JSON) with SHA-256 hashes that the page re-computes in your browser, and the steps to import the viewing key into your own wallet.</td>
+</tr>
+</table>
+
+**5. Audit verdict.** One command recomputes every total and vote from chain rows only and compares each number with what the app shows:
+
+```text
+$ python -m core.audit verify --mock
+  PASS  rows are unique (txid, direction): 37 rows
+  PASS  fund raised = campaigns + unassigned: 1242475678 = 1242475678 zat
+  ...
+PASS: 39/39 checks
+```
+
+A wrong number turns its line into FAIL and the command exits non-zero; the live run below shows a real one. Your own donation receipt: `python -m core.audit receipt --mock EM0XNZNH`.
+
+## Quick start
+
+Offline, no Docker, no keys, about five minutes:
 
 ```bash
 git clone https://github.com/waynescript1-ctrl/ashyq-qor.git ashyq-qor && cd ashyq-qor
 python -m venv .venv && . .venv/bin/activate        # Windows: .venv\Scripts\activate
 pip install -r requirements-dev.txt
-python -m tools demo                                # same on every OS; or: make demo
+python -m tools demo                                # then open http://127.0.0.1:8000
 ```
 
-On Windows PowerShell (5.1 has no `&&`):
+Windows PowerShell 5.1 has no `&&`: run the `git clone` and `cd` as two lines, and activate with `.venv\Scripts\Activate.ps1`. A two-minute walkthrough of the page: [docs/TRY_IT.md](docs/TRY_IT.md). Running a fund of your own: open `#/start` on the page.
 
-```powershell
-git clone https://github.com/waynescript1-ctrl/ashyq-qor.git ashyq-qor; cd ashyq-qor
-python -m venv .venv; .venv\Scripts\Activate.ps1   # if scripts are blocked: Set-ExecutionPolicy -Scope Process Bypass
-pip install -r requirements-dev.txt
-python -m tools demo
-```
+**Status.** The whole flow (two donations, a proposal, two weighted votes, a replayed vote key that is ignored, a spend naming the proposal) passes end to end on a private regtest chain with real zecd wallets and zebra 8.0.0 ([log](infra/README.md#works)). An independent audit from only the published viewing key and its start block passes on public testnet (13/13 at block 4,754,128). Category: Governance & Coordination. Network: Zcash testnet only.
 
-Then open http://127.0.0.1:8000. The walkthrough is [below](#try-it-in-two-minutes-offline-no-docker-no-keys); `pytest` checks everything in about 30 s.
-
-### How it works, in one paragraph
-
-Donors pay with a shielded Zcash transaction from their own wallet (ZIP-321 link or QR). The fund publishes its Unified Full Viewing Key (UFVK), so anyone can see every donation and every spend, with memos, without trusting us. Spends are first proposed; donors vote with tiny shielded memo transactions, weighted by what they gave, and the tally is computed only from what the viewing key shows, so anyone can recompute it. The server is watch-only: it holds a viewing key and can never spend.
-
-Category: **Governance & Coordination** (shared treasury). Network: **Zcash testnet**.
-
-**Status (17 Dec 2026).** The whole flow (two donations, proposal, two weighted votes, a replayed vote key that is ignored, a spend naming the proposal, totals and tally checked against both wallets) passes end to end on a private regtest chain with real zecd wallets and zebra 8.0.0 ([log](infra/README.md#works)). The watch-only wallet syncs on public testnet (NU8) through testnet.zec.rocks. An independent audit from nothing but the published UFVK and its birthday also runs on public testnet: `python -m core.audit verify --ufvk infra/fund.ufvk.txt --birthday 4752783 --api http://127.0.0.1:8000` gave 13/13 PASS at block 4,754,128, including "each campaign address belongs to the viewing key". The first live testnet run with real TAZ followed on 17 Dec (below).
-
-### Live testnet run
+## Live testnet run
 
 On 17 Dec 2026 the whole scenario ran on public testnet with `infra/live.py`: six transactions, recorded with heights and memos in [docs/LIVE_RUN.md](docs/LIVE_RUN.md).
 
@@ -53,21 +99,11 @@ On 17 Dec 2026 the whole scenario ran on public testnet with `infra/live.py`: si
 | vote no | [eaab1ae4…](https://testnet.cipherscan.app/tx/eaab1ae4f4d21b4ba0b62f9679ef5b5681a25e1033ad651092c2c051ddcda5bd) |
 | spend 0.05 ZEC under P1 | [93ab1049…](https://testnet.cipherscan.app/tx/93ab1049b22a2d333e3a6fe555d54f0c58bbcb55ae6018ee2d800792eb75d3e0) |
 
-`python infra/live.py audit` ended with **AUDIT PASS**: the app's totals and P1's tally matched a recount from the watch-only wallet, and the ledger matched the wallet balance. P1 was approved (yes 0.06, no 0.03 ZEC).
+`python infra/live.py audit` ended with **AUDIT PASS**: the app's totals and P1's tally matched a recount from the watch-only wallet. P1 was approved (yes 0.06, no 0.03 ZEC).
 
-One mistake in that run: the spend was mined at height 4,755,292, three blocks after P1's deadline (4,755,289) and before the result was final (deadline + 10 = 4,755,299). The tally at that time showed `finalized False`, and `live.py spend` only printed a note. The audit passed because it checks that the app and the recount agree, not when the fund paid. This is fixed: `live.py spend` now refuses (exit 2) until the result is final, and the tally flags a spend mined before then as `before_finality` and leaves it out of `spent_zat` ([SECURITY_REVIEW F-28](docs/SECURITY_REVIEW.md)). The record is not rewritten. Recounted under the current rules, the run's spend carries `before_finality`, and `python -m core.audit verify` reports "P1 spends backed by the vote" as FAIL for it. We checked this on the recorded rows, not yet against the live wallet.
+**One mistake in that run.** The spend was mined at height 4,755,292, three blocks after P1's deadline (4,755,289) and before the result was final (deadline + 10 = 4,755,299). `live.py spend` only printed a note and sent it, and the audit passed because it checks that the app and the recount agree, not when the fund paid.
 
-### Try it in two minutes (offline, no Docker, no keys)
-
-With the demo running (quick start above), open http://127.0.0.1:8000, pick "Food for an animal shelter in Almaty":
-
-1. **Donate:** press "Get payment link" → first your donor code and your secret vote key (save them: "Copy both"), then the QR; address, amount and memo are under "Enter it by hand". About 5–10 s later the demo chain "pays" it and the page says "Donation received" (on testnet: one or two blocks, about 25 s each).
-2. **Find it:** type the donor code under "Find my donation" → your stripe and row light up. A wrong code finds nothing.
-3. **Vote:** on the open proposal P2 press "Vote", paste the vote key you saved in step 1 (or a demo key, see 5.), choose yes/no → a 0.0001 ZEC vote payment with its memo. About 15 s later the vote is "mined" and the bars move (with your own key, or dana's choosing yes; aigerim, bolat and erlan already voted yes on P2, so their yes changes nothing).
-4. **Check:** P1 shows the spend that executed it (memo `OUT|P1|...`); the dark block at the bottom is the viewing key ("audit key") and its birthday ("start block"); its SHA-256 fingerprint and the `zecd` commands are under "For specialists".
-5. **Audit:** "Audit" in the header → the month's report as CSV and JSON with their SHA-256 (the page re-hashes the file it downloaded), and a receipt for your donor code: your transaction, the total it is part of and how your vote was counted. Then `python -m core.audit verify --mock` recomputes everything from chain rows and prints PASS/FAIL per number.
-
-The page carries a "DEMO DATA" banner while it runs on the demo chain. The demo chain is a deterministic in-memory chain (`core/chain_mock.py`) with three campaigns, three proposals (approved and paid, open, rejected), a replayed vote, a foreign memo, a broken memo and a mempool transaction. Everything else (API, tally, reconciliation, page) is the same code that runs on testnet.
+**What changed.** `live.py spend` now refuses (exit 2) until the result is final. The tally flags a spend mined at or before deadline + 10 as `before_finality` and leaves it out of `spent_zat` ([SECURITY_REVIEW F-28](docs/SECURITY_REVIEW.md)). The rows above are left as recorded. Recounted under the current rules, P1 is still approved, the spend `93ab1049…` carries `before_finality`, and `python -m core.audit verify` reports "P1 spends backed by the vote" as FAIL for it. We checked this on the recorded rows, not yet against the live wallet.
 
 ## 1. Team
 
