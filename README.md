@@ -186,7 +186,7 @@ python infra/regtest/run_regtest.py      # private regtest chain in Docker, abou
 python infra/regtest/run_live_regtest.py # the infra/live.py scenario commands on regtest, about 3 min
 ```
 
-- Expected results: <!--n:tests_passed-->554<!--/n--> passed, <!--n:tests_skipped-->1<!--/n--> skipped (the skip is an optional QR decode test that needs `pyzbar`); the regtest run ends with `REGTEST E2E OK` after checking the API's tally and totals against the chain and both wallets' balances (sample output in [infra/README.md](infra/README.md#works)); the live regtest run ends with `AUDIT PASS` and `LIVE REGTEST OK`.
+- Expected results: <!--n:tests_passed-->559<!--/n--> passed, <!--n:tests_skipped-->1<!--/n--> skipped (the skip is an optional QR decode test that needs `pyzbar`); the regtest run ends with `REGTEST E2E OK` after checking the API's tally and totals against the chain and both wallets' balances (sample output in [infra/README.md](infra/README.md#works)); the live regtest run ends with `AUDIT PASS` and `LIVE REGTEST OK`.
 
 Recompute the tally without the server (offline):
 
@@ -259,6 +259,7 @@ Live check on testnet: open a campaign, request a payment link, save the vote ke
 | Bot secret guard: a pasted seed phrase, spending key, private viewing key or bot token is deleted from the chat, never stored or logged, and the donor is warned in kk/ru/en | `pytest tests/test_bot_guard.py`; `python -m bot --dry-run`, then paste `abandon ×11 about` |
 | Sync health monitor: the page shows a banner when the node stops answering or the chain tip stops moving, `/api/health` says why (`down`, `stale_tip`) and since when; the state survives a restart | `pytest tests/test_health_api.py tests/unit/test_health.py`; screenshots `web/shots/*-health-*.png` |
 | Vote-deadline reminders in the bot: opt-in per campaign ("Remind me before voting closes"), about a day and an hour before the deadline and the result after it; the bot stores chat ↔ campaign, never a donor code; `/forget` deletes it | `pytest tests/test_bot_reminders.py`; `/remind` in `python -m bot --dry-run` |
+| Printable A4 poster per campaign: Kazakh and Russian title, a QR to the campaign page, three steps, and how to check the books without trusting the fund (SHA-256 fingerprint of the viewing key, birthday, audit command); one SVG with the font inside, nothing fetched; the demo sheet says DEMO | `python -m tools poster baspana-almaty --url https://your.fund`; `pytest tests/test_poster.py`; `web/shots/poster-baspana-almaty.png` |
 | One-command tools on any OS: doctor, demo, verify, bench | `python -m tools check` |
 | Measured performance | `python -m tools bench` |
 | Accessibility pass: keyboard focus, contrast, screen-reader labels | `python -m tools a11y` |

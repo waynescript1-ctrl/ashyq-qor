@@ -6,6 +6,7 @@
   bench     sync speed, tally of 10,000 vote memos, page weight
   redteam   adversarial chain rows through sync, tally and audit: "0 of N attacks accepted"
   numbers   regenerate every number the README states (--check: report drift, --bench: re-measure)
+  poster    printable A4 poster for a campaign (kk/ru, QR, how to check the books): poster <slug> --url URL
   i18n      kk / ru / en completeness of the page and the bot
   a11y      contrast, labels, alt text, skip link, zoom (static checks)
   secrets   secret scan of git-tracked files
@@ -51,6 +52,8 @@ def main(argv: list[str] | None = None) -> int:
         from .redteam import main as run
     elif cmd == "numbers":
         from .project_numbers import main as run
+    elif cmd == "poster":
+        from .poster import main as run
     elif cmd == "i18n":
         from .i18n_check import main as run
     elif cmd == "a11y":
