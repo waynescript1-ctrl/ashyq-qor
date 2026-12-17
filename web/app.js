@@ -319,7 +319,7 @@
             <form id="find-form" class="find-row" autocomplete="off">
               <label for="code-in" class="hint">${t("find_hint")}</label>
               <div class="inline">
-                <input id="code-in" name="code" maxlength="12" spellcheck="false" autocapitalize="characters" placeholder="A1B2C3D4" value="${esc(state.highlight || "")}">
+                <input id="code-in" name="code" maxlength="24" spellcheck="false" autocapitalize="characters" placeholder="A1B2C3D4" value="${esc(state.highlight || "")}">
                 <button class="btn">${t("find_btn")}</button>
               </div>
               <p class="msg" id="find-msg" role="status"></p>
@@ -645,16 +645,16 @@ zecd run</code></pre>
     const seedTxt = r.seed ? (VK ? VK.format(r.seed) : r.seed) : "";
     // the code and the key come first: they are shown once, and the payment can wait
     box.innerHTML = `
-      <h2 id="don-h">${t("donate_title")}</h2>
+      <h2 id="don-h" tabindex="-1">${t("donate_title")}</h2>
       <ol class="pay">
         <li>
           <h3>${t("step_code")}</h3>
           <p class="seed-lbl">${t("code_lbl")}</p>
-          <p class="code-big"><span>${esc(r.donor_code)}</span><button class="mini-copy" data-copy-text="${esc(r.donor_code)}">${t("copy")}</button></p>
+          <p class="code-big"><span>${esc(r.donor_code)}</span><button class="mini-copy" data-copy-text="${esc(r.donor_code)}" aria-label="${t("copy")}: ${t("code_lbl")}">${t("copy")}</button></p>
           <p class="hint">${t("code_hint")}</p>
           ${r.seed ? `<div class="seed-box">
             <p class="seed-lbl">${t("seed_label")}</p>
-            <p class="seed"><code>${esc(seedTxt)}</code><button class="mini-copy" data-copy-text="${esc(seedTxt)}">${t("copy")}</button></p>
+            <p class="seed"><code>${esc(seedTxt)}</code><button class="mini-copy" data-copy-text="${esc(seedTxt)}" aria-label="${t("copy")}: ${t("seed_label")}">${t("copy")}</button></p>
             <p class="hint">${t(r.seed_local ? "seed_hint" : "seed_hint_server")}</p>
           </div>` : ""}
           <p class="save-warn">${t("save_warn")}</p>
@@ -663,18 +663,18 @@ zecd run</code></pre>
         <li>
           <h3>${t("step_pay")}</h3>
           <p class="hint">${t("scan")}</p>
-          <div class="qr"><img data-qr="${esc(r.uri)}" alt="QR: ${esc(r.uri)}" width="220" height="220"></div>
+          <div class="qr"><img data-qr="${esc(r.uri)}" alt="${t("qr_alt")}" width="220" height="220"></div>
           <p class="memo-warn" role="note">${t("memo_warn")}</p>
           <div class="uri-row">
             <a class="btn" href="${esc(r.uri)}">${t("open_wallet")}</a>
-            <button class="btn ghost" data-copy-text="${esc(r.uri)}">${t("copy")}</button>
+            <button class="btn ghost" data-copy-text="${esc(r.uri)}" aria-label="${t("copy")}: ${t("step_pay")}">${t("copy")}</button>
           </div>
           <details class="manual">
             <summary>${t("manual")}</summary>
             <dl class="plain">
-              <dt>${t("address")}</dt><dd><code>${esc(r.address)}</code> <button class="mini-copy" data-copy-text="${esc(r.address)}">${t("copy")}</button></dd>
+              <dt>${t("address")}</dt><dd><code>${esc(r.address)}</code> <button class="mini-copy" data-copy-text="${esc(r.address)}" aria-label="${t("copy")}: ${t("address")}">${t("copy")}</button></dd>
               <dt>${t("amount")}</dt><dd><code>${zec(r.amount_zat, 8)} ZEC</code></dd>
-              <dt>${t("memo")}</dt><dd><code>${esc(r.memo)}</code> <button class="mini-copy" data-copy-text="${esc(r.memo)}">${t("copy")}</button></dd>
+              <dt>${t("memo")}</dt><dd><code>${esc(r.memo)}</code> <button class="mini-copy" data-copy-text="${esc(r.memo)}" aria-label="${t("copy")}: ${t("memo")}">${t("copy")}</button></dd>
             </dl>
           </details>
           ${walletHelp()}
@@ -683,6 +683,7 @@ zecd run</code></pre>
       <p class="status ${r.done ? "ok" : "wait"}" role="status">${r.done ? `${t("received")} <a href="#gov" data-goto-gov>${t("to_vote")} →</a>` : t("waiting")}</p>
       <button class="btn ghost" id="don-again">${t("new_request")}</button>`;
     loadQrs(box);
+    if (!r.done) box.querySelector("#don-h")?.focus({ preventScroll: true });  // keyboard and screen-reader users land on the new panel
   }
 
   // for someone who has never held a coin: what a wallet is, which ones work, and (off main net) that coins are test coins

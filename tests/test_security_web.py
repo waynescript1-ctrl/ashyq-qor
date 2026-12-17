@@ -145,3 +145,12 @@ def test_t_fallback_escapes_unknown_keys():
     app = (WEB / "app.js").read_text(encoding="utf-8")
     body = app.split("function t(key, vars)", 1)[1].split("\n  }", 1)[0]
     assert "esc(key)" in body
+
+
+def test_find_input_fits_a_pasted_vote_key():
+    # a 16-character vote key (or one with dashes) must not be cut short, or the "that is your vote key" hint never fires
+    from pathlib import Path
+    js = (Path(__file__).resolve().parent.parent / "web" / "app.js").read_text(encoding="utf-8")
+    import re
+    m = re.search(r'id="code-in"[^>]*maxlength="(\d+)"', js)
+    assert m and int(m.group(1)) >= 19
