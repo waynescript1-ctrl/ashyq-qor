@@ -487,6 +487,125 @@ T: dict[str, dict[str, str]] = {
         "ru": "Не удалось получить данные. Попробуйте через минуту.",
         "en": "Couldn't reach the fund data. Please try again in a minute.",
     },
+    "fol_donation": {
+        "kk": "«{title}»: жаңа түсім расталды, {amount} ZEC, блок {height}, донор коды <code>{code}</code>.",
+        "ru": "«{title}»: подтверждено новое пожертвование, {amount} ZEC, блок {height}, код донора <code>{code}</code>.",
+        "en": "“{title}”: a new donation is confirmed, {amount} ZEC, block {height}, donor code <code>{code}</code>.",
+    },
+    "fol_spend": {
+        "kk": "«{title}»: шығын тіркелді, {amount} ZEC. Түбіртек: {receipt}.{note}",
+        "ru": "«{title}»: записан расход, {amount} ZEC. Квитанция: {receipt}.{note}",
+        "en": "“{title}”: a spend is recorded, {amount} ZEC. Receipt: {receipt}.{note}",
+    },
+    "fol_flag_before_deadline": {
+        "kk": "Назар аударыңыз: төлем дауыс беру аяқталғанға дейін жасалған, ұсыныс бойынша есепке алынбайды.",
+        "ru": "Внимание: оплата прошла до конца голосования, по предложению она не засчитывается.",
+        "en": "Note: it was paid before the vote deadline, so it is not counted under the proposal.",
+    },
+    "fol_flag_before_finality": {
+        "kk": "Назар аударыңыз: төлем нәтиже түпкілікті болғанға дейін жасалған, есепке алынбайды.",
+        "ru": "Внимание: оплата прошла до того, как итог стал окончательным, она не засчитывается.",
+        "en": "Note: it was paid before the result was final, so it is not counted.",
+    },
+    "fol_flag_other": {
+        "kk": "Белгі: {flag}, ұсыныс бойынша есепке алынбайды.",
+        "ru": "Пометка: {flag}, по предложению не засчитывается.",
+        "en": "Flag: {flag}, not counted under the proposal.",
+    },
+    "fol_prop_open": {
+        "kk": "«{title}»: ұсыныс P{pid} жарияланды, {amount} ZEC. Дауыс беру {h} блокқа дейін.",
+        "ru": "«{title}»: опубликовано предложение P{pid}, {amount} ZEC. Голосование до блока {h}.",
+        "en": "“{title}”: proposal P{pid} is published, {amount} ZEC. Voting until block {h}.",
+    },
+    "fol_prop_close": {
+        "kk": "«{title}»: P{pid} дауысы аяқталды: {status}. Иә {yes} ZEC, жоқ {no} ZEC.",
+        "ru": "«{title}»: голосование по P{pid} закончилось: {status}. За {yes} ZEC, против {no} ZEC.",
+        "en": "“{title}”: voting on P{pid} is over: {status}. Yes {yes} ZEC, no {no} ZEC.",
+    },
+    "fol_audit_pass": {
+        "kk": "«{title}»: тәуелсіз тексеру нәтижесі өзгерді: FAIL → PASS.",
+        "ru": "«{title}»: результат независимой проверки изменился: FAIL → PASS.",
+        "en": "“{title}”: the independent audit result changed: FAIL → PASS.",
+    },
+    "fol_audit_fail": {
+        "kk": "«{title}»: тәуелсіз тексеру нәтижесі өзгерді: PASS → FAIL. Өзіңіз тексеріңіз: /verify.",
+        "ru": "«{title}»: результат независимой проверки изменился: PASS → FAIL. Проверьте сами: /verify.",
+        "en": "“{title}”: the independent audit result changed: PASS → FAIL. Check it yourself: /verify.",
+    },
+    "fol_mine_don": {
+        "kk": "Сіздің кодыңыз <code>{code}</code>: {amount} ZEC түсімі расталды, блок {height} («{title}»).",
+        "ru": "Ваш код <code>{code}</code>: пожертвование {amount} ZEC подтверждено, блок {height} («{title}»).",
+        "en": "Your code <code>{code}</code>: the {amount} ZEC donation is confirmed, block {height} (“{title}”).",
+    },
+    "fol_mine_vote": {
+        "kk": "Сіздің кодыңыз <code>{code}</code>: дауысыңыз P{pid} бойынша тізбекке жазылды («{title}»).",
+        "ru": "Ваш код <code>{code}</code>: ваш голос по P{pid} записан в цепочку («{title}»).",
+        "en": "Your code <code>{code}</code>: your vote on P{pid} is on the chain (“{title}”).",
+    },
+    "fol_mine_dec": {
+        "kk": "Сіздің кодыңыз <code>{code}</code>: сіздің түсіміңіз P{pid} шешімінің салмағына кірді: {status} («{title}»).",
+        "ru": "Ваш код <code>{code}</code>: ваше пожертвование вошло в вес решения по P{pid}: {status} («{title}»).",
+        "en": "Your code <code>{code}</code>: your donation gave weight to the decision on P{pid}: {status} (“{title}”).",
+    },
+    "fol_digest": {
+        "kk": "Соңғы уақытта {n} жаңалық болды (сағатына хабарлама шегі үшін бір хабарламаға біріктірілді):",
+        "ru": "Новостей: {n} (собрал в одно сообщение из-за лимита в час):",
+        "en": "{n} updates (combined into one message because of the hourly limit):",
+    },
+    "fol_digest_more": {"kk": "…және тағы {n}.", "ru": "…и ещё {n}.", "en": "…and {n} more."},
+    "fol_usage": {
+        "kk": "Қорды бақылау: /follow &lt;жинақ&gt;. Жинақтар: {slugs}. Тоқтату: /unfollow &lt;жинақ&gt;; /unfollow бәрін өшіреді.",
+        "ru": "Следить за сбором: /follow &lt;сбор&gt;. Сборы: {slugs}. Отписаться: /unfollow &lt;сбор&gt;; /unfollow без названия удаляет всё.",
+        "en": "Follow a campaign: /follow &lt;campaign&gt;. Campaigns: {slugs}. Stop: /unfollow &lt;campaign&gt;; plain /unfollow deletes everything.",
+    },
+    "fol_on": {
+        "kk": "Дайын: «{title}» бойынша жаңа түсімдер, шығындар, ұсыныстар және тексеру нәтижесі өзгергенде жазамын. Тек осыдан кейінгі жаңалықтар. Чат нөмірі мен тілден басқа ештеңе сақталмайды.",
+        "ru": "Готово: напишу о новых пожертвованиях, расходах, предложениях и смене результата проверки по «{title}». Только то, что случится после этого. Хранится только номер чата и язык.",
+        "en": "Done: I will tell you about new donations, spends, proposals and changes of the audit result for “{title}”, only what happens from now on. Only the chat id and language are stored.",
+    },
+    "fol_off": {"kk": "«{title}» бақылауы өшірілді.", "ru": "Слежение за «{title}» выключено.", "en": "Stopped following “{title}”."},
+    "fol_off_all": {
+        "kk": "Бәрі өшірілді: бақылаулар мен кодтар ({n}), жіберілген хабарламалардың белгілері. Тіл сақталды.",
+        "ru": "Всё удалено: подписки и коды ({n}), отметки о доставленных уведомлениях. Язык остался.",
+        "en": "Everything deleted: follows and codes ({n}) and the marks of delivered notifications. Your language stays.",
+    },
+    "fol_list": {"kk": "Сіз бақылайтын жинақтар:", "ru": "Вы следите за:", "en": "You follow:"},
+    "fol_none": {
+        "kk": "Ешнәрсені бақыламайсыз. /follow &lt;жинақ&gt;.",
+        "ru": "Ни за чем не следите. /follow &lt;сбор&gt;.",
+        "en": "You follow nothing. /follow &lt;campaign&gt;.",
+    },
+    "fol_codes": {"kk": "Кодтарыңыз: {n}.", "ru": "Ваших кодов: {n}.", "en": "Your codes: {n}."},
+    "fol_unknown": {
+        "kk": "Мұндай жинақ жоқ. Жинақтар: {slugs}",
+        "ru": "Такого сбора нет. Сборы: {slugs}",
+        "en": "No such campaign. Campaigns: {slugs}",
+    },
+    "fol_limit": {
+        "kk": "Тым көп: ең көбі {n}. Біреуін /unfollow арқылы өшіріңіз.",
+        "ru": "Слишком много: не больше {n}. Уберите лишнее через /unfollow.",
+        "en": "Too many: at most {n}. Remove one with /unfollow.",
+    },
+    "fol_baseline_fail": {
+        "kk": "Қазір қор деректерін ала алмадым, бақылау қосылған жоқ. Бір минуттан кейін қайталаңыз.",
+        "ru": "Сейчас не удалось прочитать данные фонда, слежение не включено. Повторите через минуту.",
+        "en": "I couldn't read the fund's books right now, so following is not on. Try again in a minute.",
+    },
+    "fol_mycode_usage": {
+        "kk": "Өз төлеміңіз туралы хабар: /mycode &lt;донор коды&gt; (8 таңба). Код чатта осы үшін сақталады; /unfollow өшіреді.",
+        "ru": "Уведомления о своём платеже: /mycode &lt;код донора&gt; (8 знаков). Код хранится в этом чате только для этого; /unfollow удаляет.",
+        "en": "Pings about your own donation: /mycode &lt;donor code&gt; (8 characters). The code is kept in this chat for that only; /unfollow deletes it.",
+    },
+    "fol_mycode_bad": {
+        "kk": "Бұл донор коды емес. Ол 8 таңба, мысалы 7K3M9QX2.",
+        "ru": "Это не код донора. Он из 8 знаков, например 7K3M9QX2.",
+        "en": "That is not a donor code. It is 8 characters, for example 7K3M9QX2.",
+    },
+    "fol_mycode_ok": {
+        "kk": "Қабылдадым, <code>{code}</code> түсімі расталғанда және ол шешімге кірсе, жазамын. Кодтарыңыз: {n}.",
+        "ru": "Принято: напишу, когда пожертвование с кодом <code>{code}</code> подтвердится и когда оно войдёт в решение или голосование. Ваших кодов: {n}.",
+        "en": "Got it: I will write when the donation with code <code>{code}</code> is confirmed and when it counts in a decision or vote. Your codes: {n}.",
+    },
 }
 
 

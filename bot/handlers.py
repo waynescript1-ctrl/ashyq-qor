@@ -25,7 +25,7 @@ from bot.backend import BackendError, FundBackend, VoteRejected
 from bot.common import format_seed, norm_code, qr_png_bytes, zat_to_zec_str, zec_to_zat
 from core import ask as ask_mod
 from core.models import Campaign, LedgerTx
-from bot.storage import BotStore
+from bot.storage import MAX_CODES, MAX_FOLLOWS, BotStore
 from bot.texts import CHOOSE_LANG, LANG_BUTTONS, LANGS, T, pick_lang, t
 from core.memo import SLUG_RE
 
@@ -822,6 +822,92 @@ async def cmd_explain(message: Message, command: CommandObject, store: BotStore,
     except BackendError:
         text = t("error", lang)
     await message.answer(text, reply_markup=back_kb(lang))
+
+
+@router.message(Command("follow"))
+async def cmd_follow(message: Message, command: CommandObject, store: BotStore, backend: FundBackend) -> None:
+    """/follow <campaign>: tell this chat about donations, spends, proposals and audit changes (bot/follow.py)."""
+    from bot import follow
+
+    chat = message.chat.id
+    lang = lang_of(store, chat, message.from_user and message.from_user.language_code)
+    slug = (command.args or "").strip().lower()
+    try:
+        camps = {c.slug: c for c in await backend.campaigns()}
+        if not slug:
+            mine = [s for _c, s in store.follows(chat)]
+            head = t("fol_list", lang) + " " + html.escape(", ".join(mine)) + "\n" if mine else ""
+            await message.answer(head + t("fol_usage", lang, slugs=html.escape(", ".join(camps))), reply_markup=back_kb(lang))
+            return
+        if slug not in camps:
+            await message.answer(t("fol_unknown", lang, slugs=html.escape(", ".join(camps))), reply_markup=back_kb(lang))
+            return
+        if not store.is_following(chat, slug):
+            if len(store.follows(chat)) >= MAX_FOLLOWS:
+                await message.answer(t("fol_limit", lang, n=MAX_FOLLOWS))
+                return
+            if not await follow.baseline(store, backend, chat, slug):
+                await message.answer(t("fol_baseline_fail", lang))
+                return
+            store.add_follow(chat, slug)
+        store.set_lang(chat, lang)  # notifications are sent later, with no Telegram language at hand
+        await message.answer(t("fol_on", lang, title=html.escape(title_of(camps[slug], lang))), reply_markup=back_kb(lang))
+    except BackendError:
+        await message.answer(t("error", lang))
+
+
+@router.message(Command("unfollow"))
+async def cmd_unfollow(message: Message, command: CommandObject, store: BotStore, backend: FundBackend) -> None:
+    """/unfollow <campaign> stops one; /unfollow alone deletes every follow, code and delivery mark of the chat."""
+    chat = message.chat.id
+    lang = lang_of(store, chat, message.from_user and message.from_user.language_code)
+    slug = (command.args or "").strip().lower()
+    if not slug:
+        n = store.unfollow_all(chat)
+        await message.answer(t("fol_off_all", lang, n=n) if n else t("fol_none", lang))
+        return
+    if store.drop_follow(chat, slug):
+        title = slug
+        try:
+            title = next((title_of(c, lang) for c in await backend.campaigns() if c.slug == slug), slug)
+        except BackendError:
+            pass
+        await message.answer(t("fol_off", lang, title=html.escape(title)))
+    else:
+        await message.answer(t("fol_none", lang))
+
+
+@router.message(Command("following"))
+async def cmd_following(message: Message, store: BotStore) -> None:
+    chat = message.chat.id
+    lang = lang_of(store, chat, message.from_user and message.from_user.language_code)
+    subs = [s for _c, s in store.follows(chat)]
+    if not subs and not store.my_codes(chat):
+        await message.answer(t("fol_none", lang))
+        return
+    lines = [t("fol_list", lang)] + [f"• {html.escape(s)}" for s in subs]
+    lines.append(t("fol_codes", lang, n=len(store.my_codes(chat))))
+    await message.answer("\n".join(lines), reply_markup=back_kb(lang))
+
+
+@router.message(Command("mycode"))
+async def cmd_mycode(message: Message, command: CommandObject, store: BotStore) -> None:
+    """/mycode <code>: ping this chat when that donation is confirmed and when it counts in a decision or vote."""
+    chat = message.chat.id
+    lang = lang_of(store, chat, message.from_user and message.from_user.language_code)
+    raw = (command.args or "").strip()
+    if not raw:
+        await message.answer(t("fol_mycode_usage", lang))
+        return
+    code = norm_code(raw)
+    if code is None:
+        await message.answer(t("fol_mycode_bad", lang))
+        return
+    if not store.add_my_code(chat, code):
+        await message.answer(t("fol_limit", lang, n=MAX_CODES))
+        return
+    store.set_lang(chat, lang)
+    await message.answer(t("fol_mycode_ok", lang, code=html.escape(code), n=len(store.my_codes(chat))))
 
 
 @router.message(Command("ask"))
