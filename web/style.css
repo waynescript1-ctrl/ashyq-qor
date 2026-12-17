@@ -670,10 +670,10 @@ body.b4 main a.btn.ghost { color: var(--night-ink); }
 [data-theme="light"] .theme-toggle .t-half { transform: scaleX(-1); transform-origin: 12px 12px; }
 @media (prefers-reduced-motion: no-preference) { .theme-toggle svg { transition: transform .4s var(--ease); } .theme-toggle:active svg { transform: rotate(180deg); } }
 
-/* header stays on one line on phones: the testnet pill gives way, the language list tightens */
+/* header stays on one line on phones: the testnet pill shrinks (it must stay visible), the language list tightens */
 @media (max-width: 480px) {
   .top { flex-wrap: nowrap; gap: 8px; padding-inline: 14px; }
-  .net { display: none; }
+  .net { font-size: 11px; padding: 1px 6px; }
   .nav-audit { order: 0; margin-left: auto; }
   .langs { margin-left: 0; }
   .langs button { min-width: 34px; padding: 7px 5px; font-size: 14px; }
