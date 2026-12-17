@@ -344,6 +344,52 @@ T: dict[str, dict[str, str]] = {
         "en": "Key birthday: block {h}. Scan from this height or the wallet will show nothing. "
         "zecd: <code>zecd init --ufvk=... --birthday={h}</code>",
     },
+    "secret_spending": {
+        "kk": "<b>Тоқтаңыз: бұл құпия сөз тізбегіне (seed) немесе ақша жұмсайтын кілтке ұқсайды.</b>\n"
+        "Оны ешкімге жібермеңіз, бізге де. Бот оны сақтаған жоқ және журналға жазған жоқ.\n"
+        "Бұл кілтті көрген адам әмияндағы ақшаны жұмсай алады: жаңа әмиян ашып, қаражатты соған аударыңыз.\n"
+        "Дауыс беру үшін тек төлем кезінде берілген 16 таңбалы дауыс кілті керек.",
+        "ru": "<b>Стоп: это похоже на сид-фразу или ключ, которым можно тратить деньги.</b>\n"
+        "Никому его не отправляйте, нам тоже. Бот его не сохранил и не записал в журнал.\n"
+        "Тот, кто видел этот ключ, может потратить деньги кошелька: создайте новый кошелёк и переведите средства туда.\n"
+        "Для голосования нужен только 16-значный ключ голосования, который выдали при оплате.",
+        "en": "<b>Stop: this looks like a seed phrase or a key that can spend money.</b>\n"
+        "Never send it to anyone, us included. The bot did not store it or write it to any log.\n"
+        "Whoever saw it can spend the wallet's money: create a new wallet and move the funds there.\n"
+        "To vote you only need the 16-character vote key you got with your payment link.",
+    },
+    "secret_viewing": {
+        "kk": "<b>Бұл қарау кілтіне (viewing key) ұқсайды.</b> Онымен ақша жұмсау мүмкін емес, бірақ ол "
+        "әмиянның бүкіл тарихын ашады: сомалар, memo, мекенжайлар. Егер бұл өз әмияныңыздың кілті болса, "
+        "оны жарияламаңыз; көрген адам осы шоттың болашақ төлемдерін де көреді, сондықтан қаражатты жаңа "
+        "шотқа аударған дұрыс. Бот оны сақтаған жоқ.",
+        "ru": "<b>Это похоже на ключ просмотра (viewing key).</b> Тратить по нему нельзя, но он открывает "
+        "всю историю кошелька: суммы, memo, адреса. Если это ключ вашего кошелька, не публикуйте его; тот, "
+        "кто его видел, увидит и будущие платежи этого счёта, поэтому лучше перевести средства на новый счёт. "
+        "Бот его не сохранил.",
+        "en": "<b>This looks like a viewing key.</b> It cannot spend, but it opens the wallet's whole history: "
+        "amounts, memos, addresses. If it is your own wallet's key, do not share it; whoever saw it also sees "
+        "this account's future payments, so it is better to move the funds to a new account. "
+        "The bot did not store it.",
+    },
+    "secret_token": {
+        "kk": "<b>Бұл Telegram-бот токеніне ұқсайды.</b> Ол ботқа толық қолжетімділік береді: "
+        "@BotFather-да /revoke арқылы оны бірден ауыстырыңыз. Бот оны сақтаған жоқ.",
+        "ru": "<b>Это похоже на токен Telegram-бота.</b> Он даёт полный доступ к боту: сразу замените его "
+        "в @BotFather командой /revoke. Бот его не сохранил.",
+        "en": "<b>This looks like a Telegram bot token.</b> It gives full control of that bot: replace it "
+        "right away with /revoke in @BotFather. The bot did not store it.",
+    },
+    "secret_deleted": {
+        "kk": "Хабарламаңызды чаттан өшірдім.",
+        "ru": "Ваше сообщение я удалил из чата.",
+        "en": "I deleted your message from the chat.",
+    },
+    "secret_not_deleted": {
+        "kk": "Хабарламаны өшіре алмадым: оны өзіңіз өшіріңіз.",
+        "ru": "Удалить сообщение не получилось: удалите его сами.",
+        "en": "I could not delete the message: please delete it yourself.",
+    },
     "error": {
         "kk": "Қазір деректерді ала алмадым. Бір минуттан кейін қайталап көріңіз.",
         "ru": "Не удалось получить данные. Попробуйте через минуту.",

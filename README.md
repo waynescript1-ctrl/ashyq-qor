@@ -186,7 +186,7 @@ python infra/regtest/run_regtest.py      # private regtest chain in Docker, abou
 python infra/regtest/run_live_regtest.py # the infra/live.py scenario commands on regtest, about 3 min
 ```
 
-- Expected results: `497 passed, 1 skipped` (the skip is an optional QR decode test that needs `pyzbar`); the regtest run ends with `REGTEST E2E OK` after checking the API's tally and totals against the chain and both wallets' balances (sample output in [infra/README.md](infra/README.md#works)); the live regtest run ends with `AUDIT PASS` and `LIVE REGTEST OK`.
+- Expected results: `536 passed, 1 skipped` (the skip is an optional QR decode test that needs `pyzbar`); the regtest run ends with `REGTEST E2E OK` after checking the API's tally and totals against the chain and both wallets' balances (sample output in [infra/README.md](infra/README.md#works)); the live regtest run ends with `AUDIT PASS` and `LIVE REGTEST OK`.
 
 Recompute the tally without the server (offline):
 
@@ -254,6 +254,7 @@ Live check on testnet: open a campaign, request a payment link, save the vote ke
 | Red-team trap suite: 0 of 37 attacks accepted (forged, replayed and double votes, late votes, votes on unconfirmed or foreign weight, under/overpayment, foreign and confusable memos, oversized memos, outside anchors, spends nobody approved, a reorg); each goes through sync, tally and the independent audit, and the app must still agree with the audit | `python -m tools redteam` |
 | Audit page with downloadable, hashed monthly reports (CSV, JSON, SHA256SUMS) | open `#/audit`; `make report` gives the same hashes |
 | Donor receipt by code (code in the request body, never in a URL) | `python -m core.audit receipt --mock EM0XNZNH`; "My donation receipt" on `#/audit` |
+| Bot secret guard: a pasted seed phrase, spending key, private viewing key or bot token is deleted from the chat, never stored or logged, and the donor is warned in kk/ru/en | `pytest tests/test_bot_guard.py`; `python -m bot --dry-run`, then paste `abandon ×11 about` |
 | One-command tools on any OS: doctor, demo, verify, bench | `python -m tools check` |
 | Measured performance | `python -m tools bench` |
 | Accessibility pass: keyboard focus, contrast, screen-reader labels | `python -m tools a11y` |
@@ -308,6 +309,7 @@ The code, tests and documentation in this repository were written with an AI cod
 | aiogram | MIT | Telegram bot |
 | aiohttp, multidict | Apache-2.0 | HTTP client |
 | pytest, httpx | MIT, BSD-3-Clause | Tests |
+| BIP-39 English word list (`bot/bip39_english.txt`, from bitcoin/bips, sha256 `2f5eed53…`) | as published in the BIP | Bot secret guard: recognising pasted seed phrases |
 | Golos Text, Literata fonts | SIL OFL 1.1 (`web/fonts/OFL-*.txt`) | Page typography, served locally |
 | zecd (container image, not vendored) | see upstream (zecrocks) | Watch-only and demo wallets |
 | zebra (container image, not vendored) | MIT / Apache-2.0 | Regtest chain |

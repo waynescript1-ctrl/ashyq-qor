@@ -1,3 +1,4 @@
 *.sh text eol=lf
 Dockerfile text eol=lf
 Makefile text eol=lf
+bot/bip39_english.txt text eol=lf

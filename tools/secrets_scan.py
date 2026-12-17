@@ -24,7 +24,7 @@ ALLOWED_FILES = {".env.example", "bot/env.example"}
 
 SECRET_PATTERNS = [
     ("Zcash Sapling spending key", re.compile(r"secret-extended-key-(?:main|test|regtest)1[0-9a-z]{30,}")),
-    ("Zcash unified spending key", re.compile(r"\buskey?(?:test|regtest)?1[0-9a-z]{60,}")),
+    ("Zcash unified spending key", re.compile(r"\busk(?:ey)?(?:test|regtest)?1[0-9a-z]{60,}")),
     ("PEM private key", re.compile(r"-----BEGIN (?:[A-Z]+ )?PRIVATE KEY-----")),
     ("Telegram bot token", re.compile(r"\b\d{8,10}:AA[0-9A-Za-z_-]{33}\b")),
     ("GitHub token", re.compile(r"\bgh[pousr]_[0-9A-Za-z]{36}\b")),

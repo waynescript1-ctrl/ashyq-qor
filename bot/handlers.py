@@ -20,6 +20,7 @@ from aiogram.types import (
     Message,
 )
 
+from bot import guard
 from bot.backend import BackendError, FundBackend, VoteRejected
 from bot.common import format_seed, norm_code, qr_png_bytes, zat_to_zec_str, zec_to_zat
 from core.models import Campaign, LedgerTx
@@ -105,6 +106,63 @@ async def throttle_updates(handler, event, data: dict):
     return None
 
 
+PUBLIC_KEYS_TTL = 600.0
+
+
+async def public_viewing_keys(backend: FundBackend | None) -> frozenset[str]:
+    """The fund's own published viewing keys: pasting one of those is not a leak."""
+    if backend is None:
+        return frozenset()
+    cached = getattr(backend, "_guard_public_keys", None)
+    if cached is not None and time.monotonic() - cached[0] < PUBLIC_KEYS_TTL:
+        return cached[1]
+    keys: set[str] = set()
+    try:
+        for c in await backend.campaigns():
+            s = await backend.summary(c.slug)
+            if s is not None and s.viewing_key:
+                keys.add(s.viewing_key)
+    except BackendError:
+        return frozenset()
+    out = frozenset(keys)
+    try:
+        backend._guard_public_keys = (time.monotonic(), out)  # type: ignore[attr-defined]
+    except AttributeError:
+        pass
+    return out
+
+
+async def secret_guard(handler, event: Message, data: dict):
+    """Runs before anything else: a pasted seed phrase, spending key, private viewing key or bot
+    token is deleted from the chat, never reaches a handler, the dialog state or a log line."""
+    text = event.text or event.caption
+    found = guard.detect(text)
+    if found is not None and found.kind == "viewing":
+        found = guard.detect(text, await public_viewing_keys(data.get("backend")))
+    if found is None:
+        return await handler(event, data)
+    try:
+        await event.delete()
+        deleted = True
+    except Exception:
+        deleted = False
+    state: FSMContext | None = data.get("state")
+    if state is not None:
+        await state.clear()  # a half-finished input is abandoned; nothing of this message is kept
+    log.info("secret guard: removed a %s (deleted from chat: %s)", found.kind, deleted)  # the kind only
+    throttle: Throttle | None = data.get("throttle")
+    if throttle is not None and throttle.hit(event.chat.id) != "ok":
+        return None  # still deleted, but a flood gets no replies
+    store: BotStore | None = data.get("store")
+    lang = (store.get_lang(event.chat.id) if store else None) or pick_lang(
+        event.from_user.language_code if event.from_user else None)
+    note = t("secret_deleted" if deleted else "secret_not_deleted", lang)
+    await event.bot.send_message(event.chat.id, t(f"secret_{found.kind}", lang) + "\n\n" + note)
+    return None
+
+
+router.message.outer_middleware(secret_guard)
+router.edited_message.outer_middleware(secret_guard)
 router.message.outer_middleware(throttle_updates)
 router.callback_query.outer_middleware(throttle_updates)
 
@@ -665,6 +723,12 @@ async def cmd_forget(message: Message, state: FSMContext, store: BotStore, throt
 async def msg_bare_code(message: Message, store: BotStore, backend: FundBackend, min_conf: int = 1) -> None:
     lang = lang_of(store, message.chat.id, message.from_user and message.from_user.language_code)
     await reply_status(message.chat.id, message.bot, norm_code(message.text), lang, backend, min_conf)
+
+
+@router.edited_message()
+async def edited_ignored(_message: Message) -> None:
+    """Edits change nothing; this handler exists so edited messages reach the secret guard."""
+    return None
 
 
 @router.message()

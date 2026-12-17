@@ -40,6 +40,7 @@ The fund ledger and the API never know who a donor is: the memo holds only a ran
 - It stores exactly `donor_code ↔ chat_id` (plus the chat's language), in its own SQLite file, separate from the fund data. No names, usernames, amounts or wallet addresses.
 - The link is deleted automatically after the "confirmed" message, after 7 days if nothing arrives, or when the user blocks the bot.
 - Vote keys are never stored: the dialog state is cleared right after the key is read, the message with the key is deleted from the chat when Telegram allows it, and the key goes only to the fund API to build the vote (with the API backend the API sees it, as it would see the revealed key anyway once the vote is on chain). A donor who does not want the bot to see the key can vote from the web page, which derives the key in the browser.
+- **Secret guard** (`guard.py`). A message (or an edit) that looks like a wallet seed phrase (12+ BIP-39 words), a spending key (`secret-extended-key-…`, `usk…`, a WIF private key), a viewing key of someone's own wallet (`uview…`, `uivk…`; the fund's own published key is fine) or a bot token is deleted from the chat before any handler sees it, a half-finished dialog is dropped, and the donor gets a warning in their language (seed or spending key: move the money to a new wallet; viewing key: the history is exposed; token: revoke it in @BotFather). The text is never stored; the log line names only the kind of secret.
 - `/forget` deletes every link and the language for that chat immediately. Codes keep working for lookups, since lookups don't need the link.
 - Someone who gets the bot's database could match chats to codes that are still waiting. That is the trade-off for notifications; a donor who doesn't want it can skip the bot and use the QR on the web page, or send `/forget` right after getting the code.
 
@@ -48,6 +49,7 @@ The fund ledger and the API never know who a donor is: the memo holds only a ran
 - `handlers.py` — all dialogs; `texts.py` — all copy.
 - `backend.py` — `ApiBackend` (HTTP, CONTRACT.md) and `DemoBackend` (core in memory: MockChain + Store + sync, the same demo fund, proposals and votes as the API in mock mode).
 - `common.py` — thin wrappers over core (donor code input, amounts with a comma, QR, seed formatting).
+- `guard.py` — secret guard (seed phrases, spending and viewing keys, bot tokens); `bip39_english.txt` — the BIP-39 English word list it checks against.
 - `notifier.py` — "received" / "confirmed" messages; `poll_once()` or `on_tx(tx)` from the sync loop.
 - `storage.py` — the bot's SQLite; `dryrun.py` — fake Telegram session for console and tests.
 
