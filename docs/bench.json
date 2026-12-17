@@ -1,0 +1,43 @@
+{
+ "machine": "Windows AMD64, Intel64 Family 6 Model 191 Stepping 2, GenuineIntel",
+ "os": "Windows 11",
+ "python": "3.13.5",
+ "sync": {
+  "rows": 20000,
+  "first_s": 0.2417775000212714,
+  "rows_per_s": 82720.68326556613,
+  "rescan_s": 0.21105270000407472,
+  "rescan_unchanged": 20000,
+  "first_inserted": 20000,
+  "audit_s": 0.3052610000013374
+ },
+ "tally": {
+  "votes": 10000,
+  "donors": 250,
+  "setup_codes_s": 7.668542800005525,
+  "cold_s": 8.528089899977203,
+  "warm_s": 0.885789099993417,
+  "valid_votes": 10000,
+  "spam_votes": 10000,
+  "spam_s": 0.14920120002352633,
+  "spam_rejected": 10000,
+  "pbkdf2_ms": 30.6741712000221
+ },
+ "page": {
+  "files": [
+   "web/index.html",
+   "web/favicon.svg",
+   "web/fonts/golos-text.woff2",
+   "web/style.css",
+   "web/i18n.js",
+   "web/votekey.js",
+   "web/app.js",
+   "web/fonts/literata.woff2"
+  ],
+  "raw_bytes": 432096,
+  "gzip_bytes": 342258,
+  "campaign_json_bytes": 16406,
+  "list_json_bytes": 2103,
+  "third_party_requests": 0
+ }
+}

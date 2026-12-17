@@ -168,6 +168,7 @@ def main(argv: list[str] | None = None) -> int:
     if a.quick:
         a.rows, a.votes, a.donors = 2_000, 1_000, 20
     r = {"machine": f"{platform.system()} {platform.machine()}, {platform.processor() or 'cpu'}",
+         "os": f"{platform.system()} {platform.release()}",
          "python": platform.python_version(),
          "sync": bench_sync(a.rows), "tally": bench_tally(a.votes, a.donors), "page": bench_page()}
     if a.json:

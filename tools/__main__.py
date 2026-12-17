@@ -5,6 +5,7 @@
   verify    independent audit: recompute totals and tally from chain rows, compare with the app
   bench     sync speed, tally of 10,000 vote memos, page weight
   redteam   adversarial chain rows through sync, tally and audit: "0 of N attacks accepted"
+  numbers   regenerate every number the README states (--check: report drift, --bench: re-measure)
   i18n      kk / ru / en completeness of the page and the bot
   a11y      contrast, labels, alt text, skip link, zoom (static checks)
   secrets   secret scan of git-tracked files
@@ -18,12 +19,12 @@ import sys
 
 
 def _check(argv: list[str]) -> int:
-    from . import a11y_check, doctor, i18n_check, redteam, secrets_scan
+    from . import a11y_check, doctor, i18n_check, project_numbers, redteam, secrets_scan
     from core import audit
 
     steps = [("doctor", lambda: doctor.main([])), ("i18n", lambda: i18n_check.main([])), ("a11y", lambda: a11y_check.main([])),
              ("secrets", lambda: secrets_scan.main([])), ("verify", lambda: audit.main(["verify", "--mock"])),
-             ("redteam", lambda: redteam.main([])),
+             ("redteam", lambda: redteam.main([])), ("numbers", lambda: project_numbers.main(["--check"])),
              ("tests", lambda: subprocess.call([sys.executable, "-m", "pytest", "-q", *argv]))]
     failed = []
     for name, fn in steps:
@@ -48,6 +49,8 @@ def main(argv: list[str] | None = None) -> int:
         from .bench import main as run
     elif cmd == "redteam":
         from .redteam import main as run
+    elif cmd == "numbers":
+        from .project_numbers import main as run
     elif cmd == "i18n":
         from .i18n_check import main as run
     elif cmd == "a11y":

@@ -1,0 +1,102 @@
+{
+ "audit_mock": {
+  "text": "PASS: 39/39 checks",
+  "source": "python -m core.audit verify --mock"
+ },
+ "bench_audit_s": {
+  "text": "0.31",
+  "source": "docs/bench.json (Windows 11, Python 3.13.5)"
+ },
+ "bench_donors": {
+  "text": "250",
+  "source": "docs/bench.json (Windows 11, Python 3.13.5)"
+ },
+ "bench_os": {
+  "text": "Windows 11",
+  "source": "docs/bench.json (Windows 11, Python 3.13.5)"
+ },
+ "bench_pbkdf2_ms": {
+  "text": "31",
+  "source": "docs/bench.json (Windows 11, Python 3.13.5)"
+ },
+ "bench_python": {
+  "text": "3.13",
+  "source": "docs/bench.json (Windows 11, Python 3.13.5)"
+ },
+ "bench_rescan_s": {
+  "text": "0.21",
+  "source": "docs/bench.json (Windows 11, Python 3.13.5)"
+ },
+ "bench_rows": {
+  "text": "20,000",
+  "source": "docs/bench.json (Windows 11, Python 3.13.5)"
+ },
+ "bench_rows_per_s": {
+  "text": "83,000",
+  "source": "docs/bench.json (Windows 11, Python 3.13.5)"
+ },
+ "bench_spam_s": {
+  "text": "0.15",
+  "source": "docs/bench.json (Windows 11, Python 3.13.5)"
+ },
+ "bench_spam_votes": {
+  "text": "10,000",
+  "source": "docs/bench.json (Windows 11, Python 3.13.5)"
+ },
+ "bench_sync_s": {
+  "text": "0.24",
+  "source": "docs/bench.json (Windows 11, Python 3.13.5)"
+ },
+ "bench_tally_cold_s": {
+  "text": "8.5",
+  "source": "docs/bench.json (Windows 11, Python 3.13.5)"
+ },
+ "bench_tally_warm_s": {
+  "text": "0.9",
+  "source": "docs/bench.json (Windows 11, Python 3.13.5)"
+ },
+ "bench_votes": {
+  "text": "10,000",
+  "source": "docs/bench.json (Windows 11, Python 3.13.5)"
+ },
+ "campaign_json_kb": {
+  "text": "16",
+  "source": "python -m tools bench (page weight is deterministic)"
+ },
+ "page_files": {
+  "text": "8",
+  "source": "python -m tools bench (page weight is deterministic)"
+ },
+ "page_gzip_kb": {
+  "text": "334",
+  "source": "python -m tools bench (page weight is deterministic)"
+ },
+ "page_kb": {
+  "text": "422",
+  "source": "python -m tools bench (page weight is deterministic)"
+ },
+ "page_third_party": {
+  "text": "0",
+  "source": "python -m tools bench (page weight is deterministic)"
+ },
+ "redteam_accepted": {
+  "text": "0",
+  "source": "python -m tools redteam"
+ },
+ "redteam_total": {
+  "text": "37",
+  "source": "python -m tools redteam"
+ },
+ "tests_passed": {
+  "text": "541",
+  "source": "pytest --collect-only -q, minus tests that need optional extras"
+ },
+ "tests_skipped": {
+  "text": "1",
+  "source": "tools/project_numbers.py OPTIONAL_TESTS"
+ },
+ "tests_total": {
+  "text": "542",
+  "source": "pytest --collect-only -q"
+ }
+}

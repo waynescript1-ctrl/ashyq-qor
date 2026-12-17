@@ -3,7 +3,7 @@ PY ?= $(shell command -v python3 >/dev/null 2>&1 && echo python3 || echo python)
 UFVK ?= infra/fund.ufvk.txt
 BIRTHDAY ?= $(shell cat infra/fund.birthday.txt 2>/dev/null)
 
-.PHONY: help install doctor demo verify verify-testnet report bench redteam i18n a11y secrets test check regtest up
+.PHONY: help install doctor demo verify verify-testnet report bench redteam numbers i18n a11y secrets test check regtest up
 
 help:            ## list the commands
 	@grep -E '^[a-z-]+:.*##' $(MAKEFILE_LIST) | sed 's/:.*## /\t/'
@@ -31,6 +31,9 @@ bench:           ## sync speed, tally of 10,000 vote memos, page weight
 
 redteam:         ## adversarial chain rows through sync, tally and audit: "0 of N attacks accepted"
 	$(PY) -m tools redteam
+
+numbers:         ## regenerate every number the README states (docs/numbers.json); NUMBERS_ARGS=--check to only compare
+	$(PY) -m tools numbers $(NUMBERS_ARGS)
 
 i18n:            ## kk / ru / en completeness of the page and the bot
 	$(PY) -m tools i18n
