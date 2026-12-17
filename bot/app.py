@@ -69,11 +69,11 @@ def make_backend(kind: str) -> FundBackend:
 
 COMMANDS = {
     "kk": [("start", "Бастау"), ("campaigns", "Жинақтар"), ("check", "Төлемді тексеру"),
-           ("verify", "Қорды тексеру"), ("explain", "Есеп қарапайым тілмен"), ("remind", "Еске салулар"), ("about", "Жоба туралы"), ("forget", "Мені ұмыт")],
+           ("verify", "Қорды тексеру"), ("explain", "Есеп қарапайым тілмен"), ("ask", "Zcash туралы сұрақ"), ("remind", "Еске салулар"), ("about", "Жоба туралы"), ("forget", "Мені ұмыт")],
     "ru": [("start", "Начать"), ("campaigns", "Сборы"), ("check", "Проверить платёж"),
-           ("verify", "Проверить фонд"), ("explain", "Отчёт простыми словами"), ("remind", "Напоминания"), ("about", "О проекте"), ("forget", "Забыть меня")],
+           ("verify", "Проверить фонд"), ("explain", "Отчёт простыми словами"), ("ask", "Вопрос про Zcash"), ("remind", "Напоминания"), ("about", "О проекте"), ("forget", "Забыть меня")],
     "en": [("start", "Start"), ("campaigns", "Campaigns"), ("check", "Check my donation"),
-           ("verify", "Verify the fund"), ("explain", "Audit in plain words"), ("remind", "Vote reminders"), ("about", "About"), ("forget", "Forget me")],
+           ("verify", "Verify the fund"), ("explain", "Audit in plain words"), ("ask", "Ask about Zcash"), ("remind", "Vote reminders"), ("about", "About"), ("forget", "Forget me")],
 }
 
 

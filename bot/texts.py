@@ -162,6 +162,13 @@ T: dict[str, dict[str, str]] = {
         "ru": "Отчёт сбора простыми словами: /explain &lt;сбор&gt;. Сборы: {slugs}",
         "en": "A campaign's audit in plain words: /explain &lt;campaign&gt;. Campaigns: {slugs}",
     },
+    "ask_usage": {
+        "kk": "Zcash пен қор туралы сұрақ қойыңыз: /ask &lt;сұрақ&gt;. Мысалы: /ask көру кілті деген не? Жауап алдын ала тексерілген базадан, дереккөзімен беріледі; білмесе, білмейтінін айтады.",
+        "ru": "Задайте вопрос про Zcash и фонд: /ask &lt;вопрос&gt;. Например: /ask что такое ключ просмотра? Ответ берётся из заранее проверенной базы, с источником; если ответа нет, помощник так и скажет.",
+        "en": "Ask about Zcash and the fund: /ask &lt;question&gt;. For example: /ask what is a viewing key? The answer comes from a pre-checked base, with its source; if there is none, the helper says so.",
+    },
+    "ask_sources": {"kk": "Дереккөз", "ru": "Источники", "en": "Sources"},
+    "ask_similar": {"kk": "Жақын сұрақтар", "ru": "Похожие вопросы", "en": "Similar questions"},
     "verify_pick": {
         "kk": "Қай жинақты тексереміз?",
         "ru": "Какой сбор проверяем?",
