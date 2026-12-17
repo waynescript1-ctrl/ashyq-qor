@@ -18,6 +18,7 @@ DEFAULT_LIMITS: dict[str, tuple[int, float]] = {
     "request": (20, 60.0),  # payment requests: each one is a row in the database
     "vote": (20, 60.0),  # vote links: each costs a PBKDF2 run on the server
     "qr": (60, 60.0),  # QR rendering
+    "report": (30, 60.0),  # report files: rebuilt from the whole ledger when it changed
 }
 
 

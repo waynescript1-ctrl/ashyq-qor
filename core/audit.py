@@ -1,0 +1,522 @@
+"""Independent audit: the fund's books and every vote, recomputed from chain rows only.
+
+Nothing here reads the app's database. The input is what a viewing key shows
+(txid, direction, amount, block height, memo) plus the public list of campaign
+slugs and proposals; the proposals' texts are themselves checked against the
+anchors the fund pinned on chain. So anyone who imports the published UFVK into
+their own wallet can run this and get the same numbers, byte for byte.
+
+    python -m core.audit verify --mock                 # demo chain vs the app's API, in-process
+    python -m core.audit verify --zecd --api URL       # your own watch-only zecd vs a running app
+    python -m core.audit verify --ufvk KEY --birthday H --api URL   # throwaway zecd from the key alone
+    python -m core.audit report --mock --out reports/  # CSV + JSON + SHA256SUMS
+    python -m core.audit receipt --mock 7KQ2M9XD       # what one donor code proves
+
+Rules (same as the app, CONTRACT.md):
+
+* a row counts once it is mined at or below the audit height ``as_of``;
+* ``raised`` = every confirmed coin that came in (votes are tiny real payments),
+  ``spent`` = every confirmed coin that went out (anchors cost their fee),
+  ``balance`` = raised - spent;
+* the campaign of a row is the slug in its AQ1 memo, if that campaign is published;
+* the tally is :func:`core.governance.tally_all` over the same rows.
+
+Reports are deterministic: rows sorted by (height, txid, direction), fixed
+columns, no wall-clock time. Two auditors with the same chain data and the same
+``--from-height`` / ``--as-of`` get files with the same sha256.
+"""
+
+from __future__ import annotations
+
+import argparse
+import csv
+import hashlib
+import io
+import json
+import sys
+from dataclasses import dataclass, field, replace
+from pathlib import Path
+from typing import Any, Iterable
+
+from .governance import load_proposal, tally_all
+from .memo import MemoError, normalize_donor_code, parse_memo
+from .models import LedgerTx, Proposal, ZAT_PER_ZEC
+from .sync import classify_tx
+
+REPORT_FORMAT = "ashyq-qor-report/1"
+CSV_COLUMNS = ["block_height", "txid", "direction", "kind", "campaign", "amount_zat", "amount_zec",
+               "donor_code", "proposal", "choice", "memo"]
+_FORMULA_START = ("=", "+", "-", "@", "\t", "\r")
+
+
+# --- rows --------------------------------------------------------------------
+
+
+def at_height(txs: Iterable[LedgerTx], as_of: int) -> list[LedgerTx]:
+    """The chain as it looked at height ``as_of``: later or unmined rows are pending."""
+    out = []
+    for t in txs:
+        h = t.block_height if t.block_height is not None and t.block_height <= as_of else None
+        out.append(replace(t, block_height=h, confirmations=0 if h is None else as_of - h + 1))
+    return out
+
+
+def classify_all(txs: Iterable[LedgerTx], slugs: set[str]) -> list[LedgerTx]:
+    """Campaign, donor code and kind from each memo (the same function the app's sync uses)."""
+    return [classify_tx(replace(t, campaign_slug=None, donor_code=None, note="", kind=""), slugs) for t in txs]
+
+
+def _order(t: LedgerTx) -> tuple[int, str, str]:
+    return (t.block_height if t.block_height is not None else 1 << 62, t.txid, t.direction)
+
+
+def _zec(zat: int) -> str:
+    whole, frac = divmod(zat, ZAT_PER_ZEC)
+    return f"{whole}.{frac:08d}"
+
+
+# --- totals ------------------------------------------------------------------
+
+
+@dataclass
+class Totals:
+    raised_zat: int = 0
+    spent_zat: int = 0
+    balance_zat: int = 0
+    pending_in_zat: int = 0
+    donations: int = 0
+    votes_zat: int = 0
+    rows: int = 0
+
+    def to_dict(self) -> dict[str, int]:
+        return dict(self.__dict__)
+
+
+def totals(rows: Iterable[LedgerTx], campaign_slug: str | None = None) -> Totals:
+    """Same definitions as Store.totals; ``campaign_slug=None`` is the whole fund."""
+    t = Totals()
+    for r in rows:
+        if campaign_slug is not None and r.campaign_slug != campaign_slug:
+            continue
+        t.rows += 1
+        confirmed = r.block_height is not None and r.confirmations > 0
+        if r.direction == "in":
+            if confirmed:
+                t.raised_zat += r.amount_zat
+                if r.kind == "vote":
+                    t.votes_zat += r.amount_zat
+                else:
+                    t.donations += 1
+            else:
+                t.pending_in_zat += r.amount_zat
+        elif confirmed:
+            t.spent_zat += r.amount_zat
+    t.balance_zat = t.raised_zat - t.spent_zat
+    return t
+
+
+# --- the audit ---------------------------------------------------------------
+
+
+@dataclass
+class Audit:
+    as_of: int
+    slugs: list[str]
+    rows: list[LedgerTx]
+    fund: Totals
+    campaigns: dict[str, Totals]
+    tallies: dict[int, dict[str, Any]]
+    checks: list[tuple[str, bool, str]] = field(default_factory=list)
+
+    @property
+    def ok(self) -> bool:
+        return all(ok for _, ok, _ in self.checks)
+
+
+def audit(txs: Iterable[LedgerTx], slugs: Iterable[str], proposals: Iterable[Proposal], as_of: int,
+          *, require_anchor: bool = False) -> Audit:
+    """Recompute totals and tallies at height ``as_of`` and check the invariants that need no server."""
+    slugs = sorted(set(slugs))
+    rows = sorted(classify_all(at_height(txs, as_of), set(slugs)), key=_order)
+    props = list(proposals)
+    res = tally_all(props, rows, as_of, require_anchor=require_anchor)
+    a = Audit(as_of=as_of, slugs=slugs, rows=rows, fund=totals(rows),
+              campaigns={s: totals(rows, s) for s in slugs},
+              tallies={pid: res[pid].to_dict() for pid in sorted(res)})
+
+    def check(name: str, ok: bool, detail: str) -> None:
+        a.checks.append((name, bool(ok), detail))
+
+    ids = [r.txid + r.direction for r in rows]
+    check("rows are unique (txid, direction)", len(ids) == len(set(ids)), f"{len(ids)} rows")
+    parts = sum(c.raised_zat for c in a.campaigns.values()) + sum(
+        r.amount_zat for r in rows if r.direction == "in" and r.confirmations > 0 and r.campaign_slug is None)
+    check("fund raised = campaigns + unassigned", parts == a.fund.raised_zat,
+          f"{parts} = {a.fund.raised_zat} zat")
+    check("balance = raised - spent", a.fund.balance_zat == a.fund.raised_zat - a.fund.spent_zat,
+          f"{a.fund.raised_zat} - {a.fund.spent_zat} = {a.fund.balance_zat} zat")
+    for pid, t in a.tallies.items():
+        counted = [v for v in t["votes"] if v["status"] == "counted"]
+        yes = sum(v["weight_zat"] for v in counted if v["choice"] == "yes")
+        no = sum(v["weight_zat"] for v in counted if v["choice"] == "no")
+        check(f"P{pid} tally = sum of counted votes", (yes, no) == (t["yes_zat"], t["no_zat"]),
+              f"yes {yes} no {no} zat")
+        codes = [v["donor_code"] for v in counted]
+        check(f"P{pid} one counted vote per donor code", len(codes) == len(set(codes)), f"{len(codes)} counted")
+        bad = [s["txid"][:12] for s in t["spends"] if s.get("flag")]
+        check(f"P{pid} spends backed by the vote", not bad, "none flagged" if not bad else "flagged " + ",".join(bad))
+        anchor = t.get("anchor")
+        check(f"P{pid} text pinned on chain", bool(anchor and anchor.get("matches")) and not t["flags"].count("anchor_mismatch"),
+              f"anchor at {anchor['block_height']}" if anchor else "no anchor")
+    return a
+
+
+# --- comparing with the app --------------------------------------------------
+
+
+def compare_with_api(a: Audit, summaries: dict[str, dict[str, Any]], api_proposals: list[dict[str, Any]]) -> list[tuple[str, bool, str]]:
+    """PASS/FAIL lines: the app's published numbers against the recomputed ones."""
+    out: list[tuple[str, bool, str]] = []
+    for slug in a.slugs:
+        s = summaries.get(slug)
+        mine = a.campaigns[slug]
+        if s is None:
+            out.append((f"{slug}: published", False, "the app does not publish this campaign"))
+            continue
+        for k in ("raised_zat", "spent_zat", "balance_zat"):
+            out.append((f"{slug}: {k[:-4]}", s.get(k) == getattr(mine, k), f"chain {getattr(mine, k)} app {s.get(k)}"))
+        rows_app = {(x["txid"], x["direction"], x["amount_zat"]) for x in s.get("in", []) + s.get("out", [])
+                    if x.get("block_height") is not None and x["block_height"] <= a.as_of}
+        rows_chain = {(r.txid, r.direction, r.amount_zat) for r in a.rows
+                      if r.campaign_slug == slug and r.block_height is not None}
+        out.append((f"{slug}: same rows", rows_app == rows_chain,
+                    f"chain {len(rows_chain)} app {len(rows_app)}"
+                    + (f", missing {len(rows_chain - rows_app)}, extra {len(rows_app - rows_chain)}"
+                       if rows_app != rows_chain else "")))
+    by_id = {int(t["proposal"]["id"]): t for t in api_proposals}
+    for pid, t in a.tallies.items():
+        app = by_id.get(pid)
+        if app is None:
+            out.append((f"P{pid}: published", False, "missing in the app"))
+            continue
+        for k in ("status", "yes_zat", "no_zat", "spent_zat"):
+            out.append((f"P{pid}: {k.removesuffix('_zat')}", app.get(k) == t[k], f"chain {t[k]} app {app.get(k)}"))
+    return out
+
+
+# --- reports -----------------------------------------------------------------
+
+
+def _csv_safe(s: str) -> str:
+    """Memos are written by anyone who pays: never let a spreadsheet run one as a formula."""
+    return "'" + s if s and s.startswith(_FORMULA_START) else s
+
+
+def report_rows(a: Audit, from_height: int = 0) -> list[LedgerTx]:
+    return [r for r in a.rows if r.block_height is not None and from_height <= r.block_height <= a.as_of]
+
+
+def report_csv(a: Audit, from_height: int = 0) -> bytes:
+    buf = io.StringIO()
+    w = csv.writer(buf, lineterminator="\n")
+    w.writerow(CSV_COLUMNS)
+    for r in report_rows(a, from_height):
+        pm = parse_memo(r.memo_raw)
+        w.writerow([r.block_height, r.txid, r.direction, r.kind, r.campaign_slug or "", r.amount_zat,
+                    _zec(r.amount_zat), r.donor_code or "",
+                    f"P{pm.proposal_id}" if pm.proposal_id else "", pm.choice or "", _csv_safe(r.memo_raw)])
+    return buf.getvalue().encode("utf-8")
+
+
+def report_doc(a: Audit, from_height: int = 0, network: str = "testnet") -> dict[str, Any]:
+    rows = report_rows(a, from_height)
+    period = [r for r in rows]
+
+    def flows(slug: str | None) -> dict[str, int]:
+        sel = [r for r in period if slug is None or r.campaign_slug == slug]
+        return {"in_zat": sum(r.amount_zat for r in sel if r.direction == "in"),
+                "out_zat": sum(r.amount_zat for r in sel if r.direction == "out"),
+                "rows": len(sel)}
+
+    return {
+        "format": REPORT_FORMAT,
+        "network": network,
+        "from_height": from_height,
+        "as_of_height": a.as_of,
+        "period": {"fund": flows(None), "campaigns": {s: flows(s) for s in a.slugs}},
+        "closing": {"fund": a.fund.to_dict(), "campaigns": {s: c.to_dict() for s, c in a.campaigns.items()}},
+        "proposals": [
+            {"id": pid, "campaign": t["proposal"]["campaign_slug"], "digest": t["proposal"]["digest"],
+             "status": t["status"], "finalized": t["finalized"], "yes_zat": t["yes_zat"], "no_zat": t["no_zat"],
+             "yes_voters": t["yes_voters"], "no_voters": t["no_voters"], "spent_zat": t["spent_zat"],
+             "flags": t["flags"],
+             "votes": [{"txid": v["txid"], "donor_code": v["donor_code"], "choice": v["choice"],
+                        "level": v["level"], "block_height": v["block_height"], "weight_zat": v["weight_zat"],
+                        "status": v["status"]} for v in t["votes"] if v["block_height"] is not None]}
+            for pid, t in a.tallies.items()],
+        "rows": len(rows),
+    }
+
+
+def canonical_json(doc: Any) -> bytes:
+    return (json.dumps(doc, ensure_ascii=False, sort_keys=True, indent=1) + "\n").encode("utf-8")
+
+
+def sha256_hex(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()
+
+
+def report_files(a: Audit, from_height: int = 0, network: str = "testnet") -> dict[str, bytes]:
+    """report.csv, report.json and SHA256SUMS (sha256sum -c compatible)."""
+    files = {"report.csv": report_csv(a, from_height), "report.json": canonical_json(report_doc(a, from_height, network))}
+    sums = "".join(f"{sha256_hex(b)}  {name}\n" for name, b in files.items())
+    files["SHA256SUMS"] = sums.encode("ascii")
+    return files
+
+
+def month_heights(rows: Iterable[LedgerTx], month: str) -> tuple[int, int] | None:
+    """(first, last) height of mined rows whose block time falls in ``YYYY-MM``."""
+    hs = [r.block_height for r in rows if r.block_height is not None and (r.seen_at or "").startswith(month)]
+    return (min(hs), max(hs)) if hs else None
+
+
+# --- a donor's receipt ---------------------------------------------------------
+
+
+def receipt(a: Audit, code: str) -> dict[str, Any] | None:
+    """What a donor code proves: its donations, the totals that include them, its votes and their weight.
+
+    None when the code has no donation on chain (same answer for unknown and malformed codes).
+    """
+    try:
+        code = normalize_donor_code(code)
+    except MemoError:
+        return None
+    gifts = [r for r in a.rows if r.direction == "in" and r.kind == "donation" and r.donor_code == code]
+    if not gifts:
+        return None
+    camps = sorted({r.campaign_slug for r in gifts if r.campaign_slug})
+    out_gifts = []
+    for r in gifts:
+        c = a.campaigns.get(r.campaign_slug or "")
+        out_gifts.append({
+            "txid": r.txid, "campaign": r.campaign_slug, "amount_zat": r.amount_zat,
+            "block_height": r.block_height, "confirmations": r.confirmations, "memo": r.memo_raw,
+            "in_total": r.confirmations > 0 and c is not None,
+            "campaign_raised_zat": c.raised_zat if c else None,
+        })
+    props = []
+    for pid, t in a.tallies.items():
+        if t["proposal"]["campaign_slug"] not in camps:
+            continue
+        deadline = t["proposal"]["deadline_height"]
+        weight = sum(r.amount_zat for r in gifts if r.confirmations > 0 and r.campaign_slug == t["proposal"]["campaign_slug"]
+                     and r.block_height <= deadline)
+        mine = [v for v in t["votes"] if v["donor_code"] == code]
+        counted = next((v for v in mine if v["status"] == "counted"), None)
+        props.append({
+            "id": pid, "title_en": t["proposal"]["title_en"], "status": t["status"],
+            "weight_zat": weight, "yes_zat": t["yes_zat"], "no_zat": t["no_zat"],
+            "votes": [{k: v[k] for k in ("txid", "choice", "level", "block_height", "weight_zat", "status")} for v in mine],
+            "counted_as": counted["choice"] if counted else None,
+            "counted_weight_zat": counted["weight_zat"] if counted else 0,
+        })
+    doc = {"format": "ashyq-qor-receipt/1", "donor_code": code, "as_of_height": a.as_of,
+           "donations": out_gifts, "proposals": props}
+    doc["sha256"] = sha256_hex(canonical_json(doc))
+    return doc
+
+
+# --- sources -----------------------------------------------------------------
+
+
+def load_fund(path: str | Path) -> tuple[list[str], list[Proposal]]:
+    doc = json.loads(Path(path).read_text(encoding="utf-8"))
+    slugs = [c["slug"] for c in doc.get("campaigns", [])]
+    return slugs, [load_proposal(p) for p in doc.get("proposals", [])]
+
+
+def load_proposals_file(path: str | Path) -> list[Proposal]:
+    raw = json.loads(Path(path).read_text(encoding="utf-8"))
+    items = raw.get("proposals", raw) if isinstance(raw, dict) else raw
+    return [load_proposal(x.get("proposal", x)) for x in items]
+
+
+def _get_json(url: str) -> Any:
+    import urllib.request
+
+    with urllib.request.urlopen(url, timeout=30) as r:  # noqa: S310 (an http(s) URL the auditor typed)
+        return json.loads(r.read())
+
+
+def api_snapshot(base: str, slugs: Iterable[str]) -> tuple[dict[str, dict[str, Any]], list[dict[str, Any]]]:
+    base = base.rstrip("/")
+    return ({s: _get_json(f"{base}/api/campaigns/{s}") for s in slugs}, _get_json(f"{base}/api/proposals"))
+
+
+def inprocess_snapshot(slugs: Iterable[str]) -> tuple[dict[str, dict[str, Any]], list[dict[str, Any]]]:
+    """The app's own answers on a separate demo chain: database, sync and API code paths included."""
+    import tempfile
+
+    from fastapi.testclient import TestClient
+
+    from api.backend import Settings
+    from api.main import create_app
+
+    from .chain_mock import MockChain
+
+    with tempfile.TemporaryDirectory() as d:
+        app = create_app(Settings(chain="mock", db_path=str(Path(d) / "app.sqlite"), rate_limit=False),
+                         run_sync_loop=False, chain=MockChain())
+        with TestClient(app) as c:
+            summaries = {s: c.get(f"/api/campaigns/{s}").json() for s in slugs}
+            props = c.get("/api/proposals").json()
+        app.state.backend.store.close()
+    return summaries, props
+
+
+# --- CLI ---------------------------------------------------------------------
+
+
+def _source(a: argparse.Namespace):
+    """(chain, slugs, proposals, network) for the chosen source."""
+    if a.mock:
+        from .chain_mock import DEMO_CAMPAIGNS, MockChain
+
+        chain: Any = MockChain()
+        slugs, props = [c.slug for c in DEMO_CAMPAIGNS], list(chain.proposals)
+        network = "demo (MockChain)"
+    else:
+        if a.ufvk:
+            from .auditor import throwaway_watch_wallet
+
+            chain = throwaway_watch_wallet(a.ufvk, a.birthday, server=a.server, timeout=a.sync_timeout)
+        else:
+            from .chain_zecd import ZecdChain
+
+            chain = ZecdChain.from_env()
+        slugs, props = load_fund(a.fund)
+        network = a.network
+    if a.proposals:
+        props = load_proposals_file(a.proposals)
+    return chain, slugs, props, network
+
+
+def _print_checks(title: str, lines: list[tuple[str, bool, str]]) -> None:
+    print(f"\n{title}")
+    for name, ok, detail in lines:
+        print(f"  {'PASS' if ok else 'FAIL'}  {name}: {detail}")
+
+
+def _print_summary(a: Audit, network: str) -> None:
+    f = a.fund
+    print(f"Ashyq Qor audit, {network}, as of block {a.as_of}: {len(a.rows)} rows from the viewing key")
+    print(f"  fund: raised {_zec(f.raised_zat)} ZEC, spent {_zec(f.spent_zat)} ZEC, "
+          f"balance {_zec(f.balance_zat)} ZEC, {f.donations} donations")
+    for s, c in a.campaigns.items():
+        print(f"  {s}: raised {_zec(c.raised_zat)}, spent {_zec(c.spent_zat)}, balance {_zec(c.balance_zat)}")
+    for pid, t in a.tallies.items():
+        print(f"  P{pid} [{t['status']}] yes {_zec(t['yes_zat'])} ({t['yes_voters']}) "
+              f"no {_zec(t['no_zat'])} ({t['no_voters']}) spent {_zec(t['spent_zat'])}")
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(prog="python -m core.audit", description=__doc__.split("\n\n")[0])
+    sub = ap.add_subparsers(dest="cmd", required=True)
+
+    def common(p: argparse.ArgumentParser) -> None:
+        src = p.add_mutually_exclusive_group()
+        src.add_argument("--mock", action="store_true", help="the built-in demo chain (DEMO DATA)")
+        src.add_argument("--zecd", action="store_true", help="your watch-only zecd (ZECD_URL, ZECD_RPC_PASSWORD)")
+        src.add_argument("--ufvk", help="start a throwaway watch-only zecd from this UFVK (or a file holding it)")
+        p.add_argument("--birthday", type=int, help="birthday height of the UFVK (with --ufvk)")
+        p.add_argument("--server", default="zecrocks", help="lightwalletd for --ufvk (default: zecrocks)")
+        p.add_argument("--sync-timeout", type=int, default=600, help="seconds to wait for --ufvk to sync")
+        p.add_argument("--fund", default=str(Path(__file__).resolve().parent.parent / "infra" / "fund.json"),
+                       help="published campaigns and proposals (default infra/fund.json)")
+        p.add_argument("--proposals", help="proposals JSON (e.g. GET /api/proposals) instead of the fund file")
+        p.add_argument("--as-of", type=int, help="audit height (default: the wallet's tip)")
+        p.add_argument("--require-anchor", action="store_true")
+        p.add_argument("--network", default="testnet", help="label written into reports (as the app's ZCASH_NETWORK)")
+
+    v = sub.add_parser("verify", help="recompute everything and compare with the app (PASS/FAIL)")
+    common(v)
+    v.add_argument("--api", help="base URL of a running app to compare with; with --mock the default is an "
+                                 "in-process app on its own demo chain")
+    r = sub.add_parser("report", help="write report.csv, report.json and SHA256SUMS")
+    common(r)
+    r.add_argument("--from-height", type=int, default=0)
+    r.add_argument("--month", help="YYYY-MM: rows whose block time is in this month")
+    r.add_argument("--out", default="reports", help="output directory")
+    c = sub.add_parser("receipt", help="what one donor code proves")
+    common(c)
+    c.add_argument("code")
+
+    a = ap.parse_args(argv)
+    if a.ufvk and a.birthday is None:
+        ap.error("--ufvk needs --birthday")
+    if not (a.mock or a.zecd or a.ufvk):
+        a.mock = True
+        print("no source given: using the demo chain (--mock). DEMO DATA, not real coins.", file=sys.stderr)
+    try:
+        chain, slugs, props, network = _source(a)
+    except Exception as e:  # zecd unreachable, docker missing, bad key: say what, no traceback
+        print(f"FAIL: cannot read the chain: {e}", file=sys.stderr)
+        return 2
+    try:
+        as_of = a.as_of if a.as_of is not None else int(chain.tip_height())
+        if a.cmd == "verify" and a.api and a.as_of is None:
+            app_tip = _get_json(a.api.rstrip("/") + "/api/health").get("tip_height")
+            if isinstance(app_tip, int) and app_tip <= as_of:
+                as_of = app_tip  # compare at the height the app has synced to
+            elif isinstance(app_tip, int):
+                print(f"note: the app is at {app_tip}, your wallet at {as_of}: wait for your wallet to sync",
+                      file=sys.stderr)
+        txs = chain.list_transactions()
+    finally:
+        close = getattr(chain, "close", None)
+        if close:
+            close()
+    res = audit(txs, slugs, props, as_of, require_anchor=a.require_anchor)
+
+    if a.cmd == "receipt":
+        doc = receipt(res, a.code)
+        if doc is None:
+            print("not found: no donation with this code on chain", file=sys.stderr)
+            return 1
+        sys.stdout.buffer.write(canonical_json(doc))
+        return 0
+
+    if a.cmd == "report":
+        start = a.from_height
+        if a.month:
+            hs = month_heights(res.rows, a.month)
+            if hs is None:
+                print(f"no mined rows in {a.month}", file=sys.stderr)
+                return 1
+            start, end = hs
+            res = audit(txs, slugs, props, min(end, as_of), require_anchor=a.require_anchor)
+        out = Path(a.out)
+        out.mkdir(parents=True, exist_ok=True)
+        for name, data in report_files(res, start, network).items():
+            (out / name).write_bytes(data)
+        print((out / "SHA256SUMS").read_text(), end="")
+        print(f"heights {start}..{res.as_of}; reproduce: python -m core.audit report --from-height {start} "
+              f"--as-of {res.as_of} (same chain data -> same sha256)")
+        return 0
+
+    _print_summary(res, network)
+    _print_checks("Invariants (chain rows only):", res.checks)
+    lines: list[tuple[str, bool, str]] = []
+    if a.api or a.mock:
+        summaries, api_props = api_snapshot(a.api, slugs) if a.api else inprocess_snapshot(slugs)
+        lines = compare_with_api(res, summaries, api_props)
+        _print_checks(f"App vs chain ({a.api or 'in-process app on its own demo chain'}):", lines)
+    ok = res.ok and all(x for _, x, _ in lines)
+    n = len(res.checks) + len(lines)
+    print(f"\n{'PASS' if ok else 'FAIL'}: {sum(1 for _, x, _ in res.checks + lines if x)}/{n} checks")
+    return 0 if ok else 1
+
+
+if __name__ == "__main__":  # pragma: no cover
+    raise SystemExit(main())

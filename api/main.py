@@ -290,6 +290,36 @@ def create_app(settings: Settings | None = None, *, run_sync_loop: bool = True, 
         """Kept for old clients; prefer POST /api/voting."""
         return _voting(donor_code)
 
+    # --- public report: the books as files anyone can reproduce byte for byte (core/audit.py) ---
+    Month = Query(default=None, pattern=r"^20[0-9]{2}-(0[1-9]|1[0-2])$")
+
+    def _report(month: str | None) -> dict:
+        r = backend.report(month)
+        if r is None:
+            raise HTTPException(404, "empty_period")
+        return r
+
+    @app.get("/api/report", dependencies=[limit("report")])
+    def report_manifest(month: str | None = Month):
+        r = _report(month)
+        return {k: v for k, v in r.items() if not k.startswith("_")}
+
+    @app.get("/api/report/{name}", dependencies=[limit("report")])
+    def report_file(name: Literal["report.csv", "report.json", "SHA256SUMS"], month: str | None = Month):
+        r = _report(month)
+        period = month or "all"
+        media = {"report.csv": "text/csv; charset=utf-8", "report.json": "application/json",
+                 "SHA256SUMS": "text/plain; charset=utf-8"}[name]
+        fname = f"ashyq-qor-{period}-{r['as_of_height']}-{name}"
+        return Response(r["_files"][name], media_type=media,
+                        headers={"content-disposition": f'attachment; filename="{fname}"'})
+
+    @app.post("/api/receipt", dependencies=[limit("lookup")])
+    def receipt(body: CodeIn):
+        code = normalize_code(body.donor_code)
+        doc = backend.receipt(code) if code else None
+        return doc if doc is not None else not_found_code()
+
     @app.get("/api/health")
     def health():
         return {

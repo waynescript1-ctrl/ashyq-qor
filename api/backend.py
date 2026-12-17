@@ -16,6 +16,7 @@ from pathlib import Path
 from typing import Any
 
 from core import address as addr_mod
+from core import audit as audit_mod
 from core import votekey
 from core.chain_mock import MockChain, seed_demo
 from core.governance import VOTE_AMOUNT_ZAT, VoteError, build_vote, build_vote_from_seed, key_levels, tally_all, weights
@@ -381,6 +382,48 @@ class Backend:
             "weights": w,
             "vote_amount_zat": VOTE_AMOUNT_ZAT,
         }
+
+    # ------------------------------------------------------------ audit, reports, receipts
+    @property
+    def report_network(self) -> str:
+        # the same label `python -m core.audit` writes, so both produce identical bytes
+        return "demo (MockChain)" if isinstance(self.chain, MockChain) else self.s.network
+
+    def _audit(self, as_of: int | None = None):
+        tip = self.store.get_tip() or 0
+        h = tip if as_of is None else max(0, min(int(as_of), tip))
+
+        def build():
+            slugs = [c.slug for c in self.store.list_campaigns()]
+            return audit_mod.audit(self.store.list_ledger(), slugs, self.store.list_proposals(), h,
+                                   require_anchor=self.s.require_anchor)
+
+        return self._cached(f"audit:{h}", build)
+
+    def report(self, month: str | None = None) -> dict | None:
+        """Manifest of the downloadable report (whole history, or one month by block time)."""
+        a = self._audit()
+        months = sorted({r.seen_at[:7] for r in a.rows if r.block_height is not None and r.seen_at})
+        start = 0
+        if month:
+            hs = audit_mod.month_heights(a.rows, month)
+            if hs is None:
+                return None
+            start, end = hs
+            a = self._audit(end)
+        files = audit_mod.report_files(a, start, self.report_network)
+        src = "--mock" if isinstance(self.chain, MockChain) else "--zecd"
+        return {
+            "month": month, "months": months, "from_height": start, "as_of_height": a.as_of,
+            "network": self.report_network,
+            "files": {n: {"sha256": audit_mod.sha256_hex(b), "bytes": len(b)} for n, b in files.items()
+                      if n != "SHA256SUMS"},
+            "command": f"python -m core.audit report {src} --from-height {start} --as-of {a.as_of}",
+            "_files": files,
+        }
+
+    def receipt(self, code: str) -> dict | None:
+        return audit_mod.receipt(self._audit(), code)
 
     # ------------------------------------------------------------ writes
     def payment_request(self, slug: str, amount_zat: int, note: str = "", donor_code: str | None = None,
