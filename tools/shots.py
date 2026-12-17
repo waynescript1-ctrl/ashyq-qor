@@ -24,6 +24,7 @@ PAGES = {
     "list": ("#/", ".camp-list .camp"),
     "campaign": ("#/c/baspana-almaty", "#gov .props"),
     "audit": ("#/audit", ".audit-cols"),
+    "vote-link": ("#/c/baspana-almaty/vote/2", "#vote-seed"),  # the bot's deep link: key form open on P2
 }
 EXIT_UNAVAILABLE = 3
 

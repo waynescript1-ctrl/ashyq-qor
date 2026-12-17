@@ -14,8 +14,8 @@ This is a self-review, not an independent audit. Testnet only.
 |---|---|---|---|
 | Critical | 0 | – | – |
 | High | 0 | – | – |
-| Medium | 9 | 9 | – |
-| Low | 11 | 10 | 1 |
+| Medium | 10 | 10 | – |
+| Low | 12 | 12 | – |
 | Info (checked, not vulnerable) | 5 | – | – |
 
 ## Findings
@@ -41,30 +41,40 @@ This is a self-review, not an independent audit. Testnet only.
 | F-18 | Low | bot | No flood control: one chat could drive unbounded API lookups. | Fixed: 8 updates / 10 s per chat, one "slow down" notice; `/forget` drops the throttle state too | `::test_flood_from_one_chat_is_throttled`, `::test_forget_also_drops_throttle_state` |
 | F-19 | Medium | privacy | The bot sent the donor's vote key seed to the API to build a vote, and let the API generate seeds for bot requests, so the API server saw seeds. Error messages carried donor codes in URLs. | Fixed: the bot derives the code and the one revealed key itself; the API receives only the donor code and the revealed key; lookups by POST body; errors carry no codes | `::test_api_backend_keeps_seeds_and_codes_out_of_the_api_and_urls`, `::test_backend_errors_do_not_carry_donor_codes` |
 | F-20 | Medium | supply chain | Requirements used open ranges; the installed environment had aiohttp 3.13.5 and multidict 6.7.1 with 46 published advisories (pip-audit). | Fixed: exact pins (aiohttp 3.14.5, multidict 7.3.0, aiogram 3.34.0, fastapi 0.168.1, …); `pip-audit -r requirements-dev.txt`: no known vulnerabilities; full suite passes on the pinned set | `pip-audit` |
-| F-21 | Low | deployment | `.dockerignore` did not exclude `.env`, keys, seeds, `secrets/`, `wallets/` at all depths; the app container was writable and kept default privileges; uvicorn sent a `server` banner and had no concurrency cap. | Fixed: ignore files extended; app container `read_only`, `cap_drop: ALL`, `no-new-privileges`; `server_header=False`, `limit_concurrency`. Residual: base images pinned by tag (`python:3.12-slim`, zecd in `infra/docker-compose.yml`), not by digest | `docker compose config -q` |
+| F-21 | Low | deployment | `.dockerignore` did not exclude `.env`, keys, seeds, `secrets/`, `wallets/` at all depths; the app container was writable and kept default privileges; uvicorn sent a `server` banner and had no concurrency cap. | Fixed: ignore files extended; app container `read_only`, `cap_drop: ALL`, `no-new-privileges`; `server_header=False`, `limit_concurrency`. Follow-up (17 Dec): every base and service image is pinned by digest (`python:3.12-slim@sha256:…`, `busybox`, zecd, zebra, gitleaks in CI); overrides go through `ZECD_IMAGE` / `ZEBRA_IMAGE` | `docker compose config -q`; `test_image_pins.py` |
+| F-26 | Medium | privacy | Follow-up to F-19: the bot still made the vote-key seed, showed it in the Telegram chat (not end-to-end encrypted) and took it back to vote, so the bot process saw every bot donor's seed. | Fixed: with `PUBLIC_URL` set the bot is a relay (`BOT_VOTE_KEYS=web`, the default then): "Donate" and "Vote" are deep links to the page (`#/c/<slug>/donate`, `#/c/<slug>/vote/<pid>`), where the seed is made and used in the browser; old or forged `amt:` / `vote:` buttons lead to the same links and never ask for a key. The old flow stays only when there is no page (console dry run) or with an explicit `BOT_VOTE_KEYS=bot` | `test_bot_web_keys.py` (spies on every seed function and backend call) |
+| F-27 | Low | API | Rate-limit identity trusted `X-Forwarded-For` through uvicorn's `forwarded_allow_ips`, `127.0.0.1` by default: any local process (or a proxy that passes the client's header through) could pick a fresh bucket per request. | Fixed: uvicorn proxy headers off; `TRUSTED_PROXIES` is an explicit list of IPs/CIDRs (empty by default, `*` refused at start); from a listed proxy only the rightmost untrusted hop counts, malformed hops fall back to the proxy | `test_client_ip.py` |
 | F-15 | Info | ZIP-321 | Label/message cannot inject `&amount=`/`&memo=`; amounts are integer zatoshi, no floats. | Not vulnerable (regression tests added) | `::test_label_and_message_cannot_inject_uri_parameters` |
 | F-22 | Info | secrets | Gitleaks-style scan of `git log -p --all` and the tree (bot tokens, spending keys, mnemonics, PEM, cloud tokens, generic secrets). Only hit: `infra/fund.ufvk.txt`, the public viewing key. | Clean | `SECURITY.md` command |
 | F-23 | Info | governance | Self-donation weight inflation (fund pays itself with donor memos): the adapter never reports self-transfers as `in`. | Not vulnerable (test added) | `test_chain_zecd.py::test_self_transfer_is_never_a_donation_but_its_fee_is_spent` |
 | F-24 | Info | governance | Vote forgery (code alone), replay of a revealed key, double voting, votes after the deadline, unconfirmed or reorged votes, spoofed amounts: the hash-chain and tally rules hold (existing tests in `tests/unit/test_governance.py`). | Not vulnerable | existing suite |
 | F-25 | Info | API | SQL injection (all queries parameterised), CORS (no `Access-Control-Allow-Origin`), static path traversal, `TRACE`/`PUT`/`DELETE`, cross-site `text/plain` POST, access logs (off). | Not vulnerable | `test_security_api.py` |
 
-The one Low item counted as "mitigated" is the base-image pinning part of F-21.
+F-21's residual (images pinned by tag) was closed on 17 Dec together with F-26 and F-27.
 
 ## Residual risks (honest list)
 
-- **Rate limits are per client address and in memory.** Behind a reverse proxy without
-  `FORWARDED_ALLOW_IPS` all visitors share one bucket; a botnet can still spread lookups or payment
-  requests across many addresses. The `requests` table still grows with every request (no expiry).
+- **Rate limits are per client address and in memory.** Who the client is now comes only from the
+  TCP peer or from a proxy named in `TRUSTED_PROXIES` (F-27, closed). Still open: behind a proxy that
+  is not listed, all visitors share one bucket; a botnet can spread lookups or payment requests
+  across many addresses; buckets reset on restart; the `requests` table still grows with every
+  request (no expiry).
 - **Vote front-running (G3)** stays: a copied vote mined first in the same block can win once.
 - **Chain spam still costs CPU**: junk votes naming a *real* donor's code (codes are public) each
   need one PBKDF2 run, once per distinct key (cached). The attacker pays a fee per transaction.
 - **Anchors are flags by default.** Without `REQUIRE_ANCHOR=1` an unanchored proposal can still be
   approved; donors must read the flag. Quorum is opt-in per proposal.
-- **The bot still sees seeds** typed by the donor (and the seed it issues is in the Telegram chat
-  history, which is not end-to-end encrypted). The bot deletes the donor's message with the seed and
-  stores nothing, but donors who need more privacy should use the web page.
+- **The bot and seeds (F-26, closed for deployments with a page).** With `PUBLIC_URL` the bot never
+  makes, sees or asks for a vote key. Still open: a bot run without a page, or with
+  `BOT_VOTE_KEYS=bot`, works as before (it makes the seed, it appears in the Telegram chat, the bot
+  takes it back to vote, deletes the message and stores nothing). Telegram learns that a chat opened
+  a link to the fund's page.
 - **Timing correlation** between a payment request (web/bot) and a donation of the same amount stays
   possible for the server operator and network observers (T5).
 - **Server trust for the page code**: the CSP stops injected script, but a compromised server can
-  serve a different `app.js` (and so see seeds typed into the vote form). Use the CLI to recompute.
+  serve a different `app.js` (and so see seeds typed into the vote form). Since F-26 this also covers
+  donors who come from the bot. Use the CLI to recompute.
+- **Supply chain pins**: images are pinned by digest and Python packages by exact version, but
+  GitHub Actions are pinned by tag (`actions/checkout@v4`), and pins only help if someone re-audits
+  them (`python -m tools pipeline` runs pip-audit).
 - **Not audited**, testnet only; dependency pins must be re-audited before every release.

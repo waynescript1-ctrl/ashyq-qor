@@ -151,4 +151,6 @@ the file is reloaded on the next sync when it changes, see `infra/live.py propos
 `VIEWING_KEY_BIRTHDAY` (default `infra/fund.ufvk.txt`, `infra/fund.birthday.txt`), `ZECD_URL`,
 `ZECD_RPC_PASSWORD`, `MOCK_AUTOPAY` (mock demo: requests and votes are "paid" after N seconds),
 `ZCASH_NETWORK` (campaign addresses must match it), `RATE_LIMIT`, `REQUIRE_ANCHOR`,
-`FORWARDED_ALLOW_IPS`, `LIMIT_CONCURRENCY`.
+`TRUSTED_PROXIES` (comma-separated proxy IPs or CIDRs whose `X-Forwarded-For` is believed; empty by
+default, `*` refused; `FORWARDED_ALLOW_IPS` is read as an older name), `LIMIT_CONCURRENCY`, and for the
+bot `BOT_VOTE_KEYS` (`web`: vote keys only in the donor's browser, the default with `PUBLIC_URL`; `bot`).

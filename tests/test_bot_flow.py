@@ -50,7 +50,7 @@ def test_campaign_card_shows_raised_spent_balance():
         assert tot["spent_zat"] == 140_030_000  # 0.9 fixture spend + 0.5 + fees of 3 proposal anchors
         assert "Goal: 5 ZEC (100%)" in card  # capped at 100
         assert "props:baspana-almaty" in [d for row in h.sent[-1].buttons for _, d in row]
-        assert "https://fund.example/?c=baspana-almaty" in card
+        assert "https://fund.example/#/c/baspana-almaty" in card
 
     run(go())
 

@@ -61,7 +61,7 @@ jobs:
       - name: Secret scan (own rules: spending keys, private keys, tokens, secret files)
         run: python -m tools secrets
       - name: Secret scan (gitleaks, whole git history)
-        run: docker run --rm -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks:v8.28.0 git /repo --no-banner --redact
+        run: docker run --rm -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks:v8.28.0@sha256:cdbb7c955abce02001a9f6c9f602fb195b7fadc1e812065883f695d1eeaba854 git /repo --no-banner --redact
 
   pipeline:
     name: full pipeline (one verdict, report artifact)

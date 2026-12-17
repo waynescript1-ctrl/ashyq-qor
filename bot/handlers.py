@@ -212,6 +212,24 @@ def menu_kb(lang: str) -> InlineKeyboardMarkup:
     )
 
 
+def url_btn(text: str, url: str) -> InlineKeyboardButton:
+    return InlineKeyboardButton(text=text, url=url)
+
+
+def page_url(public_url: str, slug: str, *rest: str | int) -> str:
+    """Deep link into the public page: #/c/<slug>[/donate | /vote/<pid>]."""
+    return "/".join([f"{public_url.rstrip('/')}/#/c/{slug}", *map(str, rest)])
+
+
+def web_keys(keys_mode: str | None, public_url: str | None) -> bool:
+    """Vote keys are made and used in the donor's browser, never in the bot (SECURITY_REVIEW R-01).
+
+    ``BOT_VOTE_KEYS=web`` (the default whenever PUBLIC_URL is set): the bot hands out deep links to
+    the page. ``BOT_VOTE_KEYS=bot`` (the default without a page, e.g. the console dry run): the
+    bot makes the seed and takes it back to vote, as before."""
+    return bool(public_url) and (keys_mode or "web") == "web"
+
+
 def back_kb(lang: str, data: str = "menu") -> InlineKeyboardMarkup:
     return kb([btn(t("btn_back", lang), data)])
 
@@ -326,7 +344,7 @@ async def card_view(
         pct=pct,
     )
     if public_url:
-        url = f"{public_url.rstrip('/')}/?c={slug}"
+        url = page_url(public_url, slug)
         text += "\n\n" + t("page_link", lang, url=html.escape(url))
     markup = kb(
         [btn(t("btn_donate", lang), f"don:{slug}")],
@@ -375,10 +393,21 @@ async def cb_card(
 
 # donate --------------------------------------------------------------------
 
+async def web_donate(cb: CallbackQuery, slug: str, lang: str, public_url: str) -> None:
+    if not valid_slug(slug):
+        await cb.answer()
+        return
+    await show(cb, t("web_donate", lang), kb([url_btn(t("btn_open_donate", lang), page_url(public_url, slug, "donate"))],
+                                              [btn(t("btn_back", lang), f"camp:{slug}")]))
+
+
 @router.callback_query(F.data.startswith("don:"))
-async def cb_donate(cb: CallbackQuery, store: BotStore, backend: FundBackend) -> None:
+async def cb_donate(cb: CallbackQuery, store: BotStore, backend: FundBackend, public_url: str | None = None,
+                    keys_mode: str | None = None) -> None:
     slug = cb.data.split(":", 1)[1]
     lang = lang_of(store, cb.message.chat.id, cb.from_user.language_code)
+    if web_keys(keys_mode, public_url):
+        return await web_donate(cb, slug, lang, public_url)
     try:
         s = await backend.summary(slug)
     except BackendError:
@@ -397,9 +426,12 @@ async def cb_donate(cb: CallbackQuery, store: BotStore, backend: FundBackend) ->
 
 
 @router.callback_query(F.data.startswith("amtc:"))
-async def cb_custom_amount(cb: CallbackQuery, state: FSMContext, store: BotStore) -> None:
+async def cb_custom_amount(cb: CallbackQuery, state: FSMContext, store: BotStore, public_url: str | None = None,
+                           keys_mode: str | None = None) -> None:
     slug = cb.data.split(":", 1)[1]
     lang = lang_of(store, cb.message.chat.id, cb.from_user.language_code)
+    if web_keys(keys_mode, public_url):
+        return await web_donate(cb, slug, lang, public_url)
     await state.set_state(Flow.amount)
     await state.update_data(slug=slug)
     await show(cb, t("ask_amount", lang), back_kb(lang, f"don:{slug}"))
@@ -421,8 +453,11 @@ async def msg_amount(message: Message, state: FSMContext, store: BotStore, backe
 
 
 @router.callback_query(F.data.startswith("amt:"))
-async def cb_amount(cb: CallbackQuery, store: BotStore, backend: FundBackend) -> None:
+async def cb_amount(cb: CallbackQuery, store: BotStore, backend: FundBackend, public_url: str | None = None,
+                    keys_mode: str | None = None) -> None:
     lang = lang_of(store, cb.message.chat.id, cb.from_user.language_code)
+    if web_keys(keys_mode, public_url):  # an old or forged button: the bot makes no seed in this mode
+        return await web_donate(cb, cb.data.split(":")[1] if cb.data.count(":") >= 1 else "", lang, public_url)
     await cb.answer()
     parts = cb.data.split(":")
     zat = int(parts[2]) if len(parts) == 3 and parts[2].isdigit() and len(parts[2]) <= 16 else 0
@@ -559,16 +594,22 @@ def proposal_text(p: dict, lang: str) -> str:
 
 
 async def proposals_view(slug: str, lang: str, backend: FundBackend,
-                         reminding: bool | None = None) -> tuple[str, InlineKeyboardMarkup]:
+                         reminding: bool | None = None, web: str | None = None) -> tuple[str, InlineKeyboardMarkup]:
+    """``web``: the public page URL when vote keys stay in the browser (votes are deep links)."""
     items = await backend.proposals(slug)
     back = btn(t("btn_back", lang), f"camp:{slug}")
     if not items:
         return t("no_proposals", lang), kb([back])
     text = t("proposals_title", lang) + "\n\n" + "\n\n".join(proposal_text(p, lang) for p in items)
+    if web and any(p["status"] == "open" for p in items):
+        text += "\n\n" + t("web_vote", lang)
     rows = []
     for p in items:
         if p["status"] == "open":
             pid = p["proposal"]["id"]
+            if web:
+                rows.append([url_btn(t("btn_vote_page", lang, pid=int(pid)), page_url(web, slug, "vote", int(pid)))])
+                continue
             rows.append([btn(f"P{pid}: {t('btn_yes', lang)}", f"vote:{pid}:yes"),
                          btn(f"P{pid}: {t('btn_no', lang)}", f"vote:{pid}:no")])
     if reminding is not None:
@@ -579,12 +620,14 @@ async def proposals_view(slug: str, lang: str, backend: FundBackend,
 
 
 @router.callback_query(F.data.startswith("props:"))
-async def cb_proposals(cb: CallbackQuery, state: FSMContext, store: BotStore, backend: FundBackend) -> None:
+async def cb_proposals(cb: CallbackQuery, state: FSMContext, store: BotStore, backend: FundBackend,
+                       public_url: str | None = None, keys_mode: str | None = None) -> None:
     await state.clear()
     slug = cb.data.split(":", 1)[1]
     lang = lang_of(store, cb.message.chat.id, cb.from_user.language_code)
+    web = public_url if web_keys(keys_mode, public_url) and valid_slug(slug) else None
     try:
-        text, markup = await proposals_view(slug, lang, backend, store.has_reminder(cb.message.chat.id, slug))
+        text, markup = await proposals_view(slug, lang, backend, store.has_reminder(cb.message.chat.id, slug), web)
     except BackendError:
         log.exception("proposals failed")
         text, markup = t("error", lang), back_kb(lang, f"camp:{slug}")
@@ -592,7 +635,8 @@ async def cb_proposals(cb: CallbackQuery, state: FSMContext, store: BotStore, ba
 
 
 @router.callback_query(F.data.startswith("remon:") | F.data.startswith("remoff:"))
-async def cb_remind(cb: CallbackQuery, store: BotStore, backend: FundBackend) -> None:
+async def cb_remind(cb: CallbackQuery, store: BotStore, backend: FundBackend, public_url: str | None = None,
+                    keys_mode: str | None = None) -> None:
     """Opt in or out of vote-deadline reminders for one campaign (bot/reminders.py)."""
     action, slug = cb.data.split(":", 1)
     lang = lang_of(store, cb.message.chat.id, cb.from_user.language_code)
@@ -614,7 +658,8 @@ async def cb_remind(cb: CallbackQuery, store: BotStore, backend: FundBackend) ->
         store.drop_reminder(chat_id, slug)
         note = t("remind_off", lang)
     try:
-        text, markup = await proposals_view(slug, lang, backend, store.has_reminder(chat_id, slug))
+        text, markup = await proposals_view(slug, lang, backend, store.has_reminder(chat_id, slug),
+                                            public_url if web_keys(keys_mode, public_url) else None)
     except BackendError:
         text, markup = "", back_kb(lang, f"camp:{slug}")
     await show(cb, note + ("\n\n" + text if text else ""), markup)
@@ -639,11 +684,25 @@ async def cmd_remind(message: Message, store: BotStore, backend: FundBackend) ->
 
 
 @router.callback_query(F.data.startswith("vote:"))
-async def cb_vote(cb: CallbackQuery, state: FSMContext, store: BotStore, backend: FundBackend) -> None:
-    _, pid, choice = cb.data.split(":", 2)
+async def cb_vote(cb: CallbackQuery, state: FSMContext, store: BotStore, backend: FundBackend,
+                  public_url: str | None = None, keys_mode: str | None = None) -> None:
+    _, pid, choice = (cb.data.split(":", 2) + ["", ""])[:3]
     lang = lang_of(store, cb.message.chat.id, cb.from_user.language_code)
-    if choice not in ("yes", "no") or not pid.isdigit():
+    if choice not in ("yes", "no") or not pid.isdigit() or len(pid) > 9:
         await cb.answer()
+        return
+    if web_keys(keys_mode, public_url):  # an old button: never ask for the key here, point to the page
+        try:
+            p = await backend.proposal(int(pid))
+        except BackendError:
+            p = None
+        slug = (p or {}).get("proposal", {}).get("campaign_slug")
+        if not valid_slug(slug):
+            await show(cb, t("not_found", lang), back_kb(lang))
+            return
+        await show(cb, t("web_vote", lang), kb([url_btn(t("btn_vote_page", lang, pid=int(pid)),
+                                                        page_url(public_url, slug, "vote", int(pid)))],
+                                               [btn(t("btn_back", lang), f"props:{slug}")]))
         return
     await state.set_state(Flow.vote_key)
     await state.update_data(pid=int(pid), choice=choice)

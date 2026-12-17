@@ -2,6 +2,8 @@
 
 Donors pick a campaign, get a ZIP-321 link and QR with a memo `AQ1|<slug>|<donor_code>|`, pay from any Zcash wallet, and later check the payment by code. With the link they also get a secret **vote key** (the seed the donor code is derived from, `core/votekey.py`) and can vote on the fund's spending proposals. Languages: Kazakh, Russian, English.
 
+**With a public page (`PUBLIC_URL`) the bot never sees a vote key.** Donate and Vote become links to the fund's page, where the key is created and used in the browser; the bot keeps checking donations by code (`/check`) and sending reminders. The seed flow described below runs only without a page or with `BOT_VOTE_KEYS=bot`.
+
 ## Proposals and votes
 
 Campaign card -> **Proposals**: every proposal with its amount, recipient, deadline height and blocks left, status (open / approved / rejected / nobody voted), a text tally bar with yes/no weight in ZEC and voter counts, and what was already spent under it. Open proposals have **Yes** / **No** buttons. The bot then asks for the vote key, derives the next one-time key (`core.governance.build_vote_from_seed`, via `POST /api/proposals/{id}/vote` with the API backend), and replies with a QR and memo `AQ1|<slug>|VOTE|P<id>|<code>|<yes|no>|<level>.<key>` for a 0.0001 ZEC payment to the fund. Refusals (voting closed, key already used, no confirmed donation with that code, unreadable key) get a plain message.
@@ -22,7 +24,8 @@ Settings (environment or `.env` in the repo root, never committed):
 | `BOT_TOKEN` | — | token from @BotFather |
 | `ASHYQ_API_URL` | `http://127.0.0.1:8000` | API from CONTRACT.md |
 | `ASHYQ_BACKEND` | `api` | `demo` runs the core MockChain demo fund in memory |
-| `PUBLIC_URL` | — | public fund page, linked from campaign cards |
+| `PUBLIC_URL` | — | public fund page, linked from campaign cards; with it the bot never handles vote keys (below) |
+| `BOT_VOTE_KEYS` | `web` with `PUBLIC_URL`, else `bot` | `web`: Donate and Vote are deep links to the page (`#/c/<slug>/donate`, `#/c/<slug>/vote/<pid>`), the vote key is made and used in the donor's browser only; `bot`: the bot makes the seed and takes it back to vote (console dry run, no page) |
 | `BOT_DB` | `data/bot.sqlite` | the bot's own small database |
 | `MIN_CONFIRMATIONS` | `1` | when a payment counts as confirmed |
 | `NOTIFY_INTERVAL` | `20` | seconds between notification checks |

@@ -942,10 +942,27 @@ zecd run</code></pre>
     route();
   });
 
+  // links from the Telegram bot: #/c/<slug>/donate and #/c/<slug>/vote/<pid>. The vote key is made and
+  // used here, in the browser; the bot only hands out the link (docs/SECURITY_REVIEW.md, R-01).
+  function deepLink(what, pid) {
+    if (what === "donate") {
+      const box = document.getElementById("donate");
+      box?.scrollIntoView({ block: "start" });
+      box?.querySelector("input[name=amt]:checked, input")?.focus({ preventScroll: true });
+    } else if (what === "vote" && pid) {
+      const open = (state.camp?.proposals || []).some((r) => Number(r.proposal.id) === pid && r.status === "open");
+      if (open && !(state.vote && state.vote.pid === pid)) { state.vote = { pid, stage: "key" }; refreshProp(pid); }
+      gotoProp(pid);
+    }
+  }
+
   function route() {
     if (location.hash === "#/audit") { stopPoll(); return renderAudit().then(autoReceipt); }
-    const m = location.hash.match(/^#\/c\/([\w-]+)/);
-    if (m) { if (state.camp?.campaign.slug !== m[1]) state.vote = null; return renderCampaign(m[1]); }
+    const m = location.hash.match(/^#\/c\/([\w-]+)(?:\/(donate|vote)(?:\/(\d{1,9}))?)?$/);
+    if (m) {
+      if (state.camp?.campaign.slug !== m[1]) state.vote = null;
+      return renderCampaign(m[1]).then(() => deepLink(m[2], m[3] && Number(m[3])));
+    }
     stopPoll();
     return renderList();
   }

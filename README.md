@@ -187,7 +187,7 @@ python infra/regtest/run_regtest.py      # private regtest chain in Docker, abou
 python infra/regtest/run_live_regtest.py # the infra/live.py scenario commands on regtest, about 3 min
 ```
 
-- Expected results: <!--n:tests_passed-->580<!--/n--> passed, <!--n:tests_skipped-->1<!--/n--> skipped (the skip is an optional QR decode test that needs `pyzbar`); the regtest run ends with `REGTEST E2E OK` after checking the API's tally and totals against the chain and both wallets' balances (sample output in [infra/README.md](infra/README.md#works)); the live regtest run ends with `AUDIT PASS` and `LIVE REGTEST OK`.
+- Expected results: <!--n:tests_passed-->599<!--/n--> passed, <!--n:tests_skipped-->1<!--/n--> skipped (the skip is an optional QR decode test that needs `pyzbar`); the regtest run ends with `REGTEST E2E OK` after checking the API's tally and totals against the chain and both wallets' balances (sample output in [infra/README.md](infra/README.md#works)); the live regtest run ends with `AUDIT PASS` and `LIVE REGTEST OK`.
 
 Recompute the tally without the server (offline):
 
@@ -224,7 +224,7 @@ Benchmark (`python -m tools bench`, <!--n:bench_os-->Windows 11<!--/n-->, Python
 | Independent audit of <!--n:bench_rows-->20,000<!--/n--> rows | <!--n:bench_audit_s-->0.31<!--/n--> s |
 | Tally of <!--n:bench_votes-->10,000<!--/n--> vote memos from <!--n:bench_donors-->250<!--/n--> donors | <!--n:bench_tally_cold_s-->8.5<!--/n--> s cold (PBKDF2 for each new key, ~<!--n:bench_pbkdf2_ms-->31<!--/n--> ms), <!--n:bench_tally_warm_s-->0.9<!--/n--> s warm |
 | <!--n:bench_spam_votes-->10,000<!--/n--> spam votes from codes that never donated | <!--n:bench_spam_s-->0.15<!--/n--> s, all rejected as `no_weight` |
-| Page weight | <!--n:page_files-->8<!--/n--> files, <!--n:page_kb-->423<!--/n--> KB (<!--n:page_gzip_kb-->335<!--/n--> KB gzip, fonts included), <!--n:page_third_party-->0<!--/n--> third-party requests; campaign JSON <!--n:campaign_json_kb-->16<!--/n--> KB |
+| Page weight | <!--n:page_files-->8<!--/n--> files, <!--n:page_kb-->424<!--/n--> KB (<!--n:page_gzip_kb-->335<!--/n--> KB gzip, fonts included), <!--n:page_third_party-->0<!--/n--> third-party requests; campaign JSON <!--n:campaign_json_kb-->16<!--/n--> KB |
 
 Live check on testnet: open a campaign, request a payment link, save the vote key, pay the QR from a testnet wallet, wait one or two blocks (about 25 s each), find the donation by its code, vote on the open proposal, and import the published UFVK with its birthday into an independent wallet to compare.
 
@@ -262,6 +262,9 @@ Live check on testnet: open a campaign, request a payment link, save the vote ke
 | Vote-deadline reminders in the bot: opt-in per campaign ("Remind me before voting closes"), about a day and an hour before the deadline and the result after it; the bot stores chat ↔ campaign, never a donor code; `/forget` deletes it | `pytest tests/test_bot_reminders.py`; `/remind` in `python -m bot --dry-run` |
 | Printable A4 poster per campaign: Kazakh and Russian title, a QR to the campaign page, three steps, and how to check the books without trusting the fund (SHA-256 fingerprint of the viewing key, birthday, audit command); one SVG with the font inside, nothing fetched; the demo sheet says DEMO | `python -m tools poster baspana-almaty --url https://your.fund`; `pytest tests/test_poster.py`; `web/shots/poster-baspana-almaty.png` |
 | Full pipeline, one verdict: doctor, tests with coverage, red team, independent audit (demo chain; testnet when a zecd answers), bench, i18n, a11y, secret scan of the tree and every commit, pip-audit, screenshots at 1440/390 px, README numbers; writes `docs/pipeline/REPORT.md` and a self-contained `REPORT.html` with PASS/FAIL/SKIP, time and key numbers per stage (every SKIP says why); CI runs it and uploads the report | `python -m tools pipeline` (or `make pipeline`); [docs/pipeline/REPORT.md](docs/pipeline/REPORT.md); `pytest tests/test_pipeline.py` |
+| The bot never holds a vote key: with a public page, Donate and Vote in Telegram are deep links (`#/c/<slug>/donate`, `#/c/<slug>/vote/<pid>`) and the key is made and used in the donor's browser; old or forged buttons never ask for a key | `pytest tests/test_bot_web_keys.py`; `docs/pipeline/shots/desktop-vote-link.png` |
+| Rate limits cannot be dodged with a forged `X-Forwarded-For`: it is read only from proxies listed in `TRUSTED_PROXIES` (empty by default, `*` refused), rightmost untrusted hop | `pytest tests/test_client_ip.py` |
+| Every container image pinned by digest (app base, watch wallet, zecd, zebra, gitleaks in CI) | `pytest tests/test_image_pins.py` |
 | One-command tools on any OS: doctor, demo, verify, bench | `python -m tools check` |
 | Measured performance | `python -m tools bench` |
 | Accessibility pass: keyboard focus, contrast, screen-reader labels | `python -m tools a11y` |
@@ -283,7 +286,7 @@ Live check on testnet: open a campaign, request a payment link, save the vote ke
   - **Votes cost 0.0001 ZEC plus the network fee**, and the vote coins stay in the fund.
   - **Vote keys are bearer secrets.** Whoever holds the 16-character key can vote for those donations; losing it loses the vote, not the donation. Votes are public to key holders (code, choice, weight).
   - **Linkability.** A donor who reuses a code or writes identifying text in the memo links their donations to each other, publicly. With few donors, timing alone can identify someone.
-  - **The bot operator sees metadata** (chat ↔ donor code while waiting to notify, request timing).
+  - **The bot operator sees metadata** (chat ↔ donor code while waiting to notify, request timing). With `PUBLIC_URL` set the bot never sees a vote key; without a page (or with `BOT_VOTE_KEYS=bot`) it makes and takes the seed as before.
   - Detection depends on block confirmation and the polling interval (20 s by default).
   - **Viewing key birthday.** An auditor must import the UFVK with its birthday height (shown next to the key); a wallet that starts scanning later shows nothing.
 

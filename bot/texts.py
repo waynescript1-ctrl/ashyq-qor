@@ -217,6 +217,28 @@ T: dict[str, dict[str, str]] = {
         "Keep it secret. The code is public, the key is only yours: you need it to vote on the "
         "fund's spending proposals. The bot does not keep this key.",
     },
+    "web_donate": {
+        "kk": "Төлем сілтемесі мен дауыс беру кілті қордың бетінде, сіздің браузеріңізде жасалады: "
+        "кілт ботқа да, серверге де жіберілмейді.\n"
+        "Төлегеннен кейін донор кодын осында /check арқылы жіберіңіз, төлем түскенін айтамын.",
+        "ru": "Ссылка на оплату и ключ для голосования создаются на странице фонда, в вашем браузере: "
+        "ключ не уходит ни боту, ни серверу.\n"
+        "После оплаты пришлите сюда код донора через /check, и я скажу, когда платёж придёт.",
+        "en": "The payment link and your vote key are made on the fund's page, in your browser: "
+        "the key never reaches the bot or the server.\n"
+        "After paying, send your donor code here with /check and I will tell you when it arrives.",
+    },
+    "web_vote": {
+        "kk": "Дауыс беру кілті тек сіздің браузеріңізде қолданылады: бот оны ешқашан көрмейді. "
+        "Ұсынысты бетте ашып, кілтті сонда енгізіңіз.",
+        "ru": "Ключ для голосования используется только в вашем браузере: бот его никогда не видит. "
+        "Откройте предложение на странице и введите ключ там.",
+        "en": "Your vote key is only used in your browser: the bot never sees it. "
+        "Open the proposal on the page and enter the key there.",
+    },
+    "btn_open_donate": {"kk": "Бетте төлеу", "ru": "Оплатить на странице", "en": "Donate on the page"},
+    "btn_vote_page": {"kk": "P{pid}: бетте дауыс беру", "ru": "P{pid}: голосовать на странице",
+                      "en": "P{pid}: vote on the page"},
     "proposals_title": {
         "kk": "<b>Ақшаны қалай жұмсауды донорлар шешеді.</b> Дауыстың салмағы — сіздің кодыңызбен "
         "осы жинаққа түскен сома. Нәтижені қарау кілті бар кез келген адам қайта есептей алады.",

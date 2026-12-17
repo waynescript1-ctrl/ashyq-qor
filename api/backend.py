@@ -45,6 +45,7 @@ class Settings:
     chain_factory: str = ""
     fund_file: str = ""
     rate_limit: bool = True  # per-client limits on lookups, requests and votes (api/ratelimit.py)
+    trusted_proxies: str = ""  # proxies whose X-Forwarded-For is believed (api/clientip.py); empty: none
     require_anchor: bool = False  # a proposal must be anchored on chain to pass (core/governance.py)
     stale_tip_s: int = health_mod.STALE_TIP_S  # chain tip unchanged this long -> banner (core/health.py)
 
@@ -61,6 +62,7 @@ class Settings:
         bday = os.environ.get("VIEWING_KEY_BIRTHDAY", "").strip()
         return cls(
             rate_limit=flag("RATE_LIMIT", True),
+            trusted_proxies=os.environ.get("TRUSTED_PROXIES", os.environ.get("FORWARDED_ALLOW_IPS", "")).strip(),
             require_anchor=flag("REQUIRE_ANCHOR", False),
             chain=os.environ.get("CHAIN", "mock").strip().lower(),
             db_path=os.environ.get("ASHYQ_DB", "data/ashyq.sqlite"),

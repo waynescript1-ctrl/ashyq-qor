@@ -52,7 +52,10 @@ docker compose config -q
 
 ## Operator notes
 
-- Run behind HTTPS (reverse proxy) and set `FORWARDED_ALLOW_IPS` to the proxy, otherwise all
-  visitors share one rate-limit bucket. Add HSTS at the proxy.
+- Run behind HTTPS (reverse proxy) and set `TRUSTED_PROXIES` to the proxy's address, otherwise all
+  visitors share one rate-limit bucket. `X-Forwarded-For` is ignored unless the TCP peer is listed
+  there, and then only its rightmost untrusted entry counts (`api/clientip.py`). Add HSTS at the proxy.
+- Run the Telegram bot with `PUBLIC_URL` set: it then hands out links to the page, where the vote key
+  is made and used in the donor's browser; the bot never sees it (`BOT_VOTE_KEYS=web`).
 - `RATE_LIMIT=0` only for private test setups.
 - Never publish a viewing key of an account with private history; never put a spending key on the server.

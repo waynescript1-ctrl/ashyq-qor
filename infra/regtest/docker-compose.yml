@@ -4,7 +4,7 @@
 name: ashyq-regtest
 
 x-zecd: &zecd
-  image: ghcr.io/zecrocks/zecd:${ZECD_TAG:-0.11.0-rc1}
+  image: ${ZECD_IMAGE:-ghcr.io/zecrocks/zecd:0.11.0-rc1@sha256:37ad8a80db6e68931e172eb828066c8948c06404b081943955b00c9febf17e29}
   restart: unless-stopped
   depends_on: [zebra]
   environment:
@@ -14,7 +14,7 @@ x-zecd: &zecd
 
 services:
   zebra:
-    image: zfnd/zebra:${ZEBRA_TAG:-8.0.0}
+    image: ${ZEBRA_IMAGE:-zfnd/zebra:8.0.0@sha256:f067b780eb416e7cfd0b0e36f9c84a690e396e6c6a9959431a2f479ef4564571}
     restart: unless-stopped
     command: ["zebrad", "-c", "/etc/zebra/zebrad.toml", "start"]
     volumes:

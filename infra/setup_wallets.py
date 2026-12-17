@@ -44,7 +44,7 @@ def ensure_env() -> None:
     if ENV_FILE.exists():
         return
     ENV_FILE.write_text(
-        f"ZECD_RPC_PASSWORD={secrets.token_hex(16)}\nZECD_TAG=0.11.0-rc1\nZECD_SERVER=zecrocks\n",
+        f"ZECD_RPC_PASSWORD={secrets.token_hex(16)}\nZECD_SERVER=zecrocks\n",
         encoding="ascii",
     )
     print("wrote infra/.env")

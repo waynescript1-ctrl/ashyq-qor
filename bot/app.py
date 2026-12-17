@@ -37,12 +37,19 @@ def load_dotenv(path: Path) -> None:
 
 
 def build_dispatcher(
-    store: BotStore, backend: FundBackend, public_url: str | None = None, min_conf: int = 1
+    store: BotStore, backend: FundBackend, public_url: str | None = None, min_conf: int = 1,
+    keys_mode: str | None = None,
 ) -> Dispatcher:
+    """``keys_mode``: "web" (vote keys only in the donor's browser; default when ``public_url`` is set)
+    or "bot" (the bot makes and takes seeds; the default without a page). Env: BOT_VOTE_KEYS."""
     dp = Dispatcher(storage=MemoryStorage())
     dp["store"] = store
     dp["backend"] = backend
     dp["public_url"] = public_url
+    keys_mode = (keys_mode or os.environ.get("BOT_VOTE_KEYS", "") or "web").strip().lower()
+    if keys_mode not in ("web", "bot"):
+        raise ValueError("BOT_VOTE_KEYS must be web or bot")
+    dp["keys_mode"] = keys_mode
     dp["min_conf"] = min_conf
     dp["throttle"] = handlers.Throttle()
     # A Router can be attached to one dispatcher only; tests build several.

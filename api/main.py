@@ -4,6 +4,7 @@ Run:  python -m api                 (uvicorn without access logs: no IP next to 
 Env:  CHAIN=mock|zecd  ASHYQ_DB=data/ashyq.sqlite  SYNC_INTERVAL=20  FUND_FILE=infra/fund.json
       VIEWING_KEY=uview...  VIEWING_KEY_BIRTHDAY=<height>  ZEC_KZT=<approx rate>  MOCK_AUTOPAY=<seconds>
       ZCASH_NETWORK=testnet|mainnet|regtest  RATE_LIMIT=1|0  REQUIRE_ANCHOR=0|1
+      TRUSTED_PROXIES=<ip or cidr, ...>  (X-Forwarded-For is believed only from these; default none)
 
 Hardening (SECURITY.md): strict CSP and other security headers on every response, request
 bodies capped at MAX_BODY_BYTES, strict JSON types, per-client rate limits on endpoints that
@@ -30,6 +31,7 @@ from core.models import MAX_MONEY_ZAT
 from core.qr import qr_svg as make_qr_svg
 
 from .backend import Backend, BackendError, Settings, normalize_code
+from .clientip import client_ip, parse_trusted
 from .ratelimit import RateLimiter
 
 WEB_DIR = Path(__file__).resolve().parent.parent / "web"
@@ -166,6 +168,7 @@ async def _too_large(send) -> None:
 
 def create_app(settings: Settings | None = None, *, run_sync_loop: bool = True, chain=None) -> FastAPI:
     settings = settings or Settings.from_env()
+    trusted = parse_trusted(settings.trusted_proxies)  # a bad value stops the start, it is never guessed
     backend = Backend(settings, chain=chain)
     limiter = RateLimiter()
 
@@ -202,7 +205,8 @@ def create_app(settings: Settings | None = None, *, run_sync_loop: bool = True, 
         def dep(request: Request) -> None:
             if not settings.rate_limit:
                 return
-            client = request.client.host if request.client else "?"
+            client = client_ip(request.client.host if request.client else None,
+                               request.headers.getlist("x-forwarded-for"), trusted)
             wait = limiter.check(group, client)
             if wait:
                 raise HTTPException(429, "rate_limited", headers={"Retry-After": str(wait)})

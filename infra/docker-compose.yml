@@ -11,7 +11,7 @@
 # (gitignored) by infra/setup_wallets.py.
 
 x-zecd: &zecd
-  image: ghcr.io/zecrocks/zecd:${ZECD_TAG:-0.11.0-rc1}
+  image: ${ZECD_IMAGE:-ghcr.io/zecrocks/zecd:0.11.0-rc1@sha256:37ad8a80db6e68931e172eb828066c8948c06404b081943955b00c9febf17e29}
   restart: unless-stopped
   environment:
     - RUST_LOG=${RUST_LOG:-info}
