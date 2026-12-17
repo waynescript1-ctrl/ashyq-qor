@@ -21,7 +21,16 @@ pip install -r requirements-dev.txt
 python -m tools demo                                # same on every OS; or: make demo
 ```
 
-Then open http://127.0.0.1:8000. The walkthrough is [below](#try-it-in-two-minutes-offline-no-docker-no-keys); `pytest` checks everything in about 15 s.
+On Windows PowerShell (5.1 has no `&&`):
+
+```powershell
+git clone <repository URL> ashyq-qor; cd ashyq-qor
+python -m venv .venv; .venv\Scripts\Activate.ps1   # if scripts are blocked: Set-ExecutionPolicy -Scope Process Bypass
+pip install -r requirements-dev.txt
+python -m tools demo
+```
+
+Then open http://127.0.0.1:8000. The walkthrough is [below](#try-it-in-two-minutes-offline-no-docker-no-keys); `pytest` checks everything in about 30 s.
 
 ### How it works, in one paragraph
 
@@ -35,10 +44,10 @@ Category: **Governance & Coordination** (shared treasury). Network: **Zcash test
 
 With the demo running (quick start above), open http://127.0.0.1:8000, pick "Food for an animal shelter in Almaty":
 
-1. **Donate:** press "Get payment link" → first your donor code and your secret vote key (save them: "Copy both"), then the QR; address, amount and memo are under "Enter it by hand". About 15–20 s later the demo chain "pays" it and the page says it arrived.
+1. **Donate:** press "Get payment link" → first your donor code and your secret vote key (save them: "Copy both"), then the QR; address, amount and memo are under "Enter it by hand". About 5–10 s later the demo chain "pays" it and the page says "Donation received" (on testnet: one or two blocks, about 25 s each).
 2. **Find it:** type the donor code under "Find my donation" → your stripe and row light up. A wrong code finds nothing.
-3. **Vote:** on the open proposal P2 press "Vote", paste the vote key you saved in step 1 (or a demo key, see 5.), choose yes/no → a 0.0001 ZEC vote payment with its memo. After it is "mined" the bars move.
-4. **Check:** P1 shows the spend that executed it (memo `OUT|P1|...`); the dark block at the bottom is the viewing key, its birthday and its SHA-256 fingerprint for an independent check.
+3. **Vote:** on the open proposal P2 press "Vote", paste the vote key you saved in step 1 (or a demo key, see 5.), choose yes/no → a 0.0001 ZEC vote payment with its memo. About 15 s later the vote is "mined" and the bars move (with your own key, or dana's choosing yes; aigerim, bolat and erlan already voted yes on P2, so their yes changes nothing).
+4. **Check:** P1 shows the spend that executed it (memo `OUT|P1|...`); the dark block at the bottom is the viewing key ("audit key") and its birthday ("start block"); its SHA-256 fingerprint and the `zecd` commands are under "For specialists".
 5. **Audit:** "Audit" in the header → the month's report as CSV and JSON with their SHA-256 (the page re-hashes the file it downloaded), and a receipt for your donor code: your transaction, the total it is part of and how your vote was counted. Then `python -m core.audit verify --mock` recomputes everything from chain rows and prints PASS/FAIL per number.
 
 The page carries a "DEMO DATA" banner while it runs on the demo chain. The demo chain is a deterministic in-memory chain (`core/chain_mock.py`) with three campaigns, three proposals (approved and paid, open, rejected), a replayed vote, a foreign memo, a broken memo and a mempool transaction. Everything else (API, tally, reconciliation, page) is the same code that runs on testnet.
@@ -110,7 +119,7 @@ Zcash started as the Zerocash paper (IEEE S&P 2014, [paper](http://zerocash-proj
 
 | Item | Use |
 |---|---|
-| ZIP-321 (payment request URIs) | `zcash:` links with `amount` and base64url `memo`; payment requests are single-recipient, never mount.1 (core/zip321.py, core/requests.py) |
+| ZIP-321 (payment request URIs) | `zcash:` links with `amount` and base64url `memo`; payment requests are single-recipient, never `address.1` / `amount.1`, because some wallets pay only the first recipient (`core/zip321.py`, `core/requests.py`) |
 | ZIP-316 (unified addresses, UFVK) | Fund addresses (diversified, one per campaign) and the published viewing key |
 | Shielded memos (512 bytes) | `AQ1\|...` donation, spend, vote and anchor formats, see [CONTRACT.md](CONTRACT.md) |
 | zecd 0.11.0-rc1 | Watch-only wallet from the UFVK; lists both directions with memos (`core/chain_zecd.py`, `infra/`); fund and donor spending wallets in the demo and regtest |
@@ -196,12 +205,12 @@ The watch-only wallet is created on first start from the public UFVK and its bir
 ```bash
 python -m tools check                    # doctor, i18n, a11y, secret scan, independent audit, red team, tests: one PASS/FAIL
 python -m tools pipeline                 # all of that plus coverage, bench, history scan, pip-audit, screenshots: docs/pipeline/REPORT.html
-pytest                                   # offline, about 15 s
+pytest                                   # offline, about 30 s
 python infra/regtest/run_regtest.py      # private regtest chain in Docker, about 3 min
 python infra/regtest/run_live_regtest.py # the infra/live.py scenario commands on regtest, about 3 min
 ```
 
-- Expected results: <!--n:tests_passed-->617<!--/n--> passed, <!--n:tests_skipped-->1<!--/n--> skipped (the skip is an optional QR decode test that needs `pyzbar`); the regtest run ends with `REGTEST E2E OK` after checking the API's tally and totals against the chain and both wallets' balances (sample output in [infra/README.md](infra/README.md#works)); the live regtest run ends with `AUDIT PASS` and `LIVE REGTEST OK`.
+- Expected results: <!--n:tests_passed-->620<!--/n--> passed, <!--n:tests_skipped-->1<!--/n--> skipped (the skip is an optional QR decode test that needs `pyzbar`); the regtest run ends with `REGTEST E2E OK` after checking the API's tally and totals against the chain and both wallets' balances (sample output in [infra/README.md](infra/README.md#works)); the live regtest run ends with `AUDIT PASS` and `LIVE REGTEST OK`.
 
 Recompute the tally without the server (offline):
 
@@ -214,7 +223,7 @@ python -m core.governance --mock proposals.json
 # P3 baspana-almaty [rejected] yes 35000000 zat (1) no 160000000 zat (2) spent 0 zat
 ```
 
-These match the page as long as no demo payments were added (`MOCK_AUTOPAY` mines new votes). On testnet drop `--mock` and point `ZECD_URL` / `ZECD_RPC_PASSWORD` at your own watch-only zecd built from the published UFVK.
+Plain `python -m api` keeps the demo chain at its starting tip, so this matches its page exactly. With autopay on (`python -m tools demo` or `MOCK_AUTOPAY`) the first sync mines bolat's P2 vote from the mempool, so the page shows P2 yes 110000000 zat from 3 donors, plus any payments you made; `python -m core.audit verify --mock` compares the app and the chain at the same tip. On Windows PowerShell write `curl.exe` (plain `curl` is a different command there) and run the server in a second window instead of `&`. On testnet drop `--mock` and point `ZECD_URL` / `ZECD_RPC_PASSWORD` at your own watch-only zecd built from the published UFVK.
 
 Independent audit (`core/audit.py`): it reads only chain rows (txid, direction, amount, height, memo), recomputes every total and tally, checks invariants and compares each number with the app.
 

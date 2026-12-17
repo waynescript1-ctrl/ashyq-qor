@@ -54,6 +54,15 @@ class BotStore:
     def close(self) -> None:
         self.db.close()
 
+    def __del__(self) -> None:
+        # dropped without close(): release the SQLite handle anyway (no ResourceWarning)
+        db = getattr(self, "db", None)
+        if db is not None:
+            try:
+                db.close()
+            except Exception:
+                pass
+
     # language
     def get_lang(self, chat_id: int) -> str | None:
         row = self.db.execute("SELECT lang FROM chat_lang WHERE chat_id=?", (chat_id,)).fetchone()

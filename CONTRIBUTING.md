@@ -9,7 +9,7 @@ rules that keep the project honest and easy to use.
 python -m venv .venv && . .venv/bin/activate        # Windows: .venv\Scripts\activate
 pip install -r requirements-dev.txt
 python -m tools demo                                # http://127.0.0.1:8000, demo chain, payments complete by themselves
-pytest                                              # offline, about 15 s
+pytest                                              # offline, about 30 s
 ```
 
 `python -m tools doctor` says what is missing on your machine. Node.js is optional (page-rendering

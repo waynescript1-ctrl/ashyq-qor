@@ -1,7 +1,7 @@
 {
  "verdict": "PASS",
- "started": "2026-12-17T06:56:30+00:00",
- "duration_s": 88.1,
+ "started": "2026-12-17T08:56:42+00:00",
+ "duration_s": 78.8,
  "stages": [
   {
    "key": "venv",
@@ -17,7 +17,7 @@
    "title": "Doctor",
    "status": "PASS",
    "summary": "13 pass, 2 warn, 0 fail",
-   "duration_s": 1.6,
+   "duration_s": 1.4,
    "numbers": {
     "checks": "16",
     "warnings": "2"
@@ -30,10 +30,10 @@
    "key": "tests",
    "title": "Tests and coverage",
    "status": "PASS",
-   "summary": "617 passed, 1 skipped, 110 warnings; line coverage 85% (core, api, bot, tools)",
-   "duration_s": 45.9,
+   "summary": "620 passed, 1 skipped, 6 warnings; line coverage 85% (core, api, bot, tools)",
+   "duration_s": 46.0,
    "numbers": {
-    "passed": "617",
+    "passed": "620",
     "skipped": "1",
     "coverage": "85%"
    },
@@ -46,7 +46,7 @@
    "title": "Red team",
    "status": "PASS",
    "summary": "0 of 37 attacks accepted",
-   "duration_s": 1.3,
+   "duration_s": 1.4,
    "numbers": {
     "attacks": "37",
     "accepted": "0"
@@ -60,7 +60,7 @@
    "title": "Independent audit, demo chain",
    "status": "PASS",
    "summary": "demo chain vs the app: PASS 39/39 checks",
-   "duration_s": 1.0,
+   "duration_s": 1.1,
    "numbers": {
     "checks": "39",
     "passed": "39"
@@ -82,15 +82,15 @@
    "key": "bench",
    "title": "Benchmark",
    "status": "PASS",
-   "summary": "2,000 rows synced in 0.03 s, 1,000 votes tallied in 0.69 s cold (quick sizes; --full-bench for the README sizes)",
-   "duration_s": 2.7,
+   "summary": "2,000 rows synced in 0.02 s, 1,000 votes tallied in 0.70 s cold (quick sizes; --full-bench for the README sizes)",
+   "duration_s": 2.6,
    "numbers": {
     "rows": "2,000",
-    "sync_s": "0.03",
-    "rows_per_s": "78,118",
+    "sync_s": "0.02",
+    "rows_per_s": "81,484",
     "audit_s": "0.03",
     "votes": "1,000",
-    "tally_cold_s": "0.69",
+    "tally_cold_s": "0.70",
     "tally_warm_s": "0.10",
     "page_kb": "460",
     "third_party": "0"
@@ -131,12 +131,12 @@
    "key": "secrets",
    "title": "Secret scan, tree and history",
    "status": "PASS",
-   "summary": "5 passed, 0 warnings, 0 failed; working tree and 36 commits; gitleaks not on PATH (CI runs it)",
+   "summary": "5 passed, 0 warnings, 0 failed; working tree and 37 commits; gitleaks not on PATH (CI runs it)",
    "duration_s": 0.7,
    "numbers": {
     "passed": "5",
     "failed": "0",
-    "commits": "36"
+    "commits": "37"
    },
    "artifacts": [
     "logs/secrets.txt"
@@ -147,7 +147,7 @@
    "title": "Dependency vulnerabilities",
    "status": "PASS",
    "summary": "no known vulnerabilities in requirements-dev.txt",
-   "duration_s": 20.4,
+   "duration_s": 11.0,
    "numbers": {
     "vulnerabilities": "0"
    },
@@ -160,7 +160,7 @@
    "title": "Screenshots 1440 / 390",
    "status": "PASS",
    "summary": "10 screenshots (1440 and 390 px)",
-   "duration_s": 7.2,
+   "duration_s": 7.1,
    "numbers": {
     "files": "10"
    },
@@ -183,7 +183,7 @@
    "title": "README numbers",
    "status": "PASS",
    "summary": "every README number matches the repository",
-   "duration_s": 7.0,
+   "duration_s": 7.2,
    "numbers": {
     "drifted": "0"
    },

@@ -304,10 +304,18 @@ def st_pip_audit(c: Ctx) -> Result:
 
 
 def st_screenshots(c: Ctx) -> Result:
-    shots = c.out / "shots"
-    for old in shots.glob("*.png"):
-        old.unlink()
-    code, text = c.py("screenshots", "-m", "tools", "shots", "--out", str(shots))
+    # render into a scratch folder and replace the old screenshots only on success, so a machine
+    # without Playwright (SKIP) or a failed run never deletes the committed ones
+    shots, fresh = c.out / "shots", c.out / "shots.new"
+    shutil.rmtree(fresh, ignore_errors=True)
+    code, text = c.py("screenshots", "-m", "tools", "shots", "--out", str(fresh))
+    if code == 0:
+        for old in shots.glob("*.png"):
+            old.unlink()
+        shots.mkdir(parents=True, exist_ok=True)
+        for new in fresh.glob("*.png"):
+            new.replace(shots / new.name)
+    shutil.rmtree(fresh, ignore_errors=True)
     if code == 3:
         raise Skip(text.strip().removeprefix("SKIP: ").splitlines()[0])
     files = sorted(shots.glob("*.png")) if code == 0 else []
@@ -432,14 +440,15 @@ def render_md(run: Run, root: Path = ROOT, argv: list[str] | None = None) -> str
     ]
     for i, (st, r) in enumerate(run.results, 1):
         nums = ", ".join(f"{k} {v}" for k, v in r.numbers.items())
-        arts = " ".join(f"[{Path(a).name}]({a})" for a in r.artifacts[:4]) + (f" +{len(r.artifacts) - 4}" if len(r.artifacts) > 4 else "")
+        # logs/ is git-ignored (local paths), so it is named, not linked: a link would be dead in the repository
+        arts = " ".join(f"`{a}`" if a.startswith("logs/") else f"[{Path(a).name}]({a})" for a in r.artifacts[:4]) + (f" +{len(r.artifacts) - 4}" if len(r.artifacts) > 4 else "")
         what = r.summary.replace("|", "\\|")
         lines.append(f"| {i} | {st.title} (`{st.key}`) | **{r.status}** | {r.duration_s:.1f} s | {what}"
                      f"{'; ' + nums if nums and r.status != 'SKIP' else ''} | {arts} |")
     shots = [a for _, r in run.results for a in r.artifacts if a.endswith(".png")]
     if shots:
         lines += ["", "## Screenshots", ""] + [f"- [{Path(a).name}]({a})" for a in shots]
-    lines += ["", "Each stage's full output is in `logs/`. SKIP never fails the run; every SKIP says why.", ""]
+    lines += ["", "Each stage's full output is in `logs/` on the machine that ran it (not committed; CI uploads it with the report). SKIP never fails the run; every SKIP says why.", ""]
     return "\n".join(lines)
 
 
@@ -482,7 +491,8 @@ def render_html(run: Run, out_dir: Path, root: Path = ROOT, argv: list[str] | No
     rows = []
     for i, (st, r) in enumerate(run.results, 1):
         nums = "" if r.status == "SKIP" else ", ".join(f"{e(k)} <b>{e(v)}</b>" for k, v in r.numbers.items())
-        arts = " ".join(f'<a href="{e(a)}">{e(Path(a).name)}</a>' for a in r.artifacts if not a.endswith(".png"))
+        arts = " ".join(f"<code>{e(a)}</code>" if a.startswith("logs/") else f'<a href="{e(a)}">{e(Path(a).name)}</a>'
+                        for a in r.artifacts if not a.endswith(".png"))
         npng = sum(1 for a in r.artifacts if a.endswith(".png"))
         if npng:
             arts += f' <a href="#shots">{npng} screenshots</a>'
@@ -508,7 +518,7 @@ def render_html(run: Run, out_dir: Path, root: Path = ROOT, argv: list[str] | No
 <table><thead><tr><th>#</th><th>Stage</th><th>Result</th><th>Time</th><th>What it found</th><th>Artifacts</th></tr></thead>
 <tbody>{''.join(rows)}</tbody></table>
 {shots}
-<p class="meta">Full output of each stage: <code>logs/</code>. SKIP never fails the run; every SKIP says why.</p>
+<p class="meta">Full output of each stage: <code>logs/</code> on the machine that ran it (not committed; CI uploads it). SKIP never fails the run; every SKIP says why.</p>
 </main></body></html>
 """
 

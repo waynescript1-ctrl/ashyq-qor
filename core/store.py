@@ -126,6 +126,15 @@ class Store:
     def close(self) -> None:
         self.conn.close()
 
+    def __del__(self) -> None:
+        # a store dropped without close() still releases its SQLite handle (no ResourceWarning)
+        conn = getattr(self, "conn", None)
+        if conn is not None:
+            try:
+                conn.close()
+            except Exception:
+                pass
+
     def __enter__(self) -> "Store":
         return self
 

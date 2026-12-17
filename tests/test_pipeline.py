@@ -1,6 +1,7 @@
 """python -m tools pipeline: stage order, failure propagation, skip reasons, the report files."""
 
 import re
+from pathlib import Path
 
 import pytest
 
@@ -103,7 +104,8 @@ def test_report_files_have_every_stage_and_no_external_assets(tmp_path):
     for key in ("doctor", "tests", "bench"):
         assert f"`{key}`" in text and f"<code>{key}</code>" in page
     assert "no zecd here" in text and "no zecd here" in page
-    assert "[tests.txt](logs/tests.txt)" in text
+    # logs/ is git-ignored, so the committed report names it instead of linking to a file that is not there
+    assert "`logs/tests.txt`" in text and "](logs/" not in text and 'href="logs/' not in page
     # self-contained: nothing fetched from anywhere
     assert not re.search(r"""(src|href)=["']?(https?:)?//""", page)
     assert "<script" not in page and "@import" not in page and "url(" not in page
@@ -193,3 +195,32 @@ def test_history_scan_finds_a_secret_that_was_deleted_later(tmp_path):
     assert got["no secret files ever committed"].status == "FAIL" and ".env" in got["no secret files ever committed"].detail
     assert got["no secrets in any commit"].status == "FAIL" and "Telegram bot token" in got["no secrets in any commit"].detail
     assert token not in got["no secrets in any commit"].detail  # the report never repeats the secret
+
+
+@pytest.mark.parametrize("code, expect", [(3, "SKIP"), (1, "FAIL")])
+def test_screenshots_stage_keeps_committed_shots_when_it_cannot_render(tmp_path, monkeypatch, code, expect):
+    shots = tmp_path / "shots"
+    shots.mkdir()
+    (shots / "desktop-list.png").write_bytes(b"old")
+    monkeypatch.setattr(Ctx, "py", lambda self, key, *a, **kw: (code, "SKIP: Playwright is not installed"))
+    run = run_stages([s for s in pipeline.STAGES if s.key == "screenshots"], Ctx(out=tmp_path), echo=None)
+    assert run.results[0][1].status == expect
+    assert (shots / "desktop-list.png").read_bytes() == b"old" and not (tmp_path / "shots.new").exists()
+
+
+def test_screenshots_stage_replaces_shots_after_a_good_run(tmp_path, monkeypatch):
+    shots = tmp_path / "shots"
+    shots.mkdir()
+    (shots / "stale.png").write_bytes(b"old")
+
+    def fake_py(self, key, *args, **kw):
+        out = Path(args[args.index("--out") + 1])
+        out.mkdir(parents=True)
+        (out / "desktop-list.png").write_bytes(b"new")
+        return 0, "ok"
+
+    monkeypatch.setattr(Ctx, "py", fake_py)
+    run = run_stages([s for s in pipeline.STAGES if s.key == "screenshots"], Ctx(out=tmp_path), echo=None)
+    assert run.results[0][1].status == "PASS"
+    assert sorted(p.name for p in shots.iterdir()) == ["desktop-list.png"]
+    assert (shots / "desktop-list.png").read_bytes() == b"new"
