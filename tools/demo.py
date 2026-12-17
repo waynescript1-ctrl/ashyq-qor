@@ -1,0 +1,67 @@
+"""Offline demo with seeded DEMO DATA: python -m tools demo [--port 8000] [--autopay 5]
+
+Starts the app on the deterministic MockChain with a fresh database: three campaigns, three
+proposals (approved and paid, open, rejected), weighted votes, a replayed vote key that is
+ignored, a foreign memo, a broken memo and a transaction in the mempool. Payment links and votes
+you create are "paid" by the demo chain after --autopay seconds. The page shows a DEMO DATA
+banner; nothing here is real money and the demo addresses have no keys behind them.
+"""
+
+from __future__ import annotations
+
+import argparse
+import os
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+BANNER = """
+==============================================================
+  Ashyq Qor  --  DEMO DATA (MockChain, no real coins, offline)
+==============================================================
+  page:       http://{host}:{port}
+  database:   {db} (fresh)
+  autopay:    requests and votes are mined ~{autopay} s after you create them
+  demo vote keys (public fixtures, paste one into "Vote" on P2):
+{keys}
+  independent check of these numbers:   python -m core.audit verify --mock
+  Ctrl+C to stop
+"""
+
+
+def prepare(db: Path) -> None:
+    db.parent.mkdir(parents=True, exist_ok=True)
+    for p in db.parent.glob(db.name + "*"):
+        p.unlink()
+
+
+def env_for(db: Path, autopay: float, sync_interval: float) -> dict[str, str]:
+    return {"CHAIN": "mock", "ASHYQ_DB": str(db), "MOCK_AUTOPAY": str(autopay), "SYNC_INTERVAL": str(sync_interval)}
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(prog="python -m tools demo", description=__doc__.split("\n\n")[0])
+    ap.add_argument("--host", default="127.0.0.1")
+    ap.add_argument("--port", type=int, default=8000)
+    ap.add_argument("--autopay", type=float, default=5.0, help="seconds until the demo chain pays a request")
+    ap.add_argument("--sync-interval", type=float, default=2.0)
+    ap.add_argument("--db", default=str(ROOT / "data" / "demo.sqlite"))
+    ap.add_argument("--dry-run", action="store_true", help="prepare and print, do not start the server")
+    a = ap.parse_args(argv)
+
+    from core.chain_mock import DEMO_VOTERS, demo_voter_code
+    from core.votekey import format_seed
+
+    db = Path(a.db)
+    prepare(db)
+    os.environ.update(env_for(db, a.autopay, a.sync_interval))
+    keys = "\n".join(f"    {name:<7} {format_seed(seed)}   donor code {demo_voter_code(name)}"
+                     for name, seed in DEMO_VOTERS.items())
+    print(BANNER.format(host=a.host, port=a.port, db=db, autopay=a.autopay, keys=keys))
+    if a.dry_run:
+        return 0
+    import uvicorn
+
+    from api.main import create_app
+
+    uvicorn.run(create_app(), host=a.host, port=a.port, access_log=False, log_level="warning", server_header=False)
+    return 0

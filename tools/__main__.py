@@ -1,0 +1,63 @@
+"""python -m tools <command> [args]: the same commands as the Makefile, on any OS.
+
+  doctor    is this machine ready (Python, deps, Docker, zecd, ports, keys, secrets)
+  demo      offline demo with seeded DEMO DATA on the MockChain
+  verify    independent audit: recompute totals and tally from chain rows, compare with the app
+  bench     sync speed, tally of 10,000 vote memos, page weight
+  i18n      kk / ru / en completeness of the page and the bot
+  secrets   secret scan of git-tracked files
+  check     everything a reviewer runs offline: doctor, i18n, secrets, verify, tests
+"""
+
+from __future__ import annotations
+
+import subprocess
+import sys
+
+
+def _check(argv: list[str]) -> int:
+    from . import doctor, i18n_check, secrets_scan
+    from core import audit
+
+    steps = [("doctor", lambda: doctor.main([])), ("i18n", lambda: i18n_check.main([])),
+             ("secrets", lambda: secrets_scan.main([])), ("verify", lambda: audit.main(["verify", "--mock"])),
+             ("tests", lambda: subprocess.call([sys.executable, "-m", "pytest", "-q", *argv]))]
+    failed = []
+    for name, fn in steps:
+        print(f"\n### {name}\n", flush=True)
+        if fn():
+            failed.append(name)
+    print(f"\n{'FAIL: ' + ', '.join(failed) if failed else 'PASS: doctor, i18n, secrets, verify, tests'}")
+    return 1 if failed else 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    argv = sys.argv[1:] if argv is None else argv
+    if not argv or argv[0] in ("-h", "--help", "help"):
+        print(__doc__)
+        return 0
+    cmd, rest = argv[0], argv[1:]
+    if cmd == "doctor":
+        from .doctor import main as run
+    elif cmd == "demo":
+        from .demo import main as run
+    elif cmd == "bench":
+        from .bench import main as run
+    elif cmd == "i18n":
+        from .i18n_check import main as run
+    elif cmd == "secrets":
+        from .secrets_scan import main as run
+    elif cmd == "verify":
+        from core.audit import main as audit_main
+
+        return audit_main(["verify", *(rest or ["--mock"])])
+    elif cmd == "check":
+        return _check(rest)
+    else:
+        print(f"unknown command {cmd!r}\n{__doc__}", file=sys.stderr)
+        return 2
+    return run(rest)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

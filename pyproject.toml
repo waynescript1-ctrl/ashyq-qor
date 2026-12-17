@@ -20,7 +20,7 @@ dependencies = [
 dev = ["pytest>=9.2", "httpx>=0.29"]
 
 [tool.setuptools]
-packages = ["core", "api", "bot"]
+packages = ["core", "api", "bot", "tools"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

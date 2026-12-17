@@ -1,0 +1,9 @@
+# gitleaks: default rules plus one allowance for a fake value used by a test
+# (tests/test_security_api.py checks that validation errors never echo a submitted vote key;
+# an old version of tests/test_bot_api_backend.py used 0123456789ABCDEF as a vote key).
+[extend]
+useDefault = true
+
+[allowlist]
+description = "test fixtures"
+regexes = ['''SECRETVOTEKEY0123456789XYZ''', '''0123456789ABCDEF''']

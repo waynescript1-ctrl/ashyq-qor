@@ -9,22 +9,51 @@ permissions:
 
 jobs:
   test:
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
+    name: tests (${{ matrix.os }}, Python ${{ matrix.python }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-latest, python: "3.12" }
+          - { os: windows-latest, python: "3.13" }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+          cache: pip
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Install pinned dependencies
+        run: python -m pip install -r requirements-dev.txt
+      - name: Independent audit of the demo chain (PASS/FAIL)
+        run: python -m core.audit verify --mock
+      - name: kk / ru / en completeness
+        run: python -m tools i18n
+      - name: Tests (offline, mock chain)
+        run: python -m pytest -q -rs
+      - name: Benchmark (quick sizes)
+        run: python -m tools bench --quick
 
+  supply-chain:
+    name: pip-audit and secret scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-
-      - name: Install dependencies
+      - name: Known vulnerabilities in pinned dependencies
         run: |
-          python -m pip install --upgrade pip
-          if [ -f requirements.txt ]; then pip install -r requirements.txt; fi
-          if [ -f requirements-dev.txt ]; then pip install -r requirements-dev.txt; fi
-          if [ -f pyproject.toml ]; then pip install -e . || true; fi
-          pip install pytest
-
-      - name: Run tests (offline, mock chain)
-        run: pytest -q -rs
+          python -m pip install pip-audit
+          pip-audit -r requirements-dev.txt --strict
+      - name: Secret scan (own rules: spending keys, private keys, tokens, secret files)
+        run: python -m tools secrets
+      - name: Secret scan (gitleaks, whole git history)
+        run: docker run --rm -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks:v8.28.0 git /repo --no-banner --redact

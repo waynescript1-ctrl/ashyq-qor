@@ -95,7 +95,7 @@ def test_oversized_body_is_refused_before_parsing(client):
 
 
 def test_validation_errors_do_not_echo_secrets(client):
-    secret = "SECRETVOTEKEY0123456789XYZ"  # 26 chars: over the limit
+    secret = "SECRETVOTEKEY0123456789XYZ"  # 26 chars: over the limit  # gitleaks:allow (test value)
     r = client.post("/api/proposals/2/vote", json={"choice": "yes", "vote_key": secret, "level": 1})
     assert r.status_code == 422 and secret not in r.text
     assert r.json()["detail"] == "invalid_request"
