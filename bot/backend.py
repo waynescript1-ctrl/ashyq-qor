@@ -12,6 +12,7 @@ from dataclasses import dataclass, fields
 from typing import Any, Protocol
 
 from core import votekey
+from core.events import Feed, feed_from_export, feed_from_files
 from core.chain_mock import DEMO_VIEWING_KEY, MockChain, seed_demo
 from core.memo import SLUG_RE, MemoError
 from core.governance import VoteError, VoteRequest, build_vote_from_seed, tally_all
@@ -40,6 +41,7 @@ class FundBackend(Protocol):
     async def proposal(self, pid: int) -> dict[str, Any] | None: ...
     async def vote_request(self, pid: int, choice: str, seed: str, lang: str = "kk") -> VoteRequest: ...
     async def explain(self, slug: str, lang: str = "kk") -> dict[str, Any] | None: ...
+    async def snapshot(self, slug: str) -> Feed | None: ...
     async def close(self) -> None: ...
 
 
@@ -195,6 +197,16 @@ class ApiBackend:
             return None
         return await self._request("GET", f"/api/campaigns/{slug}/explain", params={"lang": lang})
 
+    async def snapshot(self, slug: str) -> Feed | None:
+        """The campaign's books as the auditor pack carries them (for /follow notifications)."""
+        if not _check_slug(slug):
+            return None
+        doc = await self._request("GET", f"/api/campaigns/{slug}/export", params={"format": "json"})
+        try:
+            return feed_from_export(doc) if doc else None
+        except (KeyError, ValueError, TypeError) as exc:
+            raise BackendError(f"export of {slug}: {type(exc).__name__}") from None
+
     async def close(self) -> None:
         if self._session is not None:
             await self._session.close()
@@ -272,6 +284,17 @@ class DemoBackend:
         a = audit_mod.audit(self.store.list_ledger(), slugs, self.store.list_proposals(), self.store.get_tip() or 0)
         sentences = ex.explain(a, slug, lang, title=c.title(lang), verify_cmd="python -m core.audit verify --mock")
         return {"slug": slug, "lang": lang, "sentences": sentences, "text": " ".join(sentences), "source": "template"}
+
+    async def snapshot(self, slug: str) -> Feed | None:
+        from core import audit as audit_mod
+        from core import auditpack
+
+        if self.store.get_campaign(slug) is None:
+            return None
+        slugs = [x.slug for x in self.store.list_campaigns()]
+        a = audit_mod.audit(self.store.list_ledger(), slugs, self.store.list_proposals(), self.store.get_tip() or 0)
+        files = auditpack.build_pack(a, slug, "testnet")
+        return feed_from_files({n: b.decode("utf-8") for n, b in files.items()})
 
     async def close(self) -> None:
         return None
