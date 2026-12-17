@@ -64,15 +64,15 @@
   "source": "python -m tools bench (page weight is deterministic)"
  },
  "page_files": {
-  "text": "8",
+  "text": "9",
   "source": "python -m tools bench (page weight is deterministic)"
  },
  "page_gzip_kb": {
-  "text": "348",
+  "text": "350",
   "source": "python -m tools bench (page weight is deterministic)"
  },
  "page_kb": {
-  "text": "476",
+  "text": "480",
   "source": "python -m tools bench (page weight is deterministic)"
  },
  "page_third_party": {

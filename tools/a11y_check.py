@@ -25,16 +25,26 @@ PAIRS = [
     ("--kok", "--paper", "links, money in", 4.5), ("--kok", "--card", "links in panels", 4.5),
     ("--qyzyl", "--card", "errors, money out", 4.5), ("--night", "--ink", "buttons", 4.5),
     ("--night", "--altyn", "vote button", 4.5), ("--ink", "--altyn-wash", "demo banner", 4.5),
-    ("#8A8A8F", "--card", "input placeholders", 4.5),
+    ("--night-mute", "--card", "input placeholders", 4.5),
     ("--night-ink", "--night", "home text (B4)", 4.5), ("--night-ink-2", "--night", "home secondary (B4)", 4.5),
     ("--night-mute", "--night", "home labels (B4)", 4.5), ("--pulse", "--night", "home found / focus (B4)", 4.5),
     ("--kok", "--paper", "focus ring", 3.0),
+    ("--night-ink-2", "--surface", "text in banners and code codes", 4.5), ("--night-ink", "--surface-2", "code blocks", 4.5),
+    ("--night-ink-2", "--surface-2", "verify block text", 4.5), ("--night-mute", "--surface-2", "verify block hints", 4.5),
+    ("--pulse", "--wash", "status and chips on wash", 4.5), ("--pulse-out", "--wash-out", "flags on wash", 4.5),
+    ("--pulse-out", "--night", "money out", 4.5), ("--night", "--pulse-hover", "button hover", 4.5),
+    ("--night", "--hover", "button hover (neutral)", 4.5), ("--night-mute", "--surface", "hints in banners", 4.5),
+    ("--in-1", "--paper", "strip: first stripe is visible", 3.0), ("--out-2", "--paper", "strip: spending stripes", 3.0),
 ]
 
 
-def css_vars(css: str) -> dict[str, str]:
-    root = re.search(r":root\s*\{(.*?)\}", css, re.S)
-    return dict(re.findall(r"(--[\w-]+)\s*:\s*(#[0-9A-Fa-f]{6})", root.group(1) if root else ""))
+THEMES = ("dark", "light")
+
+
+def css_vars(css: str, theme: str = "dark") -> dict[str, str]:
+    """Colour tokens of one theme: the [data-theme="..."] block (the dark one is also :root)."""
+    block = re.search(r'(?::root,\s*)?\[data-theme="%s"\]\s*\{(.*?)\}' % theme, css, re.S)
+    return dict(re.findall(r"(--[\w-]+)\s*:\s*(#[0-9A-Fa-f]{6})", block.group(1) if block else ""))
 
 
 def luminance(hex_: str) -> float:
@@ -49,15 +59,17 @@ def contrast(a: str, b: str) -> float:
 
 
 def check_contrast(css: str) -> list[Check]:
-    v = css_vars(css)
     out = []
-    for fg, bg, what, need in PAIRS:
-        a, b = v.get(fg, fg), v.get(bg, bg)
-        if not (a.startswith("#") and b.startswith("#")):
-            out.append(Check("FAIL", f"contrast: {what}", f"{fg} or {bg} not found"))
-            continue
-        r = contrast(a, b)
-        out.append(Check("PASS" if r >= need else "FAIL", f"contrast: {what}", f"{fg} on {bg}: {r:.2f}:1 (need {need}:1)"))
+    for theme in THEMES:
+        v = css_vars(css, theme)
+        for fg, bg, what, need in PAIRS:
+            a, b = v.get(fg, fg), v.get(bg, bg)
+            if not (a.startswith("#") and b.startswith("#")):
+                out.append(Check("FAIL", f"contrast ({theme}): {what}", f"{fg} or {bg} not found"))
+                continue
+            r = contrast(a, b)
+            out.append(Check("PASS" if r >= need else "FAIL", f"contrast ({theme}): {what}",
+                             f"{fg} on {bg}: {r:.2f}:1 (need {need}:1)"))
     return out
 
 

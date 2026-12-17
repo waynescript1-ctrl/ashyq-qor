@@ -27,6 +27,7 @@ PAGES = {
     "audit": ("#/audit", ".audit-cols"),
     "vote-link": ("#/c/baspana-almaty/vote/2", "#vote-seed"),  # the bot's deep link: key form open on P2
     "donate": ("#/c/baspana-almaty/donate", "#don-form"),
+    "missing": ("#/c/no-such-fund", ".void"),
 }
 EXIT_UNAVAILABLE = 3
 
@@ -85,7 +86,7 @@ class DemoServer:
         self.app.state.backend.store.close()
 
 
-def take(out: Path, pages: list[str], lang: str = "en") -> list[Path]:
+def take(out: Path, pages: list[str], lang: str = "en", theme: str | None = None) -> list[Path]:
     from playwright.sync_api import sync_playwright
 
     out.mkdir(parents=True, exist_ok=True)
@@ -96,14 +97,15 @@ def take(out: Path, pages: list[str], lang: str = "en") -> list[Path]:
             for kind, (w, h) in WIDTHS.items():
                 ctx = browser.new_context(viewport={"width": w, "height": h}, device_scale_factor=1,
                                           reduced_motion="reduce")
-                ctx.add_init_script(f"localStorage.setItem('aq-lang', {lang!r});")
+                ctx.add_init_script(f"localStorage.setItem('aq-lang', {lang!r});"
+                                    + (f"localStorage.setItem('aq-theme', {theme!r});" if theme else ""))
                 page = ctx.new_page()
                 for key in pages:
                     route, ready = PAGES[key]
                     page.goto(srv.url + route)
                     page.wait_for_selector(ready, timeout=15000)
                     page.wait_for_timeout(300)
-                    f = out / f"{kind}-{key}.png"
+                    f = out / f"{theme + '-' if theme else ''}{kind}-{key}.png"
                     page.screenshot(path=str(f), full_page=True)
                     written.append(f)
                 ctx.close()
@@ -116,6 +118,7 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="python -m tools shots", description=__doc__.split("\n\n")[0])
     ap.add_argument("--out", default=str(ROOT / "docs" / "pipeline" / "shots"))
     ap.add_argument("--pages", default=",".join(PAGES), help=f"comma-separated: {', '.join(PAGES)}")
+    ap.add_argument("--theme", choices=["dark", "light"], help="force a theme (default: the system's)")
     ap.add_argument("--lang", default="en", choices=["kk", "ru", "en"])
     a = ap.parse_args(argv)
     why = playwright_available()
@@ -127,7 +130,7 @@ def main(argv: list[str] | None = None) -> int:
     if unknown:
         print(f"unknown page(s): {', '.join(unknown)}", file=sys.stderr)
         return 2
-    files = take(Path(a.out), pages, a.lang)
+    files = take(Path(a.out), pages, a.lang, a.theme)
     for f in files:
         print(f"  {f.relative_to(ROOT).as_posix() if f.is_relative_to(ROOT) else f}")
     print(f"PASS: {len(files)} screenshots ({len(pages)} pages x {len(WIDTHS)} widths)")

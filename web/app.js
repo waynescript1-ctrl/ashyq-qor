@@ -116,8 +116,8 @@
   // Donations are woven left to right as stripes on the top row, in arrival order.
   // What is not yet raised toward the goal stays as bare warp threads.
   // The bottom row is the fund's spending on the same scale.
-  const IN_COLORS = ["#FFD36A", "#C9A24A", "#E6BC5A", "#A8863C", "#F2C860"];
-  const OUT_COLORS = ["#FF5A46", "#C7402F", "#E24D3B"];
+  const IN_COLORS = ["var(--in-1)", "var(--in-2)", "var(--in-3)", "var(--in-4)", "var(--in-5)"];
+  const OUT_COLORS = ["var(--out-1)", "var(--out-2)", "var(--out-3)"];
 
   function strip({ ins, outs, goal, width, mini = false, highlight = null }) {
     const W = Math.max(200, Math.floor(width));
@@ -211,7 +211,7 @@
       `<i class="pulse${i === 6 ? " out" : ""}" data-d="${p}"></i>`).join("");
     main.innerHTML = `
       <section class="b4-hero" aria-labelledby="b4-h">
-        <figure class="knot" aria-hidden="true"><img src="knot.webp" alt="" width="695" height="660" decoding="async">${pulses}<i class="pulse mine" id="pulse-mine"></i></figure>
+        <figure class="knot" aria-hidden="true"><img src="${knotSrc()}" alt="" width="695" height="660" decoding="async">${pulses}<i class="pulse mine" id="pulse-mine"></i></figure>
         <div class="b4-col">
           <h1 id="b4-h" class="b4-h"><span>${t("b4_h1")}</span> <span>${t("b4_h2")}</span></h1>
           <p class="b4-lede">${t("b4_lede")}</p>
@@ -1120,10 +1120,27 @@ python infra/live.py status</code></pre>
       <p><a class="btn" href="#/">${t("f_cta")}</a></p>`;
   }
 
+  // theme: data-theme on <html> is set before first paint by theme-init.js; the button flips it and remembers
+  const theme = () => document.documentElement.getAttribute?.("data-theme") === "light" ? "light" : "dark";
+  const knotSrc = () => (theme() === "light" ? "knot-light.webp" : "knot.webp");
+  function applyTheme() {
+    const btn = document.getElementById("theme-toggle");
+    if (btn) btn.setAttribute("aria-label", t(theme() === "light" ? "theme_to_dark" : "theme_to_light"));
+    document.querySelectorAll(".knot img").forEach((img) => img.getAttribute("src") !== knotSrc() && img.setAttribute("src", knotSrc()));
+    document.querySelector('meta[name="theme-color"]')?.setAttribute("content", theme() === "light" ? "#F6F1E7" : "#000000");
+  }
+  document.getElementById("theme-toggle")?.addEventListener("click", () => {
+    const next = theme() === "light" ? "dark" : "light";
+    document.documentElement.setAttribute("data-theme", next);
+    try { localStorage.setItem("aq-theme", next); } catch { /* private mode: the choice lasts until reload */ }
+    applyTheme();
+  });
+
   function applyChrome() {
     document.documentElement.lang = state.lang;
     document.querySelectorAll("[data-i18n]").forEach((el) => (el.textContent = t(el.dataset.i18n)));
     document.querySelectorAll("[data-lang]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.lang === state.lang)));
+    applyTheme();
     const demo = document.getElementById("demo-banner");
     if (demo) demo.hidden = state.meta.chain !== "mock";
     showHealth();

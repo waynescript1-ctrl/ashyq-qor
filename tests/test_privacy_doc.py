@@ -33,10 +33,10 @@ def test_bot_tables_and_retention_are_the_documented_ones():
         assert s in DOC
 
 
-def test_browser_keeps_only_the_language():
+def test_browser_keeps_only_language_and_theme():
     js = (ROOT / "web" / "app.js").read_text(encoding="utf-8")
     keys = set(re.findall(r"localStorage\.setItem\(\"([^\"]+)\"", js))
-    assert keys == {"aq-lang"} and "sessionStorage" not in js and "document.cookie" not in js
+    assert keys == {"aq-lang", "aq-theme"} and "sessionStorage" not in js and "document.cookie" not in js
     assert DOC.count("`localStorage`") == 3
 
 

@@ -25,7 +25,7 @@ let donors do it either (the bot says so with every payment request).
 | Server memory (`api/ratelimit.py`) | Client IP per rate-limit bucket | About a minute after the last request; nothing on disk | Restart the app |
 | Server logs | No access log (`access_log=False` in `api/__main__.py`); the bot logs the kind of a pasted secret, never the secret (`bot/guard.py`) | As long as your process manager keeps stdout | Rotate or delete the log files of your process manager or `docker compose logs` |
 | Audit files you make (`reports/`, `snap.json`) | Copies of public chain rows and the app's answers | Until you delete them | Delete the files |
-| The donor's browser | Language in `localStorage`; the secret vote key is made in the browser and never sent | Until the donor clears site data | Clear site data |
+| The donor's browser | Language and light/dark theme in `localStorage`; the secret vote key is made in the browser and never sent | Until the donor clears site data | Clear site data |
 
 What is never stored anywhere by this software: names, phone numbers, wallet addresses of
 donors, IP addresses on disk, vote-key seeds on the server.
