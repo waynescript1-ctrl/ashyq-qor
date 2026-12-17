@@ -36,7 +36,7 @@ from pathlib import Path
 from typing import Any, Iterable
 
 from .memo import memo_to_text
-from .models import LedgerTx, ZAT_PER_ZEC
+from .models import LedgerTx, ZAT_PER_ZEC, join_pools
 
 DEFAULT_URL = "http://127.0.0.1:18252/"  # zecd-watch in infra/docker-compose.yml
 DEFAULT_USER = "zec"
@@ -172,7 +172,7 @@ def entries_to_ledger(entries: Iterable[dict[str, Any]]) -> list[LedgerTx]:
             out.append(LedgerTx(txid=txid, campaign_slug=None, direction="in",
                                 amount_zat=amount, memo_raw=memo, donor_code=None,
                                 note="", block_height=height, confirmations=conf,
-                                seen_at=seen))
+                                seen_at=seen, pool=join_pools(e.get("pool") for e in recvs)))
     return out
 
 

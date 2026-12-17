@@ -843,6 +843,7 @@ zecd run</code></pre>
         <section class="panel report" aria-labelledby="rep-h">
           <h2 id="rep-h">${t("rep_title")}</h2>
           <p class="hint">${t("rep_lead")}</p>
+          <p class="hint">${t("rep_pool_note")}</p>
           <div class="rep-period">
             <label for="rep-month">${t("rep_period")}</label>
             <select id="rep-month"><option value="" ${m.month ? "" : "selected"}>${t("rep_all")}</option>${months}</select>

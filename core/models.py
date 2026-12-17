@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from dataclasses import asdict, dataclass
 from datetime import datetime, timezone
-from typing import Any, Literal
+from typing import Any, Iterable, Literal
 
 ZAT_PER_ZEC = 100_000_000
 MAX_MONEY_ZAT = 21_000_000 * ZAT_PER_ZEC
@@ -19,6 +19,27 @@ Direction = Literal["in", "out"]
 # anchor (AQ1 PROP memo on a transaction the fund sent, pins a proposal's digest),
 # other (no / foreign / malformed memo, or memo kind does not match direction).
 TxKind = Literal["donation", "vote", "spend", "anchor", "other", ""]
+
+
+# After NU6.3 (ZIP 258) the same Orchard receiver of a Unified Address receives into the Ironwood
+# pool; both pool names are the fund's incoming shielded value.
+KNOWN_POOLS = ("orchard", "ironwood")
+POOL_NOTE = {
+    "en": "Payments to Orchard receivers can land in the Ironwood pool after NU6.3; both count as the fund's money.",
+    "ru": "После NU6.3 платежи на Orchard-ресиверы могут попасть в пул Ironwood; оба пула считаются деньгами фонда.",
+    "kk": "NU6.3-тен кейін Orchard-ресиверге түскен төлем Ironwood пулына түсуі мүмкін; екі пул де қордың ақшасы болып саналады.",
+}
+
+
+def join_pools(pools: "Iterable[Any]") -> str:
+    """Normalise wallet pool names into one stable string ("ironwood", "orchard+ironwood", ...)."""
+    names = sorted({str(p).strip().lower() for p in pools if p and str(p).strip()})
+    return "+".join(names)
+
+
+def pool_is_unknown(pool: str) -> bool:
+    """A non-empty pool that is not Orchard or Ironwood (a warning flag, not a reason to drop)."""
+    return any(p not in KNOWN_POOLS for p in (pool or "").split("+") if p)
 
 
 def utc_now_iso() -> str:
@@ -55,6 +76,15 @@ class LedgerTx:
     confirmations: int
     seen_at: str
     kind: str = ""
+    # Shielded pool(s) the value arrived in, as the wallet reports them: "orchard", "ironwood"
+    # (both are the fund's money, see POOL_NOTE), "" when the adapter does not say, or a joined
+    # "a+b" for a transaction that paid into several pools.
+    pool: str = ""
+
+    @property
+    def pool_warning(self) -> bool:
+        """True when a pool name is neither Orchard nor Ironwood: shown to the reader, never dropped."""
+        return pool_is_unknown(self.pool)
 
     @property
     def confirmed(self) -> bool:

@@ -1,6 +1,6 @@
 {
  "audit_mock": {
-  "text": "PASS: 39/39 checks",
+  "text": "PASS: 40/40 checks",
   "source": "python -m core.audit verify --mock"
  },
  "bench_audit_s": {
@@ -68,11 +68,11 @@
   "source": "python -m tools bench (page weight is deterministic)"
  },
  "page_gzip_kb": {
-  "text": "243",
+  "text": "244",
   "source": "python -m tools bench (page weight is deterministic)"
  },
  "page_kb": {
-  "text": "380",
+  "text": "381",
   "source": "python -m tools bench (page weight is deterministic)"
  },
  "page_third_party": {
@@ -88,7 +88,7 @@
   "source": "python -m tools redteam"
  },
  "tests_passed": {
-  "text": "820",
+  "text": "829",
   "source": "pytest --collect-only -q, minus tests that need optional extras"
  },
  "tests_skipped": {
@@ -96,7 +96,7 @@
   "source": "tools/project_numbers.py OPTIONAL_TESTS"
  },
  "tests_total": {
-  "text": "821",
+  "text": "830",
   "source": "pytest --collect-only -q"
  }
 }

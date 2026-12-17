@@ -88,7 +88,7 @@ unconfirmed, then confirm again when re-mined.
 
 - Campaign(slug, title_kk, title_ru, title_en, address, goal_zat, created_at)
 - LedgerTx(txid, campaign_slug|None, direction: "in"|"out", amount_zat, memo_raw, donor_code|None, note,
-  block_height|None, confirmations, seen_at, kind="")
+  block_height|None, confirmations, seen_at, kind="", pool="")
 - Proposal(id, campaign_slug, title_kk, title_ru, title_en, amount_zat, recipient, deadline_height, created_at)
 - PaymentRequest(campaign_slug, address, amount_zat|None, donor_code, memo, uri, qr_png_path|None,
   vote_key|None) — `vote_key` is the seed, returned once when the server generated the code, never stored.

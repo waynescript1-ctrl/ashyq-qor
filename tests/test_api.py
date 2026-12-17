@@ -52,7 +52,7 @@ def test_campaign_detail_matches_contract(client):
     assert {t["kind"] for t in d["in"]} == {"donation", "vote", "other"}  # other: AQ1 memo with a broken code
     assert d["viewing_key"].startswith("DEMO-ONLY") and d["viewing_key_birthday"] == 3_150_000
     tx_fields = {"txid", "campaign_slug", "direction", "amount_zat", "memo_raw", "donor_code",
-                 "note", "block_height", "confirmations", "seen_at", "kind"}
+                 "note", "block_height", "confirmations", "seen_at", "kind", "pool"}
     assert set(d["in"][0]) == tx_fields
 
 

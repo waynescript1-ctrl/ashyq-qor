@@ -43,12 +43,12 @@ from typing import Any, Iterable
 from .explorer import tx_template, tx_url
 from .governance import load_proposal, tally_all
 from .memo import MemoError, normalize_donor_code, parse_memo
-from .models import LedgerTx, Proposal, ZAT_PER_ZEC
+from .models import POOL_NOTE, LedgerTx, Proposal, ZAT_PER_ZEC
 from .sync import classify_tx
 
 REPORT_FORMAT = "ashyq-qor-report/1"
 CSV_COLUMNS = ["block_height", "txid", "direction", "kind", "campaign", "amount_zat", "amount_zec",
-               "donor_code", "proposal", "choice", "memo", "explorer"]
+               "donor_code", "proposal", "choice", "memo", "explorer", "pool"]
 _FORMULA_START = ("=", "+", "-", "@", "\t", "\r")
 
 
@@ -171,6 +171,11 @@ def audit(txs: Iterable[LedgerTx], slugs: Iterable[str], proposals: Iterable[Pro
         anchor = t.get("anchor")
         check(f"P{pid} text pinned on chain", bool(anchor and anchor.get("matches")) and not t["flags"].count("anchor_mismatch"),
               f"anchor at {anchor['block_height']}" if anchor else "no anchor")
+    ps = pool_summary(rows)
+    # Informational: a pool name is never a reason to fail (Orchard and Ironwood are both the fund's money).
+    check("incoming pools are counted, none dropped", True,
+          (", ".join(f"{k} {v} zat" for k, v in ps["in_zat"].items()) or "no incoming rows")
+          + (f"; WARNING unexpected pool names: {', '.join(ps['unknown'])}" if ps["unknown"] else ""))
     return a
 
 
@@ -231,8 +236,23 @@ def report_csv(a: Audit, from_height: int = 0, network: str = "testnet") -> byte
         w.writerow([r.block_height, r.txid, r.direction, r.kind, r.campaign_slug or "", r.amount_zat,
                     _zec(r.amount_zat), r.donor_code or "",
                     f"P{pm.proposal_id}" if pm.proposal_id else "", pm.choice or "", _csv_safe(r.memo_raw),
-                    tx_url(r.txid, tpl)])
+                    tx_url(r.txid, tpl), r.pool])
     return buf.getvalue().encode("utf-8")
+
+
+def pool_summary(rows: Iterable[LedgerTx]) -> dict[str, Any]:
+    """Incoming value by shielded pool. Orchard and Ironwood both count; other names are listed under
+    ``unknown`` as a warning for the reader and are never dropped or failed."""
+    by: dict[str, int] = {}
+    unknown: list[str] = []
+    for r in rows:
+        if r.direction != "in":
+            continue
+        key = r.pool or "unreported"
+        by[key] = by.get(key, 0) + r.amount_zat
+        if r.pool_warning and key not in unknown:
+            unknown.append(key)
+    return {"in_zat": dict(sorted(by.items())), "unknown": sorted(unknown)}
 
 
 def report_doc(a: Audit, from_height: int = 0, network: str = "testnet") -> dict[str, Any]:
@@ -262,6 +282,8 @@ def report_doc(a: Audit, from_height: int = 0, network: str = "testnet") -> dict
                         "level": v["level"], "block_height": v["block_height"], "weight_zat": v["weight_zat"],
                         "status": v["status"]} for v in t["votes"] if v["block_height"] is not None]}
             for pid, t in a.tallies.items()],
+        "pool_note": POOL_NOTE,
+        "pools": pool_summary(rows),
         "rows": len(rows),
     }
 
@@ -410,7 +432,7 @@ def inprocess_snapshot(slugs: Iterable[str]) -> tuple[dict[str, dict[str, Any]],
 # --- offline export ----------------------------------------------------------
 
 EXPORT_FORMAT = "ashyq-qor-export/1"
-_ROW_FIELDS = ("txid", "direction", "amount_zat", "memo_raw", "block_height", "seen_at")
+_ROW_FIELDS = ("txid", "direction", "amount_zat", "memo_raw", "block_height", "seen_at")  # + "pool" when set
 
 
 def export_doc(txs: Iterable[LedgerTx], tip: int, slugs: Iterable[str], proposals: Iterable[Proposal], network: str,
@@ -419,7 +441,7 @@ def export_doc(txs: Iterable[LedgerTx], tip: int, slugs: Iterable[str], proposal
     donor code and kind are re-derived from the memo on import), the published campaigns and proposals,
     and optionally the app's own answers to compare with. ``rows_sha256`` lets two people check they
     hold the same snapshot."""
-    rows = sorted(({k: getattr(t, k) for k in _ROW_FIELDS} for t in txs),
+    rows = sorted(({**{k: getattr(t, k) for k in _ROW_FIELDS}, **({"pool": t.pool} if t.pool else {})} for t in txs),
                   key=lambda r: (r["block_height"] if r["block_height"] is not None else 1 << 62, r["txid"], r["direction"]))
     doc: dict[str, Any] = {
         "format": EXPORT_FORMAT, "network": network, "tip_height": int(tip), "slugs": sorted(set(slugs)),
@@ -453,7 +475,8 @@ class ExportChain:
                 raise ValueError(f"bad row {str(r.get('txid'))[:16]}")
             out.append(LedgerTx(txid=str(r["txid"]), campaign_slug=None, direction=r["direction"],
                                 amount_zat=r["amount_zat"], memo_raw=str(r.get("memo_raw") or ""), donor_code=None,
-                                note="", block_height=h, confirmations=0, seen_at=str(r.get("seen_at") or "")))
+                                note="", block_height=h, confirmations=0, seen_at=str(r.get("seen_at") or ""),
+                                pool=str(r.get("pool") or "")))
         return out
 
 

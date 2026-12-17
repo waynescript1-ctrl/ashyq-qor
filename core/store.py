@@ -40,6 +40,7 @@ CREATE TABLE IF NOT EXISTS ledger (
     confirmations INTEGER NOT NULL DEFAULT 0,
     seen_at       TEXT NOT NULL,
     kind          TEXT NOT NULL DEFAULT '',
+    pool          TEXT NOT NULL DEFAULT '',
     PRIMARY KEY (txid, direction)
 );
 CREATE INDEX IF NOT EXISTS ledger_campaign ON ledger (campaign_slug, direction);
@@ -75,7 +76,7 @@ CREATE TABLE IF NOT EXISTS meta (
 
 _LEDGER_COLS = (
     "txid, campaign_slug, direction, amount_zat, memo_raw, donor_code, note, "
-    "block_height, confirmations, seen_at, kind"
+    "block_height, confirmations, seen_at, kind, pool"
 )
 
 UpsertResult = Literal["inserted", "updated", "unchanged"]
@@ -94,6 +95,7 @@ def _row_to_tx(r: sqlite3.Row) -> LedgerTx:
         confirmations=r["confirmations"],
         seen_at=r["seen_at"],
         kind=r["kind"],
+        pool=r["pool"],
     )
 
 
@@ -116,6 +118,8 @@ class Store:
         cols = {r[1] for r in self.conn.execute("PRAGMA table_info(ledger)")}
         if "kind" not in cols:  # databases created before votes existed
             self.conn.execute("ALTER TABLE ledger ADD COLUMN kind TEXT NOT NULL DEFAULT ''")
+        if "pool" not in cols:  # databases created before pools were recorded
+            self.conn.execute("ALTER TABLE ledger ADD COLUMN pool TEXT NOT NULL DEFAULT ''")
         pcols = {r[1] for r in self.conn.execute("PRAGMA table_info(proposals)")}
         if "quorum_bps" not in pcols:  # databases created before quorums existed
             self.conn.execute("ALTER TABLE proposals ADD COLUMN quorum_bps INTEGER NOT NULL DEFAULT 0")
@@ -202,27 +206,27 @@ class Store:
             ).fetchone()
             if old is None:
                 self.conn.execute(
-                    f"INSERT INTO ledger ({_LEDGER_COLS}) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                    f"INSERT INTO ledger ({_LEDGER_COLS}) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                     (
                         tx.txid, tx.campaign_slug, tx.direction, tx.amount_zat, tx.memo_raw or "",
                         tx.donor_code, tx.note or "", tx.block_height, tx.confirmations, tx.seen_at,
-                        tx.kind or "",
+                        tx.kind or "", tx.pool or "",
                     ),
                 )
                 return "inserted"
             new_vals = (
                 tx.campaign_slug, tx.amount_zat, tx.memo_raw or "", tx.donor_code, tx.note or "",
-                tx.block_height, tx.confirmations, tx.kind or "",
+                tx.block_height, tx.confirmations, tx.kind or "", tx.pool or "",
             )
             old_vals = (
                 old["campaign_slug"], old["amount_zat"], old["memo_raw"], old["donor_code"], old["note"],
-                old["block_height"], old["confirmations"], old["kind"],
+                old["block_height"], old["confirmations"], old["kind"], old["pool"],
             )
             if new_vals == old_vals:
                 return "unchanged"
             self.conn.execute(
                 """UPDATE ledger SET campaign_slug=?, amount_zat=?, memo_raw=?, donor_code=?, note=?,
-                   block_height=?, confirmations=?, kind=? WHERE txid=? AND direction=?""",
+                   block_height=?, confirmations=?, kind=?, pool=? WHERE txid=? AND direction=?""",
                 (*new_vals, tx.txid, tx.direction),
             )
             return "updated"

@@ -154,6 +154,7 @@ class _Raw:
     memo_raw: str
     block_height: int | None
     seen_at: str
+    pool: str = ""
 
 
 def _demo_raw() -> list[_Raw]:
@@ -249,22 +250,28 @@ class MockChain:
                     block_height=h,
                     confirmations=0 if h is None else self._tip - h + 1,
                     seen_at=r.seen_at,
+                    pool=r.pool,
                 )
             )
         return out
 
     # --- test / demo controls ---------------------------------------------
 
-    def add_tx(self, direction: str, amount_zat: int, memo: str, *, mined: bool = False, txid: str | None = None) -> str:
-        """Add a transaction to the mempool (or mine it at the current tip)."""
+    def add_tx(self, direction: str, amount_zat: int, memo: str, *, mined: bool = False, txid: str | None = None,
+               pool: str = "") -> str:
+        """Add a transaction to the mempool (or mine it at the current tip).
+
+        ``pool`` is what a wallet reports for incoming value: "orchard", "ironwood" (both valid) or any
+        other name, which the ledger flags instead of dropping."""
         self._n += 1
         tid = txid or demo_txid(f"extra-{self._n}")
         height = self._tip if mined else None
-        self._txs.append(_Raw(tid, direction, amount_zat, memo, height, height_time(self._tip + 1)))
+        self._txs.append(_Raw(tid, direction, amount_zat, memo, height, height_time(self._tip + 1), pool))
         return tid
 
-    def add_donation(self, slug: str, donor_code: str, amount_zat: int, text: str = "", *, mined: bool = False) -> str:
-        return self.add_tx("in", amount_zat, donation_memo(slug, donor_code, text), mined=mined)
+    def add_donation(self, slug: str, donor_code: str, amount_zat: int, text: str = "", *, mined: bool = False,
+                     pool: str = "") -> str:
+        return self.add_tx("in", amount_zat, donation_memo(slug, donor_code, text), mined=mined, pool=pool)
 
     def add_spend(
         self, slug: str, amount_zat: int, receipt: str, *, mined: bool = False, proposal_id: int | None = None

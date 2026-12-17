@@ -126,7 +126,7 @@ def test_export_then_verify_with_no_network(tmp_path, capsys, monkeypatch):
     capsys.readouterr()
     assert A.main(["verify", "--from-export", str(f)]) == 0
     out = capsys.readouterr().out
-    assert "offline: export of demo (MockChain)" in out and "PASS: 39/39 checks" in out
+    assert "offline: export of demo (MockChain)" in out and "PASS: 40/40 checks" in out
 
 
 def test_export_gives_the_same_numbers_as_the_live_audit(tmp_path, capsys):
