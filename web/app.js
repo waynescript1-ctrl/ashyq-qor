@@ -31,6 +31,8 @@
     if (vars) for (const [k, v] of Object.entries(vars)) s = s.replace(`{${k}}`, v);
     return s;
   }
+  // "{n} donors" with a singular form where the language has one (key + "_1")
+  const tn = (key, n) => t(n === 1 && dict()[`${key}_1`] ? `${key}_1` : key, { n: num(n) });
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const title = (c) => c[`title_${state.lang}`] || c.title_en;
 
@@ -64,7 +66,8 @@
   const shortTx = (id) => { const s = String(id ?? ""); return `${esc(s.slice(0, 8))}…${esc(s.slice(-6))}`; };
   const conf = (n) => (n > 0 ? t("conf_n", { n: num(n) }) : t("pending"));
   const VK = window.AQVoteKey;
-  const BLOCK_SECONDS = 75;
+  // target block spacing on Zcash since NU7 (ZIP 218); only used for the "≈ time left" hint
+  const BLOCK_SECONDS = 25;
   function duration(blocks) {
     const min = Math.round((blocks * BLOCK_SECONDS) / 60);
     if (min < 60) return t("dur_m", { m: num(Math.max(min, 1)) });
@@ -185,8 +188,8 @@
           <p class="camp-figs">
             <span class="fig-in"><b>${zec(c.raised_zat)}</b> ZEC ${t("raised")}</span>
             <span>${t("goal_of", { v: `${zec(cp.goal_zat)} ZEC` })}${pct !== null ? `, ${pct}%` : ""}</span>
-            <span>${t("donations_n", { n: num(c.donations) })}</span>
-            ${c.spends ? `<span>${t("spends_n", { n: num(c.spends) })}</span>` : ""}
+            <span>${tn("donations_n", c.donations)}</span>
+            ${c.spends ? `<span>${tn("spends_n", c.spends)}</span>` : ""}
           </p>
         </a></li>`;
     }).join("");
@@ -287,7 +290,7 @@
         <td class="cf ${tx.confirmations > 0 ? "" : "pend"}" data-l="${t("col_conf")}">${conf(tx.confirmations)}</td>
       </tr>`).join("") : `<tr><td colspan="5" class="empty">${t("empty_in")}</td></tr>`) + vsum;
     return `<section class="ledger l-in" aria-labelledby="in-h">
-      <h2 id="in-h">${t("in_title")} <span class="count">${num(rows.length)}${votes.length ? ` · ${t("votes_count", { n: num(votes.length) })}` : ""}</span></h2>
+      <h2 id="in-h">${t("in_title")} <span class="count">${num(rows.length)}${votes.length ? ` · ${tn("votes_count", votes.length)}` : ""}</span></h2>
       <table><thead><tr><th>${t("col_amount")}</th><th>${t("col_when")}</th><th>${t("col_code")}</th><th>${t("col_note")}</th><th>${t("col_conf")}</th></tr></thead>
       <tbody>${body}</tbody></table></section>`;
   }
@@ -298,12 +301,19 @@
     return tx.note;
   }
 
+  // a proposal anchor is the fund paying itself to pin a proposal's text: only the fee leaves the fund
+  function anchorNote(tx) {
+    const m = /^AQ1\|[^|]+\|PROP\|P(\d+)\|([0-9a-fA-F]{12})/.exec(tx.memo_raw || "");
+    if (!m) return esc(tx.note);
+    return `<a class="pref" href="#prop-${+m[1]}" data-goto-prop="${+m[1]}">P${+m[1]}</a> ${t("anchor_row")} <code>${esc(m[2])}…</code>`;
+  }
+
   function ledgerOut(rows) {
     const body = rows.length ? rows.map((tx) => `
       <tr id="tx-${esc(tx.txid)}">
         <td class="amt" data-l="${t("col_amount")}"><b>${zec(tx.amount_zat)}</b> ZEC${kzt(tx.amount_zat) ? `<span class="kzt">${kzt(tx.amount_zat)}</span>` : ""}</td>
         <td class="when" data-l="${t("col_when")}">${when(tx.seen_at)}</td>
-        <td class="note receipt" data-l="${t("col_receipt")}">${spendRef(tx.memo_raw) ? `<a class="pref" href="#prop-${spendRef(tx.memo_raw)}" data-goto-prop="${spendRef(tx.memo_raw)}">P${spendRef(tx.memo_raw)}</a> ` : ""}${esc(tx.note)}<span class="txid">${t("tx")} ${shortTx(tx.txid)}</span></td>
+        <td class="note receipt" data-l="${t("col_receipt")}">${tx.kind === "anchor" ? anchorNote(tx) : `${spendRef(tx.memo_raw) ? `<a class="pref" href="#prop-${spendRef(tx.memo_raw)}" data-goto-prop="${spendRef(tx.memo_raw)}">P${spendRef(tx.memo_raw)}</a> ` : ""}${esc(tx.note)}`}<span class="txid">${t("tx")} ${shortTx(tx.txid)}</span></td>
         <td class="cf ${tx.confirmations > 0 ? "" : "pend"}" data-l="${t("col_conf")}">${conf(tx.confirmations)}</td>
       </tr>`).join("") : `<tr><td colspan="4" class="empty">${t("empty_out")}</td></tr>`;
     return `<section class="ledger l-out" aria-labelledby="out-h">
@@ -375,7 +385,7 @@ zecd run</code></pre>
     return `<div class="bar ${cls}">
       <span class="bar-lbl">${label}</span>
       <span class="bar-track"><span class="bar-fill" data-w="${pct.toFixed(1)}"></span></span>
-      <span class="bar-val"><b>${zec(zat)}</b> ZEC · ${t("voters_n", { n: num(voters) })}</span>
+      <span class="bar-val"><b>${zec(zat)}</b> ZEC · ${tn("voters_n", voters)}</span>
     </div>`;
   }
 

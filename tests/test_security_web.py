@@ -85,6 +85,25 @@ def test_campaign_list_escapes_hostile_api_strings(tmp_path):
         assert bad not in page, bad
 
 
+@pytest.mark.skipif(NODE is None, reason="node is not installed")
+def test_anchor_rows_are_labelled_not_shown_as_raw_hashes(tmp_path):
+    """A proposal anchor (fund pays itself) is labelled as such; a hostile anchor-looking memo is escaped."""
+    data = _campaign()
+    digest = "874c7df694f1696b8071221809b0a35ccb992a01156bba5be27d41b8a1d1c809"
+    anchor = dict(data["out"][0], kind="anchor", memo_raw=f"AQ1|evil-camp|PROP|P2|{digest}",
+                  note=f"P2 sha256 {digest}", txid="c" * 64)
+    hostile = dict(anchor, memo_raw="AQ1|x|PROP|P3|" + P, note=P, txid="d" * 64)
+    data["out"] = [anchor, hostile]
+    page = "\n".join(_render(tmp_path, "#/c/evil-camp", {
+        "/api/meta": {"zec_kzt": None, "network": "testnet"},
+        "/api/campaigns/evil-camp": data,
+    }))
+    assert 'data-goto-prop="2"' in page
+    assert digest not in page and digest[:12] in page
+    for bad in BAD:
+        assert bad not in page, bad
+
+
 def test_page_works_under_strict_csp():
     """No inline <script>, no inline event handlers, no style="" (style-src 'self' would drop them)."""
     index = (WEB / "index.html").read_text(encoding="utf-8")

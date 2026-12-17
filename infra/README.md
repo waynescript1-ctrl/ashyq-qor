@@ -54,8 +54,8 @@ Env: `ZECD_URL` (default `http://127.0.0.1:18252/`), `ZECD_RPC_USER` (`zec`),
 ```bash
 python infra/smoke.py                      # read-only
 python infra/smoke.py --donate --spend     # live testnet: needs TAZ in the donor wallet
-python infra/regtest/run_regtest.py        # private regtest chain, no faucet needed (~2 min)
-pytest -q tests/infra_chain_zecd_test.py   # offline adapter tests
+python infra/regtest/run_regtest.py        # private regtest chain, no faucet needed (~3 min)
+pytest -q tests/test_chain_zecd.py         # offline adapter tests
 ```
 
 `run_regtest.py` runs zebra 8.0.0 in regtest mode with the same zecd build and the same three
