@@ -230,3 +230,24 @@ def classify_viewing_key(key: str) -> ViewingKeyInfo:
         raise AddressError(f"unknown viewing key prefix {hrp!r}")
     kind, network = _VK_HRPS[hrp]
     return ViewingKeyInfo(key, kind, network)
+
+
+def fund_use_warnings(address: str) -> list[str]:
+    """Warnings (never errors) for an address a donor gives us, e.g. for a refund or a ZIP 321 link.
+
+    The fund uses Orchard-only Unified Addresses. Sapling-only and transparent addresses are not
+    used by the fund, and after NU8 (ZIP 280) nothing can be paid into Sapling. A Unified Address
+    passes without a warning: its receivers are hidden by F4Jumble, which this module does not undo,
+    so a Sapling receiver inside one cannot be seen here.
+    """
+    try:
+        info = classify(address)
+    except AddressError:
+        return []
+    if info.kind == "sapling":
+        return ["Sapling-only address: the fund does not use Sapling, and after NU8 new funds cannot be "
+                "paid into Sapling; use an Orchard-capable Unified Address."]
+    if info.kind in ("transparent", "tex"):
+        return [f"{info.kind} address: the fund does not use transparent addresses (no memo, no privacy); "
+                "use an Orchard-capable Unified Address."]
+    return []

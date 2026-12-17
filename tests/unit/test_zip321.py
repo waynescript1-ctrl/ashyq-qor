@@ -315,3 +315,16 @@ def test_wallet_compat_issues_flag_what_wallets_refuse():
     zutest = bech32.encode("zutest", bytes(range(48)), bech32.Encoding.BECH32M)
     assert has("zcash:" + zutest + "?amount=1", "prefix 'zutest'")
     assert has("zcash:" + T_TEST + "?amount=1&memo=QQ", "not a valid ZIP 321 URI")  # memo to transparent
+
+
+def test_donor_warnings_warn_but_do_not_block():
+    from core import zip321
+    from core.chain_mock import demo_address
+    from tests.unit.conftest import SAPLING_TEST, T_TEST
+
+    sap = f"zcash:{SAPLING_TEST}?amount=1"
+    assert zip321.parse_uri(sap)  # still parses: only a warning
+    assert any("Sapling" in w for w in zip321.donor_warnings(sap))
+    assert any("transparent" in w for w in zip321.donor_warnings(f"zcash:{T_TEST}?amount=1"))
+    assert zip321.donor_warnings(f"zcash:{demo_address('x')}?amount=1") == []
+    assert zip321.donor_warnings("zcash:") == []

@@ -163,3 +163,12 @@ def test_bech32_bip350_vectors():
         assert enc is bech32.Encoding.BECH32M
     # valid Bech32 vector from BIP-173
     assert bech32.decode("A12UEL5L")[2] is bech32.Encoding.BECH32
+
+
+def test_fund_use_warnings_warn_for_sapling_and_transparent_but_not_unified():
+    from core.address import fund_use_warnings
+
+    assert any("Sapling" in w for w in fund_use_warnings(SAPLING_TEST))
+    assert any("transparent" in w for w in fund_use_warnings(T_TEST))
+    assert fund_use_warnings(demo_address("baspana-almaty")) == []
+    assert fund_use_warnings("not an address") == []  # validation errors are reported elsewhere

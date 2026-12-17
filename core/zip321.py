@@ -277,6 +277,19 @@ def _build_payment(idx: int, slot: dict[str, str | None], validate: bool) -> Pay
     return p
 
 
+def donor_warnings(uri: str) -> list[str]:
+    """Warnings (not errors) for a ZIP 321 link a donor or caller supplies: Sapling-only and transparent
+    recipients are not used by the fund. An unparseable link gives no warnings here (parse_uri reports it)."""
+    try:
+        payments = parse_uri(uri)
+    except Zip321Error:
+        return []
+    out: list[str] = []
+    for p in payments:
+        out += addr_mod.fund_use_warnings(p.address)
+    return out
+
+
 # --- wallet compatibility ----------------------------------------------------
 
 # Parameters every wallet we checked understands (Zodl/Zashi Android+iOS, Zingo mobile+PC,
