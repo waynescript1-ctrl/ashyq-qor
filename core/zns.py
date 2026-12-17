@@ -13,8 +13,9 @@ from __future__ import annotations
 import http.client
 import json
 import re
+import time
 import urllib.request
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any, Callable, Literal
 
 from .address import AddressError, Network, classify
@@ -42,6 +43,7 @@ class ZnsResolution:
     height: int | None = None
     expires_at: int | None = None  # unix seconds; None when the resolver gives no expiry
     detail: str = ""
+    registry_key: str | None = None  # viewing key the resolver reports (status); None when not asked
 
 
 @dataclass(frozen=True)
@@ -113,37 +115,64 @@ def _parse(raw: bytes, name: str, request_id: int, network: Network | None) -> Z
 
 class ZnsClient:
     def __init__(self, url: str = TESTNET_URL, *, network: Network | None = "test",
-                 timeout: float = TIMEOUT, transport: Transport = http_transport):
+                 timeout: float = TIMEOUT, transport: Transport = http_transport,
+                 check_registry: bool = False):
         self.url = url
+        self.check_registry = check_registry
         self.network = network
         self.timeout = timeout
         self._transport = transport
         self._id = 0
 
+    def _call(self, method: str, params: dict[str, Any]) -> tuple[int, bytes]:
+        self._id += 1
+        body = json.dumps({"jsonrpc": "2.0", "id": self._id, "method": method,
+                           "params": params}).encode()
+        return self._id, self._transport(self.url, body, self.timeout)
+
+    def _registry_key(self) -> str:
+        """The viewing key the resolver says its registry is scanned with (``status``)."""
+        rid, raw = self._call("status", {})
+        if len(raw) > MAX_REPLY_BYTES:
+            raise ValueError("reply is too large")
+        try:
+            doc = json.loads(raw)
+        except (ValueError, RecursionError):
+            raise ValueError("reply is not JSON") from None
+        res = doc.get("result") if isinstance(doc, dict) and doc.get("id") == rid else None
+        key = res.get("viewing_key") if isinstance(res, dict) else None
+        if not isinstance(key, str) or not key or len(key) > 1024:
+            raise ValueError("status has no viewing key")
+        return key
+
     def resolve(self, name: str) -> ZnsResolution:
         """Look a name up. Raises ZnsNameError for an invalid name; any failure of the resolver
-        is returned as ``unavailable``."""
+        is returned as ``unavailable``. With ``check_registry`` the registry key is read too."""
         name = normalize(name)
-        self._id += 1
-        body = json.dumps({"jsonrpc": "2.0", "id": self._id, "method": "resolve",
-                           "params": {"query": name}}).encode()
         try:
-            raw = self._transport(self.url, body, self.timeout)
+            rid, raw = self._call("resolve", {"query": name})
         except (OSError, http.client.HTTPException) as e:
             return ZnsResolution(name, "unavailable", detail=f"resolver unreachable: {e}")
         try:
-            return _parse(raw, name, self._id, self.network)
+            res = _parse(raw, name, rid, self.network)
+            if self.check_registry:
+                res = replace(res, registry_key=self._registry_key())
+            return res
+        except (OSError, http.client.HTTPException) as e:
+            return ZnsResolution(name, "unavailable", detail=f"resolver unreachable: {e}")
         except ValueError as e:
             return ZnsResolution(name, "unavailable", detail=f"unusable reply: {e}")
 
 
-def zns_binding(name: str | None, fund_address: str,
-                resolution: ZnsResolution | None) -> ZnsBinding:
+def zns_binding(name: str | None, fund_address: str, resolution: ZnsResolution | None,
+                *, registry_key: str | None = None, now: float | None = None) -> ZnsBinding:
     """Compare what ``name`` resolved to with the fund's published address. No I/O.
 
     ``match`` needs a usable answer for this very name and an identical address. A name that is
     not registered is a ``mismatch``: the fund claims a name that does not lead to it.
-    Expiry is not judged here; see ``ZnsResolution.expires_at``.
+    An expired name (``expires_at`` not in the future) is a ``mismatch``. With ``registry_key``
+    (the key the fund pinned) the resolver must report exactly that key, otherwise ``mismatch``;
+    a resolution that did not read the key is ``unavailable``.
     """
     if not name or not name.strip():
         return ZnsBinding("not_configured", "the fund has no ZNS name")
@@ -157,6 +186,13 @@ def zns_binding(name: str | None, fund_address: str,
         return ZnsBinding("mismatch", f"{name}.zec is not registered")
     if resolution.status != "found" or not resolution.address:
         return ZnsBinding("unavailable", f"{name}.zec not checked: {resolution.detail}")
+    if registry_key is not None:
+        if resolution.registry_key is None:
+            return ZnsBinding("unavailable", f"{name}.zec: the registry key was not read")
+        if resolution.registry_key != registry_key:
+            return ZnsBinding("mismatch", f"{name}.zec: the resolver uses another registry key")
+    if resolution.expires_at is not None and resolution.expires_at <= (time.time() if now is None else now):
+        return ZnsBinding("mismatch", f"{name}.zec has expired")
     if resolution.address != fund_address:
         return ZnsBinding("mismatch", f"{name}.zec points to another address: {resolution.address}")
     return ZnsBinding("match", f"{name}.zec points to the fund's address")

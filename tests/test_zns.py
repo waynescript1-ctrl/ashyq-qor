@@ -90,3 +90,51 @@ def test_name_rules():
     for bad in ("", ".zec", "bas-pana", "b\u0430spana", "a" * 63):
         with pytest.raises(ZnsNameError):
             normalize(bad)
+
+
+KEY = "uviewtest1registrykey"
+NOW = 1_800_000_000  # before the record's expires_at (1825968020)
+
+
+def registry_client(rec, key=KEY, *, status_exc=None):
+    def transport(url, body, timeout):
+        req = json.loads(body)
+        if req["method"] == "status":
+            if status_exc:
+                raise status_exc
+            result = {"synced": True, "viewing_key": key}
+        else:
+            result = rec
+        return json.dumps({"jsonrpc": "2.0", "id": req["id"], "result": result}).encode()
+    return ZnsClient("https://zns.test", transport=transport, check_registry=True)
+
+
+def bound(rec, *, key=KEY, now=NOW, status_exc=None):
+    res = registry_client(rec, key, status_exc=status_exc).resolve("baspana")
+    return zns_binding("baspana", FUND, res, registry_key=KEY, now=now)
+
+
+def test_valid_name_with_pinned_registry_key():
+    assert bound(record()).status == "match"
+
+
+def test_expired_name_is_a_mismatch():
+    b = bound(record(), now=1825968020)  # exactly at expiry: no longer valid
+    assert b.status == "mismatch" and "expired" in b.detail
+    assert bound(record(expires_at="1000")).status == "mismatch"
+
+
+def test_name_without_expiry_is_not_rejected():
+    assert bound(record(expires_at=None)).status == "match"
+
+
+def test_wrong_registry_key_is_a_mismatch():
+    b = bound(record(), key="uviewtest1someoneelse")
+    assert b.status == "mismatch" and "registry key" in b.detail
+
+
+def test_registry_key_unreadable_is_unavailable():
+    assert bound(record(), status_exc=TimeoutError("t")).status == "unavailable"
+    # key pinned but the resolution never read it
+    assert zns_binding("baspana", FUND, client(record()).resolve("baspana"),
+                       registry_key=KEY, now=NOW).status == "unavailable"
