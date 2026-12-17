@@ -1,7 +1,7 @@
 {
  "verdict": "PASS",
- "started": "2026-12-17T04:04:58+00:00",
- "duration_s": 88.3,
+ "started": "2026-12-17T06:56:30+00:00",
+ "duration_s": 88.1,
  "stages": [
   {
    "key": "venv",
@@ -17,7 +17,7 @@
    "title": "Doctor",
    "status": "PASS",
    "summary": "13 pass, 2 warn, 0 fail",
-   "duration_s": 1.4,
+   "duration_s": 1.6,
    "numbers": {
     "checks": "16",
     "warnings": "2"
@@ -30,10 +30,10 @@
    "key": "tests",
    "title": "Tests and coverage",
    "status": "PASS",
-   "summary": "613 passed, 1 skipped, 110 warnings; line coverage 85% (core, api, bot, tools)",
-   "duration_s": 46.1,
+   "summary": "617 passed, 1 skipped, 110 warnings; line coverage 85% (core, api, bot, tools)",
+   "duration_s": 45.9,
    "numbers": {
-    "passed": "613",
+    "passed": "617",
     "skipped": "1",
     "coverage": "85%"
    },
@@ -60,7 +60,7 @@
    "title": "Independent audit, demo chain",
    "status": "PASS",
    "summary": "demo chain vs the app: PASS 39/39 checks",
-   "duration_s": 1.1,
+   "duration_s": 1.0,
    "numbers": {
     "checks": "39",
     "passed": "39"
@@ -82,17 +82,17 @@
    "key": "bench",
    "title": "Benchmark",
    "status": "PASS",
-   "summary": "2,000 rows synced in 0.02 s, 1,000 votes tallied in 0.69 s cold (quick sizes; --full-bench for the README sizes)",
-   "duration_s": 2.5,
+   "summary": "2,000 rows synced in 0.03 s, 1,000 votes tallied in 0.69 s cold (quick sizes; --full-bench for the README sizes)",
+   "duration_s": 2.7,
    "numbers": {
     "rows": "2,000",
-    "sync_s": "0.02",
-    "rows_per_s": "82,303",
+    "sync_s": "0.03",
+    "rows_per_s": "78,118",
     "audit_s": "0.03",
     "votes": "1,000",
     "tally_cold_s": "0.69",
     "tally_warm_s": "0.10",
-    "page_kb": "434",
+    "page_kb": "460",
     "third_party": "0"
    },
    "artifacts": [
@@ -131,12 +131,12 @@
    "key": "secrets",
    "title": "Secret scan, tree and history",
    "status": "PASS",
-   "summary": "5 passed, 0 warnings, 0 failed; working tree and 32 commits; gitleaks not on PATH (CI runs it)",
-   "duration_s": 0.6,
+   "summary": "5 passed, 0 warnings, 0 failed; working tree and 36 commits; gitleaks not on PATH (CI runs it)",
+   "duration_s": 0.7,
    "numbers": {
     "passed": "5",
     "failed": "0",
-    "commits": "32"
+    "commits": "36"
    },
    "artifacts": [
     "logs/secrets.txt"
@@ -147,7 +147,7 @@
    "title": "Dependency vulnerabilities",
    "status": "PASS",
    "summary": "no known vulnerabilities in requirements-dev.txt",
-   "duration_s": 20.5,
+   "duration_s": 20.4,
    "numbers": {
     "vulnerabilities": "0"
    },
@@ -183,7 +183,7 @@
    "title": "README numbers",
    "status": "PASS",
    "summary": "every README number matches the repository",
-   "duration_s": 7.3,
+   "duration_s": 7.0,
    "numbers": {
     "drifted": "0"
    },
