@@ -1,0 +1,92 @@
+"""Offline tests for core.zns: the transport is faked, reply shapes follow the live testnet resolver."""
+
+import json
+
+import pytest
+
+from core.zns import ZnsClient, ZnsNameError, normalize, zns_binding
+
+FUND = "utest1md9mv7nmlyfkg8qxj234gpqjgg563d2quanma76wv9hy5mjuk5x0lx2e2un39ce7pul3xlwd5n49rzm5dv3z0efmj9k8pcga2u3u5ncr"
+OTHER = "utest1ckcpt69fcy8y6mx8v5pc8mee0zlczumd43g3n6ezpgn27g7em5zey4ygckapyma8uvwm2zts965vamu8wagq6qw8979lz9pngsvvu8m8"
+
+
+def record(address=FUND, **over):
+    return {"name": "baspana", "address": address, "txid": "ae" * 32, "height": 4619166,
+            "last_action": "claim", "expires_at": "1825968020", **over}
+
+
+def client(result=None, *, raw=None, exc=None, calls=None):
+    def transport(url, body, timeout):
+        req = json.loads(body)
+        if calls is not None:
+            calls.append((url, req, timeout))
+        if exc is not None:
+            raise exc
+        if raw is not None:
+            return raw
+        return json.dumps({"jsonrpc": "2.0", "id": req["id"], "result": result}).encode()
+    return ZnsClient("https://zns.test", timeout=2, transport=transport)
+
+
+def bind(c, name="baspana.zec"):
+    return zns_binding(name, FUND, c.resolve(name))
+
+
+def test_match_and_request_format():
+    calls = []
+    c = client(record(), calls=calls)
+    res = c.resolve(" Baspana.ZEC ")
+    assert (res.status, res.address, res.height, res.expires_at) == ("found", FUND, 4619166, 1825968020)
+    assert calls == [("https://zns.test", {"jsonrpc": "2.0", "id": 1, "method": "resolve",
+                                           "params": {"query": "baspana"}}, 2)]
+    assert zns_binding("baspana.zec", FUND, res).status == "match"
+
+
+def test_mismatch_when_name_points_elsewhere():
+    b = bind(client(record(OTHER)))
+    assert b.status == "mismatch" and OTHER in b.detail
+
+
+def test_unregistered_name_is_a_mismatch():
+    c = client(None)
+    assert c.resolve("baspana").status == "not_found"
+    assert bind(c).status == "mismatch"
+
+
+@pytest.mark.parametrize("exc", [TimeoutError("timed out"), ConnectionRefusedError("refused")])
+def test_network_failure_is_unavailable(exc):
+    assert bind(client(exc=exc)).status == "unavailable"
+
+
+@pytest.mark.parametrize("name", [None, "", "  "])
+def test_not_configured(name):
+    assert zns_binding(name, FUND, None).status == "not_configured"
+
+
+@pytest.mark.parametrize("raw", [
+    b"", b"<html>502</html>", b"[]", b'{"id":1}', b'{"id":7,"result":null}',
+    b'{"id":1,"error":{"code":-32603,"message":"x"}}', b'{"id":1,"result":[]}', b" " * 70_000,
+], ids=["empty", "html", "not-object", "no-result", "wrong-id", "rpc-error", "result-list", "too-large"])
+def test_malformed_reply_is_unavailable(raw):
+    assert bind(client(raw=raw)).status == "unavailable"
+
+
+@pytest.mark.parametrize("over", [
+    {"name": "someoneelse"}, {"address": None}, {"address": FUND[:-1] + "q"},
+    {"address": "t1Hsc1LR8yKnbbe3twRp88p6vFfC5t7DLbs"}, {"height": "abc"}, {"expires_at": True},
+])
+def test_malformed_record_is_unavailable(over):
+    assert bind(client(record(**over))).status == "unavailable"
+
+
+def test_answer_for_another_name_never_matches():
+    res = client(record()).resolve("baspana")
+    assert zns_binding("other", FUND, res).status == "unavailable"
+    assert zns_binding("baspana", FUND, None).status == "unavailable"
+
+
+def test_name_rules():
+    assert normalize("Baspana.zcash") == "baspana"
+    for bad in ("", ".zec", "bas-pana", "b\u0430spana", "a" * 63):
+        with pytest.raises(ZnsNameError):
+            normalize(bad)
