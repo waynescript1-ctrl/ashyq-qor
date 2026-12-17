@@ -117,7 +117,7 @@ def test_demo_prepares_a_fresh_labelled_database(tmp_path, capsys, monkeypatch):
     db = tmp_path / "d" / "demo.sqlite"
     db.parent.mkdir()
     (db.parent / "demo.sqlite-wal").write_text("old", encoding="ascii")
-    for k in ("CHAIN", "ASHYQ_DB", "MOCK_AUTOPAY", "SYNC_INTERVAL"):
+    for k in ("CHAIN", "ASHYQ_DB", "MOCK_AUTOPAY", "SYNC_INTERVAL", "MOCK_FLAGGED_SPENDS"):
         monkeypatch.setenv(k, os.environ.get(k, ""))
     assert demo.main(["--dry-run", "--db", str(db)]) == 0
     out = capsys.readouterr().out
