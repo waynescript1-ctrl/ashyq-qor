@@ -72,7 +72,7 @@
   "source": "python -m tools bench (page weight is deterministic)"
  },
  "page_kb": {
-  "text": "480",
+  "text": "482",
   "source": "python -m tools bench (page weight is deterministic)"
  },
  "page_third_party": {

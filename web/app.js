@@ -780,7 +780,7 @@ zecd run</code></pre>
       m.textContent = `${t("found")} ${zec(tx.amount_zat)} ZEC, ${when(tx.seen_at)}, ${conf(tx.confirmations)}. `;
       // the code goes to the receipt page through memory, never through the URL
       m.insertAdjacentHTML("beforeend", `<a href="#/audit" data-receipt-code="${esc(code)}">${t("find_receipt")} →</a>`);
-      document.getElementById("strip").scrollIntoView({ block: "center" });
+      glide(document.getElementById("strip"));
     } catch (e) {
       msg.textContent = e.status === 429 ? t("too_many") : t("not_found");
     }
@@ -1206,15 +1206,24 @@ python infra/live.py status</code></pre>
     return renderList();
   }
 
+  // the page rises in once per navigation; re-renders inside a page (lookup, live refresh) stay still
+  const calm = matchMedia("(prefers-reduced-motion: reduce)");
+  let enterTimer;
+  function enter() {
+    main.classList.remove("enter"); void main.offsetWidth; main.classList.add("enter");
+    clearTimeout(enterTimer); enterTimer = setTimeout(() => main.classList.remove("enter"), 1000);
+  }
+  const glide = (el) => el?.scrollIntoView({ block: "center", behavior: calm.matches ? "auto" : "smooth" });
+
   let rz;
   addEventListener("resize", () => { clearTimeout(rz); rz = setTimeout(() => { drawStrip(); drawListStrips(); }, 120); });
   addEventListener("hashchange", () => {
     if (location.hash && !location.hash.startsWith("#/")) return;  // in-page anchors (#prop-1, #tx-...)
     if (location.hash === "#/audit") state.audit = null;  // fresh report every time the page is opened
-    route(); main.focus({ preventScroll: true }); scrollTo(0, 0); });
+    enter(); route(); main.focus({ preventScroll: true }); scrollTo(0, 0); });
 
   applyChrome();
-  api("/api/meta").then((m) => { state.meta = m; applyChrome(); }).catch(() => {}).finally(route);
+  api("/api/meta").then((m) => { state.meta = m; applyChrome(); }).catch(() => {}).finally(() => { enter(); route(); });
   checkHealth();
   setInterval(() => { if (!document.hidden) checkHealth(); }, 60000);
   // keep the ledger fresh while the page is open
