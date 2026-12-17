@@ -170,9 +170,22 @@ def check_data_dir() -> Check:
         return Check("FAIL", "data/ is writable", str(e)[:120])
 
 
+GENERATED_COMMENT = re.compile(r"<!--(?:n:[\w.-]+|/n|timeline:(?:begin|end))-->")
+
+
+def readme_placeholders(readme: str) -> list[str]:
+    """Things that must not ship: <owner>-style slots, leftover HTML comments, "(... if any)" slots.
+
+    The comments the tools generate themselves (numbers, timeline) are not leftovers."""
+    left = set(re.findall(r"<(?:repository URL|owner)>", readme))
+    stripped = GENERATED_COMMENT.sub("", readme)
+    left |= {f"HTML comment {c.strip()[:40]!r}" for c in re.findall(r"<!--(.*?)-->", stripped, re.S)}
+    left |= {m.group(0) for m in re.finditer(r"\([^()\n]*\bif any\)", stripped, re.I)}
+    return sorted(left)
+
+
 def check_release() -> list[Check]:
-    readme = (ROOT / "README.md").read_text(encoding="utf-8")
-    left = sorted(set(re.findall(r"<(?:repository URL|owner)>", readme)))
+    left = readme_placeholders((ROOT / "README.md").read_text(encoding="utf-8"))
     return [Check("WARN" if left else "PASS", "README placeholders",
                   f"fill before publishing: {', '.join(left)}" if left else "none")]
 

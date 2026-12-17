@@ -161,3 +161,10 @@ def test_a11y_catches_problems():
     assert ok["form fields have labels"] == "PASS" and ok["images have alt text"] == "PASS"
     html = {c.name: c.status for c in a11y_check.check_html('<meta name="viewport" content="width=device-width, user-scalable=no">')}
     assert html["zoom not blocked"] == "FAIL" and html["page language set"] == "FAIL"
+
+
+def test_readme_placeholders_flag_comments_and_if_any_slots():
+    ok = "x <!--n:tests_passed-->1<!--/n--> y\n<!--timeline:begin-->\n<!--timeline:end-->\n"
+    assert doctor.readme_placeholders(ok) == []
+    left = doctor.readme_placeholders(ok + "- Name: A <!-- full name as registered -->\n- Name: (second member, if any)\n<owner>")
+    assert "<owner>" in left and "(second member, if any)" in left and any("full name" in x for x in left)
