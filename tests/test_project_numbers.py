@@ -52,3 +52,16 @@ def test_bench_values_format():
     v = {k: t for k, (t, _src) in pn.bench_values(doc).items()}
     assert v["bench_rows"] == "20,000" and v["bench_rows_per_s"] == "85,000" and v["bench_sync_s"] == "0.23"
     assert v["bench_python"] == "3.12" and v["bench_tally_cold_s"] == "9.6" and v["bench_os"] == "Linux 6.8"
+
+
+def test_the_tests_badge_follows_the_real_count(tmp_path):
+    (tmp_path / "docs").mkdir()
+    (tmp_path / "docs" / "numbers.json").write_text(
+        json.dumps({"tests_passed": {"text": "831", "source": "x"}}), encoding="utf-8")
+    readme = tmp_path / "README.md"
+    readme.write_text("![tests: 749 passed](https://img.shields.io/badge/tests-749%20passed-2ea44f)\n", encoding="utf-8")
+    assert any("tests badge" in b for b in pn.check_marks(tmp_path))
+    assert pn.apply(tmp_path) == ["README.md"]
+    assert "tests: 831 passed" in readme.read_text(encoding="utf-8")
+    assert "tests-831%20passed" in readme.read_text(encoding="utf-8")
+    assert pn.check_marks(tmp_path) == []

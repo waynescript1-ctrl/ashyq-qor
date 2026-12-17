@@ -33,6 +33,8 @@ ROOT = Path(__file__).resolve().parent.parent
 NUMBERS = Path("docs") / "numbers.json"
 BENCH = Path("docs") / "bench.json"
 MARK = re.compile(r"<!--n:([a-z0-9_]+)-->(.*?)<!--/n-->", re.S)
+# The tests badge in the README is an image address, where a comment mark cannot live.
+BADGE = re.compile(r"(!\[tests: )(\d[\d,]*)( passed\]\(https://img\.shields\.io/badge/tests-)(\d[\d,]*)(%20passed-)")
 DOCS = ["README.md", "SECURITY.md", "PRIVACY.md", "bot/README.md", "docs/*.md"]
 NODE = re.compile(r"^(\S+?)::")
 # tests that need an optional extra and skip without it (README states them as "skipped")
@@ -155,6 +157,9 @@ def apply(root: Path = ROOT, data: dict[str, dict[str, str]] | None = None) -> l
     for f in doc_files(root):
         src = f.read_bytes().decode("utf-8")
         new = MARK.sub(lambda m: f"<!--n:{m[1]}-->{data[m[1]]['text'] if m[1] in data else m[2]}<!--/n-->", src)
+        if "tests_passed" in data:
+            n = data["tests_passed"]["text"].replace(",", "")
+            new = BADGE.sub(lambda m: f"{m[1]}{n}{m[3]}{n}{m[5]}", new)
         if new != src:
             f.write_bytes(new.encode("utf-8"))
             changed.append(f.relative_to(root).as_posix())
@@ -172,6 +177,10 @@ def check_marks(root: Path = ROOT) -> list[str]:
                 bad.append(f"{where}: no value in {NUMBERS.as_posix()}")
             elif m[2] != data[m[1]]["text"]:
                 bad.append(f"{where}: text says {m[2]!r}, {NUMBERS.as_posix()} says {data[m[1]]['text']!r}")
+        for m in BADGE.finditer(src):
+            want = data.get("tests_passed", {}).get("text", "").replace(",", "")
+            if want and (m[2] != want or m[4] != want):
+                bad.append(f"{f.relative_to(root).as_posix()}: tests badge says {m[4]}, {NUMBERS.as_posix()} says {want}")
     return bad
 
 
