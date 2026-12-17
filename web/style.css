@@ -670,17 +670,29 @@ body.b4 main a.btn.ghost { color: var(--night-ink); }
 [data-theme="light"] .theme-toggle .t-half { transform: scaleX(-1); transform-origin: 12px 12px; }
 @media (prefers-reduced-motion: no-preference) { .theme-toggle svg { transition: transform .4s var(--ease); } .theme-toggle:active svg { transform: rotate(180deg); } }
 
-/* header stays on one line on phones: the testnet pill shrinks (it must stay visible), the language list tightens */
+/* header stays on one line on phones: every control is at least 44 px; the three language buttons fold into one
+   (tap it to pick), the testnet pill sits under the brand name, and Ask stays next to Audit */
 @media (max-width: 480px) {
-  .top { flex-wrap: nowrap; gap: 8px; padding-inline: 14px; }
-  .net { font-size: 11px; padding: 1px 6px; }
-  .nav-audit { order: 0; margin-left: auto; }
-  .langs { margin-left: 0; }
-  .langs button { min-width: 34px; padding: 7px 5px; font-size: 14px; }
-  .theme-toggle { min-width: 36px; margin-left: -4px; }
-  .brand { font-size: 18px; gap: 6px; }
+  .top { flex-wrap: nowrap; gap: 6px; padding-inline: 10px; position: relative; }
+  .brand { font-size: 18px; gap: 6px; margin-right: auto; }
+  .nav-audit + .nav-audit { margin-left: 8px; }
+  .brand > span { transform: translateY(-7px); }
   .brand-mark { width: 24px; height: 24px; }
+  .net { position: absolute; left: 40px; top: 45px; font-size: 11px; line-height: 14px; padding: 0 6px; }
+  .nav-audit { order: 0; margin-left: 0; min-width: 44px; justify-content: center; padding: 6px 2px; font-size: 14px; }
+  .langs { margin-left: 0; position: relative; width: 44px; height: 44px; overflow: visible; }
+  .langs button { display: none; position: absolute; right: 0; width: 56px; padding: 0; font-size: 14px; }
+  .langs button[aria-pressed="true"] { display: block; width: 44px; }
+  .langs button[aria-pressed="true"]::after { content: ""; display: inline-block; margin-left: 3px; border: 4px solid transparent; border-top-color: currentColor; border-bottom: 0; vertical-align: middle; }
+  .langs.open { z-index: 30; }
+  .top .langs.open button, .top .langs.open button + button { display: block; width: 64px; background: var(--card); border: 1px solid var(--line); border-radius: 0; color: var(--night-ink); }
+  .langs.open button[aria-pressed="true"]::after { display: none; }
+  .langs.open button:nth-child(1) { top: 0; border-radius: 8px 8px 0 0; }
+  .langs.open button:nth-child(2) { top: 43px; }
+  .langs.open button:nth-child(3) { top: 86px; border-radius: 0 0 8px 8px; }
+  .theme-toggle { min-width: 44px; margin-left: 0; }
 }
+@media (max-width: 380px) { .top .nav-audit { font-size: 13px; } .top .brand { font-size: 17px; gap: 5px; } .net { left: 36px; } }
 .side, .ledgers, .ledger, .gov, main > * { min-width: 0; }
 .side { grid-template-columns: minmax(0, 1fr); }
 
@@ -703,4 +715,8 @@ html { overflow-x: clip; }
 .ask-src { margin: 0 0 8px; padding-left: 18px; overflow-wrap: anywhere; }
 .ask-src a { display: inline-flex; align-items: center; min-height: 32px; }
 .ask .inline input { flex: 1 1 14em; min-width: 0; }
-@media (max-width: 480px) { .nav-ask { display: none; } }
+
+/* inline links in tables and lists: a larger visible target for taps and focus rings, text size unchanged */
+.pref { padding: 5px 8px; border-radius: 5px; display: inline-block; line-height: 1.1; vertical-align: baseline; }
+a.txid { padding: 6px 0; display: inline-block; min-height: 28px; }
+td a.txid { display: block; }

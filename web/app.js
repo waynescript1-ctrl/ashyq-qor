@@ -1243,8 +1243,19 @@ python infra/live.py status</code></pre>
     if (f && state.receiptCode && !state.receipt) f.requestSubmit ? f.requestSubmit() : submitReceipt({ preventDefault() {}, target: f });
   }
 
-  document.querySelector(".langs").addEventListener("click", (ev) => {
+  // on phones the language buttons fold into one: tapping the current one opens the short list
+  const langsBox = document.querySelector(".langs");
+  const phone = matchMedia("(max-width: 480px)");
+  const setLangsOpen = (open) => {
+    langsBox.classList.toggle("open", open);
+    langsBox.querySelector("[aria-pressed=true]")?.setAttribute("aria-expanded", String(open));
+  };
+  document.addEventListener("click", (ev) => { if (!ev.target.closest(".langs")) setLangsOpen(false); });
+  document.addEventListener("keydown", (ev) => { if (ev.key === "Escape") setLangsOpen(false); });
+  langsBox.addEventListener("click", (ev) => {
     const b = ev.target.closest("[data-lang]");
+    if (b && phone.matches && b.dataset.lang === state.lang) { setLangsOpen(!langsBox.classList.contains("open")); return; }
+    setLangsOpen(false);
     if (!b || b.dataset.lang === state.lang) return;
     state.lang = b.dataset.lang;
     localStorage.setItem("aq-lang", state.lang);
