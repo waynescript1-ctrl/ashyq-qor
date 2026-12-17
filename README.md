@@ -1,12 +1,14 @@
 # Ashyq Qor (Ашық қор, "Open Fund")
 
+<!-- CI badge, once the repository is public: [![CI](<repository URL>/actions/workflows/ci.yml/badge.svg)](<repository URL>/actions/workflows/ci.yml) -->
+
 A public donation fund on Zcash: anyone can audit every coin that comes in and goes out, no donor is ever named, and **donors decide what the money is spent on**.
 
 Donors pay with a shielded Zcash transaction from their own wallet (ZIP-321 link or QR). The fund publishes its Unified Full Viewing Key (UFVK), so anyone can see every donation and every spend, with memos, without trusting us. Spends are first proposed; donors vote with tiny shielded memo transactions, weighted by what they gave, and the tally is computed only from what the viewing key shows, so anyone can recompute it. The server is watch-only: it holds a viewing key and can never spend.
 
 Category: **Governance & Coordination** (shared treasury). Network: **Zcash testnet**.
 
-**Status (17 Dec 2026).** The whole flow (two donations, proposal, two weighted votes, a replayed vote key that is ignored, a spend naming the proposal, totals and tally checked against both wallets) passes end to end on a private regtest chain with real zecd wallets and zebra 8.0.0 ([log](infra/README.md#works)). The watch-only wallet syncs on public testnet (NU8) through testnet.zec.rocks. A live testnet run with real TAZ is not done yet: the faucet we used paid out on a fork ([details](infra/README.md#testnet-funds)).
+**Status (17 Dec 2026).** The whole flow (two donations, proposal, two weighted votes, a replayed vote key that is ignored, a spend naming the proposal, totals and tally checked against both wallets) passes end to end on a private regtest chain with real zecd wallets and zebra 8.0.0 ([log](infra/README.md#works)). The watch-only wallet syncs on public testnet (NU8) through testnet.zec.rocks. An independent audit from nothing but the published UFVK and its birthday also runs on public testnet: `python -m core.audit verify --ufvk infra/fund.ufvk.txt --birthday 4752783 --api http://127.0.0.1:8000` gave 13/13 PASS at block 4,754,128, including "each campaign address belongs to the viewing key". A live testnet run with real TAZ is not done yet: the faucet we used paid out on a fork ([details](infra/README.md#testnet-funds)), so the fund's testnet books are still empty.
 
 ### Try it in two minutes (offline, no Docker, no keys)
 
@@ -14,7 +16,7 @@ Category: **Governance & Coordination** (shared treasury). Network: **Zcash test
 git clone <repository URL> ashyq-qor && cd ashyq-qor
 python -m venv .venv && . .venv/bin/activate        # Windows: .venv\Scripts\activate
 pip install -r requirements-dev.txt
-MOCK_AUTOPAY=10 SYNC_INTERVAL=3 python -m api       # Windows PowerShell: $env:MOCK_AUTOPAY=10; $env:SYNC_INTERVAL=3; python -m api
+python -m tools demo                                # same on every OS; or: make demo
 ```
 
 Open http://127.0.0.1:8000, pick "Food for an animal shelter in Almaty":
@@ -22,9 +24,10 @@ Open http://127.0.0.1:8000, pick "Food for an animal shelter in Almaty":
 1. **Donate:** press "Get payment link" → QR, address, amount, memo, your donor code and your secret vote key. About 15–20 s later the demo chain "pays" it and the page says it arrived.
 2. **Find it:** type the donor code under "Find my donation" → your stripe and row light up. A wrong code finds nothing.
 3. **Vote:** on the open proposal P2 press "Vote", paste the vote key you saved in step 1 (or a demo key, see 5.), choose yes/no → a 0.0001 ZEC vote payment with its memo. After it is "mined" the bars move.
-4. **Check:** P1 shows the spend that executed it (memo `OUT|P1|...`); the dark block at the bottom is the viewing key and its birthday for an independent check.
+4. **Check:** P1 shows the spend that executed it (memo `OUT|P1|...`); the dark block at the bottom is the viewing key, its birthday and its SHA-256 fingerprint for an independent check.
+5. **Audit:** "Audit" in the header → the month's report as CSV and JSON with their SHA-256 (the page re-hashes the file it downloaded), and a receipt for your donor code: your transaction, the total it is part of and how your vote was counted. Then `python -m core.audit verify --mock` recomputes everything from chain rows and prints PASS/FAIL per number.
 
-The demo chain is a deterministic in-memory chain (`core/chain_mock.py`) with three campaigns, three proposals (approved and paid, open, rejected), a replayed vote, a foreign memo, a broken memo and a mempool transaction. Everything else (API, tally, reconciliation, page) is the same code that runs on testnet.
+The page carries a "DEMO DATA" banner while it runs on the demo chain. The demo chain is a deterministic in-memory chain (`core/chain_mock.py`) with three campaigns, three proposals (approved and paid, open, rejected), a replayed vote, a foreign memo, a broken memo and a mempool transaction. Everything else (API, tally, reconciliation, page) is the same code that runs on testnet.
 
 ## 1. Team
 
@@ -154,13 +157,15 @@ pip install -r requirements-dev.txt
 - Commands to run the project:
 
 ```bash
+python -m tools doctor                             # is this machine ready (Python, deps, Docker, zecd, port, keys)
+python -m tools demo                               # offline demo with DEMO DATA, payments complete by themselves
 python -m api                                      # offline demo on the MockChain: http://127.0.0.1:8000
 MOCK_AUTOPAY=10 SYNC_INTERVAL=3 python -m api      # requests and votes are "paid" 10 s later, so flows complete
 python -m bot --dry-run                            # the Telegram bot in the console, demo data
 python -c "from core.chain_mock import DEMO_VOTERS; print(DEMO_VOTERS)"   # demo vote keys (public fixtures)
 ```
 
-On Windows PowerShell set variables first: `$env:MOCK_AUTOPAY=10; $env:SYNC_INTERVAL=3; python -m api`. The ledger is kept in `data/ashyq.sqlite` (`ASHYQ_DB`); delete `data/` for a fresh demo.
+Every `python -m tools <command>` has a `make <command>` twin (`make help` lists them); the Python form works the same on Windows, Linux and macOS. On Windows PowerShell set variables first: `$env:MOCK_AUTOPAY=10; $env:SYNC_INTERVAL=3; python -m api`. The ledger is kept in `data/ashyq.sqlite` (`ASHYQ_DB`); delete `data/` for a fresh demo.
 
 Live testnet, one command (zecd watch-only wallet from `infra/fund.ufvk.txt` + the app):
 
@@ -175,12 +180,13 @@ The watch-only wallet is created on first start from the public UFVK and its bir
 - Steps to test the project:
 
 ```bash
+python -m tools check                    # doctor, i18n, a11y, secret scan, independent audit, tests: one PASS/FAIL
 pytest                                   # offline, about 15 s
 python infra/regtest/run_regtest.py      # private regtest chain in Docker, about 3 min
 python infra/regtest/run_live_regtest.py # the infra/live.py scenario commands on regtest, about 3 min
 ```
 
-- Expected results: `397 passed, 1 skipped` (the skip is an optional QR decode test that needs `pyzbar`); the regtest run ends with `REGTEST E2E OK` after checking the API's tally and totals against the chain and both wallets' balances (sample output in [infra/README.md](infra/README.md#works)); the live regtest run ends with `AUDIT PASS` and `LIVE REGTEST OK`.
+- Expected results: `455 passed, 1 skipped` (the skip is an optional QR decode test that needs `pyzbar`); the regtest run ends with `REGTEST E2E OK` after checking the API's tally and totals against the chain and both wallets' balances (sample output in [infra/README.md](infra/README.md#works)); the live regtest run ends with `AUDIT PASS` and `LIVE REGTEST OK`.
 
 Recompute the tally without the server (offline):
 
@@ -194,6 +200,28 @@ python -m core.governance --mock proposals.json
 ```
 
 These match the page as long as no demo payments were added (`MOCK_AUTOPAY` mines new votes). On testnet drop `--mock` and point `ZECD_URL` / `ZECD_RPC_PASSWORD` at your own watch-only zecd built from the published UFVK.
+
+Independent audit (`core/audit.py`): it reads only chain rows (txid, direction, amount, height, memo), recomputes every total and tally, checks invariants and compares each number with the app.
+
+```bash
+python -m core.audit verify --mock                     # PASS: 39/39 checks (demo chain vs an in-process app)
+python -m core.audit verify --ufvk infra/fund.ufvk.txt --birthday 4752783 --api http://127.0.0.1:8000
+                                                       # throwaway watch-only zecd from the public key; PASS 13/13 on testnet
+python -m core.audit report --mock --month 2026-12 --out reports   # report.csv, report.json, SHA256SUMS
+python -m core.audit receipt --mock EM0XNZNH           # what a donor code proves (demo voter "dana")
+```
+
+The report files are deterministic: the same chain rows and heights give the same bytes, so the SHA-256 printed by the CLI equals the one on the audit page (`tests/test_report_api.py` checks this byte for byte). A memo that starts with `=`, `+`, `-` or `@` is quoted so a spreadsheet never runs it.
+
+Benchmark (`python -m tools bench`, Windows 11, Python 3.13, one laptop core):
+
+| What | Result |
+|---|---|
+| Sync 20,000 chain rows into SQLite | 0.23 s (85,000 rows/s); a rescan of the same rows 0.21 s, nothing changed |
+| Independent audit of 20,000 rows | 0.29 s |
+| Tally of 10,000 vote memos from 250 donors | 9.6 s cold (PBKDF2 for each new key, ~31 ms), 1.0 s warm |
+| 10,000 spam votes from codes that never donated | 0.17 s, all rejected as `no_weight` |
+| Page weight | 8 files, 399 KB (329 KB gzip, fonts included), 0 third-party requests; campaign JSON 16 KB |
 
 Live check on testnet: open a campaign, request a payment link, save the vote key, pay the QR from a testnet wallet, wait one or two blocks (about 25 s each), find the donation by its code, vote on the open proposal, and import the published UFVK with its birthday into an independent wallet to compare.
 
@@ -211,6 +239,25 @@ Live check on testnet: open a campaign, request a payment link, save the vote ke
 | Server holds no spending key, only a viewing key | `infra/watch/`, `docker-compose.yml` | regtest step "watch-only send refused" |
 | API tally and totals match real wallets | `infra/regtest/run_regtest.py` | `python infra/regtest/run_regtest.py` |
 | No CDN, no analytics, no access logs; API strings escaped on the page | `web/`, `api/__main__.py` | `pytest -k static_page`; `pytest tests/test_security_web.py` |
+| Totals and tally recomputed from chain rows match the app | `core/audit.py` | `python -m core.audit verify --mock` |
+| Campaign addresses belong to the published key | `core/audit.py` (`address_checks`), `core/auditor.py` | `python -m core.audit verify --ufvk infra/fund.ufvk.txt --birthday 4752783 --api <app>` |
+| Report files are reproducible, page and CLI give the same SHA-256 | `core/audit.py`, `api/main.py` | `pytest tests/test_report_api.py` |
+| kk / ru / en complete in the page and the bot | `web/i18n.js`, `bot/texts.py` | `python -m tools i18n` |
+| Contrast 4.5:1, labelled fields, skip link, zoom allowed | `web/style.css`, `web/index.html` | `python -m tools a11y` |
+| No secrets in the repository | `tools/secrets_scan.py`, `.gitleaks.toml` | `python -m tools secrets`; gitleaks in CI |
+
+### Beyond the basics
+
+| Item | Prove it |
+|---|---|
+| Independent auditor: only the UFVK and birthday, a throwaway watch-only wallet, PASS/FAIL per number | `make verify-testnet` or the `--ufvk` command above |
+| Audit page with downloadable, hashed monthly reports (CSV, JSON, SHA256SUMS) | open `#/audit`; `make report` gives the same hashes |
+| Donor receipt by code (code in the request body, never in a URL) | `python -m core.audit receipt --mock EM0XNZNH`; "My donation receipt" on `#/audit` |
+| One-command tools on any OS: doctor, demo, verify, bench | `python -m tools check` |
+| Measured performance | `python -m tools bench` |
+| Accessibility pass: keyboard focus, contrast, screen-reader labels | `python -m tools a11y` |
+| Three languages, checked for missing keys and placeholders | `python -m tools i18n` |
+| CI on Ubuntu and Windows: tests, audit, pip-audit, gitleaks | `.github/workflows/ci.yml` |
 
 ## 7. Project Limitations
 
@@ -219,7 +266,7 @@ Live check on testnet: open a campaign, request a payment link, save the vote ke
   - Proposals are published by the fund in `infra/fund.json`. The on-chain anchor is checked and flagged, but blocks approval only with `REQUIRE_ANCHOR=1`; the fund has to send each anchor itself.
   - Quorum is opt-in per proposal (`quorum_bps`); without it a proposal passes with more yes weight than no weight among those who voted.
   - A vote is a public mandate, not a multisig: the chain cannot stop the fund from spending against it; the page flags such spends. Threshold (FROST) custody is future work.
-  - No key fingerprint on the page and no one-click "this address belongs to this key" check yet.
+  - The address-belongs-to-key check needs the auditor's own zecd (`--ufvk` starts one in Docker); the page itself shows the key's fingerprint but cannot run the check in the browser.
 - Known issues and trust limits (details in [docs/THREAT_MODEL.md](docs/THREAT_MODEL.md)):
   - **Testnet only**, not audited by a third party (internal review and residual risks: [docs/SECURITY_REVIEW.md](docs/SECURITY_REVIEW.md); reporting: [SECURITY.md](SECURITY.md)).
   - **The UFVK is permanent and all-or-nothing** (see "The cost of transparency").
@@ -270,7 +317,7 @@ Project license: MIT, see [LICENSE](LICENSE).
 
 - A live testnet run with real TAZ and published txids; then a dedicated main-net account per fund.
 - Threshold (FROST) custody so the fund's spends need several keyholders, closer to binding the vote.
-- A key fingerprint on the page and an address-belongs-to-key check.
+- The same audit in the browser (WebAssembly light client), so an auditor needs no Docker.
 - Receipt hashes in spend memos (hash of the invoice document), and disclosure of a single donation instead of the whole account key.
 
 No passwords, keys, seed phrases or tokens are stored in this repository. The only key here is the fund's viewing key (`infra/fund.ufvk.txt`), which is public by design.
