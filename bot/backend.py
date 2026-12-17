@@ -39,6 +39,7 @@ class FundBackend(Protocol):
     async def proposals(self, slug: str) -> list[dict[str, Any]]: ...
     async def proposal(self, pid: int) -> dict[str, Any] | None: ...
     async def vote_request(self, pid: int, choice: str, seed: str, lang: str = "kk") -> VoteRequest: ...
+    async def explain(self, slug: str, lang: str = "kk") -> dict[str, Any] | None: ...
     async def close(self) -> None: ...
 
 
@@ -189,6 +190,11 @@ class ApiBackend:
             raise VoteRejected("proposal_not_found")
         return _build(VoteRequest, data)
 
+    async def explain(self, slug: str, lang: str = "kk") -> dict[str, Any] | None:
+        if not _check_slug(slug):
+            return None
+        return await self._request("GET", f"/api/campaigns/{slug}/explain", params={"lang": lang})
+
     async def close(self) -> None:
         if self._session is not None:
             await self._session.close()
@@ -254,6 +260,18 @@ class DemoBackend:
                                         choice, seed, lang=lang)
         except VoteError as e:
             raise VoteRejected(str(e)) from None
+
+    async def explain(self, slug: str, lang: str = "kk") -> dict[str, Any] | None:
+        from core import audit as audit_mod
+        from core import explain as ex
+
+        c = self.store.get_campaign(slug)
+        if c is None:
+            return None
+        slugs = [x.slug for x in self.store.list_campaigns()]
+        a = audit_mod.audit(self.store.list_ledger(), slugs, self.store.list_proposals(), self.store.get_tip() or 0)
+        sentences = ex.explain(a, slug, lang, title=c.title(lang), verify_cmd="python -m core.audit verify --mock")
+        return {"slug": slug, "lang": lang, "sentences": sentences, "text": " ".join(sentences), "source": "template"}
 
     async def close(self) -> None:
         return None

@@ -232,6 +232,14 @@ def create_app(settings: Settings | None = None, *, run_sync_loop: bool = True, 
             raise HTTPException(404, "campaign_not_found")
         return data
 
+    @app.get("/api/campaigns/{slug}/explain", dependencies=[limit("report")])
+    def explain(slug: str, lang: Lang = "kk"):
+        # plain sentences built from the recomputed audit; a model, if enabled, only rewords them
+        data = backend.explain(slug, lang) if SLUG_RE.match(slug) else None
+        if data is None:
+            raise HTTPException(404, "campaign_not_found")
+        return data
+
     @app.post("/api/campaigns/{slug}/request", dependencies=[limit("request")])
     def create_request(slug: str, body: RequestIn):
         try:

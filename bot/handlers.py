@@ -806,6 +806,23 @@ async def cb_verify_one(cb: CallbackQuery, store: BotStore, backend: FundBackend
     await show(cb, text, markup)
 
 
+@router.message(Command("explain"))
+async def cmd_explain(message: Message, command: CommandObject, store: BotStore, backend: FundBackend) -> None:
+    """/explain <slug>: the campaign's audit in plain sentences; every number comes from core.audit."""
+    lang = lang_of(store, message.chat.id, message.from_user and message.from_user.language_code)
+    slug = (command.args or "").strip().lower()
+    try:
+        data = await backend.explain(slug, lang) if SLUG_RE.match(slug) else None
+        if data is None:
+            slugs = ", ".join(c.slug for c in await backend.campaigns())
+            text = t("explain_usage", lang, slugs=html.escape(slugs))
+        else:
+            text = html.escape(data["text"] if data.get("source") == "llm" else "\n".join(data.get("sentences") or [data.get("text", "")]))
+    except BackendError:
+        text = t("error", lang)
+    await message.answer(text, reply_markup=back_kb(lang))
+
+
 @router.message(Command("about"))
 async def cmd_about(message: Message, store: BotStore) -> None:
     lang = lang_of(store, message.chat.id, message.from_user and message.from_user.language_code)

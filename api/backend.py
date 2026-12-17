@@ -459,6 +459,29 @@ class Backend:
     def receipt(self, code: str) -> dict | None:
         return audit_mod.receipt(self._audit(), code)
 
+    def explain(self, slug: str, lang: str = "kk") -> dict | None:
+        """The campaign's audit in plain sentences (core.explain): numbers from the recomputed audit,
+        checks = invariants + this app's published numbers compared with it. Optional local-model
+        rewording only with EXPLAIN_LLM=1 on the server, behind the number guard."""
+        from core import explain as ex
+
+        c = self.store.get_campaign(slug)
+        if c is None:
+            return None
+        a = self._audit()
+        s = self.summary(slug)
+        extra = audit_mod.compare_with_api(a, {slug: s}, self._tallies(slug))
+        sentences = ex.explain(a, slug, lang, title=c.title(lang), extra_checks=extra)
+        text, source, note = " ".join(sentences), "template", "numbers from core.audit, not from a model"
+        if os.environ.get("EXPLAIN_LLM") == "1":
+            runtime, why = ex.find_runtime()
+            res = ex.rephrase(text, lang, runtime, why_none=why)
+            text, source, note = res["text"], res["source"], res["note"]
+        f = ex.facts(a, slug, extra)
+        return {"slug": slug, "lang": lang, "as_of_height": a.as_of, "sentences": sentences, "text": text,
+                "source": source, "note": note,
+                "checks": {"total": f["checks_total"], "failed": f["checks_failed"]}}
+
     # ------------------------------------------------------------ writes
     def payment_request(self, slug: str, amount_zat: int, note: str = "", donor_code: str | None = None,
                         lang: str = "kk") -> dict | None:

@@ -8,6 +8,7 @@
   numbers   regenerate every number the README states (--check: report drift, --bench: re-measure)
   docs      every command, path, link and anchor in the docs exists; numbers match
   promises  no overclaims ("fully anonymous", "untraceable", "guaranteed") in docs, page and bot texts
+  explain   a campaign's audit in 4-6 plain sentences (kk/ru/en): explain <slug> --lang ru [--llm]
   poster    printable A4 poster for a campaign (kk/ru, QR, how to check the books): poster <slug> --url URL
   i18n      kk / ru / en completeness of the page and the bot
   a11y      contrast, labels, alt text, skip link, zoom (static checks)
@@ -61,6 +62,8 @@ def main(argv: list[str] | None = None) -> int:
         from .docs_check import main_docs as run
     elif cmd == "promises":
         from .docs_check import main_promises as run
+    elif cmd == "explain":
+        from .explain import main as run
     elif cmd == "poster":
         from .poster import main as run
     elif cmd == "i18n":

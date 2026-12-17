@@ -69,11 +69,18 @@ flowchart LR
 | `core/governance.py` | Proposal tally from ledger rows only; vote link builder; `python -m core.governance` recompute CLI |
 | `core/reconcile.py` | Requested vs received per donor code (under/overpaid, repeated, pending) |
 | `core/chain_zecd.py` | `ZecdChain`: watch-only zecd over JSON-RPC |
+| `core/explain.py` | A campaign's audit in 4-6 plain sentences (kk/ru/en) from `core.audit`; optional local-model rewording behind a number guard ([below](#plain-language-explainer)) |
 | `infra/` | zecd stacks: testnet (`docker-compose.yml`, `watch/`), regtest end-to-end (`regtest/`), `fund.json` campaigns and proposals |
 | `api/` | FastAPI endpoints listed above |
 | `web/` | Public page: totals, in/out tables, donor code search, viewing key |
 | `bot/` | Telegram bot: campaign list, QR, "received" notification, code lookup |
 | `tests/` | Unit tests per module, `tests/e2e/` scenario on `MockChain` |
+
+## Plain-language explainer
+
+`python -m tools explain <slug> --lang kk|ru|en`, `GET /api/campaigns/{slug}/explain?lang=` and `/explain <slug>` in the bot say what the audit found in 4-6 short sentences: raised and the number of donations, each mined spend with its proposal and receipt, each vote's outcome and whether it is final, whether the balance matches the watch-only wallet (or which check failed), and how to check it yourself.
+
+**The model never computes or decides anything.** Every number and verdict comes from the verified audit: `core.audit.audit` (totals, tallies, invariants) and `core.audit.compare_with_api` (the app's published numbers against the recomputed ones). Step 1 fills fixed templates with those values; it needs nothing else and is the default. Step 2 is optional (`--llm`, or `EXPLAIN_LLM=1` on the server): a small local model (a llama.cpp `llama-server` at `EXPLAIN_LLM_URL`, or a GGUF file at `EXPLAIN_LLM_MODEL` through `llama_cpp` on CPU) rewords the template text. The rewording is kept only if every number of the template appears in it verbatim and it contains no other number; otherwise, or if no model is set up, the template text is used and the reason is printed or returned in `note`. Nothing is downloaded.
 
 ## Trust boundary
 

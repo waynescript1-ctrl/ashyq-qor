@@ -157,6 +157,11 @@ T: dict[str, dict[str, str]] = {
         "ru": "Об этом чате ничего не хранится.",
         "en": "Nothing is stored about this chat.",
     },
+    "explain_usage": {
+        "kk": "Жинақ есебін қарапайым тілмен: /explain &lt;жинақ&gt;. Жинақтар: {slugs}",
+        "ru": "Отчёт сбора простыми словами: /explain &lt;сбор&gt;. Сборы: {slugs}",
+        "en": "A campaign's audit in plain words: /explain &lt;campaign&gt;. Campaigns: {slugs}",
+    },
     "verify_pick": {
         "kk": "Қай жинақты тексереміз?",
         "ru": "Какой сбор проверяем?",
