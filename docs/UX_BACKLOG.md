@@ -4,15 +4,8 @@ Found by walking the offline demo headless (Chromium, 390x844 and 1440x900, kk/r
 
 ## Open
 
-1. **Phone header: three controls are under 44 px wide.** The language buttons are 34 px, the theme toggle 36 px, and the "Audit" link is 41 px in English. Height is 44 px, so only the width misses. The header already has zero spare width at 390 px (brand, testnet pill, Audit, 3 languages, theme), so widening everything wraps it. Needs a design decision: one language button that opens a short list, or the testnet pill moved under the brand.
-2. **Phone header has no "Ask" link** (hidden at 480 px and below for the same width reason). It is reachable from the footer on every page, which is two scrolls from the top. Folds into item 1: a language menu frees room for it.
-3. **Waiting for a payment does not say when the server stops answering.** The page polls every 4 s and swallows errors, so if the API goes away while a donor is on the "waiting" step the message stays "waiting" forever. Show "can't reach the server, your code is saved, retry later" after a few failed polls.
-4. **Ask: nonsense input still gets an answer at about 47 % match.** "zzzqqq blorf" returns the donor-code answer. A floor on the match score, or a visible "weak match" line before the answer, would be more honest. This is a change in `core/ask.py`, with its held-out sets to re-measure.
-5. **Unknown routes fail quietly.** `#/nonsense` shows the home page and `#/c/<slug>/vote/999` shows the fundraiser with no mention that the proposal does not exist. A one-line notice would help someone with a broken link.
-6. **Offline and "server down" look the same.** Both say "Couldn't load the data ... fund's server is down". `navigator.onLine` can tell them apart.
-7. **Inline links in tables are small** (transaction ids 16-21 px high, `P1` chips 26x20). Each has a larger invisible hit frame, so taps work, but the visible target is tiny for keyboard focus rings. Low priority.
-8. **Copy failure is silent.** If both the clipboard API and the fallback fail, the button still says "Copied". Needs a tested fallback path.
-9. **Voting was walked up to the key form only** (invalid key message and "no key, donate first" path are fine). A full vote needs a confirmed demo donation with a known key; worth a scripted end-to-end run.
+1. **Voting was walked up to the key form only** (invalid key message and "no key, donate first" path are fine). A full vote needs a confirmed demo donation with a known key; worth a scripted end-to-end run.
+2. **The "server stopped answering" wait message is tested by hand only**; the unit tests cover copy, routes and offline.
 
 ## Fixed in this pass
 
@@ -20,6 +13,15 @@ Found by walking the offline demo headless (Chromium, 390x844 and 1440x900, kk/r
 - After "Get payment link" focus fell to the page body; it now moves to the Donate heading of the new panel.
 - The QR image's alt text was the whole payment URI (address, amount, memo read aloud). It is now a short translated sentence in kk, ru and en.
 - The Copy buttons all read just "Copy" to a screen reader; they now say what they copy (code, key, link, address, memo).
+- Phone header: language buttons fold into one 44 px button with a short list, theme toggle and Audit are 44 px wide, the testnet pill sits under the brand name, and "Ask" now shows next to Audit. Checked at 360, 390 and 430 px in kk, ru and en, both themes: no horizontal scroll, header height unchanged (80 px). The Kazakh and Russian labels at 360 px are tight but do not overlap.
+- Ask: gibberish ("zzzqqq blorf", "asdkjh", "lorem ipsum") is already refused by the 0.2 score floor (`core/ask.py`); the 47 % in the first walk was not reproducible on this code. A test now pins it. Held-out numbers unchanged (top-3 91.7 %, refused out-of-scope 96.2 %).
+- Waiting for a payment: after three failed polls (no answer or 5xx; a 404 still means "not seen yet") the status says the server is not answering and the code is saved; it returns to "waiting" when the server answers again. Offline is worded separately.
+- Unknown routes and unknown proposal ids show a one-line "not found" with a link back.
+- Offline and server-down errors differ (`navigator.onLine`).
+- Copy failure: "Copied" shows only if the text really reached the clipboard; otherwise the text is selected and the button says to press Ctrl+C or long-press. Tested.
+- `P1` chips and transaction-id links have a larger visible box (about 31x24 and 32 px high).
+- The Kazakh strings added in this pass (waiting, offline, not found, copy) are machine-drafted and need a native read.
+
 
 ## Checked and fine
 
