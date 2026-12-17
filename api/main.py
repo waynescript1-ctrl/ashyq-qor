@@ -327,6 +327,14 @@ def create_app(settings: Settings | None = None, *, run_sync_loop: bool = True, 
         return Response(r["_files"][name], media_type=media,
                         headers={"content-disposition": f'attachment; filename="{fname}"'})
 
+    @app.get("/api/campaigns/{slug}/export", dependencies=[limit("report")])
+    def campaign_export(slug: str, format: Literal["zip", "csv", "json"] = "zip"):
+        r = backend.export_pack(slug, format)
+        if r is None:
+            raise HTTPException(404, "campaign_not_found")
+        body, media, fname = r
+        return Response(body, media_type=media, headers={"content-disposition": f'attachment; filename="{fname}"'})
+
     @app.post("/api/receipt", dependencies=[limit("lookup")])
     def receipt(body: CodeIn):
         code = normalize_code(body.donor_code)

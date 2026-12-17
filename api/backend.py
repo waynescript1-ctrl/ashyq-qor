@@ -456,6 +456,21 @@ class Backend:
             "_files": files,
         }
 
+    def export_pack(self, slug: str, fmt: str) -> tuple[bytes, str, str] | None:
+        """The campaign's auditor pack (core/auditpack.py) from the same recomputed audit as the report."""
+        if self.store.get_campaign(slug) is None:
+            return None
+        from tools.export import pack_from_audit
+
+        wallet = None
+        bal = getattr(self.chain, "balance_zat", None)
+        if callable(bal):
+            try:
+                wallet = int(bal())
+            except Exception:  # wallet unreachable: the pack says "not available", never a wrong match
+                wallet = None
+        return pack_from_audit(self._audit(), slug, self.report_network, wallet, fmt)
+
     def receipt(self, code: str) -> dict | None:
         return audit_mod.receipt(self._audit(), code)
 
