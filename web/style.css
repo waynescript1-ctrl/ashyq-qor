@@ -398,6 +398,12 @@ td.note.other { color: var(--ink-3); font-style: italic; }
 .vnote { font-size: 14px; color: var(--night-mute); max-width: 66ch; }
 
 .foot { max-width: var(--wrap); margin: 0 auto; padding: 22px var(--gut) 40px; font-size: 13.5px; color: var(--ink-3); }
+.abai { margin: 0 0 22px; max-width: 46ch; font-family: var(--serif); font-style: italic; color: var(--ink-2, var(--ink-3)); }
+.abai p { font-size: 17px; line-height: 1.4; }
+.abai .abai-tr, .abai cite { font-size: 13.5px; color: var(--ink-3); }
+.abai .abai-src { margin-top: 4px; font-size: 13.5px; color: var(--ink-3); }
+.abai cite { font-style: normal; }
+html[lang="kk"] .abai-tr { display: none; }
 .void { padding: 80px 0; }
 .void h1 { font: 500 32px/1.2 var(--serif); margin-bottom: 14px; }
 
