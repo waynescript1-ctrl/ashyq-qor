@@ -307,7 +307,10 @@ lower-case hex string as the wallet reports it; unmined rows come last.
 **Spends under a proposal.** An `out` row with memo `OUT|P<id>|...` is listed under
 proposal `<id>`. It is flagged `wrong_campaign` if its slug differs from the proposal's
 campaign, `before_deadline` if the proposal is still `open`, and `not_approved` if the proposal
-ended in any status other than `approved`. Unflagged confirmed spends add up to `spent_zat`;
+ended in any status other than `approved`. A spend under an approved proposal is flagged
+`before_deadline` if mined at or below `deadline_height`, and `before_finality` if mined at or
+below `deadline_height + 10` (an unmined spend counts as mined at tip + 1): it was paid before
+the result was final. Unflagged confirmed spends add up to `spent_zat`;
 if `spent_zat > amount_zat` the proposal is flagged `over_amount`. Flags record what happened;
 the chain cannot stop a fund from spending.
 

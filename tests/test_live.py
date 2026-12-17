@@ -204,6 +204,31 @@ def test_spend_respects_amount_and_quorum(tmp_path, world):
     assert any("no_quorum" in x for x in out)
 
 
+def test_spend_refused_until_the_result_is_final(tmp_path, world):
+    """The first testnet run spent 3 blocks after the deadline, before finality: refuse that now."""
+    world.credit("donor", ZEC)
+    lv, out = make_live(tmp_path, world, api=None)
+    assert run(lv, "donate", "--donor", "A", "--amount", "0.3") == 0
+    world.mine(10)
+    assert run(lv, "propose", "--draft", "1", "--blocks", "15") == 0
+    assert run(lv, "vote", "--donor", "A", "--proposal", "1", "--choice", "yes") == 0
+    p = json.loads((tmp_path / "fund.json").read_text(encoding="utf-8"))["proposals"][0]
+    final_at = p["deadline_height"] + 10
+    world.mine(p["deadline_height"] - world.height + 3)  # approved, 3 blocks past the deadline
+    out.clear()
+    assert run(lv, "spend", "--proposal", "1", "--receipt", "x") == 2
+    assert any("not final" in x and str(final_at) in x for x in out), out
+    world.mine(final_at - world.height - 1)  # one block short
+    assert run(lv, "spend", "--proposal", "1", "--receipt", "x") == 2
+    world.mine(1)  # tip = deadline + 10: the next block is past the finality window
+    out.clear()
+    assert run(lv, "spend", "--proposal", "1", "--receipt", "invoice 12") == 0, out
+    led = ZecdChain(wallets(world)["watch"]).list_transactions()
+    from core.governance import tally_all
+    r = tally_all([load_proposal(p)], led, world.height)[1]
+    assert r.status == "approved" and r.flags == [] and r.spent_zat > 0, (r.flags, r.spends)
+
+
 def test_status_without_headers_and_unreachable_wallet(tmp_path, world):
     lv, out = make_live(tmp_path, world)
     world.height = 10  # too short for any window

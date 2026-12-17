@@ -19,3 +19,8 @@ Tally at height 4755296:
 
 - P1 `baspana-almaty`: **approved**, yes 0.06000000 / no 0.03000000 ZEC, spent 0.05010000 of 0.20000000, deadline 4755289, anchor `44d409c6196ce773…`
 
+### Note added later the same day: the spend came before finality
+
+The spend above (height 4755292) was mined 3 blocks after P1's deadline (4755289), before the result was final at 4755299 (deadline + 10). The tally at height 4755296 showed `finalized False`; `infra/live.py spend` only printed a note and sent it. `live.py audit` still ended with AUDIT PASS, because it checks that the app and the watch-only recount agree, not when the fund paid.
+
+Since then `live.py spend` refuses (exit 2) until the result is final, and the tally flags a spend mined at or below deadline + 10 as `before_finality` (not counted in `spent_zat`). The rows above are left as recorded. Recounted under the current rules, P1 is still **approved** (yes 0.06, no 0.03 ZEC), its spend `93ab1049…` carries the flag `before_finality`, spent counts 0 of 0.20000000 ZEC, and `python -m core.audit verify` reports "P1 spends backed by the vote" as FAIL for that transaction. (Checked on the rows recorded here, not yet against the live wallet.)

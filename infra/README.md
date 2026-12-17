@@ -81,7 +81,7 @@ before anything is sent; donations and votes are built by the running app (`--ap
 | `donate --donor A --amount 0.2 [--slug S] [--note T]` | asks the app for a payment request (fresh vote key seed + donor code), donor wallet pays it, waits until the watch-only wallet shows it |
 | `propose --draft 1 [--hours 2 \| --blocks N] [--dry-run]` | publishes draft P1 from `fund.json` with `deadline_height = tip + blocks` (default: 2 h at the measured block time), sends the anchor `AQ1\|slug\|PROP\|P1\|<sha256>` from the fund to itself, rewrites `fund.json` in place; the app reloads it on its next sync. An anchored proposal cannot be re-published |
 | `vote --donor A --proposal 1 --choice yes` | takes the next key level from the app (`/api/voting`), derives the key from the seed locally, asks the app for the vote link (`vote_key` + `level`, never the seed), verifies the memo with `votekey.verify`, pays 0.0001 ZEC |
-| `spend --proposal 1 --receipt "invoice 12" [--to ADDR] [--amount-zat N] [--force]` | recomputes the tally from the watch-only wallet; refuses (exit 2) unless the proposal is `approved`, the quorum is met, the app agrees and amount + fee stay within the approved amount; then fund -> recipient with `AQ1\|slug\|OUT\|P1\|receipt` |
+| `spend --proposal 1 --receipt "invoice 12" [--to ADDR] [--amount-zat N] [--force]` | recomputes the tally from the watch-only wallet; refuses (exit 2) unless the proposal is `approved` and final (tip >= deadline + 10), the quorum is met, the app agrees and amount + fee stay within the approved amount; then fund -> recipient with `AQ1\|slug\|OUT\|P1\|receipt` |
 | `audit` | recounts, from the watch-only wallet, every campaign's raised/spent/balance and every proposal's tally at the app's tip, checks the proposal digests against `fund.json` and the ledger against the wallet balance; prints `PASS`/`FAIL` per check and `AUDIT PASS` (exit 0) or `AUDIT FAIL` (exit 1) |
 | `record [--note T]` | appends the run's txids with explorer links (testnet.cipherscan.app), heights, amounts, memos and the tally to `docs/LIVE_RUN.md` |
 | `mine N` | regtest only |
@@ -107,7 +107,8 @@ python infra/live.py status          # wait until the fund's "confirmed" column 
 python infra/live.py propose --draft 1                               # deadline ~2 h ahead
 python infra/live.py vote --donor A --proposal 1 --choice yes
 python infra/live.py vote --donor B --proposal 1 --choice no
-python infra/live.py status          # after the deadline: P1 approved (finalized 10 blocks later)
+python infra/live.py status          # after the deadline: P1 approved (finalized 10 blocks later;
+                                     #   spend refuses with exit 2 until then)
 python infra/live.py spend --proposal 1 --receipt "invoice 12, 120 kg dry food"
 python infra/live.py audit                                           # AUDIT PASS
 python infra/live.py record --note "first live run"                  # txids -> docs/LIVE_RUN.md

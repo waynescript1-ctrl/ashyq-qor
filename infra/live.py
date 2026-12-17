@@ -5,7 +5,7 @@
     python infra/live.py propose --draft 1                        # publish P1, deadline ~2 h ahead,
                                                                   #   anchor memo from the fund
     python infra/live.py vote --donor A --proposal 1 --choice yes # vote memo with the next vote key
-    python infra/live.py spend --proposal 1 --receipt "invoice 12" # only if P1 is approved
+    python infra/live.py spend --proposal 1 --receipt "invoice 12" # only once P1 is approved and final
     python infra/live.py audit                                    # watch-only recount vs the API
     python infra/live.py record                                   # txids + explorer links -> docs/LIVE_RUN.md
 
@@ -19,7 +19,8 @@ payment link with ``core.zip321.parse_uri`` before anything is sent; donations a
 exactly what the link says. The RPC password comes from ``ZECD_RPC_PASSWORD``, ``infra/.env``,
 or (testnet) the running container's environment; it is never printed.
 
-Exit codes: 0 ok, 1 failure, 2 refused (e.g. spend of a proposal that is not approved).
+Exit codes: 0 ok, 1 failure, 2 refused (e.g. spend of a proposal that is not approved,
+or approved but not final yet: deadline + FINALITY_DEPTH blocks not reached).
 """
 
 from __future__ import annotations
@@ -46,6 +47,7 @@ if str(ROOT) not in sys.path:
 from core import votekey  # noqa: E402
 from core.chain_zecd import ZecdChain, ZecdError, ZecdRpc, _read_env_file, send_with_memo  # noqa: E402
 from core.governance import (  # noqa: E402
+    FINALITY_DEPTH,
     VOTE_AMOUNT_ZAT,
     VoteError,
     anchors,
@@ -530,6 +532,10 @@ class Live:
                                                        if r.status == "open" else ""))
         if not quorum_ok:
             problems.append("quorum not met")
+        if r.status == "approved" and not r.finalized:
+            final_at = p.deadline_height + FINALITY_DEPTH
+            problems.append(f"result not final until height {final_at} ({final_at - tip} blocks): "
+                            "a reorg could still change it, and the tally flags such a spend before_finality")
         if self.api is not None:
             try:
                 api_t = self.api_call("GET", f"/api/proposals/{p.id}")
@@ -545,8 +551,6 @@ class Live:
             if not a.force:
                 raise Refused("spend refused: " + "; ".join(problems) + " (--force overrides)")
             self.out("  --force: spending anyway: " + "; ".join(problems))
-        if not r.finalized:
-            self.out(f"  note: result is final at height {p.deadline_height + 10}; a deep reorg could change it")
         to = a.to or str(self.rpcs["donor"].call("getnewaddress", "", "orchard"))
         memo = spend_memo(p.campaign_slug, a.receipt, proposal_id=p.id)
         pm = parse_memo(memo)
@@ -729,7 +733,7 @@ def parser() -> argparse.ArgumentParser:
     v.add_argument("--proposal", type=int, required=True)
     v.add_argument("--choice", choices=("yes", "no"), required=True)
     v.add_argument("--no-wait", action="store_true")
-    s = sub.add_parser("spend", help="fund -> recipient under an approved proposal")
+    s = sub.add_parser("spend", help="fund -> recipient under an approved, final proposal")
     s.add_argument("--proposal", type=int, required=True)
     s.add_argument("--receipt", required=True, help="receipt text for the memo")
     s.add_argument("--to", default=None, help="recipient address (default: a fresh donor-wallet address)")

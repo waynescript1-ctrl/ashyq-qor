@@ -35,8 +35,11 @@ votes are rejected as ``no_weight`` without the slow key check (votes are
 memos anyone can send; this keeps chain spam cheap to process).
 
 Spends may reference a proposal (``AQ1|slug|OUT|P<id>|receipt``); the tally
-lists them and flags a spend that is not backed by an approved proposal or
-goes over its amount.
+lists them and flags a spend that is not backed by an approved proposal
+(``not_approved``), was mined at or before the deadline (``before_deadline``),
+was mined before the result was final, i.e. at or below deadline +
+FINALITY_DEPTH (``before_finality``), or goes over its amount
+(``over_amount``). Flagged spends do not count toward ``spent_zat``.
 """
 
 from __future__ import annotations
@@ -317,10 +320,17 @@ def tally_all(
             continue
         entry = {"txid": t.txid, "amount_zat": t.amount_zat, "block_height": t.block_height,
                  "confirmations": t.confirmations, "note": pm.text}
+        # a pending spend can land no earlier than the next block
+        h = t.block_height if _confirmed(t) else tip_height + 1
+        dl = r.proposal.deadline_height
         if pm.campaign_slug != r.proposal.campaign_slug:
             entry["flag"] = "wrong_campaign"
         elif r.status != "approved":
             entry["flag"] = "not_approved" if r.status != "open" else "before_deadline"
+        elif h <= dl:
+            entry["flag"] = "before_deadline"  # paid while the vote was still open
+        elif h <= dl + FINALITY_DEPTH:
+            entry["flag"] = "before_finality"  # paid before the result was final (a reorg could still flip it)
         r.spends.append(entry)
         if _confirmed(t) and "flag" not in entry:
             r.spent_zat += t.amount_zat

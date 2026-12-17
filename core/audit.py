@@ -166,7 +166,7 @@ def audit(txs: Iterable[LedgerTx], slugs: Iterable[str], proposals: Iterable[Pro
               f"yes {yes} no {no} zat")
         codes = [v["donor_code"] for v in counted]
         check(f"P{pid} one counted vote per donor code", len(codes) == len(set(codes)), f"{len(codes)} counted")
-        bad = [s["txid"][:12] for s in t["spends"] if s.get("flag")]
+        bad = [f"{s['txid'][:12]} ({s['flag']})" for s in t["spends"] if s.get("flag")]
         check(f"P{pid} spends backed by the vote", not bad, "none flagged" if not bad else "flagged " + ",".join(bad))
         anchor = t.get("anchor")
         check(f"P{pid} text pinned on chain", bool(anchor and anchor.get("matches")) and not t["flags"].count("anchor_mismatch"),

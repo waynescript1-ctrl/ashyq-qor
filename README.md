@@ -38,7 +38,24 @@ Donors pay with a shielded Zcash transaction from their own wallet (ZIP-321 link
 
 Category: **Governance & Coordination** (shared treasury). Network: **Zcash testnet**.
 
-**Status (17 Dec 2026).** The whole flow (two donations, proposal, two weighted votes, a replayed vote key that is ignored, a spend naming the proposal, totals and tally checked against both wallets) passes end to end on a private regtest chain with real zecd wallets and zebra 8.0.0 ([log](infra/README.md#works)). The watch-only wallet syncs on public testnet (NU8) through testnet.zec.rocks. An independent audit from nothing but the published UFVK and its birthday also runs on public testnet: `python -m core.audit verify --ufvk infra/fund.ufvk.txt --birthday 4752783 --api http://127.0.0.1:8000` gave 13/13 PASS at block 4,754,128, including "each campaign address belongs to the viewing key". A live testnet run with real TAZ is not done yet: the faucet we used paid out on a fork ([details](infra/README.md#testnet-funds)), so the fund's testnet books are still empty.
+**Status (17 Dec 2026).** The whole flow (two donations, proposal, two weighted votes, a replayed vote key that is ignored, a spend naming the proposal, totals and tally checked against both wallets) passes end to end on a private regtest chain with real zecd wallets and zebra 8.0.0 ([log](infra/README.md#works)). The watch-only wallet syncs on public testnet (NU8) through testnet.zec.rocks. An independent audit from nothing but the published UFVK and its birthday also runs on public testnet: `python -m core.audit verify --ufvk infra/fund.ufvk.txt --birthday 4752783 --api http://127.0.0.1:8000` gave 13/13 PASS at block 4,754,128, including "each campaign address belongs to the viewing key". The first live testnet run with real TAZ followed on 17 Dec (below).
+
+### Live testnet run
+
+On 17 Dec 2026 the whole scenario ran on public testnet with `infra/live.py`: six transactions, recorded with heights and memos in [docs/LIVE_RUN.md](docs/LIVE_RUN.md).
+
+| step | transaction |
+|---|---|
+| donation 0.06 ZEC | [2d1815b9…](https://testnet.cipherscan.app/tx/2d1815b963b03af3251beba075cd4afdd162329f2817b51a73fa4f3993fa5ae7) |
+| donation 0.03 ZEC | [66576fd9…](https://testnet.cipherscan.app/tx/66576fd94f8fe5385ea29ab0a10760448bf0b64308924a92e1ba5721e7bbe25d) |
+| anchor of P1's text | [44d409c6…](https://testnet.cipherscan.app/tx/44d409c6196ce7736af1c1a0aec0299ee82b42886a22b633844bc5fa6cda6b4d) |
+| vote yes | [e518f53b…](https://testnet.cipherscan.app/tx/e518f53b3bd5f91ad1589fa3411110b540b8804dd00e86157d259c482e0488e0) |
+| vote no | [eaab1ae4…](https://testnet.cipherscan.app/tx/eaab1ae4f4d21b4ba0b62f9679ef5b5681a25e1033ad651092c2c051ddcda5bd) |
+| spend 0.05 ZEC under P1 | [93ab1049…](https://testnet.cipherscan.app/tx/93ab1049b22a2d333e3a6fe555d54f0c58bbcb55ae6018ee2d800792eb75d3e0) |
+
+`python infra/live.py audit` ended with **AUDIT PASS**: the app's totals and P1's tally matched a recount from the watch-only wallet, and the ledger matched the wallet balance. P1 was approved (yes 0.06, no 0.03 ZEC).
+
+One mistake in that run: the spend was mined at height 4,755,292, three blocks after P1's deadline (4,755,289) and before the result was final (deadline + 10 = 4,755,299). The tally at that time showed `finalized False`, and `live.py spend` only printed a note. The audit passed because it checks that the app and the recount agree, not when the fund paid. This is fixed: `live.py spend` now refuses (exit 2) until the result is final, and the tally flags a spend mined before then as `before_finality` and leaves it out of `spent_zat` ([SECURITY_REVIEW F-28](docs/SECURITY_REVIEW.md)). The record is not rewritten. Recounted under the current rules, the run's spend carries `before_finality`, and `python -m core.audit verify` reports "P1 spends backed by the vote" as FAIL for it. We checked this on the recorded rows, not yet against the live wallet.
 
 ### Try it in two minutes (offline, no Docker, no keys)
 
@@ -215,7 +232,7 @@ python infra/regtest/run_regtest.py      # private regtest chain in Docker, abou
 python infra/regtest/run_live_regtest.py # the infra/live.py scenario commands on regtest, about 3 min
 ```
 
-- Expected results: <!--n:tests_passed-->678<!--/n--> passed, <!--n:tests_skipped-->1<!--/n--> skipped (the skip is an optional QR decode test that needs `pyzbar`); the regtest run ends with `REGTEST E2E OK` after checking the API's tally and totals against the chain and both wallets' balances (sample output in [infra/README.md](infra/README.md#works)); the live regtest run ends with `AUDIT PASS` and `LIVE REGTEST OK`.
+- Expected results: <!--n:tests_passed-->682<!--/n--> passed, <!--n:tests_skipped-->1<!--/n--> skipped (the skip is an optional QR decode test that needs `pyzbar`); the regtest run ends with `REGTEST E2E OK` after checking the API's tally and totals against the chain and both wallets' balances (sample output in [infra/README.md](infra/README.md#works)); the live regtest run ends with `AUDIT PASS` and `LIVE REGTEST OK`.
 
 Recompute the tally without the server (offline):
 

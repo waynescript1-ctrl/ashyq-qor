@@ -212,6 +212,54 @@ def test_spend_flags(synced):
     assert "before_deadline" in t[2].flags
 
 
+def _spend_row(pid: int, height: int | None, tip: int, amount: int = ZEC // 10, tag: str = "") -> LedgerTx:
+    return LedgerTx(txid=f"spend-{pid}-{height}-{tag}", campaign_slug=None, direction="out", amount_zat=amount,
+                    memo_raw=spend_memo("baspana-almaty", "invoice " + tag, proposal_id=pid), donor_code=None,
+                    note="", block_height=height, confirmations=0 if height is None else tip - height + 1,
+                    seen_at="")
+
+
+def test_spend_mined_before_finality_is_flagged_not_counted():
+    """P1 is approved at its deadline, but final only FINALITY_DEPTH blocks later: a spend in between
+    (or at the deadline block itself) is not backed by a final result."""
+    from core.governance import FINALITY_DEPTH
+    chain = MockChain()
+    base = [t for t in chain.list_transactions() if parse_memo(t.memo_raw).kind != "spend"]
+    d = P1.deadline_height
+    tip = d + 40
+    for h, want in ((d - 1, "before_deadline"), (d, "before_deadline"), (d + 3, "before_finality"),
+                    (d + FINALITY_DEPTH, "before_finality"), (d + FINALITY_DEPTH + 1, None)):
+        r = tally(P1, base + [_spend_row(1, h, tip)], tip)
+        assert r.status == "approved" and r.finalized
+        assert r.spends[0].get("flag") == want, (h, r.spends[0])
+        assert r.spent_zat == (ZEC // 10 if want is None else 0)
+        assert (want in r.flags) if want else r.flags == []
+
+
+def test_pending_spend_flagged_until_result_is_final():
+    from core.governance import FINALITY_DEPTH
+    chain = MockChain()
+    base = [t for t in chain.list_transactions() if parse_memo(t.memo_raw).kind != "spend"]
+    d = P1.deadline_height
+    # sent at tip d + 2: it can only be mined inside the finality window
+    r = tally(P1, base + [_spend_row(1, None, d + 2)], d + 2)
+    assert r.status == "approved" and not r.finalized
+    assert r.spends[0]["flag"] == "before_finality" and "before_finality" in r.flags
+    # sent once the result is final: lands after deadline + FINALITY_DEPTH
+    r = tally(P1, base + [_spend_row(1, None, d + FINALITY_DEPTH)], d + FINALITY_DEPTH)
+    assert "flag" not in r.spends[0] and r.flags == []
+
+
+def test_audit_names_the_flag_of_an_early_spend():
+    from core.audit import audit
+    chain = MockChain()
+    rows = [t for t in chain.list_transactions() if parse_memo(t.memo_raw).kind != "spend"]
+    rows.append(_spend_row(1, P1.deadline_height + 3, DEMO_TIP))
+    a = audit(rows, [c.slug for c in DEMO_CAMPAIGNS], DEMO_PROPOSALS, DEMO_TIP)
+    [(name, ok, detail)] = [c for c in a.checks if c[0] == "P1 spends backed by the vote"]
+    assert not ok and "before_finality" in detail
+
+
 def test_vote_for_proposal_of_other_campaign_is_ignored(synced):
     store, chain = synced
     seed = DEMO_VOTERS["zhanna"]  # gave to auyl-mektep

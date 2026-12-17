@@ -66,8 +66,12 @@ browser; the server only sees the revealed key when the vote is built.
   Anchor rows have `kind: "anchor"`; their fee counts in `spent_zat` like any outgoing fee.
 - Memo structural fields (prefix, slug, code, markers) must be plain ASCII; `note` is shown with
   control, format (bidi, zero-width) and private-use characters removed; `memo_raw` stays exact.
-- Spends `OUT|P<id>|...` are listed under the proposal. Flags: `not_approved`, `before_deadline`,
-  `wrong_campaign` (spend not counted toward `spent_zat`), `over_amount` (approved spends exceed amount).
+- Spends `OUT|P<id>|...` are listed under the proposal. Flags: `not_approved`, `before_deadline`
+  (proposal still open, or the spend mined at or below the deadline), `before_finality` (approved, but
+  the spend was mined at or below deadline + `FINALITY_DEPTH`, before the result was final; a pending
+  spend is judged at tip + 1), `wrong_campaign` (flagged spends are not counted toward `spent_zat`),
+  `over_amount` (approved spends exceed amount). `infra/live.py spend` refuses (exit 2) until
+  tip >= deadline + `FINALITY_DEPTH`, so its spend lands after the window.
 - A vote transaction pays `VOTE_AMOUNT_ZAT = 10_000` (0.0001 ZEC) to the campaign address. Its coins
   are part of `raised_zat` (so raised - spent = wallet balance) and reported as `votes_zat`.
 - The tally is a pure function of `(proposals, ledger rows, tip height)`: `tally_all()`. Anyone can run

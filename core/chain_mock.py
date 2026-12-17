@@ -166,7 +166,7 @@ def _demo_raw() -> list[_Raw]:
         ("in", "0.75", donation_memo("auyl-mektep", "B5N1K7TS", "Good luck with the library"), BASE_HEIGHT + 31),
         ("in", "1", donation_memo("balalar-aurukhana", "R2D9X4HA"), BASE_HEIGHT + 40),
         ("in", "0.12345678", donation_memo("baspana-almaty", "Z9C3W5GE", "Ит-мысықтарға"), BASE_HEIGHT + 47),
-        ("out", "0.9", spend_memo("baspana-almaty", "Чек №4471: 120 кг корма, оплачено поставщику", proposal_id=1), BASE_HEIGHT + 60),
+        ("out", "0.9", spend_memo("baspana-almaty", "Чек №4471: 120 кг корма, оплачено поставщику", proposal_id=1), BASE_HEIGHT + 67),
         ("in", "3.5", donation_memo("balalar-aurukhana", "T6J0V2QP", "Сауығып кетсін"), BASE_HEIGHT + 66),
         ("out", "0.6", spend_memo("auyl-mektep", "Шот-фактура 2026-118: 40 кітап, жеткізу қосылған"), BASE_HEIGHT + 80),
         # foreign memo from some other wallet: counted for the fund, no campaign
@@ -184,7 +184,7 @@ def _demo_raw() -> list[_Raw]:
         ("in", "0.25", donation_memo("auyl-mektep", demo_voter_code("zhanna")), BASE_HEIGHT + 25),
         ("in", "1", donation_memo("baspana-almaty", demo_voter_code("dana")), BASE_HEIGHT + 44),
         ("in", "0.15", donation_memo("baspana-almaty", demo_voter_code("erlan")), BASE_HEIGHT + 50),
-        # P1 (deadline +56): approved, then paid by the spend at +60 that names P1
+        # P1 (deadline +56): approved, final at +66, then paid by the spend at +67 that names P1
         ("in", "0.0001", _vote("aigerim", 1, "yes", 0), BASE_HEIGHT + 30),
         ("in", "0.0001", _vote("bolat", 1, "yes", 0), BASE_HEIGHT + 33),
         ("in", "0.0001", _vote("dana", 1, "no", 0), BASE_HEIGHT + 52),
