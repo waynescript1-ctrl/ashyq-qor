@@ -50,6 +50,8 @@ def test_donate_is_a_deep_link_to_the_page_and_no_seed_is_made(monkeypatch):
         await h.chat.press("don:baspana-almaty")
         assert ("Donate on the page", f"{URL}/#/c/baspana-almaty/donate") in buttons(h)
         assert "never reaches the bot" in h.last_text()
+        assert ("Check my donation", "check") in buttons(h)  # a button, not a /check command to remember
+        assert "/check" not in h.last_text()
         # old preset and custom-amount buttons (or forged ones) lead to the same link, not to a seed
         for data in ("amt:baspana-almaty:25000000", "amtc:baspana-almaty"):
             h.clear()

@@ -10,13 +10,19 @@ LANG_BUTTONS = {"kk": "Қазақша", "ru": "Русский", "en": "English"}
 
 T: dict[str, dict[str, str]] = {
     "menu": {
-        "kk": "<b>Ашық қор</b> — барлық кіріс пен шығыс бәріне көрінетін, ал донорлардың аты "
-        "ешкімге көрінбейтін қор.\nНе істейміз?",
-        "ru": "<b>Ашық қор</b> — фонд, где все приходы и расходы видны каждому, "
-        "а имена доноров не видны никому.\nЧто делаем?",
-        "en": "<b>Ashyq Qor</b> is a fund where every incoming and outgoing payment is public, "
-        "and no donor's name is.\nWhat would you like to do?",
+        "kk": "Сәлем! <b>Ашық қор</b> — жақсы іске ақша жинаймыз. Ақшаның қайда кеткенін бәрі көреді, "
+        "ал сіздің атыңыз ешқайда жазылмайды.\nНе істейміз?",
+        "ru": "Здравствуйте! <b>Ашық қор</b> — сборы на добрые дела. Куда ушли деньги, видно всем, "
+        "а ваше имя нигде не записывается.\nЧто делаем?",
+        "en": "Hi! <b>Ashyq Qor</b> raises money for good causes. Everyone can see where the money goes, "
+        "and your name is never recorded.\nWhat would you like to do?",
     },
+    "fallback": {
+        "kk": "Түсінбей қалдым. Төмендегі батырманы таңдаңыз.",
+        "ru": "Не понял вас. Выберите кнопку ниже.",
+        "en": "Sorry, I didn't get that. Pick a button below.",
+    },
+    "btn_again": {"kk": "Қайта тексеру", "ru": "Проверить ещё раз", "en": "Check again"},
     "btn_campaigns": {"kk": "Жинақтар", "ru": "Сборы", "en": "Campaigns"},
     "btn_check": {"kk": "Төлемімді тексеру", "ru": "Проверить мой платёж", "en": "Check my donation"},
     "btn_verify": {"kk": "Қорды өзім тексерем", "ru": "Проверить фонд самому", "en": "Verify the fund"},
@@ -66,40 +72,37 @@ T: dict[str, dict[str, str]] = {
         "en": "I couldn't read that. Use a number above zero with at most 8 decimals, like 0.25",
     },
     "qr_caption": {
-        "kk": "QR-ды Zcash әмиянында сканерлеңіз (мысалы, Zingo). Сома мен memo өзі толады.",
-        "ru": "Отсканируйте QR в кошельке Zcash (например, Zingo). Сумма и memo подставятся сами.",
-        "en": "Scan the QR in a Zcash wallet (Zingo, for example). Amount and memo fill in by themselves.",
+        "kk": "Әмиянды ашып (Zingo немесе Zodl), «Жіберу» басыңыз да, осы QR-ды сканерлеңіз. Сома мен жазба өзі толады.",
+        "ru": "Откройте кошелёк (Zingo или Zodl), нажмите «Отправить» и отсканируйте этот QR. Сумма и подпись подставятся сами.",
+        "en": "Open your wallet (Zingo or Zodl), tap Send and scan this QR. The amount and the note fill in by themselves.",
     },
     "request": {
-        "kk": "Әмиянға арналған сілтеме:\n<code>{uri}</code>\n\n"
+        "kk": "Сіздің кодыңыз: <b>{code}</b>\n"
+        "Оны сақтап қойыңыз: осы кодпен аударымыңызды табасыз. Код сіздің атыңызбен де, әмияныңызбен де байланыспайды.\n\n"
+        "Төлем әдетте 1–2 минутта түседі, түскенде осында жазамын.\n\n"
+        "QR сканерленбесе, әмиянға арналған сілтеме:\n<code>{uri}</code>\n\n"
         "Немесе қолмен:\nМекенжай: <code>{address}</code>\nСома: <code>{amount}</code> ZEC\n"
         "Memo: <code>{memo}</code>\n\n"
-        "Сіздің кодыңыз: <b>{code}</b>\n"
-        "Оны сақтап қойыңыз. Осы код арқылы төлеміңізді қор бетінен немесе осы жерден табасыз. "
-        "Код кездейсоқ және сізбен байланыспайды: не атыңызбен, не әмиян мекенжайыңызбен.\n\n"
-        "Төлем түскенде осында жазамын. Ол үшін бот тек бір байланысты сақтайды: "
-        "осы чат ↔ код. Өшіру: /forget",
-        "ru": "Ссылка для кошелька:\n<code>{uri}</code>\n\n"
+        "Хабар беру үшін бот тек «осы чат ↔ код» байланысын сақтайды. Өшіру: /forget",
+        "ru": "Ваш код: <b>{code}</b>\n"
+        "Сохраните его: по коду вы найдёте свой перевод. Код не связан ни с вашим именем, ни с кошельком.\n\n"
+        "Платёж обычно приходит за 1–2 минуты, я напишу сюда, когда он дойдёт.\n\n"
+        "Если QR не сканируется, ссылка для кошелька:\n<code>{uri}</code>\n\n"
         "Или вручную:\nАдрес: <code>{address}</code>\nСумма: <code>{amount}</code> ZEC\n"
         "Memo: <code>{memo}</code>\n\n"
-        "Ваш код: <b>{code}</b>\n"
-        "Сохраните его. По коду вы найдёте свой платёж на странице фонда или здесь. "
-        "Код случайный и ни с чем вашим не связан: ни с именем, ни с адресом кошелька.\n\n"
-        "Когда платёж дойдёт, я напишу сюда. Для этого бот хранит одну связь: "
-        "этот чат ↔ код. Удалить: /forget",
-        "en": "Wallet link:\n<code>{uri}</code>\n\n"
+        "Чтобы написать вам, бот хранит только связь «этот чат ↔ код». Удалить: /forget",
+        "en": "Your code: <b>{code}</b>\n"
+        "Save it: you find your donation with it. The code is not linked to your name or your wallet.\n\n"
+        "Payments usually arrive in 1–2 minutes; I'll message you here when it does.\n\n"
+        "If the QR doesn't scan, the wallet link:\n<code>{uri}</code>\n\n"
         "Or by hand:\nAddress: <code>{address}</code>\nAmount: <code>{amount}</code> ZEC\n"
         "Memo: <code>{memo}</code>\n\n"
-        "Your code: <b>{code}</b>\n"
-        "Save it. With this code you can find your payment on the fund page or here. "
-        "It is random and not linked to you: not to your name, not to your wallet address.\n\n"
-        "I'll message you here when the payment arrives. For that the bot keeps one link: "
-        "this chat ↔ code. Delete it: /forget",
+        "To message you, the bot keeps only “this chat ↔ code”. Delete it: /forget",
     },
     "check_ask": {
-        "kk": "Донор кодын жіберіңіз (8 таңба).",
-        "ru": "Пришлите код донора (8 символов).",
-        "en": "Send your donor code (8 characters).",
+        "kk": "Донор кодын жіберіңіз: төлем кезінде берілген 8 таңба.",
+        "ru": "Пришлите код донора: 8 знаков, которые вы получили при оплате.",
+        "en": "Send your donor code: the 8 characters you got when paying.",
     },
     "check_bad": {
         "kk": "Код — латын әріптері мен цифрлардан тұратын 8 таңба, мысалы 7K3QX9MD.",
@@ -108,10 +111,11 @@ T: dict[str, dict[str, str]] = {
     },
     "status_none": {
         "kk": "<b>{code}</b> коды бар төлем әзірге көрінбейді. Әдетте ол жібергеннен кейін "
-        "бірнеше минутта шығады.",
+        "1–2 минутта шығады. Кодты да тексеріңіз.",
         "ru": "Платёж с кодом <b>{code}</b> пока не виден. Обычно он появляется "
-        "через несколько минут после отправки.",
-        "en": "No payment with code <b>{code}</b> yet. It usually shows up a few minutes after sending.",
+        "через 1–2 минуты после отправки. Проверьте и сам код.",
+        "en": "No payment with code <b>{code}</b> yet. It usually shows up 1–2 minutes after sending. "
+        "Please also check the code.",
     },
     "status_pending": {
         "kk": "<b>{code}</b> төлемі желіде көрінді, растауды күтіп тұр. Сома: {amount} ZEC.",
@@ -156,49 +160,49 @@ T: dict[str, dict[str, str]] = {
         "en": "Which campaign do you want to verify?",
     },
     "verify": {
-        "kk": "«{title}» жинағының қарау кілті (UFVK):\n<code>{key}</code>\n\n"
-        "Бізге сенбей-ақ тексеруге болады:\n"
-        "1. Кілтті «тек қарау» режимін қолдайтын әмиянға импорттаңыз (zcash-devtool, Zingo).\n"
-        "2. Testnet синхрондалғанша күтіңіз.\n"
-        "3. Memo бар кірістер мен шығыстарды қор бетімен салыстырыңыз.\n\n"
-        "Бұл кілт тек операцияларды көрсетеді, онымен ақша жұмсау мүмкін емес. "
-        "Кілт тарихты біржола ашады — қор мұны әдейі таңдады.",
-        "ru": "Ключ просмотра сбора «{title}» (UFVK):\n<code>{key}</code>\n\n"
-        "Проверить можно без доверия к нам:\n"
-        "1. Импортируйте ключ в кошелёк с режимом «только просмотр» (zcash-devtool, Zingo).\n"
-        "2. Дождитесь синхронизации testnet.\n"
-        "3. Сравните приходы и расходы с memo со страницей фонда.\n\n"
-        "Ключ только показывает операции, потратить по нему ничего нельзя. "
-        "История открывается навсегда — фонд выбрал это сознательно.",
-        "en": "Viewing key for “{title}” (UFVK):\n<code>{key}</code>\n\n"
-        "You don't have to trust us:\n"
-        "1. Import the key into a wallet with view-only mode (zcash-devtool, Zingo).\n"
-        "2. Let it sync on testnet.\n"
-        "3. Compare incoming and outgoing payments and their memos with the fund page.\n\n"
-        "The key can only show transactions, it cannot spend. "
-        "It opens the history for good; the fund chose that on purpose.",
+        "kk": "«{title}» жинағының тексеру кілті:\n<code>{key}</code>\n\n"
+        "Бізге сенбей-ақ тексеріңіз:\n"
+        "1. Кілтті көшіріңіз.\n"
+        "2. Zingo немесе Zodl әмиянында оны «тек қарау» әмияны ретінде қосыңыз.\n"
+        "3. Әмияндағы сомаларды қор бетімен салыстырыңыз: бәрі сәйкес келуі керек.\n\n"
+        "Бұл кілтпен тек көруге болады, ақша жұмсау мүмкін емес. "
+        "Техникалық атауы — қарау кілті (viewing key, UFVK).",
+        "ru": "Ключ для проверки сбора «{title}»:\n<code>{key}</code>\n\n"
+        "Проверьте без доверия к нам:\n"
+        "1. Скопируйте ключ.\n"
+        "2. В кошельке Zingo или Zodl добавьте его как кошелёк «только просмотр».\n"
+        "3. Сравните суммы в кошельке со страницей фонда: всё должно совпасть.\n\n"
+        "По этому ключу можно только смотреть, потратить ничего нельзя. "
+        "Технически это ключ просмотра (viewing key, UFVK).",
+        "en": "Audit key for “{title}”:\n<code>{key}</code>\n\n"
+        "Check it without trusting us:\n"
+        "1. Copy the key.\n"
+        "2. In Zingo or Zodl, add it as a view-only wallet.\n"
+        "3. Compare the amounts in the wallet with the fund page: everything should match.\n\n"
+        "This key can only look, it cannot spend. "
+        "Technically it is a viewing key (UFVK).",
     },
     "no_key": {
-        "kk": "«{title}» жинағының қарау кілті әзірге жарияланбаған.",
-        "ru": "Ключ просмотра для «{title}» ещё не опубликован.",
-        "en": "The viewing key for “{title}” isn't published yet.",
+        "kk": "«{title}» жинағының тексеру кілті әзірге жарияланбаған.",
+        "ru": "Ключ для проверки «{title}» ещё не опубликован.",
+        "en": "The audit key for “{title}” isn't published yet.",
     },
     "about": {
         "kk": "<b>Ашық қор</b> — Zcash-тағы ашық қайырымдылық қоры.\n\n"
         "Донорлар жабық (shielded) төлейді, memo-да тек кездейсоқ код болады. "
-        "Қор қарау кілтін жариялайды, сондықтан кез келген адам барлық кіріс пен шығысты көре алады. "
+        "Қор тексеру кілтін жариялайды, сондықтан кез келген адам барлық кіріс пен шығысты көре алады. "
         "Серверде ақша жұмсайтын кілт жоқ.\n\n"
         "Бот сақтайтыны: чаттың тілі және хабарлама жіберу үшін чат пен кодтың байланысы. "
         "Төлем расталған соң байланыс өзі өшеді, /forget бәрін бірден өшіреді.",
         "ru": "<b>Ашық қор</b> — открытый благотворительный фонд на Zcash.\n\n"
         "Доноры платят закрыто (shielded), в memo только случайный код. "
-        "Фонд публикует ключ просмотра, поэтому любой видит все приходы и расходы. "
+        "Фонд публикует ключ для проверки, поэтому любой видит все приходы и расходы. "
         "Ключа, которым можно тратить, на сервере нет.\n\n"
         "Бот хранит: язык чата и связь чата с кодом, чтобы написать о платеже. "
         "После подтверждения связь удаляется сама, /forget удаляет всё сразу.",
         "en": "<b>Ashyq Qor</b> is an open charity fund on Zcash.\n\n"
         "Donors pay shielded; the memo carries only a random code. "
-        "The fund publishes its viewing key, so anyone can see every incoming and outgoing payment. "
+        "The fund publishes its audit key, so anyone can see every incoming and outgoing payment. "
         "The server has no key that can spend.\n\n"
         "The bot keeps: this chat's language, and a chat ↔ code link to tell you about your payment. "
         "The link is deleted after confirmation; /forget deletes everything at once.",
@@ -218,15 +222,15 @@ T: dict[str, dict[str, str]] = {
         "fund's spending proposals. The bot does not keep this key.",
     },
     "web_donate": {
-        "kk": "Төлем сілтемесі мен дауыс беру кілті қордың бетінде, сіздің браузеріңізде жасалады: "
-        "кілт ботқа да, серверге де жіберілмейді.\n"
-        "Төлегеннен кейін донор кодын осында /check арқылы жіберіңіз, төлем түскенін айтамын.",
-        "ru": "Ссылка на оплату и ключ для голосования создаются на странице фонда, в вашем браузере: "
+        "kk": "Төлем бетте жасалады: батырманы басыңыз. Дауыс беру кілті сіздің браузеріңізде жасалады, "
+        "ол ботқа да, серверге де жіберілмейді.\n"
+        "Төлегеннен кейін «Төлемімді тексеру» батырмасын басып, кодты жіберіңіз.",
+        "ru": "Оплата делается на странице: нажмите кнопку ниже. Ключ голоса создаётся в вашем браузере, "
         "ключ не уходит ни боту, ни серверу.\n"
-        "После оплаты пришлите сюда код донора через /check, и я скажу, когда платёж придёт.",
-        "en": "The payment link and your vote key are made on the fund's page, in your browser: "
+        "После оплаты нажмите «Проверить мой платёж» и пришлите код.",
+        "en": "You pay on the page: tap the button below. Your vote key is made in your browser; "
         "the key never reaches the bot or the server.\n"
-        "After paying, send your donor code here with /check and I will tell you when it arrives.",
+        "After paying, tap “Check my donation” and send your code.",
     },
     "web_vote": {
         "kk": "Дауыс беру кілті тек сіздің браузеріңізде қолданылады: бот оны ешқашан көрмейді. "
@@ -241,11 +245,11 @@ T: dict[str, dict[str, str]] = {
                       "en": "P{pid}: vote on the page"},
     "proposals_title": {
         "kk": "<b>Ақшаны қалай жұмсауды донорлар шешеді.</b> Дауыстың салмағы — сіздің кодыңызбен "
-        "осы жинаққа түскен сома. Нәтижені қарау кілті бар кез келген адам қайта есептей алады.",
+        "осы жинаққа түскен сома. Нәтижені тексеру кілті бар кез келген адам қайта есептей алады.",
         "ru": "<b>Как тратить деньги, решают доноры.</b> Вес голоса — сумма, пришедшая на этот сбор "
-        "с вашим кодом. Итог может пересчитать любой, у кого есть ключ просмотра.",
+        "с вашим кодом. Итог может пересчитать любой, у кого есть ключ для проверки.",
         "en": "<b>Donors decide how the money is spent.</b> A vote weighs as much as you gave to this "
-        "campaign with your code. Anyone with the viewing key can recompute the result.",
+        "campaign with your code. Anyone with the audit key can recompute the result.",
     },
     "no_proposals": {
         "kk": "Бұл жинақта әзірге ұсыныс жоқ.",
@@ -359,12 +363,12 @@ T: dict[str, dict[str, str]] = {
         "en": "The fund did not accept this vote.",
     },
     "birthday": {
-        "kk": "Кілттің туған күні (birthday): {h} блок. Әмиян осы биіктіктен сканерлесін, "
-        "әйтпесе ештеңе көрсетпейді. zecd: <code>zecd init --ufvk=... --birthday={h}</code>",
-        "ru": "Birthday ключа: блок {h}. Кошелёк должен сканировать с этой высоты, "
-        "иначе ничего не покажет. zecd: <code>zecd init --ufvk=... --birthday={h}</code>",
-        "en": "Key birthday: block {h}. Scan from this height or the wallet will show nothing. "
-        "zecd: <code>zecd init --ufvk=... --birthday={h}</code>",
+        "kk": "Бастапқы блок: <b>{h}</b>. Кілтті қосқанда әмиян осыны сұрайды; онсыз ештеңе таппауы мүмкін.\n"
+        "Мамандарға: <code>zecd init --ufvk=... --birthday={h}</code>",
+        "ru": "Начальный блок: <b>{h}</b>. Кошелёк спросит его при добавлении ключа; без него может ничего не найти.\n"
+        "Для специалистов: <code>zecd init --ufvk=... --birthday={h}</code>",
+        "en": "Start block: <b>{h}</b>. The wallet asks for it when you add the key; without it, it may find nothing.\n"
+        "For specialists: <code>zecd init --ufvk=... --birthday={h}</code>",
     },
     "secret_spending": {
         "kk": "<b>Тоқтаңыз: бұл құпия сөз тізбегіне (seed) немесе ақша жұмсайтын кілтке ұқсайды.</b>\n"
@@ -454,11 +458,11 @@ T: dict[str, dict[str, str]] = {
     },
     "rem_closed": {
         "kk": "<b>P{pid}. {title}</b> бойынша дауыс беру аяқталды: {status}. иә {yes} ZEC / жоқ {no} ZEC. "
-        "Нәтижені қарау кілті бар кез келген адам қайта есептей алады.",
+        "Нәтижені тексеру кілті бар кез келген адам қайта есептей алады.",
         "ru": "Голосование по <b>P{pid}. {title}</b> закончилось: {status}. да {yes} ZEC / нет {no} ZEC. "
-        "Итог может пересчитать любой, у кого есть ключ просмотра.",
+        "Итог может пересчитать любой, у кого есть ключ для проверки.",
         "en": "Voting on <b>P{pid}. {title}</b> has closed: {status}. yes {yes} ZEC / no {no} ZEC. "
-        "Anyone with the viewing key can recompute the result.",
+        "Anyone with the audit key can recompute the result.",
     },
     "error": {
         "kk": "Қазір деректерді ала алмадым. Бір минуттан кейін қайталап көріңіз.",

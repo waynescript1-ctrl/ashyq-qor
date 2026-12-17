@@ -398,6 +398,7 @@ async def web_donate(cb: CallbackQuery, slug: str, lang: str, public_url: str) -
         await cb.answer()
         return
     await show(cb, t("web_donate", lang), kb([url_btn(t("btn_open_donate", lang), page_url(public_url, slug, "donate"))],
+                                              [btn(t("btn_check", lang), "check")],
                                               [btn(t("btn_back", lang), f"camp:{slug}")]))
 
 
@@ -510,12 +511,16 @@ async def send_request(chat_id, bot, slug, amount_zat, lang, store: BotStore, ba
 # check my donation ---------------------------------------------------------
 
 async def reply_status(message_or_chat, bot, code: str, lang: str, backend: FundBackend, min_conf: int) -> None:
+    done = False
     try:
         tx = await backend.lookup(code)
         text = status_text(code, tx, lang, min_conf)
+        done = tx is not None and tx.confirmations >= min_conf
     except BackendError:
         text = t("error", lang)
-    await bot.send_message(message_or_chat, text, reply_markup=kb([btn(t("btn_menu", lang), "menu")]))
+    # not there yet: one tap to ask again instead of typing the code again
+    again = [] if done else [btn(t("btn_again", lang), f"chk:{code}")]
+    await bot.send_message(message_or_chat, text, reply_markup=kb([*again, btn(t("btn_menu", lang), "menu")]))
 
 
 @router.message(Command("check"))
@@ -844,4 +849,4 @@ async def edited_ignored(_message: Message) -> None:
 @router.message()
 async def msg_fallback(message: Message, store: BotStore) -> None:
     lang = lang_of(store, message.chat.id, message.from_user and message.from_user.language_code)
-    await message.answer(t("menu", lang), reply_markup=menu_kb(lang))
+    await message.answer(t("fallback", lang) + "\n\n" + t("menu", lang), reply_markup=menu_kb(lang))

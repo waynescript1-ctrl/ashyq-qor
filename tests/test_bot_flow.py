@@ -124,6 +124,7 @@ def test_check_by_code_pending_and_confirmed():
         code = req.donor_code
         await h.chat.say(f"/check {code}")
         assert "No payment with code" in h.last_text()
+        assert ("Check again", f"chk:{code}") in [b for row in h.sent[-1].buttons for b in row]
         h.backend.simulate_payment(code, zec_str_to_zat("0.1"), confirmations=0)
         await h.chat.press("check")
         await h.chat.say(code.lower())
@@ -131,6 +132,9 @@ def test_check_by_code_pending_and_confirmed():
         h.backend.simulate_payment(code, zec_str_to_zat("0.1"), confirmations=4)
         await h.chat.say(code)  # a bare code also works
         assert re.search(r"is confirmed in block \d+", h.last_text())
+        assert "Check again" not in [label for row in h.sent[-1].buttons for label, _ in row]
+        await h.chat.say("hello there")  # not a command, not in a flow: say so, then the menu
+        assert "didn't get that" in h.last_text() and "What would you like to do?" in h.last_text()
         await h.chat.say("/check nope")
         assert "8 letters and digits" in h.last_text()
 
@@ -145,7 +149,7 @@ def test_verify_shows_viewing_key_and_steps():
         assert "Қай жинақты" in h.last_text()
         await h.chat.press("ver:baspana-almaty")
         text = h.last_text()
-        assert "DEMO-ONLY" in text and "zcash-devtool" in text and "birthday=3150000" in text
+        assert "DEMO-ONLY" in text and "Zodl" in text and "birthday=3150000" in text
         assert "ақша жұмсау мүмкін емес" in text
 
     run(go())

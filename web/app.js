@@ -350,8 +350,7 @@
           <li>${t("v1")}</li><li>${t("v2", { h: bd })}</li><li>${t("v3")}</li>
         </ol>
         <div class="vk">
-          <p class="vk-head"><label for="vk">${t("vk_label")}</label></p>
-          ${whatIs("vk_what_a", "dark")}
+          <div class="vk-head"><label for="vk">${t("vk_label")}</label> ${whatIs("vk_what_a", "dark")}</div>
           <textarea id="vk" readonly rows="3" spellcheck="false">${esc(vk)}</textarea>
           <div class="vk-row">
             <button class="btn light" data-copy="#vk">${t("copy")}</button>
