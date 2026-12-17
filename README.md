@@ -8,6 +8,8 @@ A charity fund on Zcash where the giver stays hidden and every coin's path is pu
 *«Оң қолың бергенді сол қолың білмесін»*<br>
 Let not your left hand know what your right hand gives.
 
+<sub><i>«Адамның баласы — бауырың.»<br>A human being's child is your brother. (Abai, Qara sözder, Word 37; translation ours)</i></sub>
+
 <table>
 <tr>
 <td align="center"><img src="docs/img/hero-dark.png" width="420" alt="Home page, dark theme"><br><sub>Dark theme</sub></td>
