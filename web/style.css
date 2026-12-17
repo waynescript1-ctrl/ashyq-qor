@@ -601,6 +601,7 @@ body.b4 .card-cta { background: var(--night-ink); color: var(--night); }
 .fig .num { font-family: var(--sans); font-weight: 600; letter-spacing: -0.035em; font-variant-numeric: tabular-nums; }
 .ledger td, .prop dd, .camp-figs { font-variant-numeric: tabular-nums; }
 .memo-warn { border-radius: 2px; }
+.crowd { margin: 10px 0; padding: 8px 12px; border-left: 3px solid var(--ink-3); font-size: 13.5px; line-height: 1.45; color: var(--ink-3); }
 
 /* ---------------------------------------------------------------- B4 on every page: the tokens above are the black room; these fix what was hard-coded for light */
 body { background: var(--night); color: var(--night-ink); }
