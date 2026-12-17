@@ -314,7 +314,7 @@ td.note.other { color: var(--ink-3); font-style: italic; }
 .bday-why { font-size: 13.5px; color: #9AA4B2; }
 .vk-fp { font-size: 13.5px; color: #C9D0D9; overflow-wrap: anywhere; }
 .vk-fp span { color: var(--altyn); }
-.vk-fp code { font: 13px/1.5 ui-monospace, "Cascadia Mono", Consolas, monospace; word-break: break-all; }
+.vk-fp code { font: 13.5px/1.5 ui-monospace, "Cascadia Mono", Consolas, monospace; word-break: break-all; }
 .rescan { display: grid; gap: 8px; color: #DCE1E7; font-size: 15px; }
 .rescan pre { background: #121A28; border: 1px solid #3A4659; }
 

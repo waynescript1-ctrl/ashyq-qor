@@ -2,7 +2,28 @@
 
 <!-- CI badge, once the repository is public: [![CI](<repository URL>/actions/workflows/ci.yml/badge.svg)](<repository URL>/actions/workflows/ci.yml) -->
 
-A public donation fund on Zcash: anyone can audit every coin that comes in and goes out, no donor is ever named, and **donors decide what the money is spent on**.
+- **What it is:** a donation page and Telegram bot where every coin in and out is public, no donor is ever named, and **donors vote on what the money is spent on**.
+- **Who it is for:** shelters, village schools and volunteer groups that want to prove they spend honestly, and donors (a student, a grandmother in Pavlodar) who want to check without giving their name.
+- **Why Zcash:** shielded payments hide who gave; a published viewing key lets anyone read the fund's books, both directions with memos, and nobody can spend with it.
+
+| Home: what, how, why on one screen | Donate: save code and key, then pay | Check the fund in three steps |
+|---|---|---|
+| <img src="web/shots/ux/after-mobile-1-home.png" width="240" alt="Home page on a phone: one-line promise, three steps, links to check the fund and to start a fundraiser"> | <img src="web/shots/ux/after-mobile-4-donate-pay.png" width="240" alt="Donation on a phone: donor code and secret vote key with a save-now warning, then the QR"> | <img src="web/shots/ux/after-mobile-10-audit.png" width="240" alt="Audit page on a phone: check the fund in three plain steps"> |
+
+More screenshots, before and after the plain-words pass: [web/shots/ux/](web/shots/ux/). New here as a developer: [CONTRIBUTING.md](CONTRIBUTING.md). Running a fund: open `#/start` on the page.
+
+### Quick start (under five minutes, offline, no Docker, no keys)
+
+```bash
+git clone <repository URL> ashyq-qor && cd ashyq-qor
+python -m venv .venv && . .venv/bin/activate        # Windows: .venv\Scripts\activate
+pip install -r requirements-dev.txt
+python -m tools demo                                # same on every OS; or: make demo
+```
+
+Then open http://127.0.0.1:8000. The walkthrough is [below](#try-it-in-two-minutes-offline-no-docker-no-keys); `pytest` checks everything in about 15 s.
+
+### How it works, in one paragraph
 
 Donors pay with a shielded Zcash transaction from their own wallet (ZIP-321 link or QR). The fund publishes its Unified Full Viewing Key (UFVK), so anyone can see every donation and every spend, with memos, without trusting us. Spends are first proposed; donors vote with tiny shielded memo transactions, weighted by what they gave, and the tally is computed only from what the viewing key shows, so anyone can recompute it. The server is watch-only: it holds a viewing key and can never spend.
 
@@ -12,16 +33,9 @@ Category: **Governance & Coordination** (shared treasury). Network: **Zcash test
 
 ### Try it in two minutes (offline, no Docker, no keys)
 
-```bash
-git clone <repository URL> ashyq-qor && cd ashyq-qor
-python -m venv .venv && . .venv/bin/activate        # Windows: .venv\Scripts\activate
-pip install -r requirements-dev.txt
-python -m tools demo                                # same on every OS; or: make demo
-```
+With the demo running (quick start above), open http://127.0.0.1:8000, pick "Food for an animal shelter in Almaty":
 
-Open http://127.0.0.1:8000, pick "Food for an animal shelter in Almaty":
-
-1. **Donate:** press "Get payment link" → QR, address, amount, memo, your donor code and your secret vote key. About 15–20 s later the demo chain "pays" it and the page says it arrived.
+1. **Donate:** press "Get payment link" → first your donor code and your secret vote key (save them: "Copy both"), then the QR; address, amount and memo are under "Enter it by hand". About 15–20 s later the demo chain "pays" it and the page says it arrived.
 2. **Find it:** type the donor code under "Find my donation" → your stripe and row light up. A wrong code finds nothing.
 3. **Vote:** on the open proposal P2 press "Vote", paste the vote key you saved in step 1 (or a demo key, see 5.), choose yes/no → a 0.0001 ZEC vote payment with its memo. After it is "mined" the bars move.
 4. **Check:** P1 shows the spend that executed it (memo `OUT|P1|...`); the dark block at the bottom is the viewing key, its birthday and its SHA-256 fingerprint for an independent check.
@@ -187,7 +201,7 @@ python infra/regtest/run_regtest.py      # private regtest chain in Docker, abou
 python infra/regtest/run_live_regtest.py # the infra/live.py scenario commands on regtest, about 3 min
 ```
 
-- Expected results: <!--n:tests_passed-->613<!--/n--> passed, <!--n:tests_skipped-->1<!--/n--> skipped (the skip is an optional QR decode test that needs `pyzbar`); the regtest run ends with `REGTEST E2E OK` after checking the API's tally and totals against the chain and both wallets' balances (sample output in [infra/README.md](infra/README.md#works)); the live regtest run ends with `AUDIT PASS` and `LIVE REGTEST OK`.
+- Expected results: <!--n:tests_passed-->617<!--/n--> passed, <!--n:tests_skipped-->1<!--/n--> skipped (the skip is an optional QR decode test that needs `pyzbar`); the regtest run ends with `REGTEST E2E OK` after checking the API's tally and totals against the chain and both wallets' balances (sample output in [infra/README.md](infra/README.md#works)); the live regtest run ends with `AUDIT PASS` and `LIVE REGTEST OK`.
 
 Recompute the tally without the server (offline):
 
@@ -226,7 +240,7 @@ Benchmark (`python -m tools bench`, <!--n:bench_os-->Windows 11<!--/n-->, Python
 | Independent audit of <!--n:bench_rows-->20,000<!--/n--> rows | <!--n:bench_audit_s-->0.31<!--/n--> s |
 | Tally of <!--n:bench_votes-->10,000<!--/n--> vote memos from <!--n:bench_donors-->250<!--/n--> donors | <!--n:bench_tally_cold_s-->8.5<!--/n--> s cold (PBKDF2 for each new key, ~<!--n:bench_pbkdf2_ms-->31<!--/n--> ms), <!--n:bench_tally_warm_s-->0.9<!--/n--> s warm |
 | <!--n:bench_spam_votes-->10,000<!--/n--> spam votes from codes that never donated | <!--n:bench_spam_s-->0.15<!--/n--> s, all rejected as `no_weight` |
-| Page weight | <!--n:page_files-->8<!--/n--> files, <!--n:page_kb-->434<!--/n--> KB (<!--n:page_gzip_kb-->338<!--/n--> KB gzip, fonts included), <!--n:page_third_party-->0<!--/n--> third-party requests; campaign JSON <!--n:campaign_json_kb-->16<!--/n--> KB |
+| Page weight | <!--n:page_files-->8<!--/n--> files, <!--n:page_kb-->460<!--/n--> KB (<!--n:page_gzip_kb-->345<!--/n--> KB gzip, fonts included), <!--n:page_third_party-->0<!--/n--> third-party requests; campaign JSON <!--n:campaign_json_kb-->16<!--/n--> KB |
 
 Live check on testnet: open a campaign, request a payment link, save the vote key, pay the QR from a testnet wallet, wait one or two blocks (about 25 s each), find the donation by its code, vote on the open proposal, and import the published UFVK with its birthday into an independent wallet to compare.
 
