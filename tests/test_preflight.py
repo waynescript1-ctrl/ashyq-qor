@@ -2,6 +2,7 @@
 
 import json
 import shutil
+import subprocess
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
@@ -20,7 +21,13 @@ NOW = datetime(2026, 12, 18, 12, 0, tzinfo=timezone.utc)
 def make_root(tmp_path, secrets=True):
     infra = tmp_path / "infra"
     (infra / "secrets").mkdir(parents=True)
-    shutil.copy(ROOT / "infra" / "fund.json", infra / "fund.json")
+    # the committed fund.json, not the working copy a live run may have changed
+    try:
+        committed = subprocess.run(["git", "show", "HEAD:infra/fund.json"], cwd=ROOT, check=True,
+                                   capture_output=True).stdout
+        (infra / "fund.json").write_bytes(committed)
+    except (OSError, subprocess.CalledProcessError):
+        shutil.copy(ROOT / "infra" / "fund.json", infra / "fund.json")
     (infra / "fund.ufvk.txt").write_text("uviewtest1x")
     if secrets:
         (infra / ".env").write_text("ZECD_RPC_PASSWORD=hunter2hunter2")
