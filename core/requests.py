@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import sqlite3
 from pathlib import Path
 
 from . import address as addr_mod
@@ -90,10 +91,24 @@ def create_payment_request(
     code = memo.split("|")[2]
 
     uri = payment_uri(campaign.address, amount_zat, memo, label=campaign.title(lang), message=message)
-    qr_path = None
-    if qr_dir is not None:
-        qr_path = str(qr_png(uri, Path(qr_dir) / f"{code}.png"))
-    req = PaymentRequest(campaign.slug, campaign.address, amount_zat, code, memo, uri, qr_path, vote_key=seed)
-    if store is not None:
-        store.save_request(req)
+    qr_file = Path(qr_dir) / f"{code}.png" if qr_dir is not None else None
+    req = PaymentRequest(campaign.slug, campaign.address, amount_zat, code, memo, uri,
+                         str(qr_file) if qr_file is not None else None, vote_key=seed)
+    if store is None:
+        if qr_file is not None:
+            qr_png(uri, qr_file)
+        return req
+    # The check above is only a fast path: two requests for one code can both pass it. The final
+    # check and the insert run in one transaction, and the primary key catches a writer outside
+    # this process, so a race ends in "already used" (HTTP 409), never in a crash. The QR file is
+    # written only once the row is ours, so a losing request never overwrites another donor's QR.
+    try:
+        with store.transaction():
+            if store.donor_code_exists(code):
+                raise RequestError("donor code already used")
+            store.save_request(req)
+            if qr_file is not None:
+                qr_png(uri, qr_file)
+    except sqlite3.IntegrityError:
+        raise RequestError("donor code already used") from None
     return req

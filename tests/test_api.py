@@ -88,6 +88,20 @@ def test_payment_request_with_browser_derived_code(client):
     assert bad.status_code == 422
 
 
+def test_payment_request_race_on_one_code_is_409_not_500(monkeypatch):
+    """Two requests for one code that both pass the "is it free" check: the second gets 409."""
+    from core.store import Store
+
+    monkeypatch.setattr(Store, "donor_code_exists", lambda self, code: False)  # both requests see the code free
+    code = votekey.donor_code_for_seed(votekey.generate_seed())
+    with TestClient(create_app(Settings(db_path=":memory:"), run_sync_loop=False),
+                    raise_server_exceptions=False) as c:
+        first = c.post("/api/campaigns/auyl-mektep/request", json={"amount_zat": ZEC, "donor_code": code})
+        assert first.status_code == 200
+        second = c.post("/api/campaigns/baspana-almaty/request", json={"amount_zat": ZEC, "donor_code": code})
+        assert second.status_code == 409 and second.json()["detail"] == "donor code already used"
+
+
 @pytest.mark.parametrize("amount", [0, -5, 9_999, 21_000_001 * ZEC])
 def test_payment_request_rejects_bad_amount(client, amount):
     assert client.post("/api/campaigns/auyl-mektep/request", json={"amount_zat": amount}).status_code == 422
