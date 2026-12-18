@@ -5,7 +5,7 @@ Every problem found so far, with the test that fails if it ever comes back. Run 
 deleted (it collects the suite and compares every id below).
 
 Sources: the security review ([SECURITY_REVIEW.md](SECURITY_REVIEW.md), full details and fixes),
-the first live testnet run ([LIVE_RUN.md](LIVE_RUN.md), F-28), the red-team harness
+the first live testnet run ([LIVE_RUN.md](LIVE_RUN_1.md), F-28), the red-team harness
 (`python -m tools redteam`, one adversarial chain row per attack) and the crash-safety tests.
 
 ## Security review and live run
@@ -39,7 +39,7 @@ the first live testnet run ([LIVE_RUN.md](LIVE_RUN.md), F-28), the red-team harn
 | F-25 | security review | API: SQL injection (all queries parameterised), CORS (no `Access-Control-Allow-Origin`), static path traversal, `TRACE`/`PUT`/`DELETE`, cross-site `text/plain` POST, access logs (off). | `tests/test_security_api.py::test_slug_injection`<br>`tests/test_security_api.py::test_unexpected_methods` |
 | F-26 | security review | privacy: Follow-up to F-19: the bot still made the vote-key seed, showed it in the Telegram chat (not end-to-end encrypted) and took it back to vote, so the bot process saw every bot donor's seed. | `tests/test_bot_web_keys.py::test_donate_is_a_deep_link_to_the_page_and_no_seed_is_made`<br>`tests/test_bot_web_keys.py::test_an_old_vote_button_never_asks_for_the_key` |
 | F-27 | security review | API: Rate-limit identity trusted `X-Forwarded-For` through uvicorn's `forwarded_allow_ips`, `127.0.0.1` by default: any local process (or a proxy that passes the client's header through) could pick a fresh bucket per request. | `tests/test_client_ip.py::test_a_visitor_cannot_choose_a_bucket_by_sending_the_header`<br>`tests/test_client_ip.py::test_spoofed_header_does_not_reset_the_rate_limit` |
-| F-28 | live testnet run | governance: Follow-up to F-13, found in the first live testnet run (17 Dec, docs/LIVE_RUN.md): `infra/live.py spend` only printed a note when the result was not final, and the tally judged a spend by the proposal's status at the current tip, not by the spend's own height. | `tests/unit/test_governance.py::test_spend_mined_before_finality_is_flagged_not_counted`<br>`tests/unit/test_governance.py::test_pending_spend_flagged_until_result_is_final`<br>`tests/unit/test_governance.py::test_audit_names_the_flag_of_an_early_spend`<br>`tests/test_live.py::test_spend_refused_until_the_result_is_final` |
+| F-28 | live testnet run | governance: Follow-up to F-13, found in the first live testnet run (17 Dec, docs/LIVE_RUN_1.md): `infra/live.py spend` only printed a note when the result was not final, and the tally judged a spend by the proposal's status at the current tip, not by the spend's own height. | `tests/unit/test_governance.py::test_spend_mined_before_finality_is_flagged_not_counted`<br>`tests/unit/test_governance.py::test_pending_spend_flagged_until_result_is_final`<br>`tests/unit/test_governance.py::test_audit_names_the_flag_of_an_early_spend`<br>`tests/test_live.py::test_spend_refused_until_the_result_is_final` |
 
 ## Red-team attacks (each must be rejected)
 

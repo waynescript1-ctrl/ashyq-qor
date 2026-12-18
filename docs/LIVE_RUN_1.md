@@ -1,4 +1,6 @@
-# Live run
+# Live run 1 (17 Dec 2026)
+
+> This first run predates the finality rule: its spend was mined before deadline + 10 and the current rules flag it `before_finality`. The second run, made under the rule, is in [LIVE_RUN.md](LIVE_RUN.md).
 
 Transactions of the live scenario (`infra/live.py`), as the fund's watch-only wallet sees them. Amounts in ZEC; memos are what the fund's viewing key decrypts.
 
