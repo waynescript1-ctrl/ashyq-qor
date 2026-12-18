@@ -9,6 +9,9 @@ COPY core core
 COPY api api
 COPY bot bot
 COPY web web
+# the auditor pack (the export pack endpoint) imports tools/export.py; the Ask helper reads knowledge/
+COPY tools tools
+COPY knowledge/qa.jsonl knowledge/refuse.jsonl knowledge/
 COPY infra/fund.json infra/fund.ufvk.txt infra/fund.birthday.txt infra/
 RUN useradd -r -u 10002 app && mkdir -p /app/data && chown app /app/data
 USER app
