@@ -361,7 +361,7 @@
         const fresh = i >= had ? ` new d${i - had}` : "";
         return `<g class="fly${fresh}"><circle class="ff" cx="${(x + d * Math.cos(a)).toFixed(1)}" cy="${(y + d * Math.sin(a)).toFixed(1)}" r="${i ? 1.3 : 1.6}"${i ? "" : ' data-c="1"'}></circle></g>`;
       }).join("");
-      const halo = `<circle class="halo${had < n ? " grow" : ""}" cx="${x}" cy="${y}" r="${(18 + 8 * Math.sqrt(r.donors / top)).toFixed(1)}"></circle>`;
+      const halo = `<circle class="halo${had < n ? " grow" : ""}" cx="${x}" cy="${y}" r="${(13 + 5 * Math.sqrt(r.donors / top)).toFixed(1)}"></circle>`;
       seen[r.code] = n;
       return `<g class="rd"><title>${esc(tip)}</title>${halo}${flies}</g>`;
     }).join("");
