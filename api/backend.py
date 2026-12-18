@@ -339,6 +339,11 @@ class Backend:
 
         return self._cached("gov", build)
 
+    def regions(self, lang: str = "kk") -> dict:
+        from core import regions as regions_mod
+
+        return self._cached(f"regions:{lang}", lambda: regions_mod.summary(self.store.list_ledger(None, "in"), lang))
+
     def summary(self, slug: str) -> dict | None:
         c = self.store.get_campaign(slug)
         if c is None:

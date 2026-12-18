@@ -26,6 +26,10 @@ code and this page disagree, the code wins and this page has a bug.
 Бот seed-фразаны, жұмсау кілтін, жеке қарау кілтін немесе бот токенін көрсе, хабарламаны
 өшіреді, ешқайда жазбайды, журналға тек түрін жазады (`bot/guard.py`).
 
+### Облыс белгісі (міндетті емес)
+
+Төлем формасында облысты таңдауға болады. Сонда memo мәтінінің басына `[kz:ALA]` сияқты белгі жазылады, оны да қарау кілті бар кез келген адам көреді: белгі түсім тізімінде сол төлемнің жанында тұрады. Басты беттегі картада облыс одан кемінде 3 түрлі донор коды көмектескенде ғана жанады (`core/regions.py`). Бұл шек төлемді жасырын етпейді: аз адам тұратын облыс пен уақыт бір донорды көрсетіп қоюы мүмкін. Белгілегіңіз келмесе, «Көрсетпеймін» таңдаңыз.
+
 ### Кім нені біледі
 
 - **Кез келген адам** (қарау кілтімен): әр түсім мен шығынның сомасы, memo, донор коды, дауыстар.
@@ -63,6 +67,10 @@ code and this page disagree, the code wins and this page has a bug.
 Если в чат прислать seed-фразу, ключ трат, свой ключ просмотра или токен бота, бот удалит
 сообщение, нигде его не сохранит и запишет в журнал только вид секрета (`bot/guard.py`).
 
+### Отметка области (по желанию)
+
+В форме оплаты можно выбрать область. Тогда в начало текста memo попадает метка вроде `[kz:ALA]`, и её тоже видит любой с ключом просмотра: она стоит рядом с этим платежом в списке поступлений. На карте на главной область загорается, только когда из неё помогли хотя бы 3 разных кода донора (`core/regions.py`). Этот порог не делает платёж анонимным: малонаселённая область вместе со временем может указать на одного донора. Если не хотите отмечать, выберите «Не указывать».
+
 ### Кто что знает
 
 - **Кто угодно** (с ключом просмотра): сумму и memo каждого поступления и расхода, коды
@@ -99,6 +107,10 @@ A donor shows up only as the 8-character code in the memo. With few donors, timi
 
 If someone sends a seed phrase, spending key, their own viewing key or a bot token to the bot,
 it deletes the message, stores it nowhere and logs only the kind of secret (`bot/guard.py`).
+
+### Region tag (optional)
+
+The payment form lets you pick a region. Then a tag such as `[kz:ALA]` goes at the start of the memo text, and anyone with the viewing key sees it too: it stands next to that payment in the list of donations. The map on the home page lights a region only once 3 or more distinct donor codes gave from it (`core/regions.py`). That threshold does not make a gift anonymous: a sparsely populated region plus timing can still point to one donor. To leave it out, keep "Don't say".
 
 ### Who knows what
 
