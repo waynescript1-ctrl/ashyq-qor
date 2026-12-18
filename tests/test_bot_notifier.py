@@ -2,7 +2,8 @@ import asyncio
 import time
 from unittest.mock import AsyncMock
 
-from aiogram.exceptions import TelegramForbiddenError
+import pytest
+from aiogram.exceptions import TelegramBadRequest, TelegramForbiddenError
 from aiogram.methods import SendMessage
 from bot_support import Harness
 
@@ -72,6 +73,52 @@ def test_blocked_user_link_is_dropped():
     run(go())
 
 
+def _gone(kind: str, chat_id: int):
+    m = SendMessage(chat_id=chat_id, text="x")
+    if kind == "blocked":
+        return TelegramForbiddenError(method=m, message="Forbidden: bot was blocked by the user")
+    return TelegramBadRequest(method=m, message="Bad Request: chat not found")
+
+
+@pytest.mark.parametrize("kind", ["blocked", "chat_not_found"])
+def test_a_gone_chat_loses_everything_the_bot_kept(kind):
+    """README/PRIVACY: blocking the bot deletes all it keeps about the chat, not just one watch."""
+    async def go():
+        store = BotStore()
+        store.set_lang(7, "ru")
+        store.add_watch("7K3QX9MD", 7)
+        store.add_watch("8K3QX9MD", 7)
+        store.add_reminder(7, "baspana-almaty")
+        store.add_follow(7, "baspana-almaty")
+        store.add_my_code(7, "9K3QX9MD")
+        store.add_watch("AAAAAAAA", 8)  # another chat is untouched
+        bot = AsyncMock()
+        bot.send_message.side_effect = _gone(kind, 7)
+        n = Notifier(bot, store, backend=AsyncMock())
+        tx = LedgerTx("t", "s", "in", 1, "", "7K3QX9MD", "", None, 0, time.time())
+        assert not await n.on_tx(tx)
+        assert [w[1] for w in store.watches()] == [8]
+        assert store.reminders(7) == [] and store.follows(7) == [] and store.my_codes(7) == []
+        assert store.get_lang(7) is None
+
+    run(go())
+
+
+def test_another_bad_request_keeps_the_chat():
+    async def go():
+        store = BotStore()
+        store.add_watch("7K3QX9MD", 7)
+        bot = AsyncMock()
+        bot.send_message.side_effect = TelegramBadRequest(method=SendMessage(chat_id=7, text="x"),
+                                                          message="Bad Request: message is too long")
+        n = Notifier(bot, store, backend=AsyncMock())
+        tx = LedgerTx("t", "s", "in", 1, "", "7K3QX9MD", "", None, 0, time.time())
+        assert not await n.on_tx(tx)
+        assert store.get_watch("7K3QX9MD") == (7, "waiting")
+
+    run(go())
+
+
 def test_old_links_expire():
     store = BotStore()
     store.add_watch("OLD00000", 1, now=time.time() - 8 * 24 * 3600)
@@ -89,3 +136,85 @@ def test_store_persists_on_disk(tmp_path):
     s = BotStore(path)
     assert s.get_lang(5) == "kk" and s.get_watch("7K3QX9MD") == (5, "waiting")
     s.close()
+
+
+# --- one failing chat or call never starves the others ------------------------------------------
+
+
+class _FlakyBot:
+    """send_message fails for the chats in ``bad`` with a non-Forbidden error (a flood wait, a network error)."""
+
+    def __init__(self, bad):
+        self.bad, self.sent = set(bad), []
+
+    async def send_message(self, chat_id, text, **_):
+        if chat_id in self.bad:
+            raise RuntimeError("flood wait or network error")
+        self.sent.append((chat_id, text))
+
+
+def test_a_failed_send_keeps_the_watch_and_other_chats_still_hear():
+    async def go():
+        store = BotStore()
+        store.add_watch("AAAAAAAA", 7)
+        store.add_watch("BBBBBBBB", 8)
+        backend = AsyncMock()
+        backend.lookup.side_effect = lambda code: LedgerTx("t" + code, "s", "in", 1, "", code, "", 5, 3, time.time())
+        bot = _FlakyBot(bad={7})
+        n = Notifier(bot, store, backend)
+        await n.poll_once()
+        assert [c for c, _ in bot.sent] == [8]
+        assert store.get_watch("AAAAAAAA") == (7, "waiting")  # kept for the next round
+        assert store.get_watch("BBBBBBBB") is None  # confirmed and dropped
+        bot.bad.clear()
+        await n.poll_once()
+        assert [c for c, _ in bot.sent] == [8, 7] and store.get_watch("AAAAAAAA") is None
+
+    run(go())
+
+
+def test_reminders_and_follows_run_even_when_the_watch_round_breaks():
+    async def go():
+        from bot import follow, reminders
+
+        store = BotStore()
+        n = Notifier(_FlakyBot(bad=()), store, backend=AsyncMock())
+        calls = []
+
+        async def broken():
+            raise RuntimeError("boom")
+
+        async def due(*_):
+            calls.append(1)
+            return 1
+
+        n._watches_once = broken
+        orig = reminders.send_due, follow.send_due
+        reminders.send_due = follow.send_due = due
+        try:
+            assert await n.poll_once() == 2 and len(calls) == 2
+        finally:
+            reminders.send_due, follow.send_due = orig
+
+    run(go())
+
+
+def test_a_reminder_that_fails_to_send_is_not_marked_and_others_still_go():
+    async def go():
+        from bot import reminders
+
+        store = BotStore()
+        store.add_reminder(7, "baspana-almaty")
+        store.add_reminder(8, "baspana-almaty")
+        backend = AsyncMock()
+        p = {"proposal": {"id": 7, "deadline_height": 1100, "title_en": "Fence"}, "status": "open",
+             "blocks_left": 40, "tip_height": 1060, "yes_zat": 0, "no_zat": 0}
+        backend.proposals.return_value = [p]
+        bot = _FlakyBot(bad={7})
+        assert await reminders.send_due(bot, store, backend) == 1
+        assert [c for c, _ in bot.sent] == [8]
+        assert not store.reminder_sent(7, reminders.mark(p, "1h"))
+        bot.bad.clear()
+        assert await reminders.send_due(bot, store, backend) == 1 and bot.sent[-1][0] == 7
+
+    run(go())

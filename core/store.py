@@ -324,6 +324,20 @@ class Store:
             )
             return cur.rowcount
 
+    def unmine_missing(self, since: int, seen_txids: set[tuple[str, str]]) -> int:
+        """Reorg at the same or a greater height: a row mined at ``since`` or above that the chain no
+        longer reports for that window goes back to unconfirmed (it was in a replaced block)."""
+        with self._lock:
+            rows = self.conn.execute(
+                "SELECT txid, direction FROM ledger WHERE block_height IS NOT NULL AND block_height >= ?", (since,)
+            ).fetchall()
+            gone = [(r[0], r[1]) for r in rows if (r[0], r[1]) not in seen_txids]
+            for txid, d in gone:
+                self.conn.execute(
+                    "UPDATE ledger SET block_height = NULL, confirmations = 0 WHERE txid = ? AND direction = ?", (txid, d)
+                )
+            return len(gone)
+
     def refresh_confirmations(self, tip: int) -> None:
         with self._lock:
             self.conn.execute(
@@ -406,6 +420,20 @@ class Store:
             args.append(campaign_slug)
         rows = self.conn.execute(sql + " ORDER BY created_at, donor_code", args).fetchall()
         return [PaymentRequest(**{k: r[k] for k in r.keys()}) for r in rows]
+
+    def purge_unpaid_requests(self, created_before: str) -> int:
+        """Delete payment requests made before ``created_before`` (ISO time) whose code never reached the chain.
+
+        A code with any ledger row (donation or vote, mined or pending) keeps its request: /lookup
+        compares the amount asked with the amount received. Returns how many rows were deleted.
+        """
+        with self._lock:
+            cur = self.conn.execute(
+                "DELETE FROM requests WHERE created_at < ? "
+                "AND NOT EXISTS (SELECT 1 FROM ledger WHERE ledger.donor_code = requests.donor_code)",
+                (created_before,),
+            )
+            return cur.rowcount
 
     def donor_code_exists(self, donor_code: str) -> bool:
         q1 = self.conn.execute("SELECT 1 FROM requests WHERE donor_code = ?", (donor_code,)).fetchone()

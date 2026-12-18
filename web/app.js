@@ -15,6 +15,8 @@
     request: null,      // current payment request
     pollTimer: null,
     vote: null,         // {pid, stage: key|choose|pay, code, level, weight, result, error, busy}
+    regions: {},        // lang -> /api/regions answer (where help comes from)
+    mapSeen: {},        // region code -> radius of its light as last shown, so a growing light grows smoothly
   };
 
   // ------------------------------------------------------------ text
@@ -240,7 +242,9 @@
       <section class="camps" aria-labelledby="camps-h">
         <h2 id="camps-h">${t("list_title")}</h2>
         ${rows ? `<ul class="camp-list">${rows}</ul>` : `<p class="empty-note">${t("no_campaigns")} <a href="#/start">${t("how_fund")}</a></p>`}
-      </section>`;
+      </section>
+      <section class="kzmap" id="kzmap" aria-labelledby="map-h" hidden></section>`;
+    fillMap();
     main.querySelectorAll(".pulse[data-d]").forEach((el) => { el.style.setProperty("--d", el.dataset.d); });
     main.querySelector("#home-find")?.addEventListener("submit", submitHomeFind);
     drawListStrips();
@@ -280,6 +284,122 @@
 
   async function loadCampaign(slug) {
     state.camp = await api(`/api/campaigns/${encodeURIComponent(slug)}`);
+    await loadRegions().catch(() => null);  // only for region names in the ledger; raw tags are shown without it
+  }
+
+  // ------------------------------------------------------------ where help comes from (core/regions.py)
+  const REGION_TAG = /^\[kz:([A-Z]{3})\] ?/;
+
+  // fetched again after 20 s, so the map and the region names follow new donations
+  async function loadRegions(fresh = false) {
+    const lang = state.lang, have = state.regions[lang];
+    if (fresh || !have || Date.now() - have.at > 20000) {
+      state.regions[lang] = await api(`/api/regions?lang=${encodeURIComponent(lang)}`);
+      state.regions[lang].at = Date.now();
+    }
+    return state.regions[lang];
+  }
+
+  function regionByCode(code) {
+    const d = state.regions[state.lang];
+    return d ? d.regions.find((r) => r.code === code) : null;
+  }
+
+  // a donation note that starts with a known region tag shows the region's name, then the donor's text
+  function noteHtml(note) {
+    const m = REGION_TAG.exec(note || "");
+    const r = m && regionByCode(m[1]);
+    if (!r) return esc(note);
+    const rest = note.slice(m[0].length);
+    return `<span class="rg" title="${esc(r.name)}">${esc(r.short)}</span>${rest ? ` ${esc(rest)}` : ""}`;
+  }
+
+  // Kazakhstan's outline, simplified by hand to about 70 points (lon, lat): a silhouette for orientation, no inner borders
+  const KZ_OUTLINE = [
+    [49.2, 46.4], [48.6, 46.8], [49.0, 47.4], [48.4, 47.8], [47.2, 48.0], [46.6, 48.6], [47.1, 49.2], [46.8, 49.9],
+    [47.6, 50.4], [48.6, 50.6], [48.7, 51.2], [49.9, 51.6], [50.8, 51.7], [52.2, 51.7], [53.4, 51.4], [54.6, 50.8],
+    [55.7, 50.6], [56.8, 51.1], [58.4, 51.1], [59.6, 50.6], [61.4, 50.8], [61.6, 51.6], [60.4, 52.0], [60.8, 52.6],
+    [61.8, 53.0], [61.0, 53.6], [61.3, 54.0], [62.8, 54.1], [65.2, 54.6], [66.8, 54.9], [68.2, 55.2], [69.2, 55.4],
+    [70.8, 55.2], [71.2, 54.2], [72.2, 54.3], [73.6, 53.9], [73.4, 53.5], [74.4, 53.5], [76.3, 54.2], [77.0, 53.4],
+    [78.4, 52.2], [80.0, 50.9], [80.7, 51.4], [82.0, 50.8], [83.4, 51.0], [84.3, 50.2], [85.3, 49.6], [86.8, 49.8],
+    [87.3, 49.1], [86.2, 48.5], [85.6, 47.4], [83.0, 47.2], [82.2, 45.5], [79.9, 44.9], [80.5, 44.0], [80.2, 42.1],
+    [79.0, 42.8], [76.0, 42.9], [74.2, 43.3], [73.5, 42.5], [71.8, 42.8], [70.9, 42.3], [70.0, 41.5], [68.4, 40.6],
+    [67.9, 41.1], [66.6, 41.2], [66.0, 42.9], [65.2, 43.7], [62.0, 43.5], [61.0, 44.4], [58.5, 45.6], [56.0, 45.0],
+    [56.0, 41.3], [55.4, 41.3], [54.2, 42.3], [52.9, 42.1], [52.6, 42.8], [51.3, 43.2], [50.8, 44.4], [51.3, 45.1],
+    [53.0, 45.3], [53.1, 46.6], [51.2, 47.0], [49.9, 46.6],
+  ];
+  const MAP = { lon0: 46, lat0: 55.9, kx: 13.4, ky: 20, w: 560, h: 318 };  // kx = ky * cos(48°): a plain equirectangular sketch
+  const proj = (lon, lat) => [((lon - MAP.lon0) * MAP.kx).toFixed(1), ((MAP.lat0 - lat) * MAP.ky).toFixed(1)];
+
+  function regionMap(d) {
+    const shown = d.regions.filter((r) => r.donors);
+    const top = Math.max(1, ...shown.map((r) => r.donors));
+    // a gentle Catmull-Rom curve through every hand-made point: the border keeps its corners and loses the zigzag
+    const pts = KZ_OUTLINE.map(([lo, la]) => proj(lo, la).map(Number));
+    const at = (i) => pts[(i + pts.length) % pts.length], f = (v) => v.toFixed(1), k = 1 / 8;
+    const shape = `M${f(pts[0][0])},${f(pts[0][1])}` + pts.map((p, i) => {
+      const a = at(i - 1), b = at(i + 1), c = at(i + 2);
+      return `C${f(p[0] + (b[0] - a[0]) * k)},${f(p[1] + (b[1] - a[1]) * k)} ${f(b[0] - (c[0] - p[0]) * k)},${f(b[1] - (c[1] - p[1]) * k)} ${f(b[0])},${f(b[1])}`;
+    }).join("") + "Z";
+    const outline = `<defs>
+        <clipPath id="kz-clip"><path d="${shape}"></path></clipPath>
+        <pattern id="kz-dots" width="6.5" height="6.5" patternUnits="userSpaceOnUse"><circle class="kz-dot" cx="3.25" cy="3.25" r="1"></circle></pattern>
+      </defs>
+      <path class="kz" d="${shape}"></path>
+      <rect class="kz-fill" width="${MAP.w}" height="${MAP.h}" fill="url(#kz-dots)" clip-path="url(#kz-clip)"></rect>`;
+    // one plain yellow dot per shown region, a little larger with more donors; no glow, no labels on the map
+    // (names and counts are in the list beside it and in each light's tooltip)
+    const dots = shown.map((r) => {
+      const [x, y] = proj(r.lon, r.lat);
+      const tip = `${r.name}: ${tn("map_donors", r.donors)}, ${zec(r.raised_zat)} ZEC`;
+      const rad = (2.6 + 1.2 * Math.sqrt(r.donors / top)).toFixed(2);
+      const was = state.mapSeen[r.code];  // the radius shown before, so a light grows from it instead of jumping
+      return `<g class="rd${was ? "" : " new"}"><title>${esc(tip)}</title>
+        <circle class="ff" data-code="${esc(r.code)}" data-r="${rad}" cx="${x}" cy="${y}" r="${was || rad}"></circle></g>`;
+    }).join("");
+    const list = shown.sort((a, b) => b.donors - a.donors || b.raised_zat - a.raised_zat).map((r) =>
+      `<li><b>${esc(r.name)}</b> <span>${tn("map_donors", r.donors)} · ${zec(r.raised_zat)} ZEC</span></li>`).join("");
+    const notes = [d.hidden_donors ? tn("map_hidden", d.hidden_donors) : "", d.untagged_donors ? tn("map_untagged", d.untagged_donors) : ""]
+      .filter(Boolean).map((s) => `<span>${s}</span>`).join(" ");
+    return `
+      <h2 id="map-h">${t("map_h")}</h2>
+      <p class="map-lede">${t("map_lede", { k: num(d.min_donors) })}</p>
+      <div class="map-body">
+        <div class="map-box"><svg viewBox="0 0 ${MAP.w} ${MAP.h}" role="img" aria-labelledby="map-h map-sum" focusable="false">${outline}${dots}</svg></div>
+        <div class="map-side">
+          <p id="map-sum" class="sr-only">${shown.length ? shown.map((r) => `${r.name}: ${tn("map_donors", r.donors)}`).join("; ") : t("map_none")}</p>
+          ${list ? `<ul class="map-list">${list}</ul>` : `<p class="empty-note">${t("map_none")}</p>`}
+          ${notes ? `<p class="hint map-notes">${notes}</p>` : ""}
+        </div>
+      </div>`;
+  }
+
+  async function fillMap() {
+    const box = document.getElementById("kzmap");
+    if (!box) return;
+    let d;
+    try { d = await loadRegions(); } catch { box.hidden = true; return; }
+    const now = document.getElementById("kzmap");  // the visitor may have left the page meanwhile
+    if (now) { now.innerHTML = regionMap(d); now.hidden = false; growLights(now); }
+  }
+
+  // a light whose region got more donors grows to its new size over a second (CSS transition on r)
+  function growLights(box) {
+    requestAnimationFrame(() => box.querySelectorAll(".ff[data-r]").forEach((c) => {
+      c.style.r = `${c.dataset.r}px`;
+      state.mapSeen[c.dataset.code] = c.dataset.r;
+    }));
+  }
+
+  async function fillRegionSelect() {
+    const sel = document.getElementById("don-region");
+    if (!sel) return;
+    let d;
+    try { d = await loadRegions(); } catch { return; }
+    const keep = sel.value;
+    sel.innerHTML = `<option value="">${t("region_none")}</option>` + [...d.regions]
+      .sort((a, b) => a.name.localeCompare(b.name, state.lang)).map((r) => `<option value="${esc(r.code)}">${esc(r.name)}</option>`).join("");
+    sel.value = keep;
   }
 
   async function renderCampaign(slug) {
@@ -350,7 +470,7 @@
         <td class="amt" data-l="${t("col_amount")}"><b>${zec(tx.amount_zat)}</b> ZEC${kzt(tx.amount_zat) ? `<span class="kzt">${kzt(tx.amount_zat)}</span>` : ""}</td>
         <td class="when" data-l="${t("col_when")}">${when(tx.seen_at)}</td>
         <td class="code" data-l="${t("col_code")}"><span title="${t("tx")} ${esc(tx.txid)}">${tx.donor_code === state.highlight ? esc(tx.donor_code) : mask(tx.donor_code)}</span></td>
-        <td class="note${tx.kind === "other" ? " other" : ""}" data-l="${t("col_note")}">${esc(tx.kind === "other" ? otherNote(tx) : tx.note)}</td>
+        <td class="note${tx.kind === "other" ? " other" : ""}" data-l="${t("col_note")}">${tx.kind === "other" ? esc(otherNote(tx)) : noteHtml(tx.note)}</td>
         <td class="cf ${tx.confirmations > 0 ? "" : "pend"}" data-l="${t("col_conf")}">${conf(tx.confirmations)}${exLink(tx.txid)}</td>
       </tr>`).join("") : `<tr><td colspan="5" class="empty">${t("empty_in")} <a href="#donate" data-goto-donate>${t("cta_donate")}</a></td></tr>`) + vsum;
     return `<section class="ledger l-in" aria-labelledby="in-h">
@@ -644,12 +764,17 @@ zecd run</code></pre>
             <input id="don-note" maxlength="80" autocomplete="off">
             <small>${t("note_hint")}</small>
           </label>
+          <label class="note-in region-in"><span>${t("region_label")}</span>
+            <select id="don-region"><option value="">${t("region_none")}</option></select>
+            <small>${t("region_hint", { k: num(3) })}</small>
+          </label>
           <p class="memo-warn" role="note">${t("memo_warn")}</p>
           ${sandboxNote()}
           <p class="msg" id="don-msg" role="alert"></p>
           <button class="btn big">${t("get_link")}</button>
           ${walletHelp()}
         </form>`;
+      fillRegionSelect();
       return;
     }
     const seedTxt = r.seed ? (VK ? VK.format(r.seed) : r.seed) : "";
@@ -721,7 +846,10 @@ zecd run</code></pre>
     const btn = f.querySelector("button.big");
     btn.disabled = true; msg.className = "msg"; msg.textContent = t("making_key");
     try {
-      state.note = f.querySelector("#don-note").value;
+      const region = f.querySelector("#don-region")?.value || "";
+      const text = f.querySelector("#don-note").value.trim();
+      // an optional region tag goes in front of the note, on chain like the note itself (core/regions.py)
+      state.note = /^[A-Z]{3}$/.test(region) ? `[kz:${region}]${text ? ` ${text}` : ""}` : text;
       state.request = await requestWithKey(zat, state.note);
     } catch (e) { msg.textContent = e.detail === "demo_read_only" ? t("ve_demo_read_only") : t("load_error"); btn.disabled = false; return; }
     renderDonate();
@@ -1340,6 +1468,16 @@ python infra/live.py status</code></pre>
   api("/api/meta").then((m) => { state.meta = m; applyChrome(); }).catch(() => {}).finally(() => { enter(); route(); });
   checkHealth();
   setInterval(() => { if (!document.hidden) checkHealth(); }, 60000);
+  // the map on the home page follows new donations while the page is open
+  setInterval(async () => {
+    const box = document.getElementById("kzmap");
+    if (document.hidden || !box || box.hidden) return;
+    const old = JSON.stringify(state.regions[state.lang]?.regions);
+    let d;
+    try { d = await loadRegions(true); } catch { return; }
+    const now = document.getElementById("kzmap");
+    if (now && JSON.stringify(d.regions) !== old) { now.innerHTML = regionMap(d); growLights(now); }
+  }, 30000);
   // keep the ledger fresh while the page is open
   setInterval(async () => {
     if (document.hidden || !state.camp || !location.hash.startsWith("#/c/")) return;

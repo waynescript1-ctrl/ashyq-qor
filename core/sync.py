@@ -5,7 +5,9 @@ cursor (to pick up late confirmations and shallow reorgs), upserts by
 (txid, direction), derives campaign/donor code from the AQ1 memo, and
 recomputes confirmations from the current tip. If the tip moves *down*
 (a reorg or a node switched to a shorter chain) rows above the new tip go
-back to unconfirmed until the chain reports them again.
+back to unconfirmed until the chain reports them again. A reorg that keeps or raises the tip is
+caught too: a row mined inside the rescanned window that the chain no longer lists goes back to
+unconfirmed.
 """
 
 from __future__ import annotations
@@ -111,6 +113,11 @@ def sync(
     at = now or utc_now_iso()
     with store.transaction():
         rolled_back = store.unmine_above(tip) if reorg else 0
+        if since is not None:
+            # the adapter returns every row mined at >= since (CONTRACT.md); a stored row in that
+            # window it no longer returns sat in a block that was replaced, even if the tip went up.
+            # The edge block `since` itself is left alone, in case an adapter reads the bound as exclusive
+            rolled_back += store.unmine_missing(since + 1, set(unique))
         counts = store.upsert_many(unique.values())
         dropped = store.drop_unmined_missing(set(unique)) if prune_unmined else 0
         store.refresh_confirmations(tip)

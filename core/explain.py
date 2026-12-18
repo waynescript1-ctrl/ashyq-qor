@@ -83,9 +83,9 @@ T: dict[str, dict[str, str]] = {
     "no_votes": {"en": "There are no spend proposals yet.", "ru": "Предложений на трату пока нет.",
                  "kk": "Жұмсау ұсыныстары әзірге жоқ."},
     "ok": {
-        "en": "The balance of {bal} ZEC matches the watch-only wallet: {p} of {t} checks pass.",
-        "ru": "Остаток {bal} ZEC сходится с кошельком только для просмотра: пройдено проверок {p} из {t}.",
-        "kk": "{bal} ZEC қалдық тек қарауға арналған әмиянмен сәйкес: {t} тексерудің {p} өтті.",
+        "en": "The balance of {bal} ZEC is recounted from the rows the watch-only wallet sees: {p} of {t} checks pass.",
+        "ru": "Остаток {bal} ZEC пересчитан по строкам, которые видит кошелёк только для просмотра: пройдено проверок {p} из {t}.",
+        "kk": "{bal} ZEC қалдық тек қарауға арналған әмиян көретін жолдардан қайта есептелді: {t} тексерудің {p} өтті.",
     },
     "fail": {
         "en": "Warning: {f} of {t} checks failed ({names}); do not rely on the balance of {bal} ZEC until this is fixed.",

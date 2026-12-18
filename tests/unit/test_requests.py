@@ -101,3 +101,32 @@ def test_end_to_end_request_pay_sync_lookup(store):
     [found] = store.lookup_donor(r.donor_code)
     assert found.amount_zat == 25_000_000 and found.campaign_slug == "auyl-mektep" and found.confirmations == 1
     assert found.note == "Рақмет"
+
+
+def test_old_unpaid_requests_are_purged_paid_and_recent_ones_stay(seeded):
+    from datetime import datetime, timedelta, timezone
+
+    from core.requests import REQUEST_RETENTION_DAYS, purge_old_unpaid_requests
+
+    store, chain = seeded
+    sync(chain, store)
+    now = datetime(2027, 6, 1, tzinfo=timezone.utc)
+    old = (now - timedelta(days=REQUEST_RETENTION_DAYS + 1)).replace(microsecond=0).isoformat()
+    recent = (now - timedelta(days=REQUEST_RETENTION_DAYS - 1)).replace(microsecond=0).isoformat()
+    paid_code = next(tx.donor_code for tx in store.list_ledger(None, "in") if tx.donor_code)
+
+    old_unpaid = create_payment_request(CAMP, 50_000_000)
+    old_paid = replace(create_payment_request(CAMP, 50_000_000), donor_code=paid_code)
+    recent_unpaid = create_payment_request(CAMP, 50_000_000)
+    store.save_request(old_unpaid, created_at=old)
+    store.save_request(old_paid, created_at=old)
+    store.save_request(recent_unpaid, created_at=recent)
+
+    assert purge_old_unpaid_requests(store, now=now) == 1
+    assert store.get_request(old_unpaid.donor_code) is None
+    # a paid code keeps its request: /lookup still compares the amount asked with the amount received
+    assert store.get_request(paid_code) is not None
+    assert store.get_request(recent_unpaid.donor_code) is not None
+    # the paid code is still "used" (the ledger alone says so); nothing else was touched
+    assert store.donor_code_exists(paid_code)
+    assert purge_old_unpaid_requests(store, now=now) == 0

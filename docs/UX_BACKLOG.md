@@ -4,7 +4,7 @@ Found by walking the offline demo headless (Chromium, 390x844 and 1440x900, kk/r
 
 ## Open
 
-1. **Voting was walked only up to the key form** (invalid key message and "no key, donate first" path are fine). A full vote needs a confirmed demo donation with a known key; worth a scripted end-to-end run.
+1. **Voting in the browser was walked only up to the key form** (invalid key message and "no key, donate first" path are fine). The same path is now scripted at the API level, as the page calls it: donate with a browser-made code, confirm, vote, be counted, change the vote with the next level (`tests/test_vote_flow.py`). A browser walk of the last steps is still to do.
 2. **The "server stopped answering" wait message is tested by hand only**; the unit tests cover copy, routes and offline.
 
 ## Needs a native read

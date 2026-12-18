@@ -14,9 +14,7 @@ import asyncio
 import logging
 
 from aiogram import Bot
-from aiogram.exceptions import TelegramForbiddenError
-
-from bot.common import zat_to_zec_str
+from bot.common import chat_is_gone, zat_to_zec_str
 from core.models import LedgerTx
 from bot import follow, reminders
 from bot.backend import BackendError, FundBackend
@@ -57,16 +55,26 @@ class Notifier:
                 await self.bot.send_message(chat_id, t("notify_seen", lang, code=code, amount=amount))
                 self.store.set_stage(code, "seen")
                 return True
-        except TelegramForbiddenError:
-            # User blocked the bot: nobody to tell, keep nothing.
-            self.store.drop_watch(code)
+        except Exception as e:
+            if chat_is_gone(e):
+                # Blocked the bot or the chat is gone: nobody to tell, keep nothing about this chat.
+                self.store.forget_chat(chat_id)
+            else:  # a flood wait, a network error: keep the stage, retry next round
+                log.warning("notify failed for one chat, will retry next round", exc_info=True)
         return False
 
     async def poll_once(self) -> int:
         self.store.purge_expired(ttl=self.ttl)
-        sent = await self._watches_once()
-        sent += await reminders.send_due(self.bot, self.store, self.backend)
-        return sent + await follow.send_due(self.bot, self.store, self.backend)
+        sent = 0
+        # Each part runs even when another one fails, so one broken chat or call never starves the rest.
+        for part in (self._watches_once,
+                     lambda: reminders.send_due(self.bot, self.store, self.backend),
+                     lambda: follow.send_due(self.bot, self.store, self.backend)):
+            try:
+                sent += await part()
+            except Exception:
+                log.exception("notifier part failed, the others still run")
+        return sent
 
     async def _watches_once(self) -> int:
         sent = 0

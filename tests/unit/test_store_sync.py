@@ -221,3 +221,37 @@ def test_in_and_out_same_txid_are_separate_rows(store):
     assert store.upsert_tx(tx) == "unchanged"
     assert store.upsert_tx(replace(tx, amount_zat=2)) == "updated"
     assert store.get_tx("same", "in").amount_zat == 2
+
+
+def test_reorg_at_the_same_height_drops_a_vanished_donation(seeded):
+    """A shallow reorg replaces the last block with one that lacks a donation, and the new chain
+    ends higher than before: the tip never drops, yet the donation is gone from the chain. It must
+    stop counting as raised (it may come back later if a new block carries it)."""
+    store, chain = seeded
+    sync(chain, store)
+    gift = chain.add_donation("baspana-almaty", "ABCD1234", 2 * ZEC, "hi")
+    mined_at = chain.mine()
+    sync(chain, store)
+    before = store.totals("baspana-almaty")
+    chain.rewind(mined_at - 1)
+    chain.drop(gift)         # the replacing block does not carry it
+    chain.mine(3)            # and the new chain is longer than the old one
+    r = sync(chain, store)
+    assert not r.reorg       # the tip moved up, so the old "tip dropped" check alone cannot see it
+    assert store.totals("baspana-almaty")["raised_zat"] == before["raised_zat"] - 2 * ZEC
+    row = next(x for x in store.list_ledger("baspana-almaty", "in") if x.txid == gift)
+    assert row.block_height is None and row.confirmations == 0
+
+
+def test_plain_resyncs_never_unconfirm_anything(seeded):
+    """Without a reorg, syncing again and again (with and without new blocks) rolls nothing back."""
+    store, chain = seeded
+    sync(chain, store)
+    before = {c: store.totals(c)["raised_zat"] for c in store.campaign_slugs()}
+    for blocks in (0, 1, 0, 5, 12, 0):
+        if blocks:
+            chain.mine(blocks)
+        assert sync(chain, store).rolled_back == 0
+    assert {c: store.totals(c)["raised_zat"] for c in store.campaign_slugs()} == before | {
+        c: store.totals(c)["raised_zat"] for c in before}  # unmined rows may confirm, nothing drops
+    assert all(store.totals(c)["raised_zat"] >= before[c] for c in before)

@@ -88,6 +88,34 @@ def test_payment_request_with_browser_derived_code(client):
     assert bad.status_code == 422
 
 
+def test_payment_request_race_on_one_code_is_409_not_500(monkeypatch):
+    """Two requests for one code that both pass the "is it free" check: the second gets 409."""
+    from core.store import Store
+
+    monkeypatch.setattr(Store, "donor_code_exists", lambda self, code: False)  # both requests see the code free
+    code = votekey.donor_code_for_seed(votekey.generate_seed())
+    with TestClient(create_app(Settings(db_path=":memory:"), run_sync_loop=False),
+                    raise_server_exceptions=False) as c:
+        first = c.post("/api/campaigns/auyl-mektep/request", json={"amount_zat": ZEC, "donor_code": code})
+        assert first.status_code == 200
+        second = c.post("/api/campaigns/baspana-almaty/request", json={"amount_zat": ZEC, "donor_code": code})
+        assert second.status_code == 409 and second.json()["detail"] == "donor code already used"
+
+
+def test_sync_purges_old_unpaid_payment_requests():
+    from core.requests import REQUEST_RETENTION_DAYS
+
+    with make_client() as c:
+        code = c.post("/api/campaigns/auyl-mektep/request", json={"amount_zat": ZEC}).json()["donor_code"]
+        fresh = c.post("/api/campaigns/auyl-mektep/request", json={"amount_zat": ZEC}).json()["donor_code"]
+        store = c.app.state.backend.store
+        store.conn.execute("UPDATE requests SET created_at = '2020-01-01T00:00:00+00:00' WHERE donor_code = ?",
+                           (code,))
+        assert REQUEST_RETENTION_DAYS >= 30
+        c.app.state.backend.sync()
+        assert store.get_request(code) is None and store.get_request(fresh) is not None
+
+
 @pytest.mark.parametrize("amount", [0, -5, 9_999, 21_000_001 * ZEC])
 def test_payment_request_rejects_bad_amount(client, amount):
     assert client.post("/api/campaigns/auyl-mektep/request", json={"amount_zat": amount}).status_code == 422
@@ -237,14 +265,32 @@ def test_vote_with_browser_derived_key_then_tally_moves():
         assert r.status_code == 409 and r.json()["detail"] == "stale_level"
 
 
+def _key_body(client, seed, choice):
+    """What the page sends: the next level and the one key it reveals, computed from the seed locally."""
+    code = votekey.donor_code_for_seed(seed)
+    r = client.post("/api/voting", json={"donor_code": code})
+    level = r.json()["next_level"] if r.status_code == 200 else 0
+    return {"choice": choice, "vote_key": votekey.key_at(seed, level), "level": level}
+
+
 def test_vote_errors(client):
     seed = DEMO_VOTERS["aigerim"]
-    assert client.post("/api/proposals/1/vote", json={"choice": "yes", "seed": seed}).status_code == 409
-    r = client.post("/api/proposals/2/vote", json={"choice": "yes", "seed": votekey.generate_seed()})
+    assert client.post("/api/proposals/1/vote", json=_key_body(client, seed, "yes")).status_code == 409
+    r = client.post("/api/proposals/2/vote", json=_key_body(client, votekey.generate_seed(), "yes"))
     assert r.status_code == 422 and r.json()["detail"] == "no_weight"
-    assert client.post("/api/proposals/2/vote", json={"choice": "maybe", "seed": seed}).status_code == 422
+    assert client.post("/api/proposals/2/vote", json=_key_body(client, seed, "maybe")).status_code == 422
     assert client.post("/api/proposals/2/vote", json={"choice": "yes"}).status_code == 422
-    assert client.post("/api/proposals/9/vote", json={"choice": "yes", "seed": seed}).status_code == 404
+    assert client.post("/api/proposals/9/vote", json=_key_body(client, seed, "yes")).status_code == 404
+
+
+def test_vote_never_accepts_a_seed(client):
+    """CONTRACT.md: the seed is never accepted; a body that carries one is refused and not echoed."""
+    seed = DEMO_VOTERS["aigerim"]
+    r = client.post("/api/proposals/2/vote", json={"choice": "yes", "seed": seed})
+    assert r.status_code == 422 and seed not in r.text
+    ok = _key_body(client, seed, "yes")
+    r = client.post("/api/proposals/2/vote", json={**ok, "seed": seed})
+    assert r.status_code == 422 and seed not in r.text
 
 
 def test_fund_file_with_auto_address(tmp_path):
@@ -305,3 +351,16 @@ def test_crowd_estimate_in_summary_and_request(client):
     r = client.post("/api/campaigns/baspana-almaty/request", json={"amount_zat": 25_000_000}).json()
     assert set(r["crowd"]) == set(c) and isinstance(r["crowd"]["similar"], int)
     assert r["crowd"]["donors"] == c["donors"]
+
+
+def test_regions_show_only_groups_of_three(client):
+    r = client.get("/api/regions?lang=en")
+    assert r.status_code == 200
+    d = r.json()
+    assert d["min_donors"] == 3 and len(d["regions"]) == 20
+    shown = {x["code"]: x["donors"] for x in d["regions"] if "donors" in x}
+    assert shown and all(n >= 3 for n in shown.values())  # the demo has Almaty and Astana lit, Karaganda and Turkistan hidden
+    assert d["hidden_donors"] >= 1 and d["untagged_donors"] >= 1
+    kk = client.get("/api/regions?lang=kk").json()
+    assert [x["code"] for x in kk["regions"]] == [x["code"] for x in d["regions"]]
+    assert client.get("/api/regions?lang=xx").status_code == 422

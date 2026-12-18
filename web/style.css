@@ -36,6 +36,7 @@
   --pulse-hover: #FFE49C;
   --hover: #FFFFFF;
   --glow: rgba(255, 211, 106, .55);
+  --firefly: #FFD36A;    /* the lights on the region map */
   --glow-out: rgba(255, 90, 70, .5);
   --glow-mine: rgba(255, 211, 106, .7);
   --surface: #141416;
@@ -72,6 +73,7 @@
   --pulse-hover: #6F4300;
   --hover: #3A342A;
   --glow: rgba(190, 112, 0, .5);
+  --firefly: #F2A900;
   --glow-out: rgba(176, 46, 28, .45);
   --glow-mine: rgba(190, 112, 0, .6);
   --surface: #EFE9DB;
@@ -124,7 +126,7 @@ main:focus, main:focus-visible { outline: none; }
 .intro h1 { font: 500 clamp(34px, 6.4vw, 72px)/1.04 var(--serif); letter-spacing: -0.025em; }
 .intro p { margin-top: 22px; max-width: 60ch; font-size: clamp(16px, 1.7vw, 19px); color: var(--ink-2); }
 
-.camps h2 { font: 600 15px/1.3 var(--sans); color: var(--ink-2); padding-bottom: 12px; border-bottom: 2px solid var(--ink); }
+.camps h2, .kzmap h2 { font: 600 15px/1.3 var(--sans); color: var(--ink-2); padding-bottom: 12px; border-bottom: 2px solid var(--ink); }
 .camp-list { list-style: none; margin: 0; padding: 0; }
 .camp a { display: grid; grid-template-columns: 1fr; gap: 12px; padding: 24px 0 26px; border-bottom: 1px solid var(--line); color: inherit; text-decoration: none; }
 .camp h3 { font: 500 clamp(22px, 2.6vw, 30px)/1.2 var(--serif); letter-spacing: -0.01em; }
@@ -574,7 +576,7 @@ body.b4 .msg.ok { color: var(--pulse); }
 body.b4 .intro { border-top: 1px solid var(--night-rule); }
 body.b4 .intro-h { font: 500 clamp(26px, 3.4vw, 42px)/1.1 var(--sans); letter-spacing: -0.02em; }
 body.b4 .intro p, body.b4 .how-steps li { color: var(--night-ink-2); }
-body.b4 .camps h2 { color: var(--night-ink); font-family: var(--sans); }
+body.b4 .camps h2, body.b4 .kzmap h2 { color: var(--night-ink); font-family: var(--sans); }
 body.b4 .camp a { border-color: var(--night-rule); color: var(--night-ink); }
 body.b4 .camp h3 { font-family: var(--sans); color: var(--night-ink); }
 body.b4 .camp-figs, body.b4 .camp-figs span { color: var(--night-ink-2); }
@@ -635,7 +637,7 @@ body { background: var(--night); color: var(--night-ink); }
 .save-warn { background: var(--surface); color: var(--night-ink); border-left-color: var(--pulse); }
 .memo-warn { border-radius: 2px; }
 .code-big span { background: var(--surface); border: 1px solid var(--warp); }
-.camps h2, .ledger h2, .gov-head h2 { border-bottom-width: 1px; border-bottom-color: var(--night-rule); }
+.camps h2, .kzmap h2, .ledger h2, .gov-head h2 { border-bottom-width: 1px; border-bottom-color: var(--night-rule); }
 .l-in h2 { border-color: var(--night-rule); }
 .fig { border-left: 1px solid var(--night-rule); padding-left: 14px; }
 .f-in { border-color: var(--pulse); }
@@ -649,7 +651,7 @@ pre, .mini-copy.dark, .rescan pre, .vk textarea { background: var(--surface-2); 
 .verify h2 { color: var(--night-ink); font-family: var(--sans); }
 .bday b { color: var(--night-ink); }
 .chip input:checked + span { background: var(--wash); color: var(--pulse); }
-.unit-in, .note-in input, .find input, .vote-flow input, .rep-period select { background: var(--surface-2); border-color: var(--field-bd); color: var(--night-ink); }
+.unit-in, .note-in input, .note-in select, .find input, .vote-flow input, .rep-period select { background: var(--surface-2); border-color: var(--field-bd); color: var(--night-ink); }
 .unit-in:focus-within, input:focus { border-color: var(--pulse); }
 ::placeholder, .find input::placeholder, .vote-flow input::placeholder { color: var(--night-mute); }
 .status { background: var(--surface); }
@@ -727,3 +729,29 @@ html { overflow-x: clip; }
 .pref { padding: 5px 8px; border-radius: 5px; display: inline-block; line-height: 1.1; vertical-align: baseline; }
 a.txid { padding: 6px 0; display: inline-block; min-height: 28px; }
 td a.txid { display: block; }
+
+/* where help comes from: Kazakhstan as a field of dots, a gold light per region with enough donors (core/regions.py) */
+.kzmap { padding: clamp(28px, 5vw, 56px) 0 8px; }
+.map-lede { margin-top: 22px; max-width: 60ch; color: var(--ink-2); font-size: clamp(15px, 1.5vw, 17px); line-height: 1.5; }
+.map-body { margin-top: 22px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px 56px; }
+.map-box { max-width: 680px; }
+.map-box svg { display: block; width: 100%; height: auto; overflow: visible; }
+.kz { fill: var(--firefly); fill-opacity: .025; stroke: var(--ink-3); stroke-opacity: .25; stroke-width: .6; stroke-linejoin: round; }
+.kz-dot { fill: var(--ink-3); opacity: .3; }
+.ff { fill: var(--firefly); }
+@media (prefers-reduced-motion: no-preference) {
+  .ff { transition: r 1.2s var(--ease); }
+  .rd.new { animation: rd-in 1.2s var(--ease) both; }
+  .rd.new:nth-of-type(2n) { animation-delay: .3s; } .rd.new:nth-of-type(3n) { animation-delay: .6s; }
+}
+@keyframes rd-in { from { opacity: 0; } }
+.map-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 0 24px; grid-template-columns: repeat(auto-fill, minmax(min(240px, 100%), 1fr)); max-width: 760px; }
+.map-list li { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 16px 0; border-bottom: 1px solid var(--night-rule, var(--line)); font-size: 13.5px; }
+.map-list li b::before { content: ""; display: inline-block; width: 6px; height: 6px; margin-right: 9px; border-radius: 50%; background: var(--firefly); vertical-align: 2px; }
+.map-list li b { font: 500 clamp(18px, 2vw, 22px)/1.2 var(--sans); letter-spacing: -0.025em; }
+.map-list li span { color: var(--ink-2); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.map-notes { margin-top: 14px; max-width: 64ch; font-size: 13.5px; }
+@media (min-width: 1000px) { .map-body { grid-template-columns: minmax(0, 680px) minmax(240px, 340px); align-items: center; } .map-list { grid-template-columns: 1fr; } }
+.note-in select { border: 1.5px solid var(--field-bd); border-radius: 6px; padding: 11px 12px; font: inherit; color: var(--night-ink); background: var(--surface-2); min-height: 44px; }
+.note-in select:focus { border-color: var(--pulse); outline: none; }
+.rg { display: inline-block; font-size: 12.5px; font-weight: 600; color: var(--kok); border: 1px solid var(--line); border-radius: 99px; padding: 1px 8px; margin-right: 4px; white-space: nowrap; }
