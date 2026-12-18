@@ -614,6 +614,15 @@ zecd run</code></pre>
   const PRESETS = [0.1, 0.25, 0.5, 1];
   let chosen = 0.25;
 
+  // public demo: a test donation lives in the visitor's private sandbox; without one the page says it is read-only
+  function sandboxNote() {
+    const m = state.meta;
+    if (!m.public_demo) return "";
+    if (m.sandbox) return `<p class="memo-warn sandbox-note" role="note">${t("sandbox_note", { n: num(m.sandbox_ttl_min || 15) })}</p>`;
+    const link = m.sandbox_url && /^https:\/\//.test(m.sandbox_url) ? ` <a href="${esc(m.sandbox_url)}" rel="noopener noreferrer">${t("sandbox_try")}</a>` : ` ${t("sandbox_try_cmd")}`;
+    return `<p class="memo-warn sandbox-note" role="note">${t("ve_demo_read_only")}${link}</p>`;
+  }
+
   function renderDonate() {
     const box = document.getElementById("donate");
     if (!box) return;
@@ -636,6 +645,7 @@ zecd run</code></pre>
             <small>${t("note_hint")}</small>
           </label>
           <p class="memo-warn" role="note">${t("memo_warn")}</p>
+          ${sandboxNote()}
           <p class="msg" id="don-msg" role="alert"></p>
           <button class="btn big">${t("get_link")}</button>
           ${walletHelp()}
@@ -681,6 +691,7 @@ zecd run</code></pre>
           ${walletHelp()}
         </li>
       </ol>
+      ${sandboxNote()}
       <p class="status ${r.done ? "ok" : "wait"}" role="status">${r.done ? `${t("received")} <a href="#gov" data-goto-gov>${t("to_vote")} →</a>` : t("waiting")}</p>
       <button class="btn ghost" id="don-again">${t("new_request")}</button>`;
     loadQrs(box);
@@ -1222,7 +1233,7 @@ python infra/live.py status</code></pre>
     document.documentElement.lang = state.lang;
     const demo = document.getElementById("demo-banner");
     if (demo) {  // the public demo (and its frozen snapshot) says so first; the mock chain has its own line
-      const pub = state.meta.snapshot ? "snapshot_banner" : state.meta.public_demo ? "public_demo_banner" : "demo_banner";
+      const pub = state.meta.snapshot ? "snapshot_banner" : state.meta.public_demo && state.meta.chain !== "mock" ? "public_demo_banner" : "demo_banner";
       demo.dataset.i18n = pub;
       demo.hidden = !(state.meta.public_demo || state.meta.snapshot || state.meta.chain === "mock");
     }

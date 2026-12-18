@@ -52,6 +52,8 @@ class Settings:
     require_anchor: bool = False  # a proposal must be anchored on chain to pass (core/governance.py)
     stale_tip_s: int = health_mod.STALE_TIP_S  # chain tip unchanged this long -> banner (core/health.py)
     public_demo: bool = False  # PUBLIC_DEMO=1: read-only, strict limits, banner (api/publicdemo.py)
+    sandbox: bool = True  # PUBLIC_DEMO on the mock chain: per-visitor in-memory try-out (api/sandbox.py); DEMO_SANDBOX=0 turns it off
+    sandbox_url: str = ""  # SANDBOX_URL: where the mock sandbox lives when this demo shows the testnet fund
 
     @classmethod
     def from_env(cls) -> "Settings":
@@ -67,6 +69,8 @@ class Settings:
         return cls(
             rate_limit=flag("RATE_LIMIT", True) or flag("PUBLIC_DEMO", False),  # a public demo is always limited
             public_demo=flag("PUBLIC_DEMO", False),
+            sandbox=flag("DEMO_SANDBOX", True),
+            sandbox_url=os.environ.get("SANDBOX_URL", "").strip(),
             explorer_tx=os.environ.get("EXPLORER_TX_URL", "").strip(),
             trusted_proxies=os.environ.get("TRUSTED_PROXIES", os.environ.get("FORWARDED_ALLOW_IPS", "")).strip(),
             require_anchor=flag("REQUIRE_ANCHOR", False),

@@ -52,8 +52,9 @@ async def _reply(send, status: int, detail: str, headers: list[tuple[bytes, byte
 class PublicDemo:
     """Pure ASGI. ``resolve(scope)`` gives the visitor's address; ``limiter`` is api.ratelimit.RateLimiter."""
 
-    def __init__(self, app, *, limiter, resolve: Callable[[dict], str], salt: bytes | None = None):
+    def __init__(self, app, *, limiter, resolve: Callable[[dict], str], salt: bytes | None = None, sandbox: bool = False):
         self.app = app
+        self.sandbox = sandbox  # the two write routes go to the per-visitor sandbox instead of being refused
         self.limiter = limiter
         self.resolve = resolve
         self.salt = salt or os.urandom(16)
@@ -75,10 +76,11 @@ class PublicDemo:
         if wait:
             deny("rate")
             return await _reply(send, 429, "rate_limited", [(b"retry-after", str(wait).encode())])
-        if method == "POST" and any(r.match(path) for r in WRITE_ROUTES):
+        if method == "POST" and not self.sandbox and any(r.match(path) for r in WRITE_ROUTES):
             deny("write")
             return await _reply(send, 403, "demo_read_only")
-        if method == "POST" and path not in READ_ONLY_POST or method not in ("GET", "HEAD", "POST"):
+        is_write = method == "POST" and any(r.match(path) for r in WRITE_ROUTES)
+        if method == "POST" and path not in READ_ONLY_POST and not is_write or method not in ("GET", "HEAD", "POST"):
             deny("method")
             return await _reply(send, 405, "method_not_allowed", [(b"allow", b"GET, HEAD")])
         if path.startswith(CODE_IN_URL):

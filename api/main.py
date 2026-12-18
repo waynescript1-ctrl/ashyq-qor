@@ -27,12 +27,14 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from core import ask as ask_mod
+from core.chain_mock import MockChain
 from core.memo import SLUG_RE
 from core.models import MAX_MONEY_ZAT
 from core.qr import qr_svg as make_qr_svg
 
 from .backend import Backend, BackendError, Settings, normalize_code
 from .clientip import client_ip, parse_trusted
+from .sandbox import COOKIE, Sandbox, SandboxError, TTL_S
 from .publicdemo import BODY_LIMIT, DEMO_LIMITS, PublicDemo
 from .ratelimit import RateLimiter
 
@@ -175,6 +177,7 @@ def create_app(settings: Settings | None = None, *, run_sync_loop: bool = True, 
     backend = Backend(settings, chain=chain)
     backend.explorer_tx  # noqa: B018  an invalid EXPLORER_TX_URL stops the start too
     demo = settings.public_demo
+    sbx = Sandbox(settings) if demo and settings.sandbox and isinstance(backend.chain, MockChain) else None
     limiter = RateLimiter(DEMO_LIMITS if demo else None)
 
     async def sync_loop() -> None:
@@ -197,6 +200,7 @@ def create_app(settings: Settings | None = None, *, run_sync_loop: bool = True, 
                   openapi_url=None if demo else "/api/openapi.json")
     app.state.backend = backend
     app.state.limiter = limiter
+    app.state.sandbox = sbx
     # outermost last: headers wrap everything, then the demo gate, then the body cap
     app.add_middleware(BodyLimit, limit=BODY_LIMIT if demo else MAX_BODY_BYTES)
     if demo:
@@ -205,7 +209,7 @@ def create_app(settings: Settings | None = None, *, run_sync_loop: bool = True, 
             xff = [v.decode("latin-1") for k, v in scope.get("headers", []) if k == b"x-forwarded-for"]
             return client_ip(peer, xff, trusted)
 
-        app.add_middleware(PublicDemo, limiter=limiter, resolve=resolve)
+        app.add_middleware(PublicDemo, limiter=limiter, resolve=resolve, sandbox=sbx is not None)
     app.add_middleware(SecurityHeaders, extra=[(b"strict-transport-security", b"max-age=31536000")] if demo else None)
 
     @app.exception_handler(Exception)
@@ -230,6 +234,26 @@ def create_app(settings: Settings | None = None, *, run_sync_loop: bool = True, 
 
         return Depends(dep)
 
+    def peer(request: Request) -> str:
+        return client_ip(request.client.host if request.client else None, request.headers.getlist("x-forwarded-for"), trusted)
+
+    def be(request: Request) -> Backend:
+        """The visitor's private sandbox if the cookie names a live one, else the shared books."""
+        return (sbx.get(request.cookies.get(COOKIE)) if sbx else None) or backend
+
+    def write_backend(request: Request, response: Response) -> Backend:
+        """Where a payment link or a vote is created: the sandbox in the public demo (cookie set), else the books."""
+        if sbx is None:
+            return backend
+        try:
+            token, b, new = sbx.acquire(request.cookies.get(COOKIE), peer(request))
+        except SandboxError as e:
+            raise HTTPException(e.status, e.detail) from None
+        proto = request.headers.get("x-forwarded-proto", request.url.scheme)
+        response.set_cookie(COOKIE, token, max_age=TTL_S, httponly=True, samesite="lax", path="/",
+                            secure=proto == "https")
+        return b
+
     def fail(e: BackendError):
         raise HTTPException(e.status, e.detail)
 
@@ -238,20 +262,20 @@ def create_app(settings: Settings | None = None, *, run_sync_loop: bool = True, 
         return JSONResponse({"detail": "not_found"}, status_code=404)
 
     @app.get("/api/campaigns")
-    def list_campaigns():
-        return backend.campaigns()
+    def list_campaigns(request: Request):
+        return be(request).campaigns()
 
     @app.get("/api/campaigns/{slug}")
-    def get_campaign(slug: str):
-        data = backend.summary(slug) if SLUG_RE.match(slug) else None
+    def get_campaign(slug: str, request: Request):
+        data = be(request).summary(slug) if SLUG_RE.match(slug) else None
         if data is None:
             raise HTTPException(404, "campaign_not_found")
         return data
 
     @app.get("/api/campaigns/{slug}/explain", dependencies=[limit("report")])
-    def explain(slug: str, lang: Lang = "kk"):
+    def explain(slug: str, request: Request, lang: Lang = "kk"):
         # plain sentences built from the recomputed audit; a model, if enabled, only rewords them
-        data = backend.explain(slug, lang) if SLUG_RE.match(slug) else None
+        data = be(request).explain(slug, lang) if SLUG_RE.match(slug) else None
         if data is None:
             raise HTTPException(404, "campaign_not_found")
         return data
@@ -263,46 +287,48 @@ def create_app(settings: Settings | None = None, *, run_sync_loop: bool = True, 
         return ask_mod.ask(q, lang)
 
     @app.post("/api/campaigns/{slug}/request", dependencies=[limit("request")])
-    def create_request(slug: str, body: RequestIn):
+    def create_request(slug: str, body: RequestIn, request: Request, response: Response):
+        b = write_backend(request, response)
         try:
-            req = backend.payment_request(slug, body.amount_zat, body.note, body.donor_code, body.lang)
+            req = b.payment_request(slug, body.amount_zat, body.note, body.donor_code, body.lang)
         except BackendError as e:
             fail(e)
         if req is None:
             raise HTTPException(404, "campaign_not_found")
         return req
 
-    def _lookup(raw: str):
+    def _lookup(raw: str, request: Request):
         code = normalize_code(raw)
         if code is None:
             return not_found_code()
-        _status, tx = backend.lookup(code)
+        _status, tx = be(request).lookup(code)
         return tx if tx is not None else not_found_code()
 
     @app.post("/api/lookup", dependencies=[limit("lookup")])
-    def lookup_post(body: CodeIn):
-        return _lookup(body.donor_code)
+    def lookup_post(body: CodeIn, request: Request):
+        return _lookup(body.donor_code, request)
 
     @app.get("/api/lookup/{donor_code}", dependencies=[limit("lookup")])
-    def lookup(donor_code: str):
+    def lookup(donor_code: str, request: Request):
         """Kept for old clients; prefer POST /api/lookup (the code stays out of the URL)."""
-        return _lookup(donor_code)
+        return _lookup(donor_code, request)
 
     @app.get("/api/proposals")
-    def list_proposals(campaign: str | None = None):
-        return backend.proposals(campaign)
+    def list_proposals(request: Request, campaign: str | None = None):
+        return be(request).proposals(campaign)
 
     @app.get("/api/proposals/{pid}")
-    def get_proposal(pid: int = PathParam(ge=1, le=MAX_ID)):
-        data = backend.proposal(pid)
+    def get_proposal(request: Request, pid: int = PathParam(ge=1, le=MAX_ID)):
+        data = be(request).proposal(pid)
         if data is None:
             raise HTTPException(404, "proposal_not_found")
         return data
 
     @app.post("/api/proposals/{pid}/vote", dependencies=[limit("vote")])
-    def vote(body: VoteIn, pid: int = PathParam(ge=1, le=MAX_ID)):
+    def vote(body: VoteIn, request: Request, response: Response, pid: int = PathParam(ge=1, le=MAX_ID)):
+        b = write_backend(request, response)
         try:
-            v = backend.vote_request(pid, body.choice, vote_key=body.vote_key, level=body.level,
+            v = b.vote_request(pid, body.choice, vote_key=body.vote_key, level=body.level,
                                      seed=body.seed, lang=body.lang)
         except BackendError as e:
             fail(e)
@@ -310,38 +336,38 @@ def create_app(settings: Settings | None = None, *, run_sync_loop: bool = True, 
             raise HTTPException(404, "proposal_not_found")
         return v
 
-    def _voting(raw: str):
+    def _voting(raw: str, request: Request):
         code = normalize_code(raw)
         if code is None:
             raise HTTPException(404, "bad_code")
-        return backend.voting(code)
+        return be(request).voting(code)
 
     @app.post("/api/voting", dependencies=[limit("voting")])
-    def voting_post(body: CodeIn):
-        return _voting(body.donor_code)
+    def voting_post(body: CodeIn, request: Request):
+        return _voting(body.donor_code, request)
 
     @app.get("/api/voting/{donor_code}", dependencies=[limit("voting")])
-    def voting(donor_code: str):
+    def voting(donor_code: str, request: Request):
         """Kept for old clients; prefer POST /api/voting."""
-        return _voting(donor_code)
+        return _voting(donor_code, request)
 
     # --- public report: the books as files anyone can reproduce byte for byte (core/audit.py) ---
     Month = Query(default=None, pattern=r"^20[0-9]{2}-(0[1-9]|1[0-2])$")
 
-    def _report(month: str | None) -> dict:
-        r = backend.report(month)
+    def _report(month: str | None, request: Request) -> dict:
+        r = be(request).report(month)
         if r is None:
             raise HTTPException(404, "empty_period")
         return r
 
     @app.get("/api/report", dependencies=[limit("report")])
-    def report_manifest(month: str | None = Month):
-        r = _report(month)
+    def report_manifest(request: Request, month: str | None = Month):
+        r = _report(month, request)
         return {k: v for k, v in r.items() if not k.startswith("_")}
 
     @app.get("/api/report/{name}", dependencies=[limit("report")])
-    def report_file(name: Literal["report.csv", "report.json", "SHA256SUMS"], month: str | None = Month):
-        r = _report(month)
+    def report_file(name: Literal["report.csv", "report.json", "SHA256SUMS"], request: Request, month: str | None = Month):
+        r = _report(month, request)
         period = month or "all"
         media = {"report.csv": "text/csv; charset=utf-8", "report.json": "application/json",
                  "SHA256SUMS": "text/plain; charset=utf-8"}[name]
@@ -350,17 +376,17 @@ def create_app(settings: Settings | None = None, *, run_sync_loop: bool = True, 
                         headers={"content-disposition": f'attachment; filename="{fname}"'})
 
     @app.get("/api/campaigns/{slug}/export", dependencies=[limit("report")])
-    def campaign_export(slug: str, format: Literal["zip", "csv", "json"] = "zip"):
-        r = backend.export_pack(slug, format)
+    def campaign_export(slug: str, request: Request, format: Literal["zip", "csv", "json"] = "zip"):
+        r = be(request).export_pack(slug, format)
         if r is None:
             raise HTTPException(404, "campaign_not_found")
         body, media, fname = r
         return Response(body, media_type=media, headers={"content-disposition": f'attachment; filename="{fname}"'})
 
     @app.post("/api/receipt", dependencies=[limit("lookup")])
-    def receipt(body: CodeIn):
+    def receipt(body: CodeIn, request: Request):
         code = normalize_code(body.donor_code)
-        doc = backend.receipt(code) if code else None
+        doc = be(request).receipt(code) if code else None
         return doc if doc is not None else not_found_code()
 
     @app.get("/api/health")
@@ -385,7 +411,8 @@ def create_app(settings: Settings | None = None, *, run_sync_loop: bool = True, 
         chain = "mock" if backend.report_network.startswith("demo") else settings.chain
         return {"zec_kzt": settings.zec_kzt, "network": settings.network, "chain": chain,
                 "viewing_key_birthday": backend.birthday, "explorer_tx": backend.explorer_tx,
-                "public_demo": demo}
+                "public_demo": demo, "sandbox": sbx is not None, "sandbox_ttl_min": TTL_S // 60,
+                "sandbox_url": settings.sandbox_url if demo and sbx is None else ""}
 
     def _qr(data: str) -> Response:
         if not data.startswith("zcash:"):

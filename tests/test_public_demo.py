@@ -27,6 +27,7 @@ ATTACKS = [("PUT", "/api/campaigns", None), ("DELETE", f"/api/campaigns/{SLUG}",
 
 
 def make(**kw) -> TestClient:
+    kw.setdefault("sandbox", False)  # the read-only face; the sandbox has its own tests (test_sandbox.py)
     return TestClient(create_app(Settings(db_path=":memory:", public_demo=True, **kw), run_sync_loop=False),
                       raise_server_exceptions=False)
 
