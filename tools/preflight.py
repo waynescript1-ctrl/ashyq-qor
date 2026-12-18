@@ -107,6 +107,10 @@ class Preflight:
             self.add("FAIL", "light-wallet server", f"{LIGHT_HOST}:{LIGHT_PORT} unreachable: {type(e).__name__}")
             return
         watch = self.rpcs.get("watch")
+        if watch is None:
+            self.add("WARN", "light-wallet server", f"{up}, but no watch-wallet settings: "
+                     "python infra/setup_wallets.py, then docker compose -f infra/docker-compose.yml up -d")
+            return
         try:
             self.tip = int(watch.call("getblockcount"))
             bt = self.live.measure_block_time(watch)
