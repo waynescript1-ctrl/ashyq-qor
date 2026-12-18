@@ -22,10 +22,8 @@ from __future__ import annotations
 import html
 import logging
 
-from aiogram.exceptions import TelegramForbiddenError
-
 from bot.backend import BackendError, FundBackend
-from bot.common import zat_to_zec_str
+from bot.common import chat_is_gone, zat_to_zec_str
 from bot.storage import BotStore
 from bot.texts import T, t
 
@@ -84,11 +82,11 @@ async def send_due(bot, store: BotStore, backend: FundBackend) -> int:
                 continue
             try:
                 await bot.send_message(chat_id, text(p, kind, lang))
-            except TelegramForbiddenError:
-                store.forget_chat(chat_id)  # the user blocked the bot: keep nothing
-                break
-            except Exception:  # a flood wait or a network error: not marked, retried next round
-                log.warning("reminder not sent to one chat, next round", exc_info=True)
+            except Exception as e:
+                if chat_is_gone(e):
+                    store.forget_chat(chat_id)  # blocked the bot or the chat is gone: keep nothing
+                else:  # a flood wait or a network error: not marked, retried next round
+                    log.warning("reminder not sent to one chat, next round", exc_info=True)
                 break
             store.mark_reminder(chat_id, mark(p, kind))
             sent += 1
