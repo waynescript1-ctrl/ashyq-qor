@@ -26,6 +26,16 @@ Let not your left hand know what your right hand gives.
 
 </div>
 
+**In numbers.** <!--n:tests_passed-->951<!--/n--> tests pass; the authors' red team tries <!--n:redteam_total-->41<!--/n--> attacks and <!--n:redteam_accepted-->0<!--/n--> are accepted; the independent recount on the demo chain ends <!--n:audit_mock-->PASS: 40/40 checks<!--/n-->. On public testnet, one live run (17 Dec 2026): six transactions, `AUDIT PASS`, and its spend was paid before the result was final, which the current rules flag ([details](#live-testnet-run)).
+
+| Works today | Not yet |
+|---|---|
+| Donation page, vote and audit page in kk / ru / en, light and dark | A new live run with a spend that waits for finality |
+| Offline demo on a built-in chain (`python -m tools demo`) | A public demo and a video |
+| Detect, tally, flag and recount from the viewing key alone | Main net (testnet only) |
+| One full run on public testnet; the whole flow on a private regtest chain | Review by anyone outside the authors |
+| Telegram bot: follow, ask, donate | Threshold (multisig) custody: a spend against a vote is flagged, not blocked |
+
 - **What it is.** A donation page and a Telegram bot for small funds (an animal shelter, a village school). Donors pay from their own Zcash wallet; the fund spends only on what donors voted for, with a receipt in every spend.
 - **What anyone can check.** The fund publishes its viewing key. Anyone can import it into a read-only wallet, see every donation and spend with its memo, and recompute the totals and votes; `python -m core.audit verify` does this from the key and a start block alone and prints PASS or FAIL per number. The chain proves that a payment with that memo happened, when, and for how much. It does not prove that a receipt text is true or that the goods were bought: receipts are the fund's own words. The server holds no spending key.
 - **Limits, in short** (full list: [7. Project Limitations](#7-project-limitations)).
