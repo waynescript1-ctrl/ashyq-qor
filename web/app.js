@@ -88,7 +88,9 @@
   // ------------------------------------------------------------ api
   async function api(path, opts) {
     const r = await fetch(path, { credentials: "same-origin", referrerPolicy: "no-referrer", ...opts });
-    const body = await r.json().catch(() => ({}));
+    let bad = false;
+    const body = await r.json().catch(() => { bad = true; return {}; });
+    if (r.ok && bad) { const e = new Error("bad_response"); e.status = r.status; throw e; }  // a 200 that is not JSON (proxy page, captive portal) is a failed load, not data
     if (!r.ok) { const e = new Error(body.detail || r.status); e.status = r.status; e.detail = body.detail; throw e; }
     return body;
   }
