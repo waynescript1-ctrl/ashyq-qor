@@ -133,6 +133,19 @@ def resolve_password(net: Net, name: str = "watch") -> str:
                  "or start the wallets with docker compose")
 
 
+def propose_hint(doc: dict[str, Any], pid: int, fund_name: str) -> str:
+    """Why P<pid> is refused and which command to run instead (the next free draft, or --replace)."""
+    taken = {p.get("id") for p in doc.get("proposals", [])}
+    free = next((d["id"] for d in doc.get("drafts", []) if d.get("id") not in taken), None)
+    msg = (f"P{pid} is already in {fund_name} but not anchored on chain yet. Next command: "
+           f"python infra/live.py propose --draft {pid} --replace  (re-publishes P{pid} with a new deadline "
+           "and sends a new anchor)")
+    if free is not None:
+        msg += (f"; or, to keep P{pid} as it is, publish another draft: "
+                f"python infra/live.py propose --draft {free}")
+    return msg
+
+
 class Api:
     """JSON client for the running app (api/)."""
 
@@ -445,7 +458,7 @@ class Live:
             if any(k[1] == pid for k in anchors(ledger)):
                 raise Refused(f"P{pid} is already published and anchored on chain")
             if not a.replace:
-                raise Refused(f"P{pid} is already in {self.fund_file.name} (not anchored yet): add --replace")
+                raise Refused(propose_hint(doc, pid, self.fund_file.name))
         tip = self.tip()
         if a.blocks:
             blocks = a.blocks

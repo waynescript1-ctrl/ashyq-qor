@@ -9,6 +9,12 @@ The run is resumable: state (donor vote-key seeds, txids, heights) lives in the 
 - About 0.06 TAZ on the donor wallet. If it is short, phase 1 makes one claim at faucet.testnet.valargroup.dev (0.125 TAZ; the faucet allows one claim per address and per IP every 24 h). You can also fund the donor wallet by hand (`--no-faucet`). The fauzec.com faucet, used on 2026-12-16, paid out on a fork, so it is not used.
 - Rehearsal with no network: `python infra/live.py run --dry-run`.
 
+## Before you start: preflight
+
+    python -m tools preflight
+
+Read-only (no transaction, no faucet claim, no secret printed). It checks the secret files by name, the light server testnet.zec.rocks:443 and the tip, the faucet's `GET /api/status`, donor and fund balances against what the run needs, which proposals infra/fund.json holds (anchored or final), the time the finality height (deadline + 10 blocks) is expected, and the git state. It ends with `Next command:`. If P1 is already in fund.json but not anchored, the refusal message and the preflight both name the exact command (`--replace`, or the next free draft).
+
 ## Phase 1: fund, donate, anchor, vote
 
     python infra/live.py run --phase 1
