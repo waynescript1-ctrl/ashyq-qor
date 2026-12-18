@@ -16,7 +16,7 @@
     pollTimer: null,
     vote: null,         // {pid, stage: key|choose|pay, code, level, weight, result, error, busy}
     regions: {},        // lang -> /api/regions answer (where help comes from)
-    mapSeen: {},        // region code -> fireflies already shown, so only new ones fade in
+    mapSeen: {},        // region code -> radius of its light as last shown, so a growing light grows smoothly
   };
 
   // ------------------------------------------------------------ text
@@ -344,26 +344,18 @@
     const outline = `<defs>
         <clipPath id="kz-clip"><path d="${shape}"></path></clipPath>
         <pattern id="kz-dots" width="6.5" height="6.5" patternUnits="userSpaceOnUse"><circle class="kz-dot" cx="3.25" cy="3.25" r="1"></circle></pattern>
-        <radialGradient id="kz-glow"><stop class="g0" offset="0"></stop><stop class="g1" offset="1"></stop></radialGradient>
       </defs>
       <path class="kz" d="${shape}"></path>
       <rect class="kz-fill" width="${MAP.w}" height="${MAP.h}" fill="url(#kz-dots)" clip-path="url(#kz-clip)"></rect>`;
-    // each lit region is a small swarm of fireflies, one per donor (up to 9), on a golden-angle spiral round its centre;
-    // no labels on the map: names and counts are in the list beside it and in each swarm's tooltip.
-    // Fireflies the visitor has not seen yet fade in one after another, so many gifts at once arrive as a soft wave
-    const seen = state.mapSeen;
+    // one plain yellow dot per shown region, a little larger with more donors; no glow, no labels on the map
+    // (names and counts are in the list beside it and in each light's tooltip)
     const dots = shown.map((r) => {
-      const [x, y] = proj(r.lon, r.lat).map(Number);
+      const [x, y] = proj(r.lon, r.lat);
       const tip = `${r.name}: ${tn("map_donors", r.donors)}, ${zec(r.raised_zat)} ZEC`;
-      const n = Math.min(r.donors, 9), had = Math.min(seen[r.code] ?? 0, n);
-      const flies = Array.from({ length: n }, (_, i) => {
-        const a = i * 2.39996, d = i ? 4 * Math.sqrt(i) + 2 : 0;
-        const fresh = i >= had ? ` new d${i - had}` : "";
-        return `<g class="fly${fresh}"><circle class="ff" cx="${(x + d * Math.cos(a)).toFixed(1)}" cy="${(y + d * Math.sin(a)).toFixed(1)}" r="${i ? 1.3 : 1.6}"${i ? "" : ' data-c="1"'}></circle></g>`;
-      }).join("");
-      const halo = `<circle class="halo${had < n ? " grow" : ""}" cx="${x}" cy="${y}" r="${(13 + 5 * Math.sqrt(r.donors / top)).toFixed(1)}"></circle>`;
-      seen[r.code] = n;
-      return `<g class="rd"><title>${esc(tip)}</title>${halo}${flies}</g>`;
+      const rad = (2.6 + 1.2 * Math.sqrt(r.donors / top)).toFixed(2);
+      const was = state.mapSeen[r.code];  // the radius shown before, so a light grows from it instead of jumping
+      return `<g class="rd${was ? "" : " new"}"><title>${esc(tip)}</title>
+        <circle class="ff" data-code="${esc(r.code)}" data-r="${rad}" cx="${x}" cy="${y}" r="${was || rad}"></circle></g>`;
     }).join("");
     const list = shown.sort((a, b) => b.donors - a.donors || b.raised_zat - a.raised_zat).map((r) =>
       `<li><b>${esc(r.name)}</b> <span>${tn("map_donors", r.donors)} · ${zec(r.raised_zat)} ZEC</span></li>`).join("");
@@ -388,7 +380,15 @@
     let d;
     try { d = await loadRegions(); } catch { box.hidden = true; return; }
     const now = document.getElementById("kzmap");  // the visitor may have left the page meanwhile
-    if (now) { now.innerHTML = regionMap(d); now.hidden = false; }
+    if (now) { now.innerHTML = regionMap(d); now.hidden = false; growLights(now); }
+  }
+
+  // a light whose region got more donors grows to its new size over a second (CSS transition on r)
+  function growLights(box) {
+    requestAnimationFrame(() => box.querySelectorAll(".ff[data-r]").forEach((c) => {
+      c.style.r = `${c.dataset.r}px`;
+      state.mapSeen[c.dataset.code] = c.dataset.r;
+    }));
   }
 
   async function fillRegionSelect() {
@@ -1476,7 +1476,7 @@ python infra/live.py status</code></pre>
     let d;
     try { d = await loadRegions(true); } catch { return; }
     const now = document.getElementById("kzmap");
-    if (now && JSON.stringify(d.regions) !== old) now.innerHTML = regionMap(d);
+    if (now && JSON.stringify(d.regions) !== old) { now.innerHTML = regionMap(d); growLights(now); }
   }, 30000);
   // keep the ledger fresh while the page is open
   setInterval(async () => {
