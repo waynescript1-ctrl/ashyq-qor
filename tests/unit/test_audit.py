@@ -222,3 +222,42 @@ def test_report_links_every_txid_to_the_explorer_of_its_network():
         except ValueError:
             continue
         raise AssertionError(bad)
+
+
+# --- the "text pinned on chain" line follows REQUIRE_ANCHOR -------------------------------------
+
+
+def _without_anchors(chain):
+    from core.memo import parse_memo
+
+    return [t for t in chain.list_transactions() if parse_memo(t.memo_raw).kind != "anchor"]
+
+
+def _pinned_lines(a):
+    return {name: (ok, detail) for name, ok, detail in a.checks if name.endswith("text pinned on chain")}
+
+
+def test_missing_anchor_is_a_flag_not_a_failure_by_default():
+    chain = MockChain()
+    a = A.audit(_without_anchors(chain), SLUGS, chain.proposals, chain.tip_height())
+    lines = _pinned_lines(a)
+    assert lines and all(ok and detail.startswith("WARNING no anchor") for ok, detail in lines.values())
+    assert a.ok, [c for c in a.checks if not c[1]]
+    assert all("not_anchored" in t["flags"] for t in a.tallies.values())
+
+
+def test_missing_anchor_fails_when_anchors_are_required():
+    chain = MockChain()
+    a = A.audit(_without_anchors(chain), SLUGS, chain.proposals, chain.tip_height(), require_anchor=True)
+    assert not a.ok
+    assert all(not ok and "required" in detail for ok, detail in _pinned_lines(a).values())
+
+
+@pytest.mark.parametrize("required", [False, True])
+def test_anchor_for_another_text_always_fails(required):
+    chain = MockChain()
+    props = [replace(p, title_en=p.title_en + " (edited after the votes)") for p in chain.proposals]
+    a = A.audit(chain.list_transactions(), SLUGS, props, chain.tip_height(), require_anchor=required)
+    lines = _pinned_lines(a)
+    assert lines and all(not ok and "does not match" in detail for ok, detail in lines.values())
+    assert not a.ok

@@ -169,8 +169,22 @@ def audit(txs: Iterable[LedgerTx], slugs: Iterable[str], proposals: Iterable[Pro
         bad = [f"{s['txid'][:12]} ({s['flag']})" for s in t["spends"] if s.get("flag")]
         check(f"P{pid} spends backed by the vote", not bad, "none flagged" if not bad else "flagged " + ",".join(bad))
         anchor = t.get("anchor")
-        check(f"P{pid} text pinned on chain", bool(anchor and anchor.get("matches")) and not t["flags"].count("anchor_mismatch"),
-              f"anchor at {anchor['block_height']}" if anchor else "no anchor")
+        mismatch = "anchor_mismatch" in t["flags"]
+        late = "anchored_late" in t["flags"]
+        if anchor and anchor.get("matches") and not mismatch:
+            # A late anchor blocks approval only with REQUIRE_ANCHOR (core/governance.py), so it fails only then.
+            check(f"P{pid} text pinned on chain", not (late and require_anchor),
+                  f"anchor at {anchor['block_height']}" + (", after the deadline" if late else ""))
+        elif anchor or mismatch:
+            # An anchor that does not match the published text always fails: the text changed.
+            check(f"P{pid} text pinned on chain", False, "anchor does not match the published text")
+        elif require_anchor:
+            check(f"P{pid} text pinned on chain", False, "no anchor (anchors are required)")
+        else:
+            # Without REQUIRE_ANCHOR a missing anchor is a flag on the proposal, not a failed invariant
+            # (CONTRACT.md, SECURITY_REVIEW.md): the line passes and says so, the tally keeps `not_anchored`.
+            check(f"P{pid} text pinned on chain", True,
+                  "WARNING no anchor: the text is not pinned on chain (a flag; anchors are not required)")
     ps = pool_summary(rows)
     # Informational: a pool name is never a reason to fail (Orchard and Ironwood are both the fund's money).
     check("incoming pools are counted, none dropped", True,
