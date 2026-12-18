@@ -114,10 +114,10 @@ def build(out: Path) -> dict:
                                         + "window.__SAMPLE_PACK__ = " + (web / "sample-pack.json").read_text(encoding="utf-8").strip() + ";\n", encoding="utf-8")
     (out / "snapshot-shim.js").write_text(SHIM, encoding="utf-8")
     html = (out / "index.html").read_text(encoding="utf-8")
-    tag = '<script src="i18n.js"></script>'
+    tag = '<script defer src="i18n.js"></script>'
     if tag not in html:
         raise SystemExit("index.html: the i18n.js script tag moved; update tools/snapshot.py")
-    html = html.replace(tag, '<script src="snapshot-data.js"></script>\n  <script src="snapshot-shim.js"></script>\n  ' + tag, 1)
+    html = html.replace(tag, '<script defer src="snapshot-data.js"></script>\n  <script defer src="snapshot-shim.js"></script>\n  ' + tag, 1)
     # a font preload with crossorigin is refused on file://; the stylesheet loads the same font anyway
     html = re.sub(r'\s*<link rel="preload"[^>]*>', "", html)
     (out / "index.html").write_text(html, encoding="utf-8")
