@@ -82,7 +82,8 @@ browser; the server only sees the revealed key when the vote is built.
 Per donor code: `unpaid | pending | paid | underpaid | overpaid | received | unrequested`, with
 `requested_zat`, `received_zat`, `pending_zat`, `delta_zat`, `payments` (repeated code),
 `other_campaign_zat` (memo named another campaign). Reorgs: rows above a lower tip go back to
-unconfirmed, then confirm again when re-mined.
+unconfirmed, then confirm again when re-mined. The same holds when the tip goes up: a row mined
+inside the rescan window that the chain no longer lists goes back to unconfirmed and stops counting.
 
 ## Core types (`core/models.py`)
 
@@ -132,7 +133,7 @@ over its canonical JSON without the `sha256` field.
 | GET | `/api/campaigns` | `[{campaign, raised_zat, spent_zat, balance_zat, pending_in_zat, donations, spends, in_amounts, out_amounts, proposals, proposals_open}]` |
 | GET | `/api/regions?lang=` | `{min_donors, regions:[{code, lat, lon, name, short, city, donors?, raised_zat?}], tagged_donors, hidden_donors, untagged_donors}`: confirmed donations whose note starts with `[kz:XXX] ` (`core/regions.py`); `donors` and `raised_zat` only for a region with `min_donors` or more distinct donor codes |
 | GET | `/api/campaigns/{slug}` | `{campaign, raised_zat, spent_zat, balance_zat, pending_in_zat, pending_out_zat, votes_zat, in:[LedgerTx], out:[LedgerTx], proposals:[Tally], viewing_key, viewing_key_birthday, tip_height, crowd:{days, donors, gifts, similar, blends}}` |
-| POST | `/api/campaigns/{slug}/request` `{amount_zat, note?, donor_code?, lang?}` | PaymentRequest + `crowd` for that amount (409 code already used, 422 bad input) |
+| POST | `/api/campaigns/{slug}/request` `{amount_zat, note?, donor_code?, lang?}` | PaymentRequest + `crowd` for that amount (409 code already used, also when two requests race for one code: the check and the insert are one transaction; 422 bad input). Unpaid requests older than 90 days are deleted after a sync; paid ones stay |
 | POST | `/api/lookup` `{donor_code}` | LedgerTx + `reconciliation`, or 404 `{detail: not_found}` (unknown, unpaid and malformed codes look the same) |
 | GET | `/api/lookup/{donor_code}` | same, kept for old clients (puts the code in the URL: avoid) |
 | GET | `/api/proposals?campaign=slug` | `[Tally]` |
