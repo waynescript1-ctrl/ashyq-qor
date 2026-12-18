@@ -36,13 +36,13 @@ EXPECTED = {  # baspana-almaty on the demo chain: P1 approved and paid with a re
            "0.0003 ZEC network fees for pinning proposal texts on chain",
            "P1 approved (yes 1.95 ZEC, voters: 3; no 0.15 ZEC, voters: 1), the result is final",
            "P2 open", "voting is open, blocks left: 80", "P3 rejected",
-           "The balance of 3.27445678 ZEC matches the watch-only wallet", "python -m core.audit verify"],
+           "The balance of 3.27445678 ZEC is recounted from the rows the watch-only wallet sees", "python -m core.audit verify"],
     "ru": ["собрано 4,17475678 ZEC, пожертвований: 8, учтены блоки до 3150120", "Потрачено 0,9003 ZEC: 0,9 ZEC по P1",
            "P1 — одобрено (за 1,95 ZEC, голосов: 3; против 0,15 ZEC, голосов: 1), итог окончательный",
-           "P3 — отклонено", "Остаток 3,27445678 ZEC сходится с кошельком только для просмотра", "Проверьте сами"],
+           "P3 — отклонено", "Остаток 3,27445678 ZEC пересчитан по строкам, которые видит кошелёк только для просмотра", "Проверьте сами"],
     "kk": ["4,17475678 ZEC жиналды, қайырмалдық саны: 8, 3150120 блокқа дейін есептелді",
            "0,9003 ZEC жұмсалды: P1", "P1 — мақұлданды (иә 1,95 ZEC, дауыс: 3; жоқ 0,15 ZEC, дауыс: 1), нәтиже түпкілікті",
-           "P3 — қабылданбады", "3,27445678 ZEC қалдық тек қарауға арналған әмиянмен сәйкес", "Өзіңіз тексеріңіз"],
+           "P3 — қабылданбады", "3,27445678 ZEC қалдық тек қарауға арналған әмиян көретін жолдардан қайта есептелді", "Өзіңіз тексеріңіз"],
 }
 
 
@@ -155,3 +155,11 @@ def test_demo_bot_backend_explain():
     d = asyncio.run(DemoBackend().explain("auyl-mektep", "en"))
     assert d and "1.3 ZEC raised" in d["text"]
     assert asyncio.run(DemoBackend().explain("no-such", "en")) is None
+
+
+@pytest.mark.parametrize("lang", ["kk", "ru", "en"])
+def test_never_claims_a_wallet_balance_match(demo_audit, lang):
+    """The audit recounts the wallet's rows; it never reads the wallet's own balance, so it must not say they match."""
+    text = " ".join(ex.explain(demo_audit, "baspana-almaty", lang))
+    for claim in ("matches the watch-only wallet", "сходится с кошельком", "әмиянмен сәйкес"):
+        assert claim not in text
