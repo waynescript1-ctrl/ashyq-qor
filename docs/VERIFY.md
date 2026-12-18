@@ -65,7 +65,7 @@ Benchmark (`python -m tools bench`, <!--n:bench_os-->Windows 11<!--/n-->, Python
 | Independent audit of <!--n:bench_rows-->20,000<!--/n--> rows | <!--n:bench_audit_s-->0.31<!--/n--> s |
 | Tally of <!--n:bench_votes-->10,000<!--/n--> vote memos from <!--n:bench_donors-->250<!--/n--> donors | <!--n:bench_tally_cold_s-->8.5<!--/n--> s cold (PBKDF2 for each new key, ~<!--n:bench_pbkdf2_ms-->31<!--/n--> ms), <!--n:bench_tally_warm_s-->0.9<!--/n--> s warm |
 | <!--n:bench_spam_votes-->10,000<!--/n--> spam votes from codes that never donated | <!--n:bench_spam_s-->0.15<!--/n--> s, all rejected as `no_weight` |
-| Page weight | <!--n:page_files-->9<!--/n--> files, <!--n:page_kb-->418<!--/n--> KB (<!--n:page_gzip_kb-->254<!--/n--> KB gzip, fonts included), <!--n:page_third_party-->0<!--/n--> third-party requests; campaign JSON <!--n:campaign_json_kb-->16<!--/n--> KB |
+| Page weight | <!--n:page_files-->9<!--/n--> files, <!--n:page_kb-->418<!--/n--> KB (<!--n:page_gzip_kb-->255<!--/n--> KB gzip, fonts included), <!--n:page_third_party-->0<!--/n--> third-party requests; campaign JSON <!--n:campaign_json_kb-->16<!--/n--> KB |
 
 ## Live check on testnet
 
