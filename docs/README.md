@@ -4,6 +4,7 @@ Start with the [project README](../README.md). Everything below is reference.
 
 | Read this | When you want to |
 |---|---|
+| [FOR_REVIEWERS.md](FOR_REVIEWERS.md) | review the project in five minutes: commands, code map, what is real, FAQ |
 | [TRY_IT.md](TRY_IT.md) | click through the page in two minutes |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | see the modules, the data flow and the trust boundary |
 | [NETWORK_UPGRADES.md](NETWORK_UPGRADES.md) | see which Zcash upgrades the fund runs on, how Orchard and Ironwood payments are counted, and what we have not verified |

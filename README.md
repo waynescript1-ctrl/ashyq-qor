@@ -26,6 +26,8 @@ Let not your left hand know what your right hand gives.
 
 </div>
 
+**Short on time?** [docs/FOR_REVIEWERS.md](docs/FOR_REVIEWERS.md): the project, a five-minute path, a map of the code and honest answers to the obvious questions.
+
 **In numbers.** <!--n:tests_passed-->980<!--/n--> tests pass; the authors' red team tries <!--n:redteam_total-->41<!--/n--> attacks and <!--n:redteam_accepted-->0<!--/n--> are accepted; the independent recount on the demo chain ends <!--n:audit_mock-->PASS: 40/40 checks<!--/n-->. On public testnet, one live run (17 Dec 2026): six transactions, `AUDIT PASS`, and its spend was paid before the result was final, which the current rules flag ([details](#live-testnet-run)).
 
 | Works today | Not yet |
