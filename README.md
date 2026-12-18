@@ -172,10 +172,10 @@ Everything below goes past the template's requirements. Each row names the comma
 
 ## 1. Team
 
-- Name: Begzat <!-- full name as registered -->
-  - Role: author: product, Zcash integration (zecd watch-only wallet, regtest and testnet stack), backend, governance, web page, Telegram bot, documentation
-- Name: (second member, if any)
-  - Role: —
+- Name: Begzat Amangeldi
+  - Role: sole author: product, Zcash integration (zecd watch-only wallet, regtest and testnet stack), backend, governance, web page, Telegram bot, documentation, the Unstoppable fork
+
+The project is built by one person. Some commits are signed "Wayne (laptop)": they come from a second computer of the same author, not from another person.
 
 ## 2. Project Description
 
