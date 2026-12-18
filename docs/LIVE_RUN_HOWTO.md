@@ -6,7 +6,7 @@ The run is resumable: state (donor vote-key seeds, txids, heights) lives in the 
 
 - Docker and the three zecd testnet wallets (fund, donor, watch-only) running and synced: `docker compose -f infra/docker-compose.yml up -d`, then `python infra/live.py status`.
 - An infra/.env file (made by `infra/setup_wallets.py`) or `ZECD_RPC_PASSWORD` set. The watch wallet must hold no spending key.
-- About 0.1 TAZ on the donor wallet, or a working faucet (phase 1 claims once, only if the balance is short).
+- About 0.06 TAZ on the donor wallet. If it is short, phase 1 makes one claim at faucet.testnet.valargroup.dev (0.125 TAZ; the faucet allows one claim per address and per IP every 24 h). You can also fund the donor wallet by hand (`--no-faucet`). The fauzec.com faucet, used on 2026-12-16, paid out on a fork, so it is not used.
 - Rehearsal with no network: `python infra/live.py run --dry-run`.
 
 ## Phase 1: fund, donate, anchor, vote
@@ -29,7 +29,7 @@ Phase 1 itself takes about an hour (coins mature in ~10 blocks). Voting closes 2
 
 ## If something fails
 
-- Faucet refused or coins never arrive (it was once on a fork): send TAZ to the donor address printed, run phase 1 again; it skips what is done.
+- Faucet not ready, limit reached (429 says when to retry) or coins never arrive: send TAZ to the donor address printed, run phase 1 again; it skips what is done.
 - "insufficient balance": wait about 10 blocks for change to mature, or add coins; run again.
 - "reorg or lost transaction": nothing was spent; delete the state file and start a new run.
 - Exit 3 in phase 2: the height is not reached; run again later.

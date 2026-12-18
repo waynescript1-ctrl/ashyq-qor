@@ -718,36 +718,93 @@ class Live:
 # --- the resumable two-phase run -----------------------------------------------------------
 
 BLOCK_S = 23.0  # testnet block time used for estimates when none can be measured
-DONATIONS = (("A", "0.06", "for the shelter"), ("B", "0.03", ""))
+DONATIONS = (("A", "0.03", "for the shelter"), ("B", "0.02", ""))
 VOTES = (("A", "yes"), ("B", "no"))
-SPEND_ZAT = 5_000_000
+SPEND_ZAT = 3_000_000  # the whole run needs well under one faucet claim (0.125 TAZ)
 FEE_EST_ZAT = 20_000  # per transaction; ZIP 317 with a memo, with headroom
 EXIT_NOT_YET = 3  # phase 2 before the allowed height
 
 
-class Faucet:
-    """Claims testnet coins for an address. ``post(url, body) -> (status, json)`` is injectable."""
+DEFAULT_FAUCET = "https://faucet.testnet.valargroup.dev"  # the organizers' faucet (not fauzec.com: docs/ECOSYSTEM_FINDINGS.md #5)
+FAUCET_PAYOUT_ZAT = 12_500_000  # 0.125 TAZ per claim; one claim per IP and per address per 24 h
+FAUCET_POLL_S = 2.5
+FAUCET_POLL_LIMIT_S = 900.0
 
-    def __init__(self, url: str, post: Callable[[str, dict], tuple[int, Any]] | None = None):
-        self.url = url
-        self.post = post or self._post
+
+class Faucet:
+    """Client of the Valar faucet: GET /api/status, POST /api/claim -> 202 {id}, then GET /api/claim/<id>
+    until status is `sent` (txid) or `failed` / `review`; 429 carries retryAfterSeconds.
+    ``http(method, url, body) -> (status, json)`` and ``sleep`` are injectable."""
+
+    def __init__(self, url: str, http: Callable[[str, str, Any], tuple[int, Any]] | None = None,
+                 sleep: Callable[[float], None] = time.sleep, poll_s: float = FAUCET_POLL_S,
+                 limit_s: float = FAUCET_POLL_LIMIT_S):
+        self.url = url.rstrip("/")
+        self.http = http or self._http
+        self.sleep, self.poll_s, self.limit_s = sleep, poll_s, limit_s
 
     @staticmethod
-    def _post(url: str, body: dict) -> tuple[int, Any]:
-        status, doc = Api(url, timeout=60)._req("POST", "", body)
-        return status, doc
+    def _http(method: str, url: str, body: Any) -> tuple[int, Any]:
+        return Api("", timeout=60)._req(method, url, body)
 
-    def claim(self, address: str) -> str:
+    def _call(self, method: str, path: str, body: Any = None) -> tuple[int, Any]:
         try:
-            status, doc = self.post(self.url, {"address": address})
+            return self.http(method, self.url + path, body)
         except (Failed, OSError) as e:
             raise Failed(f"faucet unreachable: {e}") from None
-        if status != 200 or not isinstance(doc, dict) or doc.get("error") or doc.get("success") is False:
-            raise Failed(f"faucet refused the claim ({status}): {str(doc)[:160]}")
-        return str(doc.get("txid") or doc.get("tx_id") or "")
+
+    def claim(self, address: str) -> str:
+        st, doc = self._call("GET", "/api/status")
+        if st != 200 or not isinstance(doc, dict) or not doc.get("ready"):
+            raise Failed(f"faucet is not ready ({st}): {str(doc)[:160]}")
+        st, doc = self._call("POST", "/api/claim", {"address": address})
+        doc = doc if isinstance(doc, dict) else {}
+        if st == 429:
+            wait = doc.get("retryAfterSeconds")
+            raise Failed(f"faucet limit reached ({doc.get('message', 'one claim per 24 h')}): retry in "
+                         f"{wait} s, or fund the donor wallet by hand")
+        if st != 202 or not doc.get("id"):
+            raise Failed(f"faucet refused the claim ({st}): {str(doc.get('message') or doc)[:160]}")
+        cid, waited = str(doc["id"]), 0.0
+        while True:
+            st, c = self._call("GET", f"/api/claim/{cid}")
+            c = c if isinstance(c, dict) else {}
+            if st == 200 and c.get("status") == "sent" and c.get("txid"):
+                return str(c["txid"])
+            if st == 200 and c.get("status") in ("failed", "review"):
+                raise Failed(f"faucet claim {c['status']}: {c.get('message') or 'no reason given'}")
+            if waited >= self.limit_s:
+                raise Failed(f"faucet claim {cid} not final after {self.limit_s:.0f} s (last status {c.get('status')})")
+            self.sleep(self.poll_s)
+            waited += self.poll_s
 
 
-DEFAULT_FAUCET = "https://fauzec.com/api/v1/claim"  # the API we used on 2026-12-16 (docs/ECOSYSTEM_FINDINGS.md #5)
+class FakeFaucetHttp:
+    """Transport that mirrors the faucet's 202 / poll / 429 flow; ``credit()`` pays the donor."""
+
+    def __init__(self, credit: Callable[[], None], ready: bool = True, polls: int = 2, limited: int | None = None,
+                 final: str = "sent"):
+        self.credit, self.ready, self.polls, self.limited, self.final = credit, ready, polls, limited, final
+        self.n = 0
+        self.calls: list[tuple[str, str]] = []
+
+    def __call__(self, method: str, url: str, body: Any) -> tuple[int, Any]:
+        path = url.split("//", 1)[-1].split("/", 1)[-1]
+        self.calls.append((method, path))
+        if path == "api/status":
+            return 200, {"ready": self.ready, "payout": "0.125", "balance": "100", "chainHeight": 1}
+        if path == "api/claim":
+            if self.limited is not None:
+                return 429, {"message": "Limit reached", "retryAfterSeconds": self.limited}
+            return 202, {"id": "a" * 32, "status": "queued", "amount": "0.125"}
+        self.n += 1
+        if self.final != "sent":
+            return 200, {"status": self.final, "message": "x"}
+        if self.n <= self.polls:
+            return 200, {"status": "queued" if self.n == 1 else "sending"}
+        if self.n == self.polls + 1:
+            self.credit()
+        return 200, {"status": "sent", "txid": "e" * 64, "broadcastOk": 1}
 
 
 class TwoPhase:
@@ -793,6 +850,8 @@ class TwoPhase:
         lv = self.lv
         need = sum(to_zat(x[1]) for x in DONATIONS) + len(VOTES) * VOTE_AMOUNT_ZAT \
             + (len(DONATIONS) + len(VOTES)) * FEE_EST_ZAT
+        if need > FAUCET_PAYOUT_ZAT:
+            raise Failed(f"the plan needs {zec(need)} ZEC, more than one faucet claim ({zec(FAUCET_PAYOUT_ZAT)})")
         have = to_zat(lv.rpcs["donor"].call("getbalance", "*", 1))
         if have >= need:
             self.out(f"donor wallet: {zec(have)} ZEC spendable, run needs {zec(need)}")
@@ -1052,13 +1111,11 @@ def fake_dry_run(a: argparse.Namespace) -> int:
     shutil.copyfile(ROOT / "infra" / "fund.json", tmp / "fund.json")
     world = World()
 
-    def post(url: str, body: dict) -> tuple[int, Any]:
-        world.credit("donor", 1 * ZAT_PER_ZEC)
-        return 200, {"txid": "f" * 64}
+    http = FakeFaucetHttp(lambda: world.credit("donor", FAUCET_PAYOUT_ZAT))
 
     lv = Live(wallets(world), NETS["testnet"], fund_file=tmp / "fund.json", state_file=tmp / "secrets" / "live2.json",
               record_file=tmp / "LIVE_RUN.md", mine=world.mine, sleep=lambda s: None, poll=0, timeout=5,
-              faucet=Faucet("dry-run://faucet", post))
+              faucet=Faucet("dry-run://faucet", http, sleep=lambda s: None))
     for phase in (1, 2):
         b = argparse.Namespace(**{**vars(a), "phase": phase, "wait": True})
         rc = TwoPhase(lv, b).phase1() if phase == 1 else TwoPhase(lv, b).phase2()
@@ -1124,8 +1181,8 @@ def parser() -> argparse.ArgumentParser:
     u.add_argument("--receipt", default="run 2: 30 kg dry food, invoice 12", help="receipt text of the spend")
     u.add_argument("--wait", action="store_true", help="phase 2: wait until the allowed height")
     u.add_argument("--wait-max", type=float, default=14400.0, help="seconds --wait may take")
-    u.add_argument("--faucet-url", default=DEFAULT_FAUCET)
-    u.add_argument("--no-faucet", action="store_true", help="never claim; fund the donor wallet yourself")
+    u.add_argument("--faucet-url", default=DEFAULT_FAUCET, help="faucet base URL (one claim of 0.125 TAZ per address and IP per 24 h)")
+    u.add_argument("--no-faucet", action="store_true", help="never contact a faucet; fund the donor wallet by hand (about 0.06 TAZ is enough)")
     m = sub.add_parser("mine", help="regtest only: mine N blocks")
     m.add_argument("blocks", type=int)
     return ap

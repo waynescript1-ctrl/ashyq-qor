@@ -309,3 +309,5 @@ testnet.zec.rocks is the only working one, so the regtest stack is the fallback 
 
 zcash-devtool, zingo-cli and lightwalletd gRPC were not needed: zecd 0.11 covers watch-only,
 memos in both directions and NU8.
+
+For the live run, `infra/live.py run` uses the organizers' faucet (https://faucet.testnet.valargroup.dev, 0.125 TAZ, one claim per address and IP per 24 h) or a manually funded donor wallet; fauzec.com is not used again because of the fork above.
