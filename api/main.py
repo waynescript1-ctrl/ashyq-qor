@@ -264,6 +264,11 @@ def create_app(settings: Settings | None = None, *, run_sync_loop: bool = True, 
     def list_campaigns(request: Request):
         return be(request).campaigns()
 
+    @app.get("/api/regions")
+    def regions(request: Request, lang: Lang = "kk"):
+        """Where help comes from (core/regions.py): opt-in tags, a region shown from 3 donor codes up."""
+        return be(request).regions(lang)
+
     @app.get("/api/campaigns/{slug}")
     def get_campaign(slug: str, request: Request):
         data = be(request).summary(slug) if SLUG_RE.match(slug) else None

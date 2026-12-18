@@ -323,3 +323,16 @@ def test_crowd_estimate_in_summary_and_request(client):
     r = client.post("/api/campaigns/baspana-almaty/request", json={"amount_zat": 25_000_000}).json()
     assert set(r["crowd"]) == set(c) and isinstance(r["crowd"]["similar"], int)
     assert r["crowd"]["donors"] == c["donors"]
+
+
+def test_regions_show_only_groups_of_three(client):
+    r = client.get("/api/regions?lang=en")
+    assert r.status_code == 200
+    d = r.json()
+    assert d["min_donors"] == 3 and len(d["regions"]) == 20
+    shown = {x["code"]: x["donors"] for x in d["regions"] if "donors" in x}
+    assert shown and all(n >= 3 for n in shown.values())  # the demo has Almaty and Astana lit, Karaganda and Turkistan hidden
+    assert d["hidden_donors"] >= 1 and d["untagged_donors"] >= 1
+    kk = client.get("/api/regions?lang=kk").json()
+    assert [x["code"] for x in kk["regions"]] == [x["code"] for x in d["regions"]]
+    assert client.get("/api/regions?lang=xx").status_code == 422
