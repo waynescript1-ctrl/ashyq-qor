@@ -24,6 +24,7 @@ from fastapi import Depends, FastAPI, HTTPException, Path as PathParam, Query, R
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
+from starlette.middleware.gzip import GZipMiddleware
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from core import ask as ask_mod
@@ -100,6 +101,19 @@ class QrIn(StrictModel):
     data: str = Field(max_length=1200)
 
 
+class StaticGzip(GZipMiddleware):
+    """gzip for the static page only. /api answers stay uncompressed: a response that mixes a donor's
+    input with secrets must not be compressed (BREACH), and they are small."""
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] == "http" and scope.get("path", "").startswith("/api/"):
+            return await self.app(scope, receive, send)
+        await super().__call__(scope, receive, send)
+
+
+STATIC_LONG_CACHE = (".woff2", ".webp", ".svg")  # fonts and pictures change rarely; scripts and CSS revalidate by ETag
+
+
 class SecurityHeaders:
     """Pure ASGI: security headers on every response (API and static files); no caching of /api."""
 
@@ -118,6 +132,9 @@ class SecurityHeaders:
                 headers += SECURITY_HEADERS + self.extra
                 if is_api:
                     headers.append((b"cache-control", b"no-store"))
+                elif not any(h[0].lower() == b"cache-control" for h in headers):
+                    long = scope.get("path", "").endswith(STATIC_LONG_CACHE)
+                    headers.append((b"cache-control", b"public, max-age=604800" if long else b"no-cache"))
                 message["headers"] = headers
             await send(message)
 
@@ -209,6 +226,7 @@ def create_app(settings: Settings | None = None, *, run_sync_loop: bool = True, 
             return client_ip(peer, xff, trusted)
 
         app.add_middleware(PublicDemo, limiter=limiter, resolve=resolve, sandbox=sbx is not None)
+    app.add_middleware(StaticGzip, minimum_size=500)
     app.add_middleware(SecurityHeaders, extra=[(b"strict-transport-security", b"max-age=31536000")] if demo else None)
 
     @app.exception_handler(Exception)
