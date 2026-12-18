@@ -17,7 +17,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dev = ["pytest>=9.2", "httpx2>=2.18"]
+dev = ["pytest>=9.2", "httpx>=0.29"]
 
 [tool.setuptools]
 packages = ["core", "api", "bot", "tools"]

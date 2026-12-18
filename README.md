@@ -266,7 +266,7 @@ The price of openness: **a published UFVK is permanent and cannot be revoked.** 
   - Node.js (optional: only for the page-rendering security tests, skipped without it)
   - Docker (only for the live testnet stack and the regtest run)
   - For a live testnet payment: a Zcash testnet wallet (zecd, Zingo, Zodl) with test coins (TAZ)
-- Dependencies: `requirements.txt` (FastAPI, uvicorn, pydantic, qrcode[pil], aiogram, aiohttp, multidict; exact pins); `requirements-dev.txt` adds pytest and httpx2 (the test client).
+- Dependencies: `requirements.txt` (FastAPI, uvicorn, pydantic, qrcode[pil], aiogram, aiohttp, multidict; exact pins); `requirements-dev.txt` adds pytest and httpx.
 - Installation steps:
 
 ```bash
@@ -489,7 +489,7 @@ The code, tests and documentation in this repository were written with an AI cod
 | qrcode, Pillow | BSD, MIT-CMU (HPND) | QR codes |
 | aiogram | MIT | Telegram bot |
 | aiohttp, multidict | Apache-2.0 | HTTP client |
-| pytest, httpx2 | MIT, BSD-3-Clause | Tests |
+| pytest, httpx | MIT, BSD-3-Clause | Tests |
 | BIP-39 English word list (`bot/bip39_english.txt`, from bitcoin/bips, sha256 `2f5eed53…`) | as published in the BIP | Bot secret guard: recognising pasted seed phrases |
 | Golos Text, Literata fonts | SIL OFL 1.1 (`web/fonts/OFL-*.txt`) | Page typography, served locally |
 | zecd (container image, not vendored) | see upstream (zecrocks) | Watch-only and demo wallets |
