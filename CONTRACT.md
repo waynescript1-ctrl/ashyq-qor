@@ -101,6 +101,9 @@ class ChainAdapter(Protocol):
     def tip_height(self) -> int: ...
 ```
 
+`list_transactions(since)` returns every transaction mined at height `>= since` plus the unmined
+ones; `core/sync.py` relies on that to notice a row that vanished in a reorg inside its rescan window.
+
 Implementations: `MockChain` (`core/chain_mock.py`, deterministic fixtures with demo proposals and
 votes), `ZecdChain` (`core/chain_zecd.py`, watch-only zecd wallet over RPC).
 
