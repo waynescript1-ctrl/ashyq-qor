@@ -35,6 +35,14 @@ BANNER = """
 """
 
 
+def port_busy(host: str, port: int) -> bool:
+    import socket
+
+    with socket.socket() as s:
+        s.settimeout(0.5)
+        return s.connect_ex((host, port)) == 0
+
+
 def prepare(db: Path) -> None:
     db.parent.mkdir(parents=True, exist_ok=True)
     for p in db.parent.glob(db.name + "*"):
@@ -62,6 +70,10 @@ def main(argv: list[str] | None = None) -> int:
     from core.chain_mock import DEMO_VOTERS, demo_voter_code
     from core.votekey import format_seed
 
+    if not a.dry_run and port_busy(a.host, a.port):
+        print(f"Port {a.port} is already in use (maybe the demo is already running: open http://{a.host}:{a.port}).\n"
+              f"Pick another one: python -m tools demo --port {a.port + 1}")
+        return 2
     db = Path(a.db)
     prepare(db)
     os.environ.update(env_for(db, a.autopay, a.sync_interval, not a.plain))
