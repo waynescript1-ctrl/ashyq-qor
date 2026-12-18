@@ -13,5 +13,7 @@ COPY infra/fund.json infra/fund.ufvk.txt infra/fund.birthday.txt infra/
 RUN useradd -r -u 10002 app && mkdir -p /app/data && chown app /app/data
 USER app
 EXPOSE 8000
+# liveness only; /healthz answers {"status":"ok"} and nothing else
+HEALTHCHECK --interval=30s --timeout=3s --start-period=20s CMD python -c "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/healthz', timeout=2)"
 # access logs stay off (python -m api): no IP address next to a donor code
 CMD ["python", "-m", "api", "--host", "0.0.0.0", "--port", "8000"]

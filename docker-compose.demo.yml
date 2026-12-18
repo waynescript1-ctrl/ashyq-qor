@@ -1,0 +1,21 @@
+# Public read-only demo on offline demo data, safe to put on a free container host or behind a tunnel:
+#   docker compose -f docker-compose.demo.yml up --build     ->  http://127.0.0.1:8787
+# PUBLIC_DEMO=1 refuses every write, limits every address, and hides errors (docs/PUBLIC_DEMO.md).
+# No keys, no wallet, no Telegram token, no network access to the chain: CHAIN=mock.
+name: ashyq-qor-demo
+
+services:
+  demo:
+    build: .
+    restart: unless-stopped
+    read_only: true
+    tmpfs: ["/app/data:uid=10002,mode=0700", "/tmp"]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    environment:
+      - PUBLIC_DEMO=1
+      - CHAIN=mock
+      - ASHYQ_DB=/app/data/demo.sqlite
+      # behind a platform proxy, name its address range so X-Forwarded-For is believed (api/clientip.py):
+      # - TRUSTED_PROXIES=10.0.0.0/8
+    ports: ["127.0.0.1:8787:8000"]

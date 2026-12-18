@@ -1,0 +1,138 @@
+"""Static fallback: python -m tools snapshot [--out dist/snapshot]
+
+Freezes the offline demo (MockChain, public-demo mode) into a folder that needs no server: open
+index.html from a file or put the folder on any static host. The page is the real page; a small
+script (snapshot-shim.js) answers its /api/ reads from snapshot-data.js (the same data as
+snapshot-data.json: campaigns with their ledgers, proposals, the audit report files).
+Routes are hash routes (#/c/<slug>), so no server rewrite is needed. Writes are refused, as in the live demo.
+Docs: docs/PUBLIC_DEMO.md
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import re
+import shutil
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+LANGS = ("kk", "ru", "en")
+REPORT_FILES = ("report.csv", "report.json", "SHA256SUMS")
+
+SHIM = """/* Answers the page's /api/ reads from the frozen snapshot; refuses everything that would write. */
+(function () {
+  var D = window.__SNAPSHOT__ || {}, real = window.fetch;
+  function reply(status, body, type) {
+    return Promise.resolve(new Response(body, { status: status, headers: { "content-type": type || "application/json" } }));
+  }
+  window.fetch = function (input, opts) {
+    var url = typeof input === "string" ? input : String(input && input.url || input);
+    if (url.indexOf("/api/") !== 0) return real.apply(this, arguments);
+    var method = ((opts && opts.method) || "GET").toUpperCase();
+    if (method === "GET") {
+      var hit = D[url] || D[url.split("?")[0]];
+      if (hit) return reply(hit.status, hit.body, hit.type);
+      return reply(404, '{"detail":"not_found"}');
+    }
+    if (/^\\/api\\/(lookup|receipt)$/.test(url)) return reply(404, '{"detail":"not_found"}');
+    return reply(403, '{"detail":"demo_read_only"}');
+  };
+})();
+"""
+
+
+def freeze() -> dict[str, dict]:
+    """GET every read the page makes, from the offline demo app (own limiter off: this is one local run)."""
+    from fastapi.testclient import TestClient
+
+    from api.backend import Settings
+    from api.main import create_app
+
+    data: dict[str, dict] = {}
+    with TestClient(create_app(Settings(db_path=":memory:", chain="mock"), run_sync_loop=False)) as c:
+        def get(path: str, key: str | None = None, patch=None) -> dict | None:
+            r = c.get(path)
+            if r.status_code != 200:
+                return None
+            text = r.text
+            if patch:
+                text = json.dumps(patch(r.json()), ensure_ascii=False)
+            data[key or path] = {"status": 200, "body": text, "type": r.headers["content-type"].split(";")[0]}
+            return r.json() if r.headers["content-type"].startswith("application/json") else None
+
+        get("/api/meta", patch=lambda m: {**m, "snapshot": True, "public_demo": True})
+        get("/api/health")
+        campaigns = get("/api/campaigns") or []
+        for item in campaigns:
+            slug = item["campaign"]["slug"]
+            get(f"/api/campaigns/{slug}")
+            get(f"/api/proposals?campaign={slug}", f"/api/proposals?campaign={slug}")
+            for lang in LANGS:
+                get(f"/api/campaigns/{slug}/explain?lang={lang}")
+        for p in get("/api/proposals") or []:
+            get(f"/api/proposals/{p['proposal']['id']}")
+        get("/api/report")
+        for name in REPORT_FILES:
+            get(f"/api/report/{name}")
+    return data
+
+
+def build(out: Path) -> dict:
+    data = freeze()
+    if out.exists():
+        shutil.rmtree(out)
+    (out / "fonts").mkdir(parents=True)
+    web = ROOT / "web"
+    for f in web.iterdir():
+        if f.is_file():
+            shutil.copy2(f, out / f.name)
+    for f in (web / "fonts").iterdir():
+        shutil.copy2(f, out / "fonts" / f.name)
+
+    # links the page writes as /api/...: point them at files inside the folder
+    app = (out / "app.js").read_text(encoding="utf-8")
+    app = app.replace('href="/api/proposals?campaign=${encodeURIComponent(state.camp.campaign.slug)}"',
+                      'href="api/proposals-${encodeURIComponent(state.camp.campaign.slug)}.json"')
+    app = app.replace('href="/api/proposals/${id}"', 'href="api/proposal-${id}.json"')
+    app = app.replace('href="/api/', 'href="api/')
+    (out / "app.js").write_text(app, encoding="utf-8")
+
+    api = out / "api"
+    (api / "report").mkdir(parents=True)
+    for key, v in data.items():
+        if key.startswith("/api/report/"):
+            (api / "report" / key.rsplit("/", 1)[1]).write_text(v["body"], encoding="utf-8", newline="")
+        elif key.startswith("/api/proposals?campaign="):
+            (api / f"proposals-{key.split('=', 1)[1]}.json").write_text(v["body"], encoding="utf-8")
+        elif key.startswith("/api/proposals/"):
+            (api / f"proposal-{key.rsplit('/', 1)[1]}.json").write_text(v["body"], encoding="utf-8")
+
+    (out / "snapshot-data.json").write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
+    (out / "snapshot-data.js").write_text("window.__SNAPSHOT__ = " + json.dumps(data, ensure_ascii=False) + ";\n", encoding="utf-8")
+    (out / "snapshot-shim.js").write_text(SHIM, encoding="utf-8")
+    html = (out / "index.html").read_text(encoding="utf-8")
+    tag = '<script src="i18n.js"></script>'
+    if tag not in html:
+        raise SystemExit("index.html: the i18n.js script tag moved; update tools/snapshot.py")
+    html = html.replace(tag, '<script src="snapshot-data.js"></script>\n  <script src="snapshot-shim.js"></script>\n  ' + tag, 1)
+    # a font preload with crossorigin is refused on file://; the stylesheet loads the same font anyway
+    html = re.sub(r'\s*<link rel="preload"[^>]*>', "", html)
+    (out / "index.html").write_text(html, encoding="utf-8")
+    return data
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(prog="python -m tools snapshot", description=__doc__.split("\n\n")[0])
+    ap.add_argument("--out", default=str(ROOT / "dist" / "snapshot"))
+    a = ap.parse_args(argv)
+    out = Path(a.out)
+    data = build(out)
+    size = sum(f.stat().st_size for f in out.rglob("*") if f.is_file())
+    print(f"snapshot: {len(data)} frozen answers, {size // 1024} KB in {out}")
+    print(f"open {out / 'index.html'} in a browser, or upload the folder to any static host")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -19,6 +19,8 @@
   check     everything a reviewer runs offline: doctor, i18n, a11y, secrets, verify, tests
   pipeline  the whole pipeline with one verdict and a report: docs/pipeline/REPORT.md + .html
   timeline  README "built before / during the event" from git history (--check: compare only)
+  share     public demo from this PC: read-only server on 127.0.0.1 + the cloudflared command (tunnel only with --yes-publish)
+  snapshot  static fallback folder (no server): the page plus a frozen audit and ledger
   submitcheck  pre-submission gate: clean, pushed main, full hash, README template, links, video <= 3:00, secrets, tests
 """
 
@@ -86,6 +88,10 @@ def main(argv: list[str] | None = None) -> int:
         from .pipeline import main as run
     elif cmd == "timeline":
         from .timeline import main as run
+    elif cmd == "share":
+        from .share import main as run
+    elif cmd == "snapshot":
+        from .snapshot import main as run
     elif cmd == "submitcheck":
         from .submitcheck import main as run
     elif cmd == "verify":

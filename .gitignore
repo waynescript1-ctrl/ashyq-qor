@@ -21,3 +21,5 @@ infra/secrets/
 # pipeline logs carry local paths; CI uploads them with the report
 docs/pipeline/logs/
 .coverage
+
+dist/
