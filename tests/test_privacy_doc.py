@@ -4,6 +4,7 @@ import re
 from pathlib import Path
 
 from bot.storage import WATCH_TTL, BotStore
+from core.requests import REQUEST_RETENTION_DAYS
 from core.store import Store
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -32,6 +33,15 @@ def test_bot_tables_and_retention_are_the_documented_ones():
     days = WATCH_TTL // 86400
     for s in (f"ең көбі {days} күн", f"не дольше {days} дней", f"at most {days} days"):
         assert s in DOC
+
+
+def test_unpaid_request_retention_is_the_documented_one():
+    d = REQUEST_RETENTION_DAYS
+    for s in (f"Төленбеген төлем сұрауы {d} күннен кейін", f"Неоплаченный запрос на оплату удаляется сам через {d} дней",
+              f"An unpaid payment request is deleted by itself after {d} days"):
+        assert s in DOC
+    for doc in ("docs/SECURITY_REVIEW.md", "docs/DATA.md"):
+        assert f"{d} days" in (ROOT / doc).read_text(encoding="utf-8"), doc
 
 
 def test_browser_keeps_only_language_and_theme():

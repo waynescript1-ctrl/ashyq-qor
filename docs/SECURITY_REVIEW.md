@@ -58,8 +58,12 @@ F-21's residual (images pinned by tag) was closed on 17 Dec together with F-26 a
 - **Rate limits are per client address and in memory.** Who the client is now comes only from the
   TCP peer or from a proxy named in `TRUSTED_PROXIES` (F-27, closed). Still open: behind a proxy that
   is not listed, all visitors share one bucket; a botnet can spread lookups or payment requests
-  across many addresses; buckets reset on restart; the `requests` table still grows with every
-  request (no expiry).
+  across many addresses; buckets reset on restart. The `requests` table no longer grows without
+  end from spam: after each successful sync, requests older than 90 days whose code never reached
+  the chain are deleted (`core/requests.py::purge_old_unpaid_requests`). Within those 90 days it
+  still grows with every request, and requests whose code was paid are kept for good (each one cost
+  the sender a fee). A donor who pays more than 90 days after asking is still counted; /lookup then
+  shows `unrequested` instead of `paid`.
 - **Vote front-running (G3)** stays: a copied vote mined first in the same block can win once.
 - **Chain spam still costs CPU**: junk votes naming a *real* donor's code (codes are public) each
   need one PBKDF2 run, once per distinct key (cached). The attacker pays a fee per transaction.

@@ -26,7 +26,7 @@ from core.governance import VOTE_AMOUNT_ZAT, VoteError, build_vote, key_levels, 
 from core.memo import SLUG_RE, MemoError, normalize_donor_code, validate_slug
 from core.models import MAX_MONEY_ZAT, Campaign, Proposal, utc_now_iso
 from core.reconcile import reconcile
-from core.requests import RequestError, create_payment_request
+from core.requests import RequestError, create_payment_request, purge_old_unpaid_requests
 from core.store import Store
 from core.sync import sync
 
@@ -260,6 +260,8 @@ class Backend:
                     return 0
                 self._run_autopay()
                 r = sync(self.chain, self.store)
+                # only after a sync that succeeded: every payment the chain reports is in the ledger now
+                purge_old_unpaid_requests(self.store)
             self.last_sync = r.at
             self.last_error = None
             self._health(r.tip_height, None)

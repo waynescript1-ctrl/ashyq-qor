@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import sqlite3
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from . import address as addr_mod
@@ -15,6 +16,8 @@ from .zip321 import payment_uri
 
 MIN_DONATION_ZAT = 10_000  # 0.0001 ZEC, same order as the ZIP 317 base fee
 MAX_DONATION_ZAT = 10_000 * 100_000_000  # 10 000 ZEC
+# An unpaid payment request older than this is deleted (purge_old_unpaid_requests). Paid ones stay.
+REQUEST_RETENTION_DAYS = 90
 
 
 class RequestError(ValueError):
@@ -112,3 +115,21 @@ def create_payment_request(
     except sqlite3.IntegrityError:
         raise RequestError("donor code already used") from None
     return req
+
+
+def purge_old_unpaid_requests(store: Store, *, days: int = REQUEST_RETENTION_DAYS,
+                              now: datetime | None = None) -> int:
+    """Delete payment requests older than ``days`` whose donor code never reached the chain.
+
+    What stays, and why:
+    - a request whose code has any ledger row: /lookup reconciles the amount asked with the amount
+      received (paid / underpaid / overpaid), and an audit may ask for it;
+    - every recent request: the donor may still pay.
+    What goes: an old request nobody paid. Its code was never on chain, so only the person who asked
+    for it knows it. If they still pay after ``days``, the money is counted as always (totals and
+    votes come from the ledger alone) and /lookup shows "unrequested" instead of "paid".
+    Call it only after a successful sync, so every payment the chain reports is already in the ledger.
+    """
+    now = now or datetime.now(timezone.utc)
+    cutoff = (now - timedelta(days=days)).astimezone(timezone.utc).replace(microsecond=0).isoformat()
+    return store.purge_unpaid_requests(cutoff)
