@@ -2,7 +2,8 @@ import asyncio
 import time
 from unittest.mock import AsyncMock
 
-from aiogram.exceptions import TelegramForbiddenError
+import pytest
+from aiogram.exceptions import TelegramBadRequest, TelegramForbiddenError
 from aiogram.methods import SendMessage
 from bot_support import Harness
 
@@ -68,6 +69,52 @@ def test_blocked_user_link_is_dropped():
         tx = LedgerTx("t", "s", "in", 1, "", "7K3QX9MD", "", None, 0, time.time())
         assert not await n.on_tx(tx)
         assert store.get_watch("7K3QX9MD") is None
+
+    run(go())
+
+
+def _gone(kind: str, chat_id: int):
+    m = SendMessage(chat_id=chat_id, text="x")
+    if kind == "blocked":
+        return TelegramForbiddenError(method=m, message="Forbidden: bot was blocked by the user")
+    return TelegramBadRequest(method=m, message="Bad Request: chat not found")
+
+
+@pytest.mark.parametrize("kind", ["blocked", "chat_not_found"])
+def test_a_gone_chat_loses_everything_the_bot_kept(kind):
+    """README/PRIVACY: blocking the bot deletes all it keeps about the chat, not just one watch."""
+    async def go():
+        store = BotStore()
+        store.set_lang(7, "ru")
+        store.add_watch("7K3QX9MD", 7)
+        store.add_watch("8K3QX9MD", 7)
+        store.add_reminder(7, "baspana-almaty")
+        store.add_follow(7, "baspana-almaty")
+        store.add_my_code(7, "9K3QX9MD")
+        store.add_watch("AAAAAAAA", 8)  # another chat is untouched
+        bot = AsyncMock()
+        bot.send_message.side_effect = _gone(kind, 7)
+        n = Notifier(bot, store, backend=AsyncMock())
+        tx = LedgerTx("t", "s", "in", 1, "", "7K3QX9MD", "", None, 0, time.time())
+        assert not await n.on_tx(tx)
+        assert [w[1] for w in store.watches()] == [8]
+        assert store.reminders(7) == [] and store.follows(7) == [] and store.my_codes(7) == []
+        assert store.get_lang(7) is None
+
+    run(go())
+
+
+def test_another_bad_request_keeps_the_chat():
+    async def go():
+        store = BotStore()
+        store.add_watch("7K3QX9MD", 7)
+        bot = AsyncMock()
+        bot.send_message.side_effect = TelegramBadRequest(method=SendMessage(chat_id=7, text="x"),
+                                                          message="Bad Request: message is too long")
+        n = Notifier(bot, store, backend=AsyncMock())
+        tx = LedgerTx("t", "s", "in", 1, "", "7K3QX9MD", "", None, 0, time.time())
+        assert not await n.on_tx(tx)
+        assert store.get_watch("7K3QX9MD") == (7, "waiting")
 
     run(go())
 

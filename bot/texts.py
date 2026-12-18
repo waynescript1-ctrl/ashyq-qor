@@ -168,6 +168,11 @@ T: dict[str, dict[str, str]] = {
         "en": "Ask about Zcash and the fund: /ask &lt;question&gt;. For example: /ask what is a viewing key? The answer comes from a pre-checked base, with its source; if there is none, the helper says so.",
     },
     "ask_sources": {"kk": "Дереккөз", "ru": "Источники", "en": "Sources"},
+    "ask_note": {  # the same words as the web page (web/i18n.js ask_note, ask_conf)
+        "kk": "Жауап қайдан: дайын тексерілген мәтін, ол жаңадан жазылмайды. Сәйкестік {p}%",
+        "ru": "Ответ взят из готового проверенного текста, а не сочинён заново. Совпадение {p}%",
+        "en": "The answer is a stored, checked text, not newly written. Match {p}%",
+    },
     "ask_similar": {"kk": "Жақын сұрақтар", "ru": "Похожие вопросы", "en": "Similar questions"},
     "verify_pick": {
         "kk": "Қай жинақты тексереміз?",

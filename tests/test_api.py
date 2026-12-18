@@ -88,6 +88,34 @@ def test_payment_request_with_browser_derived_code(client):
     assert bad.status_code == 422
 
 
+def test_payment_request_race_on_one_code_is_409_not_500(monkeypatch):
+    """Two requests for one code that both pass the "is it free" check: the second gets 409."""
+    from core.store import Store
+
+    monkeypatch.setattr(Store, "donor_code_exists", lambda self, code: False)  # both requests see the code free
+    code = votekey.donor_code_for_seed(votekey.generate_seed())
+    with TestClient(create_app(Settings(db_path=":memory:"), run_sync_loop=False),
+                    raise_server_exceptions=False) as c:
+        first = c.post("/api/campaigns/auyl-mektep/request", json={"amount_zat": ZEC, "donor_code": code})
+        assert first.status_code == 200
+        second = c.post("/api/campaigns/baspana-almaty/request", json={"amount_zat": ZEC, "donor_code": code})
+        assert second.status_code == 409 and second.json()["detail"] == "donor code already used"
+
+
+def test_sync_purges_old_unpaid_payment_requests():
+    from core.requests import REQUEST_RETENTION_DAYS
+
+    with make_client() as c:
+        code = c.post("/api/campaigns/auyl-mektep/request", json={"amount_zat": ZEC}).json()["donor_code"]
+        fresh = c.post("/api/campaigns/auyl-mektep/request", json={"amount_zat": ZEC}).json()["donor_code"]
+        store = c.app.state.backend.store
+        store.conn.execute("UPDATE requests SET created_at = '2020-01-01T00:00:00+00:00' WHERE donor_code = ?",
+                           (code,))
+        assert REQUEST_RETENTION_DAYS >= 30
+        c.app.state.backend.sync()
+        assert store.get_request(code) is None and store.get_request(fresh) is not None
+
+
 @pytest.mark.parametrize("amount", [0, -5, 9_999, 21_000_001 * ZEC])
 def test_payment_request_rejects_bad_amount(client, amount):
     assert client.post("/api/campaigns/auyl-mektep/request", json={"amount_zat": amount}).status_code == 422

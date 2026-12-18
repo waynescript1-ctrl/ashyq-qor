@@ -22,10 +22,8 @@ import html
 import logging
 import time
 
-from aiogram.exceptions import TelegramForbiddenError
-
 from bot.backend import BackendError, FundBackend
-from bot.common import zat_to_zec_str
+from bot.common import chat_is_gone, zat_to_zec_str
 from bot.storage import BotStore
 from bot.texts import T, t
 from core.events import Event, Feed, code_events, public_events
@@ -167,8 +165,9 @@ async def send_due(bot, store: BotStore, backend: FundBackend, now: float | None
                 await bot.send_message(chat, body)
                 store.mark_notif(chat, [e.key for e, _ in todo], now)
                 sent += 1
-        except TelegramForbiddenError:
-            store.forget_chat(chat)  # blocked the bot: keep nothing
-        except Exception:  # a flood wait or a network error: nothing marked, retried next round
-            log.warning("follow: send failed, will retry", exc_info=False)
+        except Exception as e:
+            if chat_is_gone(e):
+                store.forget_chat(chat)  # blocked the bot or the chat is gone: keep nothing
+            else:  # a flood wait or a network error: nothing marked, retried next round
+                log.warning("follow: send failed, will retry", exc_info=False)
     return sent

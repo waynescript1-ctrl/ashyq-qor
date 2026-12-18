@@ -239,6 +239,30 @@ def test_bot_ask_command():
     asyncio.run(go())
 
 
+def test_bot_ask_shows_the_reliability_note_like_the_page():
+    """The page shows the answer's own caution, "a stored, checked text" and the match; the bot too."""
+    from bot_support import Harness
+
+    res = A.ask("What is Ironwood?", "en")
+    assert res["answered"] and res["note"]
+
+    async def go():
+        h = Harness(language_code="en")
+        h.store.set_lang(1001, "en")
+        await h.chat.say("/ask What is Ironwood?")
+        t = h.last_text().lower()
+        assert "zip 318 (migration) is still a draft" in t  # the entry's own confidence note
+        assert "stored, checked text" in t and f"match {int(res['confidence'] * 100 + 0.5)}%" in t
+        h.store.set_lang(1001, "ru")
+        await h.chat.say("/ask что такое ключ просмотра")
+        t = h.last_text().lower()
+        assert "проверенного текста" in t and "совпадение" in t
+        await h.chat.say("/ask сколько стоит ZEC в долларах")
+        assert "совпадение" not in h.last_text().lower()  # no answer, no match line
+
+    asyncio.run(go())
+
+
 def test_nonsense_is_refused_in_every_language():
     for q in ("zzzqqq blorf", "asdkjh", "xxxxx yyyyy", "lorem ipsum dolor", "ыыы ййй"):
         for lang in ("kk", "ru", "en"):

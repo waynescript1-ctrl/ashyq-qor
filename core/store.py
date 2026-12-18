@@ -421,6 +421,20 @@ class Store:
         rows = self.conn.execute(sql + " ORDER BY created_at, donor_code", args).fetchall()
         return [PaymentRequest(**{k: r[k] for k in r.keys()}) for r in rows]
 
+    def purge_unpaid_requests(self, created_before: str) -> int:
+        """Delete payment requests made before ``created_before`` (ISO time) whose code never reached the chain.
+
+        A code with any ledger row (donation or vote, mined or pending) keeps its request: /lookup
+        compares the amount asked with the amount received. Returns how many rows were deleted.
+        """
+        with self._lock:
+            cur = self.conn.execute(
+                "DELETE FROM requests WHERE created_at < ? "
+                "AND NOT EXISTS (SELECT 1 FROM ledger WHERE ledger.donor_code = requests.donor_code)",
+                (created_before,),
+            )
+            return cur.rowcount
+
     def donor_code_exists(self, donor_code: str) -> bool:
         q1 = self.conn.execute("SELECT 1 FROM requests WHERE donor_code = ?", (donor_code,)).fetchone()
         q2 = self.conn.execute("SELECT 1 FROM ledger WHERE donor_code = ? LIMIT 1", (donor_code,)).fetchone()

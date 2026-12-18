@@ -919,7 +919,12 @@ async def cmd_ask(message: Message, command: CommandObject, store: BotStore) -> 
         await message.answer(t("ask_usage", lang), reply_markup=back_kb(lang))
         return
     res = ask_mod.ask(q, lang)  # the chat language wins: the answer is shown in the language the chat uses
-    parts = [html.escape(res["answer"]), "", f"<b>{t('ask_sources', lang)}</b>:"] + [html.escape(f"- {x}") for x in res["sources"]]
+    parts = [html.escape(res["answer"])]
+    if res["answered"] and res.get("note"):  # the entry's own caution, shown as the web page shows it
+        parts += ["", f"<i>{html.escape(res['note'])}</i>"]
+    parts += ["", f"<b>{t('ask_sources', lang)}</b>:"] + [html.escape(f"- {x}") for x in res["sources"]]
+    if res["answered"]:
+        parts += ["", f"<i>{t('ask_note', lang, p=int(res['confidence'] * 100 + 0.5))}</i>"]
     if not res["answered"] and res.get("suggestions"):
         parts += ["", f"<b>{t('ask_similar', lang)}</b>:"] + [html.escape(f"- {x}") for x in res["suggestions"]]
     await message.answer("\n".join(parts), reply_markup=back_kb(lang), disable_web_page_preview=True)
