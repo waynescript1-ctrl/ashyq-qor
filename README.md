@@ -33,7 +33,7 @@ Let not your left hand know what your right hand gives.
 | Works today | Not yet |
 |---|---|
 | Donation page, vote and audit page in kk / ru / en, light and dark | A new live run with a spend that waits for finality |
-| Offline demo on a built-in chain (`python -m tools demo`) | A public demo and a video |
+| Offline demo on a built-in chain (`python -m tools demo`); a hardened public mode with a per-visitor sandbox ([docs/PUBLIC_DEMO.md](docs/PUBLIC_DEMO.md)) | A hosted demo link, and a video |
 | Detect, tally, flag and recount from the viewing key alone | Main net (testnet only) |
 | One full run on public testnet; the whole flow on a private regtest chain | Review by anyone outside the authors |
 | Telegram bot: follow, ask, donate | Threshold (multisig) custody: a spend against a vote is flagged, not blocked |
