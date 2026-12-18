@@ -89,7 +89,6 @@ class VoteIn(StrictModel):
     choice: Literal["yes", "no"]
     vote_key: str | None = Field(default=None, max_length=24)
     level: int | None = Field(default=None, ge=0, le=999)
-    seed: str | None = Field(default=None, max_length=24)
     lang: Lang = "kk"
 
 
@@ -328,8 +327,7 @@ def create_app(settings: Settings | None = None, *, run_sync_loop: bool = True, 
     def vote(body: VoteIn, request: Request, response: Response, pid: int = PathParam(ge=1, le=MAX_ID)):
         b = write_backend(request, response)
         try:
-            v = b.vote_request(pid, body.choice, vote_key=body.vote_key, level=body.level,
-                                     seed=body.seed, lang=body.lang)
+            v = b.vote_request(pid, body.choice, vote_key=body.vote_key, level=body.level, lang=body.lang)
         except BackendError as e:
             fail(e)
         if v is None:

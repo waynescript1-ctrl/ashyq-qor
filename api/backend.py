@@ -22,7 +22,7 @@ from core import explorer as explorer_mod
 from core import health as health_mod
 from core import votekey
 from core.chain_mock import MockChain, seed_demo
-from core.governance import VOTE_AMOUNT_ZAT, VoteError, build_vote, build_vote_from_seed, key_levels, tally_all, weights
+from core.governance import VOTE_AMOUNT_ZAT, VoteError, build_vote, key_levels, tally_all, weights
 from core.memo import SLUG_RE, MemoError, normalize_donor_code, validate_slug
 from core.models import MAX_MONEY_ZAT, Campaign, Proposal, utc_now_iso
 from core.reconcile import reconcile
@@ -523,7 +523,8 @@ class Backend:
         return out
 
     def vote_request(self, pid: int, choice: str, *, vote_key: str | None = None, level: int | None = None,
-                     seed: str | None = None, lang: str = "kk") -> dict | None:
+                     lang: str = "kk") -> dict | None:
+        """A vote takes only the one key it reveals and its level; the seed never reaches the server (CONTRACT.md)."""
         p = self.store.get_proposal(pid)
         if p is None:
             return None
@@ -531,9 +532,7 @@ class Backend:
         ledger = self.store.list_ledger()
         tip = self.store.get_tip() or 0
         try:
-            if seed:
-                v = build_vote_from_seed(p, c, ledger, tip, choice, seed, lang=lang)
-            elif vote_key is not None and level is not None:
+            if vote_key is not None and level is not None:
                 v = build_vote(p, c, ledger, tip, choice, vote_key=vote_key, level=level, lang=lang)
             else:
                 raise VoteError("vote_key_required")

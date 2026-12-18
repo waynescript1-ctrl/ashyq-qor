@@ -237,14 +237,32 @@ def test_vote_with_browser_derived_key_then_tally_moves():
         assert r.status_code == 409 and r.json()["detail"] == "stale_level"
 
 
+def _key_body(client, seed, choice):
+    """What the page sends: the next level and the one key it reveals, computed from the seed locally."""
+    code = votekey.donor_code_for_seed(seed)
+    r = client.post("/api/voting", json={"donor_code": code})
+    level = r.json()["next_level"] if r.status_code == 200 else 0
+    return {"choice": choice, "vote_key": votekey.key_at(seed, level), "level": level}
+
+
 def test_vote_errors(client):
     seed = DEMO_VOTERS["aigerim"]
-    assert client.post("/api/proposals/1/vote", json={"choice": "yes", "seed": seed}).status_code == 409
-    r = client.post("/api/proposals/2/vote", json={"choice": "yes", "seed": votekey.generate_seed()})
+    assert client.post("/api/proposals/1/vote", json=_key_body(client, seed, "yes")).status_code == 409
+    r = client.post("/api/proposals/2/vote", json=_key_body(client, votekey.generate_seed(), "yes"))
     assert r.status_code == 422 and r.json()["detail"] == "no_weight"
-    assert client.post("/api/proposals/2/vote", json={"choice": "maybe", "seed": seed}).status_code == 422
+    assert client.post("/api/proposals/2/vote", json=_key_body(client, seed, "maybe")).status_code == 422
     assert client.post("/api/proposals/2/vote", json={"choice": "yes"}).status_code == 422
-    assert client.post("/api/proposals/9/vote", json={"choice": "yes", "seed": seed}).status_code == 404
+    assert client.post("/api/proposals/9/vote", json=_key_body(client, seed, "yes")).status_code == 404
+
+
+def test_vote_never_accepts_a_seed(client):
+    """CONTRACT.md: the seed is never accepted; a body that carries one is refused and not echoed."""
+    seed = DEMO_VOTERS["aigerim"]
+    r = client.post("/api/proposals/2/vote", json={"choice": "yes", "seed": seed})
+    assert r.status_code == 422 and seed not in r.text
+    ok = _key_body(client, seed, "yes")
+    r = client.post("/api/proposals/2/vote", json={**ok, "seed": seed})
+    assert r.status_code == 422 and seed not in r.text
 
 
 def test_fund_file_with_auto_address(tmp_path):

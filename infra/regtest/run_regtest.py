@@ -231,7 +231,10 @@ def main() -> int:
     api_sync()
     votes = {}
     for name, seed, choice in (("A", seed_a, "yes"), ("B", seed_b, "no")):
-        r = client.post("/api/proposals/1/vote", json={"choice": choice, "seed": seed})
+        # like the page: ask for the next level, reveal only that key; the seed stays here
+        level = client.post("/api/voting", json={"donor_code": votekey.donor_code_for_seed(seed)}).json()["next_level"]
+        r = client.post("/api/proposals/1/vote",
+                        json={"choice": choice, "vote_key": votekey.key_at(seed, level), "level": level})
         if r.status_code != 200:
             raise SystemExit(f"vote request {name}: {r.status_code} {r.text}")
         v = r.json()

@@ -111,7 +111,7 @@ def test_out_of_range_ids_are_404_not_500(client, path):
 
 
 def test_vote_on_huge_proposal_id_is_not_500(client):
-    r = client.post("/api/proposals/99999999999999999999999/vote", json={"choice": "yes", "seed": "0" * 16})
+    r = client.post("/api/proposals/99999999999999999999999/vote", json={"choice": "yes", "vote_key": "0" * 16, "level": 0})
     assert r.status_code in (404, 422)
 
 
@@ -205,7 +205,7 @@ def test_rate_limiter_buckets_are_per_client_and_refill():
 def test_requests_and_votes_are_rate_limited(client):
     statuses = [client.post(REQ, json={"amount_zat": ZEC}).status_code for _ in range(60)]
     assert statuses[0] == 200 and 429 in statuses
-    statuses = [client.post("/api/proposals/2/vote", json={"choice": "yes", "seed": votekey.generate_seed()}).status_code
+    statuses = [client.post("/api/proposals/2/vote", json={"choice": "yes", "vote_key": votekey.generate_seed(), "level": 0}).status_code
                 for _ in range(40)]
     assert 429 in statuses
 
