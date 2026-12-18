@@ -63,6 +63,10 @@
   "text": "16",
   "source": "python -m tools bench (page weight is deterministic)"
  },
+ "live2_status": {
+  "text": "not run yet",
+  "source": "infra/live.py run --phase 2"
+ },
  "page_files": {
   "text": "9",
   "source": "python -m tools bench (page weight is deterministic)"
@@ -88,7 +92,7 @@
   "source": "python -m tools redteam"
  },
  "tests_passed": {
-  "text": "859",
+  "text": "866",
   "source": "pytest --collect-only -q, minus tests that need optional extras"
  },
  "tests_skipped": {
@@ -96,7 +100,7 @@
   "source": "tools/project_numbers.py OPTIONAL_TESTS"
  },
  "tests_total": {
-  "text": "860",
+  "text": "867",
   "source": "pytest --collect-only -q"
  }
 }

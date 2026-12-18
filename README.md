@@ -18,7 +18,7 @@ Let not your left hand know what your right hand gives.
 </table>
 
 [![CI](https://github.com/waynescript1-ctrl/ashyq-qor/actions/workflows/ci.yml/badge.svg)](.github/workflows/ci.yml)
-![tests: 859 passed](https://img.shields.io/badge/tests-859%20passed-2ea44f)
+![tests: 866 passed](https://img.shields.io/badge/tests-866%20passed-2ea44f)
 ![own red team: 0 of 37 attacks accepted](https://img.shields.io/badge/own%20red%20team-0%20of%2037%20accepted-2ea44f)
 ![network: Zcash testnet](https://img.shields.io/badge/network-Zcash%20testnet-f4b728)
 ![Python 3.12+](https://img.shields.io/badge/python-3.12%2B-3776ab)
@@ -110,7 +110,7 @@ How this differs from existing approaches ([docs/PRIOR_ART.md](docs/PRIOR_ART.md
 
 ## Live testnet run
 
-On 17 Dec 2026 the whole scenario ran on public testnet with `infra/live.py`: six transactions, recorded with heights and memos in [docs/LIVE_RUN.md](docs/LIVE_RUN.md).
+On 17 Dec 2026 the whole scenario ran on public testnet with `infra/live.py`: six transactions, recorded with heights and memos in [docs/LIVE_RUN_1.md](docs/LIVE_RUN_1.md).
 
 | step | transaction |
 |---|---|
@@ -127,6 +127,8 @@ On 17 Dec 2026 the whole scenario ran on public testnet with `infra/live.py`: si
 
 **What changed.** `live.py spend` now refuses (exit 2) until the result is final. The tally flags a spend mined at or before deadline + 10 as `before_finality` and leaves it out of `spent_zat` ([SECURITY_REVIEW F-28](docs/SECURITY_REVIEW.md)). The rows above are left as recorded. Recounted under the current rules, P1 is still approved, the spend `93ab1049…` carries `before_finality`, and `python -m core.audit verify` reports "P1 spends backed by the vote" as FAIL for it. We checked this on the recorded rows, not yet against the live wallet.
 
+**Second run.** <!--n:live2_status-->not run yet<!--/n-->. Record: [docs/LIVE_RUN.md](docs/LIVE_RUN.md); how to repeat it: [docs/LIVE_RUN_HOWTO.md](docs/LIVE_RUN_HOWTO.md).
+
 ## Beyond the basics
 
 
@@ -138,7 +140,7 @@ Everything below goes past the template's requirements. Each row names the comma
 |---|---|
 | **Viewing-key audit.** Starts from only the public UFVK and its birthday, runs a throwaway watch-only wallet, recomputes every total and vote from chain rows, prints PASS or FAIL per number. PASS 13/13 on public testnet, <!--n:audit_mock-->PASS: 40/40 checks<!--/n--> on the demo chain | `python -m core.audit verify --mock`; `make verify-testnet` |
 | **Red team.** <!--n:redteam_accepted-->0<!--/n--> of <!--n:redteam_total-->37<!--/n--> attacks accepted (the attack set was written by the authors; add yours in `tools/redteam.py`): forged, replayed and double votes, late votes, votes on unconfirmed or foreign weight, under and overpayment, confusable and oversized memos, outside anchors, spends nobody approved, a reorg. Each goes through sync, tally and the audit | `python -m tools redteam` |
-| **Finality rule.** A spend mined before the vote result is final (deadline + 10 blocks) is flagged `before_finality` and not counted; the live script refuses to send one. Born from a real mistake in our testnet run | `pytest tests/unit/test_governance.py -k finality`; [docs/LIVE_RUN.md](docs/LIVE_RUN.md) |
+| **Finality rule.** A spend mined before the vote result is final (deadline + 10 blocks) is flagged `before_finality` and not counted; the live script refuses to send one. Born from a real mistake in our testnet run | `pytest tests/unit/test_governance.py -k finality`; [docs/LIVE_RUN_1.md](docs/LIVE_RUN_1.md) |
 | **Hashed monthly reports.** `report.csv`, `report.json` and `SHA256SUMS`; the same chain rows give the same bytes, so the page and the command print the same hash. Cells that start with `=`, `+`, `-` or `@` are quoted | `python -m core.audit report --mock --month 2026-12 --out reports`; `pytest tests/test_report_api.py` |
 | **Offline audit.** `export` writes rows, campaigns, proposals and the app's answers into one hashed file; `verify --from-export` recomputes everything later with no network; an edited file is refused | `python -m core.audit export --mock --out snap.json`, then `python -m core.audit verify --from-export snap.json` |
 | **Follow notifications in the Telegram bot.** `/follow <campaign>` tells a chat about confirmed donations (amount, block, the 8-character donor code), recorded spends (receipt, a note if paid before the deadline or before finality), proposals and their tallies, and a changed audit result; `/mycode <code>` pings a donor when their donation is confirmed and when it counts in a decision. Each event is sent once (key `type:txid`, kept across restarts), at most 20 messages an hour per chat then a digest, a blocked bot drops everything, `/unfollow` deletes it all. Chat id and language only, never an address | `pytest tests/test_bot_follow.py`; [bot/README.md](bot/README.md); [PRIVACY.md](PRIVACY.md) |
@@ -314,7 +316,7 @@ python infra/regtest/run_regtest.py      # private regtest chain in Docker, abou
 python infra/regtest/run_live_regtest.py # the infra/live.py scenario on regtest, about 3 min
 ```
 
-- Expected results: <!--n:tests_passed-->859<!--/n--> passed, <!--n:tests_skipped-->1<!--/n--> skipped (an optional QR decode test that needs `pyzbar`). The regtest run ends with `REGTEST E2E OK` after checking the API's tally and totals against the chain and both wallets' balances ([sample output](infra/README.md#works)); the live regtest run ends with `AUDIT PASS` and `LIVE REGTEST OK`. On the demo chain `python -m core.audit verify --mock` ends with <!--n:audit_mock-->PASS: 40/40 checks<!--/n-->.
+- Expected results: <!--n:tests_passed-->866<!--/n--> passed, <!--n:tests_skipped-->1<!--/n--> skipped (an optional QR decode test that needs `pyzbar`). The regtest run ends with `REGTEST E2E OK` after checking the API's tally and totals against the chain and both wallets' balances ([sample output](infra/README.md#works)); the live regtest run ends with `AUDIT PASS` and `LIVE REGTEST OK`. On the demo chain `python -m core.audit verify --mock` ends with <!--n:audit_mock-->PASS: 40/40 checks<!--/n-->.
 
 Speed on one laptop core (<!--n:bench_os-->Windows 11<!--/n-->, Python <!--n:bench_python-->3.13<!--/n-->, `python -m tools bench`): syncing <!--n:bench_rows-->20,000<!--/n--> chain rows takes <!--n:bench_sync_s-->0.24<!--/n--> s. The page is <!--n:page_files-->9<!--/n--> files, <!--n:page_kb-->392<!--/n--> KB, with <!--n:page_third_party-->0<!--/n--> third-party requests. Every number in this README is regenerated by `python -m tools numbers`, and a test fails when one drifts. The full benchmark, the audit commands and a command per claim: [docs/VERIFY.md](docs/VERIFY.md).
 
@@ -323,7 +325,7 @@ Speed on one laptop core (<!--n:bench_os-->Windows 11<!--/n-->, Python <!--n:ben
 ## 7. Project Limitations
 
 - Incomplete features:
-  - One live testnet run so far (six transactions, [docs/LIVE_RUN.md](docs/LIVE_RUN.md)); its spend was mined before the vote result was final, which the current rules flag. Main net is not supported.
+  - One live testnet run so far (six transactions, [docs/LIVE_RUN_1.md](docs/LIVE_RUN_1.md)); its spend was mined before the vote result was final, which the current rules flag. Main net is not supported.
   - Proposals are published by the fund in `infra/fund.json`. The on-chain anchor is checked and flagged, but blocks approval only with `REQUIRE_ANCHOR=1`; the fund has to send each anchor itself.
   - Quorum is opt-in per proposal (`quorum_bps`). Without it a proposal passes with more yes than no weight among those who voted.
   - A vote is a public mandate, not a multisig: the chain cannot stop the fund from spending against it; the page flags such spends. Threshold (FROST) custody is future work ([design note](docs/FUTURE_FROST.md)).

@@ -10,7 +10,9 @@ Start with the [project README](../README.md). Everything below is reference.
 | [THREAT_MODEL.md](THREAT_MODEL.md) | know what Zcash enforces, what you must trust and what cannot be hidden |
 | [SECURITY_REVIEW.md](SECURITY_REVIEW.md) | read the findings of the internal review and their fixes (F-01 to F-28) |
 | [REGRESSIONS.md](REGRESSIONS.md) | map every problem found so far to the test that pins it |
-| [LIVE_RUN.md](LIVE_RUN.md) | see the six real testnet transactions and the spend that came before finality |
+| [LIVE_RUN.md](LIVE_RUN.md) | the second live testnet run, under the finality rule (state, txids, audit) |
+| [LIVE_RUN_1.md](LIVE_RUN_1.md) | see the six real testnet transactions of the first run and the spend that came before finality |
+| [LIVE_RUN_HOWTO.md](LIVE_RUN_HOWTO.md) | repeat the live run in two phases |
 | [VERIFY.md](VERIFY.md) | check each claim yourself: command per claim, audit commands, benchmark |
 | [PHILOSOPHY.md](PHILOSOPHY.md) | why the project carries two lines of Abai |
 | [TRUST.md](TRUST.md) | see what the network enforces, what you trust the operator for, and what publishing a viewing key costs |
