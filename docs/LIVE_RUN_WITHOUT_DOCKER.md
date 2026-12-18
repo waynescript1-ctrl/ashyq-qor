@@ -33,5 +33,5 @@ WSL2 distro. WSL2 forwards their ports to `127.0.0.1`, so `python infra/live.py`
 
 - Wallet state of the old Docker volumes is not reachable while Docker is down; the restore
   rescans from `infra/fund.birthday.txt`, which takes a few minutes.
-- `live.py` finds the RPC password in `infra/.env`; the Docker fallback (`docker inspect`) is not used.
+- `live.py` finds the RPC password in the infra/.env file; the Docker fallback (`docker inspect`) is not used.
 - If the distro is shut down (`wsl --shutdown`, reboot) run `up` again.
