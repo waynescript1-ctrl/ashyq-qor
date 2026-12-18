@@ -24,9 +24,25 @@ data or on the offline demo data; it is never connected to a wallet that can spe
 | `GET /api/ask`, `/api/campaigns/<slug>/explain` | offline helper, no model, nothing stored |
 | `POST /api/lookup`, `/api/voting`, `/api/receipt`, `/api/qr.svg` | reads only; POST keeps a donor code out of URLs. Constant answer for an unknown code |
 
-Closed: `POST .../request` and `POST .../vote` (the only routes that write a row) answer 403 `demo_read_only`;
-every other method (PUT, DELETE, PATCH, OPTIONS, TRACE) answers 405; the old `GET /api/lookup/<code>` and `/api/voting/<code>`
+`POST .../request` and `POST .../vote` (the only routes that write a row) are the sandbox below on the demo data, and answer
+403 `demo_read_only` when the demo shows the testnet fund (watch-only) or `DEMO_SANDBOX=0`. Every other method (PUT, DELETE, PATCH, OPTIONS, TRACE) answers 405; the old `GET /api/lookup/<code>` and `/api/voting/<code>`
 answer 404; the API schema and docs are off. There is no Telegram code path in the web app, so a request cannot send a message.
+
+## The sandbox: try the donor path (mock chain only)
+
+On the demo data a visitor can create a payment link and a vote link. They are created in a **private, in-memory copy of the demo**
+(`api/sandbox.py`), found by a random HttpOnly, SameSite=Lax cookie (`aq_sandbox`, 15 minutes; no cookie: one is made on the first
+request). The mock chain "pays" the link after about 3 seconds, so the visitor sees the donor code, QR, waiting, the thank-you with the
+donor code and vote key, the donation in "find my donation", and the sandbox view of the audit and report. The page says "your test
+donation is visible only to you" next to the form and the result.
+
+- Never written: the real ledger, database, `infra/fund.json`; never touched: zecd, Telegram. Other visitors never see a sandbox row.
+- Bounds: 8 links per session, 12 per address hash and hour, 300 per hour overall, 64 live sessions (least recently used leaves
+  first), 15 minutes of life, plus the per-address request budget.
+- On the testnet fund (`--chain zecd`) the donate flow stays read-only and the page says so; `SANDBOX_URL` (https) may point to a
+  mock-chain demo as a "try it" link. `DEMO_SANDBOX=0` turns the sandbox off.
+- Tests: `tests/test_sandbox.py` (two sessions, caps, expiry, LRU, hash of the books before and after, no extra mutating route);
+  four sandbox attacks in `python -m tools redteam`.
 
 ## Hardening list
 
@@ -48,5 +64,5 @@ A quick tunnel has no account: once it is closed the address is dead. Delete `di
 ## What a judge will see (honestly)
 
 The real page with a banner "Demo on Zcash testnet: no real money" (kk/ru/en), live books and the audit they can download and recompute
-(`python -m core.audit verify` on their own machine). They cannot create a payment link or vote: that part is shown in the recorded
-walkthrough and in the local `python -m tools demo`. The demo data is labeled, not real; on a PC tunnel the page is down when the PC sleeps.
+(`python -m core.audit verify` on their own machine). On the demo data they can create a test payment link and vote in their own sandbox (see above); on the testnet fund they cannot:
+that part is shown in the recorded walkthrough and in the local `python -m tools demo`. The demo data is labeled, not real; on a PC tunnel the page is down when the PC sleeps.

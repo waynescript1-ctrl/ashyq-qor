@@ -82,6 +82,10 @@ the first live testnet run ([LIVE_RUN.md](LIVE_RUN_1.md), F-28), the red-team ha
 | RT-35 | red-team harness (`python -m tools redteam`) | proposals: the fund pays more than the approved amount | `tests/test_redteam.py::test_attack_is_rejected[spend_over_amount]` |
 | RT-36 | red-team harness (`python -m tools redteam`) | proposals: another campaign's money spent under the shelter's P1 | `tests/test_redteam.py::test_attack_is_rejected[spend_other_campaign]` |
 | RT-37 | red-team harness (`python -m tools redteam`) | chain: a donation and the vote it backs vanish in a reorg | `tests/test_redteam.py::test_attack_is_rejected[reorg_rollback]` |
+| RT-38 | red-team harness (`python -m tools redteam`) | sandbox: a visitor's test payment link and vote in the public demo sandbox | `tests/test_redteam.py::test_attack_is_rejected[sandbox_leak_to_books]` |
+| RT-39 | red-team harness (`python -m tools redteam`) | sandbox: a second visitor, a forged and a copied cookie read the first one's test donation | `tests/test_redteam.py::test_attack_is_rejected[sandbox_cross_session]` |
+| RT-40 | red-team harness (`python -m tools redteam`) | sandbox: one address and one session keep creating links until the store fills | `tests/test_redteam.py::test_attack_is_rejected[sandbox_flood]` |
+| RT-41 | red-team harness (`python -m tools redteam`) | sandbox: an old cookie is replayed after the session's 15 minutes | `tests/test_redteam.py::test_attack_is_rejected[sandbox_expired_cookie]` |
 
 ## Crash safety (a write killed half-way leaves no partial rows)
 

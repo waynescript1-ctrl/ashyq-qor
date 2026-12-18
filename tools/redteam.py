@@ -528,6 +528,76 @@ def _reorg(w: World, before: Snapshot) -> Outcome:
     return Outcome(f"rolled back {res.rolled_back} rows; vote now {after.vote(tx)}", why)
 
 
+# sandbox (public demo) ------------------------------------------------------------------
+
+
+def _books(w: World) -> str:
+    rows = [tuple(r) for t in ("requests", "ledger", "proposals", "campaigns")
+            for r in w.store.conn.execute(f"select * from {t} order by 1")]
+    return hashlib.sha256(repr(rows).encode()).hexdigest()
+
+
+def _sandbox(clock=None, **kw):
+    from api.backend import Settings
+    from api.sandbox import Sandbox
+
+    return Sandbox(Settings(), **({"clock": clock} if clock else {}), **kw)
+
+
+@attack("sandbox_leak_to_books", "sandbox", "a visitor's test payment link and vote in the public demo sandbox")
+def _sb_leak(w: World, before: Snapshot) -> Outcome:
+    h = _books(w)
+    sb = _sandbox()
+    tok, be, _ = sb.acquire(None, "visitor")
+    req = be.payment_request("auyl-mektep", 100_000_000, "", None, "en")
+    try:
+        be.vote_request(OPEN_P, "yes", seed=req["vote_key"])
+    except Exception:  # no weight yet is fine: the link attempt itself is what must stay private
+        pass
+    w.sync()
+    why = "the shared books changed" if _books(w) != h else None
+    return Outcome("private session only; shared books byte-identical", why)
+
+
+@attack("sandbox_cross_session", "sandbox", "a second visitor, a forged and a copied cookie read the first one's test donation")
+def _sb_cross(w: World, before: Snapshot) -> Outcome:
+    sb = _sandbox()
+    t1, b1, _ = sb.acquire(None, "a")
+    code = b1.payment_request("auyl-mektep", 100_000_000, "", None, "en")["donor_code"]
+    t2, b2, _ = sb.acquire(None, "b")
+    seen = [sb.get(None), sb.get("A" * 43), sb.get("../" + "x" * 40)]
+    why = "another session reached it" if b2 is b1 or any(x is not None for x in seen) or b2.store.donor_code_exists(code) else None
+    return Outcome("no cookie, forged cookie, other session: nothing", why)
+
+
+@attack("sandbox_flood", "sandbox", "one address and one session keep creating links until the store fills")
+def _sb_flood(w: World, before: Snapshot) -> Outcome:
+    from api.sandbox import SandboxError
+
+    sb = _sandbox(per_ip_hour=5, max_sessions=3)
+    made = 0
+    for i in range(40):
+        try:
+            sb.acquire(None, "flooder")
+            made += 1
+        except SandboxError:
+            break
+    for i in range(20):
+        sb.acquire(None, f"ip{i}")
+    why = None if made == 5 and sb.size() <= 3 else f"{made} sessions made, {sb.size()} alive"
+    return Outcome(f"stopped after {made}; at most {sb.size()} sessions kept", why)
+
+
+@attack("sandbox_expired_cookie", "sandbox", "an old cookie is replayed after the session's 15 minutes")
+def _sb_expired(w: World, before: Snapshot) -> Outcome:
+    now = [0.0]
+    sb = _sandbox(clock=lambda: now[0])
+    tok, _, _ = sb.acquire(None, "a")
+    now[0] += 901
+    why = "an expired session still answered" if sb.get(tok) is not None else None
+    return Outcome("expired session gone", why)
+
+
 def run_one(a: Attack) -> dict[str, Any]:
     w = World()
     try:

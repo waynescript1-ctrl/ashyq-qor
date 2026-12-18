@@ -18,7 +18,7 @@ def test_attack_is_rejected(key):
 
 def test_suite_covers_every_group_and_has_unique_keys():
     assert len(ATTACKS) == len(redteam.ATTACKS) >= 30
-    assert {a.group for a in redteam.ATTACKS} == {"votes", "payments", "memos", "proposals", "chain"}
+    assert {a.group for a in redteam.ATTACKS} == {"votes", "payments", "memos", "proposals", "chain", "sandbox"}
 
 
 def test_harness_notices_a_broken_key_check(monkeypatch):
