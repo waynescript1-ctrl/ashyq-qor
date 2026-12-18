@@ -87,6 +87,9 @@ async def send_due(bot, store: BotStore, backend: FundBackend) -> int:
             except TelegramForbiddenError:
                 store.forget_chat(chat_id)  # the user blocked the bot: keep nothing
                 break
+            except Exception:  # a flood wait or a network error: not marked, retried next round
+                log.warning("reminder not sent to one chat, next round", exc_info=True)
+                break
             store.mark_reminder(chat_id, mark(p, kind))
             sent += 1
     return sent

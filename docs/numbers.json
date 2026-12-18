@@ -92,7 +92,7 @@
   "source": "python -m tools redteam"
  },
  "tests_passed": {
-  "text": "928",
+  "text": "931",
   "source": "pytest --collect-only -q, minus tests that need optional extras"
  },
  "tests_skipped": {
@@ -100,7 +100,7 @@
   "source": "tools/project_numbers.py OPTIONAL_TESTS"
  },
  "tests_total": {
-  "text": "929",
+  "text": "932",
   "source": "pytest --collect-only -q"
  }
 }

@@ -60,13 +60,22 @@ class Notifier:
         except TelegramForbiddenError:
             # User blocked the bot: nobody to tell, keep nothing.
             self.store.drop_watch(code)
+        except Exception:  # a flood wait, a network error, a bad chat: keep the stage, retry next round
+            log.warning("notify failed for one chat, will retry next round", exc_info=True)
         return False
 
     async def poll_once(self) -> int:
         self.store.purge_expired(ttl=self.ttl)
-        sent = await self._watches_once()
-        sent += await reminders.send_due(self.bot, self.store, self.backend)
-        return sent + await follow.send_due(self.bot, self.store, self.backend)
+        sent = 0
+        # Each part runs even when another one fails, so one broken chat or call never starves the rest.
+        for part in (self._watches_once,
+                     lambda: reminders.send_due(self.bot, self.store, self.backend),
+                     lambda: follow.send_due(self.bot, self.store, self.backend)):
+            try:
+                sent += await part()
+            except Exception:
+                log.exception("notifier part failed, the others still run")
+        return sent
 
     async def _watches_once(self) -> int:
         sent = 0
