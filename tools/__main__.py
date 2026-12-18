@@ -16,6 +16,7 @@
   a11y      contrast, labels, alt text, skip link, zoom (static checks)
   secrets   secret scan of git-tracked files (--history: every commit too)
   shots     screenshots of the key pages at 1440 and 390 px (needs Playwright)
+  demo-capture  headless screen clips of the web beats of the video (mock chain, dark and light): dist/capture/<theme>/<beat>.webm + manifest.json; --check, --reset, --fast
   check     everything a reviewer runs offline: doctor, i18n, a11y, secrets, verify, tests
   pipeline  the whole pipeline with one verdict and a report: docs/pipeline/REPORT.md + .html
   timeline  README "built before / during the event" from git history (--check: compare only)
@@ -85,6 +86,8 @@ def main(argv: list[str] | None = None) -> int:
         from .secrets_scan import main as run
     elif cmd == "shots":
         from .shots import main as run
+    elif cmd == "demo-capture":
+        from .demo_capture import main as run
     elif cmd == "pipeline":
         from .pipeline import main as run
     elif cmd == "timeline":
