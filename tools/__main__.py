@@ -10,6 +10,7 @@
   promises  no overclaims ("fully anonymous", "untraceable", "guaranteed") in docs, page and bot texts
   ask       offline Zcash and fund helper (no language model): ask "question" [--lang kk|ru|en], ask --eval
   explain   a campaign's audit in 4-6 plain sentences (kk/ru/en): explain <slug> --lang ru [--llm]
+  crosscheck  audit rows vs a transaction list from your own wallet (zecd JSON or the fork's journal CSV): MATCH/MISMATCH per txid
   export    auditor pack of a campaign (ledger.csv, proposals.csv, balance_check.json, manifest.json): export <slug> --format zip; --verify <zip>
   poster    printable A4 poster for a campaign (kk/ru, QR, how to check the books): poster <slug> --url URL
   i18n      kk / ru / en completeness of the page and the bot
@@ -77,6 +78,8 @@ def main(argv: list[str] | None = None) -> int:
         from .explain import main as run
     elif cmd == "export":
         from .export import main as run
+    elif cmd == "crosscheck":
+        from .crosscheck import main as run
     elif cmd == "poster":
         from .poster import main as run
     elif cmd == "i18n":
