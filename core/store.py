@@ -324,6 +324,20 @@ class Store:
             )
             return cur.rowcount
 
+    def unmine_missing(self, since: int, seen_txids: set[tuple[str, str]]) -> int:
+        """Reorg at the same or a greater height: a row mined at ``since`` or above that the chain no
+        longer reports for that window goes back to unconfirmed (it was in a replaced block)."""
+        with self._lock:
+            rows = self.conn.execute(
+                "SELECT txid, direction FROM ledger WHERE block_height IS NOT NULL AND block_height >= ?", (since,)
+            ).fetchall()
+            gone = [(r[0], r[1]) for r in rows if (r[0], r[1]) not in seen_txids]
+            for txid, d in gone:
+                self.conn.execute(
+                    "UPDATE ledger SET block_height = NULL, confirmations = 0 WHERE txid = ? AND direction = ?", (txid, d)
+                )
+            return len(gone)
+
     def refresh_confirmations(self, tip: int) -> None:
         with self._lock:
             self.conn.execute(
