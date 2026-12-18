@@ -1,0 +1,208 @@
+1
+00:00:10,200 --> 00:00:14,901
+Charity collections lose trust because
+nobody sees the spending,
+
+2
+00:00:14,901 --> 00:00:18,060
+and a bank transfer shows the donor's
+name.
+
+3
+00:00:18,060 --> 00:00:21,733
+Ashyq Qor opens the fund's books, hides
+the donor,
+
+4
+00:00:21,733 --> 00:00:25,700
+and lets donors decide the spending, on
+Zcash testnet.
+
+5
+00:00:26,200 --> 00:00:29,517
+One press gives a ZIP-321 payment link:
+
+6
+00:00:29,517 --> 00:00:34,706
+the fund's address, the amount, and a memo
+with a donor code.
+
+7
+00:00:34,706 --> 00:00:39,129
+The code comes from a vote key made in
+this browser.
+
+8
+00:00:39,129 --> 00:00:43,298
+Under the link, a calm hint counts similar
+gifts,
+
+9
+00:00:43,298 --> 00:00:46,700
+so you can see how well yours blends in.
+
+10
+00:00:47,200 --> 00:00:50,156
+In the wallet everything is prefilled:
+
+11
+00:00:50,156 --> 00:00:53,811
+a shielded payment from the donor's own
+wallet.
+
+12
+00:00:53,811 --> 00:00:56,922
+Here is the transaction on the explorer.
+
+13
+00:00:56,922 --> 00:01:00,111
+It exists, but it does not show who paid.
+
+14
+00:01:00,111 --> 00:01:04,700
+One block later the page shows the
+donation, not the donor.
+
+15
+00:01:05,200 --> 00:01:06,937
+Now the donor votes.
+
+16
+00:01:06,937 --> 00:01:09,889
+A vote is a tiny shielded payment,
+
+17
+00:01:09,889 --> 00:01:14,404
+weighted by what this code gave before the
+deadline.
+
+18
+00:01:14,404 --> 00:01:17,269
+Each vote reveals a one-time key,
+
+19
+00:01:17,269 --> 00:01:19,700
+so a copied vote is ignored.
+
+20
+00:01:20,200 --> 00:01:23,919
+Voting closed and the proposal is
+approved.
+
+21
+00:01:23,919 --> 00:01:27,466
+The fund waits until the result is final,
+
+22
+00:01:27,466 --> 00:01:31,185
+then pays the supplier from its own
+wallet.
+
+23
+00:01:31,185 --> 00:01:33,607
+The memo names the proposal,
+
+24
+00:01:33,607 --> 00:01:37,413
+so the page links the spend to the
+decision.
+
+25
+00:01:37,413 --> 00:01:40,700
+The spending key is not on our server.
+
+26
+00:01:41,200 --> 00:01:44,038
+You don't have to trust our page.
+
+27
+00:01:44,038 --> 00:01:46,274
+The viewing key is public.
+
+28
+00:01:46,274 --> 00:01:50,918
+A separate, throwaway wallet built from
+that key alone
+
+29
+00:01:50,918 --> 00:01:54,358
+finds the same donation, vote and spend.
+
+30
+00:01:54,358 --> 00:01:59,690
+Every check passes, and the vote is
+recounted from those rows.
+
+31
+00:01:59,690 --> 00:02:02,700
+The same books, from the key alone.
+
+32
+00:02:03,200 --> 00:02:05,528
+Any wallet can be the auditor.
+
+33
+00:02:05,528 --> 00:02:07,933
+In our Unstoppable Wallet fork,
+
+34
+00:02:07,933 --> 00:02:11,347
+a watch-only account built from the same
+key
+
+35
+00:02:11,347 --> 00:02:13,674
+lists every memo as a journal:
+
+36
+00:02:13,674 --> 00:02:15,381
+donation, vote, spend.
+
+37
+00:02:15,381 --> 00:02:16,700
+Live, on testnet.
+
+38
+00:02:17,200 --> 00:02:19,958
+Questions? The Ask page answers
+
+39
+00:02:19,958 --> 00:02:22,628
+in Kazakh, Russian or English,
+
+40
+00:02:22,628 --> 00:02:25,564
+from a checked base with sources,
+
+41
+00:02:25,564 --> 00:02:27,700
+or says it doesn't know.
+
+42
+00:02:28,200 --> 00:02:29,930
+Limits: testnet only.
+
+43
+00:02:29,930 --> 00:02:32,978
+A published viewing key is permanent,
+
+44
+00:02:32,978 --> 00:02:36,027
+so the fund uses a dedicated account.
+
+45
+00:02:36,027 --> 00:02:38,828
+Receipts are the fund's own words,
+
+46
+00:02:38,828 --> 00:02:42,700
+and a vote is a public mandate, not a
+multisig.
+
+47
+00:02:43,200 --> 00:02:46,450
+Donors stay private.
+
+48
+00:02:46,450 --> 00:02:49,700
+The books stay open.

@@ -1,0 +1,73 @@
+1
+00:00:00,200 --> 00:00:05,581
+A small shop in Pavlodar wants to be paid
+in Zcash.
+
+2
+00:00:05,581 --> 00:00:11,700
+Today a wallet gives the shop an address
+and nothing else.
+
+3
+00:00:12,200 --> 00:00:20,530
+We forked Unstoppable Wallet for
+Kazakhstan.
+
+4
+00:00:20,530 --> 00:00:25,642
+The interface is in Kazakh,
+
+5
+00:00:25,642 --> 00:00:31,700
+and balances are shown in tenge.
+
+6
+00:00:32,200 --> 00:00:37,595
+In Receive, the shop sets an amount and a
+note,
+
+7
+00:00:37,595 --> 00:00:42,646
+an order number, and gets a payment
+request:
+
+8
+00:00:42,646 --> 00:00:45,976
+a ZIP-321 link and a QR code.
+
+9
+00:00:45,976 --> 00:00:49,879
+The buyer scans it, and the amount
+
+10
+00:00:49,879 --> 00:00:54,700
+and the note arrive in the buyer's wallet.
+
+11
+00:00:55,200 --> 00:01:00,297
+Behind this are fixes to how the wallet
+
+12
+00:01:00,297 --> 00:01:04,217
+reads ZIP-321 links and memos,
+
+13
+00:01:04,217 --> 00:01:06,700
+written with tests.
+
+14
+00:01:07,200 --> 00:01:13,950
+And the shop, or any fund, can be audited:
+
+15
+00:01:13,950 --> 00:01:22,146
+a watch-only account lists every memo as a
+journal.
+
+16
+00:01:22,146 --> 00:01:25,682
+Donation, vote, spend.
+
+17
+00:01:25,682 --> 00:01:29,700
+Testnet, no spending key.

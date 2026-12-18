@@ -1,0 +1,1 @@
+The Kazakh subtitles (docs/video/*.kk.srt) are a plain first draft. A native Kazakh reader must check them before the video is published.
