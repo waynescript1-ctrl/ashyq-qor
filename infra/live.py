@@ -8,6 +8,9 @@
     python infra/live.py spend --proposal 1 --receipt "invoice 12" # only once P1 is approved and final
     python infra/live.py audit                                    # watch-only recount vs the API
     python infra/live.py record                                   # txids + explorer links -> docs/LIVE_RUN.md
+    python infra/live.py run --phase 1                            # resumable: fund, donate, anchor, vote; prints the spend height
+    python infra/live.py run --phase 2 [--wait]                   # spend at/after that height, audit, write docs/LIVE_RUN.md
+    python infra/live.py run --dry-run                            # both phases on fake wallets, no network
 
 Global options (before the command): ``--net testnet|regtest`` (ports and network, default testnet),
 ``--api URL`` (the running app, default http://127.0.0.1:8000; ``none`` builds memos locally),
@@ -29,6 +32,7 @@ import argparse
 import json
 import math
 import os
+import shutil
 import subprocess
 import sys
 import time
@@ -204,7 +208,9 @@ class Live:
     def __init__(self, rpcs: dict[str, Any], net: Net, *, fund_file: Path, state_file: Path,
                  record_file: Path, api: Any = None, mine: Callable[[int], None] | None = None,
                  out: Callable[[str], None] = print, sleep: Callable[[float], None] = time.sleep,
-                 poll: float = 15.0, timeout: float = 1800.0):
+                 poll: float = 15.0, timeout: float = 1800.0, faucet: Any = None,
+                 numbers_root: Path | None = None, fund_template: Path | None = None,
+                 external_verify: Callable[[], tuple[int, str]] | None = None):
         self.rpcs = rpcs
         self.net = net
         self.fund_file = Path(fund_file)
@@ -216,6 +222,10 @@ class Live:
         self.sleep = sleep
         self.poll = poll
         self.timeout = timeout
+        self.faucet = faucet  # Faucet or None
+        self.numbers_root = numbers_root  # repo root whose README marks phase 2 updates
+        self.fund_template = fund_template  # read-only source of the run's fund file copy
+        self.external_verify = external_verify  # () -> (exit code, text) of `python -m tools verify`
         self.watch = ZecdChain(rpcs["watch"])
 
     # --- state (donor seeds + the txids of this run) ---------------------------------------
@@ -689,12 +699,374 @@ class Live:
         self.out(f"recorded {len(todo)} transactions in {self.record_file}")
         return 0
 
+    def cmd_run(self, a: argparse.Namespace) -> int:
+        if a.dry_run:
+            return fake_dry_run(a)
+        if a.phase not in (1, 2):
+            raise Refused("give --phase 1 or --phase 2 (or --dry-run)")
+        tp = TwoPhase(self, a)
+        return tp.phase1() if a.phase == 1 else tp.phase2()
+
     def cmd_mine(self, a: argparse.Namespace) -> int:
         if not self.mine:
             raise Refused("mine works on regtest only")
         self.mine(a.blocks)
         self.out(f"mined {a.blocks} blocks")
         return 0
+
+
+# --- the resumable two-phase run -----------------------------------------------------------
+
+BLOCK_S = 23.0  # testnet block time used for estimates when none can be measured
+DONATIONS = (("A", "0.06", "for the shelter"), ("B", "0.03", ""))
+VOTES = (("A", "yes"), ("B", "no"))
+SPEND_ZAT = 5_000_000
+FEE_EST_ZAT = 20_000  # per transaction; ZIP 317 with a memo, with headroom
+EXIT_NOT_YET = 3  # phase 2 before the allowed height
+
+
+class Faucet:
+    """Claims testnet coins for an address. ``post(url, body) -> (status, json)`` is injectable."""
+
+    def __init__(self, url: str, post: Callable[[str, dict], tuple[int, Any]] | None = None):
+        self.url = url
+        self.post = post or self._post
+
+    @staticmethod
+    def _post(url: str, body: dict) -> tuple[int, Any]:
+        status, doc = Api(url, timeout=60)._req("POST", "", body)
+        return status, doc
+
+    def claim(self, address: str) -> str:
+        try:
+            status, doc = self.post(self.url, {"address": address})
+        except (Failed, OSError) as e:
+            raise Failed(f"faucet unreachable: {e}") from None
+        if status != 200 or not isinstance(doc, dict) or doc.get("error") or doc.get("success") is False:
+            raise Failed(f"faucet refused the claim ({status}): {str(doc)[:160]}")
+        return str(doc.get("txid") or doc.get("tx_id") or "")
+
+
+DEFAULT_FAUCET = "https://fauzec.com/api/v1/claim"  # the API we used on 2026-12-16 (docs/ECOSYSTEM_FINDINGS.md #5)
+
+
+class TwoPhase:
+    """Phase 1: fund, donate, anchor, vote; prints the height from which the spend is allowed.
+    Phase 2 (later): spend with a receipt, sync, audit, write docs/LIVE_RUN.md. State: live2-<net>.json."""
+
+    def __init__(self, lv: "Live", a: argparse.Namespace):
+        self.lv, self.a = lv, a
+
+    # state ---------------------------------------------------------------------------------
+    def run_state(self) -> tuple[dict, dict]:
+        st = self.lv.load_state()
+        return st, st.setdefault("run", {})
+
+    def out(self, s: str) -> None:
+        self.lv.out(s)
+
+    def eta(self, blocks: int) -> str:
+        per = BLOCK_S
+        bt = measure_block_time(self.lv.rpcs["watch"])
+        if bt:
+            per = bt[0]
+        return f"about {math.ceil(blocks * per / 60)} min at {per:.0f} s per block"
+
+    # waiting -------------------------------------------------------------------------------
+    def wait_spendable(self, wallet: str, need: int, what: str) -> None:
+        lv = self.lv
+        t0, n = time.monotonic(), 0
+        while True:
+            have = to_zat(lv.rpcs[wallet].call("getbalance", "*", 1))
+            if have >= need:
+                return
+            n += 1
+            if time.monotonic() - t0 > lv.timeout or (lv.mine and n > 15):
+                raise Refused(f"insufficient balance: {what} needs {zec(need)} ZEC spendable on the {wallet} "
+                              f"wallet, it has {zec(have)} (new coins need about 10 blocks)")
+            if lv.mine:
+                lv.mine(1)
+            else:
+                lv.sleep(lv.poll)
+
+    def ensure_donor_funds(self, run: dict, st: dict) -> None:
+        lv = self.lv
+        need = sum(to_zat(x[1]) for x in DONATIONS) + len(VOTES) * VOTE_AMOUNT_ZAT \
+            + (len(DONATIONS) + len(VOTES)) * FEE_EST_ZAT
+        have = to_zat(lv.rpcs["donor"].call("getbalance", "*", 1))
+        if have >= need:
+            self.out(f"donor wallet: {zec(have)} ZEC spendable, run needs {zec(need)}")
+            return
+        addr = run.get("donor_address") or str(lv.rpcs["donor"].call("getnewaddress", "", "orchard"))
+        run["donor_address"] = addr
+        lv.save_state(st)
+        if lv.faucet is None and not run.get("faucet_claim"):
+            raise Refused(f"insufficient balance: donor wallet has {zec(have)} ZEC, the run needs {zec(need)}. "
+                          f"Send testnet coins to {addr} and run phase 1 again")
+        if not run.get("faucet_claim"):
+            self.out(f"donor wallet has {zec(have)} ZEC, needs {zec(need)}: claiming from the faucet")
+            txid = lv.faucet.claim(addr)  # Failed on any refusal: nothing else was sent yet
+            run["faucet_claim"] = {"txid": txid, "at": utc_now(), "address": addr}
+            lv.save_state(st)
+            self.out(f"  faucet accepted the claim {txid[:16]}.. (not proof the coins arrive: waiting for them)")
+        try:
+            self.wait_spendable("donor", need, "the run")
+        except Refused as e:
+            raise Failed(f"{e}. A claim was made at {run['faucet_claim']['at']}: if the faucet is on a fork "
+                         f"(docs/ECOSYSTEM_FINDINGS.md #5) send coins to {addr} yourself and run phase 1 again") from None
+
+    # phase 1 -------------------------------------------------------------------------------
+    def phase1(self) -> int:
+        lv, a = self.lv, self.a
+        st, run = self.run_state()
+        if run.get("phase1_done"):
+            self.out(f"phase 1 is already done; spend allowed from height {run['allowed_height']}. "
+                     "Next: python infra/live.py run --phase 2")
+            return 0
+        if not lv.fund_file.exists() and lv.fund_template and Path(lv.fund_template).exists():
+            lv.fund_file.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(lv.fund_template, lv.fund_file)  # working copy; the template is never written
+        if lv.rpcs["watch"].call("getwalletinfo").get("private_keys_enabled"):
+            raise Failed("the watch wallet holds spending keys; it must be watch-only")
+        run.setdefault("started_at", utc_now())
+        run["net"] = lv.net.name
+        lv.save_state(st)
+        self.ensure_donor_funds(run, st)
+        for label, amount, note in DONATIONS:
+            if label in lv.load_state()["donors"]:
+                continue
+            self.wait_spendable("donor", to_zat(amount) + FEE_EST_ZAT, f"donation {label}")
+            rc = lv.cmd_donate(argparse.Namespace(donor=label, amount=amount, slug=None, note=note, no_wait=False))
+            if rc:
+                return rc
+        st, run = self.run_state()
+        if not any(s["step"] == "anchor" for s in st["steps"]):
+            self.wait_spendable("fund", ANCHOR_ZAT + FEE_EST_ZAT, "the anchor")
+            rc = lv.cmd_propose(argparse.Namespace(draft=1, hours=a.hours, blocks=a.blocks, replace=False,
+                                                   dry_run=False, no_wait=False))
+            if rc:
+                return rc
+        st, run = self.run_state()
+        anchor = next(s for s in st["steps"] if s["step"] == "anchor")
+        run["proposal"], run["deadline_height"] = 1, anchor["deadline_height"]
+        lv.save_state(st)
+        for label, choice in VOTES:
+            if any(s["step"] == "vote" and s.get("donor") == label for s in st["steps"]):
+                continue
+            if lv.tip() >= run["deadline_height"]:
+                raise Failed(f"voting is closed (deadline {run['deadline_height']}) before donor {label} voted: "
+                             "delete the state file and start a new run")
+            self.wait_spendable("donor", VOTE_AMOUNT_ZAT + FEE_EST_ZAT, f"vote {label}")
+            rc = lv.cmd_vote(argparse.Namespace(donor=label, proposal=1, choice=choice, no_wait=False))
+            if rc:
+                return rc
+            st = lv.load_state()
+        st, run = self.run_state()
+        heights = {t.txid: t.block_height for t in lv.ledger()}
+        run["heights"] = {s["txid"]: heights.get(s["txid"]) for s in st["steps"]}
+        run["allowed_height"] = run["deadline_height"] + FINALITY_DEPTH
+        run["phase1_done"], run["phase1_at"] = True, utc_now()
+        lv.save_state(st)
+        tip = lv.tip()
+        left = max(0, run["allowed_height"] - tip)
+        self.out(f"PHASE 1 DONE at height {tip}: {len(st['steps'])} transactions, proposal P1 anchored, "
+                 f"deadline {run['deadline_height']}")
+        self.out(f"The spend becomes allowed at height {run['allowed_height']} (deadline + {FINALITY_DEPTH}): "
+                 f"{left} blocks, {self.eta(left)}.")
+        self.out("Later: python infra/live.py run --phase 2   (add --wait to wait for the height)")
+        return 0
+
+    # phase 2 -------------------------------------------------------------------------------
+    def check_no_reorg(self, st: dict, run: dict) -> None:
+        rows = {}
+        for t in self.lv.ledger():
+            if t.block_height:
+                rows.setdefault(t.txid, t.block_height)
+        for s in st["steps"]:
+            h = rows.get(s["txid"])
+            if h is None:
+                raise Failed(f"reorg or lost transaction: {s['step']} {s['txid'][:16]}.. is not mined any more. "
+                             "Nothing was spent; start a new run (delete the state file)")
+            was = run.get("heights", {}).get(s["txid"])
+            if was and was != h:
+                self.out(f"  note: {s['step']} {s['txid'][:16]}.. moved from height {was} to {h}")
+
+    def wait_synced(self, height: int) -> None:
+        lv, t0 = self.lv, time.monotonic()
+        while True:
+            info = lv.rpcs["watch"].call("getwalletinfo")
+            scanning = info.get("scanning")
+            if lv.tip() >= height and not scanning:
+                return
+            if time.monotonic() - t0 > lv.timeout:
+                raise Failed("the watch-only wallet did not finish syncing in time")
+            if lv.mine:
+                lv.mine(1)
+            else:
+                lv.sleep(lv.poll)
+
+    def audit(self) -> tuple[bool, str]:
+        """Recount from the viewing key (watch-only wallet) and require zero flagged spends."""
+        import contextlib
+        import io
+
+        from core import audit as core_audit
+
+        lv = self.lv
+        tip = lv.tip()
+        res = core_audit.audit(lv.ledger(), lv.slugs(), lv.proposals(), tip, require_anchor=True)
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            core_audit._print_summary(res, f"{lv.net.name}")
+            core_audit._print_checks("Invariants (chain rows only):", res.checks)
+        flagged = [(pid, s["txid"][:16], s["flag"]) for pid, t in res.tallies.items() for s in t["spends"] if s.get("flag")]
+        counted = sum(1 for t in res.tallies.values() for s in t["spends"] if not s.get("flag"))
+        ok = res.ok and not flagged and counted >= 1 and all(t["status"] == "approved" for t in res.tallies.values())
+        text = buf.getvalue()
+        text += f"\nflagged spends: {len(flagged)}{' ' + str(flagged) if flagged else ''}; counted spends: {counted}\n"
+        if lv.external_verify:
+            rc, vtext = lv.external_verify()
+            ok = ok and rc == 0 and "PASS:" in vtext
+            text += "\n$ python -m tools verify --zecd --fund <fund file>\n" + vtext.rstrip() + "\n"
+        text += "AUDIT PASS\n" if ok else "AUDIT FAIL\n"
+        return ok, text
+
+    def phase2(self) -> int:
+        lv, a = self.lv, self.a
+        st, run = self.run_state()
+        if not run.get("phase1_done"):
+            raise Refused("phase 1 is not done: python infra/live.py run --phase 1")
+        if run.get("phase2_done"):
+            self.out(f"phase 2 is already done and recorded in {lv.record_file.name}")
+            return 0
+        allowed = run["allowed_height"]
+        t0 = time.monotonic()
+        while lv.tip() < allowed:
+            left = allowed - lv.tip()
+            if not a.wait:
+                self.out(f"NOT YET: chain height {lv.tip()} < {allowed}: {left} blocks, {self.eta(left)}. "
+                         "Run phase 2 again then (or add --wait).")
+                return EXIT_NOT_YET
+            if time.monotonic() - t0 > a.wait_max:
+                self.out(f"still {left} blocks to go after waiting {a.wait_max:.0f} s; run phase 2 again")
+                return EXIT_NOT_YET
+            self.out(f"waiting: {left} blocks, {self.eta(left)}")
+            if lv.mine:
+                lv.mine(left)
+            else:
+                lv.sleep(max(lv.poll, 30.0))
+        self.check_no_reorg(st, run)
+        if not any(s["step"] == "spend" for s in st["steps"]):
+            self.wait_spendable("fund", SPEND_ZAT + FEE_EST_ZAT, "the spend")
+            rc = lv.cmd_spend(argparse.Namespace(proposal=run["proposal"], receipt=a.receipt, to=None,
+                                                 amount_zat=SPEND_ZAT, force=False, no_wait=False))
+            if rc:
+                return rc
+            st, run = self.run_state()
+        spend = next(s for s in st["steps"] if s["step"] == "spend")
+        h = {t.txid: t.block_height for t in lv.ledger()}.get(spend["txid"])
+        if not h:
+            raise Failed(f"reorg or unconfirmed: the spend {spend['txid'][:16]}.. is not mined; run phase 2 again")
+        if h <= allowed:
+            raise Failed(f"the spend was mined at {h}, inside the finality window (<= {allowed}): not recording")
+        run["spend_height"] = h
+        lv.save_state(st)
+        self.wait_synced(h)
+        ok, text = self.audit()
+        self.out(text.rstrip())
+        if not ok:
+            self.out("AUDIT did not pass with zero flagged spends: docs not written")
+            return 1
+        self.write_record(st, run, text)
+        run["phase2_done"], run["phase2_at"] = True, utc_now()
+        lv.save_state(st)
+        return 0
+
+    def write_record(self, st: dict, run: dict, audit_text: str) -> None:
+        lv = self.lv
+        heights = {t.txid: t.block_height for t in lv.ledger()}
+        tip = lv.tip()
+        res = tally_all(lv.proposals(), lv.ledger(), tip)
+        p = lv.proposals()[0]
+        r = res[p.id]
+        L = ["# Live run (second run, finality rule applied)", "",
+             f"Transactions of the live scenario (`infra/live.py run`), {lv.net.name}, as the fund's watch-only "
+             "wallet sees them. Amounts in ZEC; memos are what the fund's viewing key decrypts. "
+             "The first run is kept in [LIVE_RUN_1.md](LIVE_RUN_1.md).", "",
+             f"Started {run['started_at']}, phase 1 finished {run['phase1_at']}, spend and audit "
+             f"{utc_now()} (UTC).", "",
+             "| step | sent (UTC) | txid | height | ZEC | memo |", "|---|---|---|---|---|---|"]
+        for s in st["steps"]:
+            link = (f"[`{s['txid'][:16]}…`]({lv.net.explorer.format(txid=s['txid'])})" if lv.net.explorer
+                    else f"`{s['txid'][:16]}…`")
+            L.append(f"| {s['step']} | {s['at']} | {link} | {heights.get(s['txid']) or 'pending'} | "
+                     f"{zec(s['amount_zat']) if s['amount_zat'] else 'fee only'} | `{s['memo'].replace('|', chr(92) + '|')}` |")
+        if run.get("faucet_claim"):
+            L += ["", f"Faucet claim at {run['faucet_claim']['at']} (txid {run['faucet_claim']['txid'][:16] or 'not given'}…)."]
+        L += ["", f"Tally at height {tip}: P{p.id} `{p.campaign_slug}` **{r.status}**, yes {zec(r.yes_zat)} / no "
+              f"{zec(r.no_zat)} ZEC, spent {zec(r.spent_zat)} of {zec(p.amount_zat)}, deadline {p.deadline_height}, "
+              f"flags: {', '.join(r.flags) or 'none'}.", "",
+              "## Rules applied", "",
+              f"- Finality: a spend is allowed only when the result is final, i.e. the chain height is at least "
+              f"deadline + {FINALITY_DEPTH} = {run['allowed_height']} (deadline {run['deadline_height']}). "
+              f"The script waited for that height; the spend was mined at {run['spend_height']}, after it.",
+              "- The spend carries a memo receipt (`OUT`) under the approved proposal P1 and is counted: "
+              "no `before_deadline`, `before_finality`, `not_approved` or other flag.",
+              "- The proposal text is pinned by its anchor transaction; the audit ran with the anchor required.",
+              "- Every transaction of phase 1 was checked to be still mined before the spend (no reorg).",
+              "- The audit below runs from the watch-only wallet of the fund's viewing key; it passed only "
+              "with zero flagged spends.", "",
+              "## Commands", "",
+              "```", "python infra/live.py run --phase 1", "python infra/live.py run --phase 2 --wait", "```", "",
+              "Steps are in [LIVE_RUN_HOWTO.md](LIVE_RUN_HOWTO.md).", "",
+              "## Audit output", "", "```", audit_text.rstrip(), "```", ""]
+        lv.record_file.parent.mkdir(parents=True, exist_ok=True)
+        lv.record_file.write_text("\n".join(L), encoding="utf-8", newline="\n")
+        self.out(f"wrote {lv.record_file}")
+        self.update_numbers(run)
+
+    def update_numbers(self, run: dict) -> None:
+        root = self.lv.numbers_root
+        if root is None:
+            return
+        from tools import project_numbers as pn
+
+        text = (f"second run {run['phase2_at'][:10] if run.get('phase2_at') else utc_now()[:10]}: AUDIT PASS, spend "
+                f"at height {run['spend_height']} (final from {run['allowed_height']}), 0 flagged spends")
+        data = pn.load(root)
+        data["live2_status"] = {"text": text, "source": "infra/live.py run --phase 2"}
+        (Path(root) / pn.NUMBERS).write_text(json.dumps(dict(sorted(data.items())), ensure_ascii=False, indent=1) + "\n",
+                                             encoding="utf-8")
+        changed = pn.apply(Path(root), data)
+        self.out(f"numbers: live2_status written; rewritten: {', '.join(changed) or 'nothing'}")
+
+
+def fake_dry_run(a: argparse.Namespace) -> int:
+    """Both phases against the in-memory fake wallets of tests/fake_zecd.py: no network, no secrets."""
+    import tempfile
+
+    sys.path.insert(0, str(ROOT / "tests"))
+    from fake_zecd import World, wallets  # noqa: E402
+
+    tmp = Path(tempfile.mkdtemp(prefix="live-dry-"))
+    shutil.copyfile(ROOT / "infra" / "fund.json", tmp / "fund.json")
+    world = World()
+
+    def post(url: str, body: dict) -> tuple[int, Any]:
+        world.credit("donor", 1 * ZAT_PER_ZEC)
+        return 200, {"txid": "f" * 64}
+
+    lv = Live(wallets(world), NETS["testnet"], fund_file=tmp / "fund.json", state_file=tmp / "secrets" / "live2.json",
+              record_file=tmp / "LIVE_RUN.md", mine=world.mine, sleep=lambda s: None, poll=0, timeout=5,
+              faucet=Faucet("dry-run://faucet", post))
+    for phase in (1, 2):
+        b = argparse.Namespace(**{**vars(a), "phase": phase, "wait": True})
+        rc = TwoPhase(lv, b).phase1() if phase == 1 else TwoPhase(lv, b).phase2()
+        if rc:
+            print(f"DRY RUN FAILED in phase {phase} (exit {rc})")
+            return rc
+    print(f"DRY RUN OK: both phases ran on fake wallets, nothing touched the network; files in {tmp}")
+    return 0
 
 
 class _Moved(Exception):
@@ -744,6 +1116,16 @@ def parser() -> argparse.ArgumentParser:
     sub.add_parser("audit", help="recount from the watch-only wallet and compare with the app")
     r = sub.add_parser("record", help="append this run's txids and explorer links to docs/LIVE_RUN.md")
     r.add_argument("--note", default="")
+    u = sub.add_parser("run", help="resumable two-phase live run: phase 1 until the spend height, phase 2 spends and audits")
+    u.add_argument("--phase", type=int, choices=(1, 2), default=None)
+    u.add_argument("--dry-run", action="store_true", help="both phases on fake wallets, no network")
+    u.add_argument("--hours", type=float, default=DEFAULT_HOURS, help="voting time (phase 1)")
+    u.add_argument("--blocks", type=int, default=None, help="voting time in blocks (overrides --hours)")
+    u.add_argument("--receipt", default="run 2: 30 kg dry food, invoice 12", help="receipt text of the spend")
+    u.add_argument("--wait", action="store_true", help="phase 2: wait until the allowed height")
+    u.add_argument("--wait-max", type=float, default=14400.0, help="seconds --wait may take")
+    u.add_argument("--faucet-url", default=DEFAULT_FAUCET)
+    u.add_argument("--no-faucet", action="store_true", help="never claim; fund the donor wallet yourself")
     m = sub.add_parser("mine", help="regtest only: mine N blocks")
     m.add_argument("blocks", type=int)
     return ap
@@ -755,17 +1137,35 @@ def build_live(a: argparse.Namespace) -> Live:
             for name, port in net.ports.items()}
     fund_file = a.fund_file or (ROOT / "infra" / "fund.json" if net.name == "testnet"
                                 else ROOT / "infra" / "secrets" / f"live-{net.name}.fund.json")
-    state = a.state or ROOT / "infra" / "secrets" / f"live-{net.name}.json"
+    run = a.cmd == "run"
+    if run and not a.fund_file:  # a working copy: infra/fund.json is only read
+        fund_file = ROOT / "infra" / "secrets" / f"live2-{net.name}.fund.json"
+    state = a.state or ROOT / "infra" / "secrets" / f"live{'2' if run else ''}-{net.name}.json"
     api = None if str(a.api).lower() == "none" else Api(a.api)
     return Live(rpcs, net, fund_file=fund_file, state_file=state, record_file=a.record_file, api=api,
                 mine=zebra_miner(net.zebra_url) if net.zebra_url else None,
-                poll=2.0 if net.zebra_url else 15.0, timeout=a.timeout)
+                poll=2.0 if net.zebra_url else 15.0, timeout=a.timeout,
+                faucet=Faucet(a.faucet_url) if run and not a.no_faucet and net.name == "testnet" else None,
+                numbers_root=ROOT if run else None, fund_template=ROOT / "infra" / "fund.json",
+                external_verify=(lambda: _tools_verify(net, fund_file, resolve_password(net))) if run else None)
+
+
+def _tools_verify(net: Net, fund_file: Path, password: str) -> tuple[int, str]:
+    """`python -m tools verify --zecd` against the watch-only wallet; the password goes by environment."""
+    env = {**os.environ, "PYTHONUTF8": "1", "ZECD_URL": f"http://127.0.0.1:{net.ports['watch']}/",
+           "ZECD_RPC_PASSWORD": password}
+    p = subprocess.run([sys.executable, "-m", "tools", "verify", "--zecd", "--fund", str(fund_file), "--require-anchor",
+                        "--network", net.name], cwd=ROOT, env=env, capture_output=True, text=True,
+                       encoding="utf-8", errors="replace", timeout=900)
+    return p.returncode, (p.stdout + p.stderr).replace(password, "***")
 
 
 def main(argv: list[str] | None = None, live: Live | None = None) -> int:
     a = parser().parse_args(argv)
     out = live.out if live else print
     try:
+        if a.cmd == "run" and a.dry_run:
+            return fake_dry_run(a)
         live = live or build_live(a)
         return getattr(live, f"cmd_{a.cmd}")(a)
     except Refused as e:
