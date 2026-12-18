@@ -52,6 +52,14 @@ def collect_test_ids(root: Path = ROOT) -> list[str]:
     ids = [ln.strip() for ln in p.stdout.splitlines() if NODE.match(ln.strip())]
     if p.returncode != 0 or not ids:
         raise SystemExit("pytest --collect-only failed:\n" + (p.stdout + p.stderr)[-800:])
+    # modules that importorskip("playwright") collect nothing on a plain install: count them from
+    # the source, so the number is the same with and without the browser extra
+    have = {i.split("::")[0] for i in ids}
+    for f in sorted((root / "tests").rglob("test_*.py")):
+        rel = f.relative_to(root).as_posix()
+        text = f.read_text(encoding="utf-8")
+        if rel not in have and 'importorskip("playwright' in text:
+            ids += [f"{rel}::{n}" for n in re.findall(r"^def (test_\w+)", text, re.M)]
     return ids
 
 

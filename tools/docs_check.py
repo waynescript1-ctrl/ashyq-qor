@@ -126,7 +126,8 @@ def check_docs(root: Path = ROOT) -> list[str]:
             for mod, sub in PYM.findall(code):
                 if mod == "tools" and sub and sub not in tools:
                     problems.append(f"{rel}: `python -m tools {sub}`: no such command")
-                elif mod not in ("venv", "pip", "pytest", "http.server") and importlib.util.find_spec(mod) is None:
+                # optional extras named in CONTRIBUTING (playwright for screenshots) are not installed by requirements-dev
+                elif mod not in ("venv", "pip", "pytest", "http.server", "playwright") and importlib.util.find_spec(mod) is None:
                     problems.append(f"{rel}: `python -m {mod}`: no such module")
             for t in MAKE.findall(code):
                 if t not in targets:
