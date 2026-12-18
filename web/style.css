@@ -755,3 +755,15 @@ td a.txid { display: block; }
 .note-in select { border: 1.5px solid var(--field-bd); border-radius: 6px; padding: 11px 12px; font: inherit; color: var(--night-ink); background: var(--surface-2); min-height: 44px; }
 .note-in select:focus { border-color: var(--pulse); outline: none; }
 .rg { display: inline-block; font-size: 12.5px; font-weight: 600; color: var(--kok); border: 1px solid var(--line); border-radius: 99px; padding: 1px 8px; margin-right: 4px; white-space: nowrap; }
+
+/* #/verify */
+.vf input[type=file] { display: block; max-width: 100%; min-height: 44px; margin: 4px 0 10px; }
+.vf-drop { border: 2px dashed var(--line); border-radius: 6px; padding: 18px 12px; text-align: center; }
+.vf-drop.over { border-color: var(--kok); }
+.vf-out { margin-top: 12px; outline-offset: 4px; }
+.vf-head { font-weight: 700; font-size: 17px; overflow-wrap: anywhere; }
+.vf-yes { color: var(--kok); }
+.vf-no { color: var(--qyzyl); }
+.vf-lines { list-style: none; padding: 0; margin: 8px 0 0; font-size: 13.5px; }
+.vf-lines li { padding: 3px 0; overflow-wrap: anywhere; }
+.vf-fail b { color: var(--qyzyl); } .vf-pass b { color: var(--kok); }

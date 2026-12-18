@@ -1,0 +1,148 @@
+{
+ "cases": [
+  {
+   "name": "good",
+   "mutate": null,
+   "expect": {
+    "ok": true,
+    "counts": {
+     "rows": 25,
+     "donations": 7,
+     "votes": 13,
+     "spends": 1
+    },
+    "lines": [
+     [
+      "PASS",
+      "sha256 README.txt",
+      "929cb2fc695839af"
+     ],
+     [
+      "PASS",
+      "sha256 balance_check.json",
+      "b90c4286fefd815c"
+     ],
+     [
+      "PASS",
+      "sha256 ledger.csv",
+      "efdf040bd705e20a"
+     ],
+     [
+      "PASS",
+      "sha256 proposals.csv",
+      "51254a5d7153bf4b"
+     ],
+     [
+      "PASS",
+      "totals re-derived from ledger.csv",
+      "25 rows, raised 417475678, spent 90030000, balance 327445678 zat"
+     ],
+     [
+      "PASS",
+      "balance_check.json campaign figures = ledger.csv",
+      ""
+     ],
+     [
+      "WARN",
+      "wallet balance",
+      null
+     ],
+     [
+      "PASS",
+      "proposals.csv spent_zat = unflagged spends in ledger.csv",
+      "3 proposals"
+     ],
+     [
+      "PASS",
+      "audit result in the manifest",
+      "16/16 checks"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "tampered",
+   "mutate": {
+    "file": "ledger.csv",
+    "from": "50000000",
+    "to": "50000001"
+   },
+   "expect": {
+    "ok": false,
+    "counts": {
+     "rows": 0,
+     "donations": 0,
+     "votes": 0,
+     "spends": 0
+    },
+    "lines": [
+     [
+      "PASS",
+      "sha256 README.txt",
+      "929cb2fc695839af"
+     ],
+     [
+      "PASS",
+      "sha256 balance_check.json",
+      "b90c4286fefd815c"
+     ],
+     [
+      "FAIL",
+      "sha256 ledger.csv",
+      null
+     ],
+     [
+      "PASS",
+      "sha256 proposals.csv",
+      "51254a5d7153bf4b"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "retotaled",
+   "mutate": {
+    "file": "ledger.csv",
+    "from": "50000000",
+    "to": "50000001",
+    "rehash": true
+   },
+   "expect": {
+    "ok": false,
+    "counts": {
+     "rows": 0,
+     "donations": 0,
+     "votes": 0,
+     "spends": 0
+    },
+    "lines": [
+     [
+      "PASS",
+      "sha256 README.txt",
+      "929cb2fc695839af"
+     ],
+     [
+      "PASS",
+      "sha256 balance_check.json",
+      "b90c4286fefd815c"
+     ],
+     [
+      "PASS",
+      "sha256 ledger.csv",
+      "0f58093207bb7699"
+     ],
+     [
+      "PASS",
+      "sha256 proposals.csv",
+      "51254a5d7153bf4b"
+     ],
+     [
+      "FAIL",
+      "contents",
+      null
+     ]
+    ]
+   }
+  }
+ ]
+}

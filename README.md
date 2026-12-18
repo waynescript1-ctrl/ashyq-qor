@@ -18,7 +18,7 @@ Let not your left hand know what your right hand gives.
 </table>
 
 [![CI](https://github.com/waynescript1-ctrl/ashyq-qor/actions/workflows/ci.yml/badge.svg)](.github/workflows/ci.yml)
-![tests: 980 passed](https://img.shields.io/badge/tests-980%20passed-2ea44f)
+![tests: 985 passed](https://img.shields.io/badge/tests-985%20passed-2ea44f)
 ![own red team: 0 of 41 attacks accepted](https://img.shields.io/badge/own%20red%20team-0%20of%2041%20accepted-2ea44f)
 ![network: Zcash testnet](https://img.shields.io/badge/network-Zcash%20testnet-f4b728)
 ![Python 3.12+](https://img.shields.io/badge/python-3.12%2B-3776ab)
@@ -28,7 +28,7 @@ Let not your left hand know what your right hand gives.
 
 **Short on time?** [docs/FOR_REVIEWERS.md](docs/FOR_REVIEWERS.md): the project, a five-minute path, a map of the code and honest answers to the obvious questions.
 
-**In numbers.** <!--n:tests_passed-->980<!--/n--> tests pass; the authors' red team tries <!--n:redteam_total-->41<!--/n--> attacks and <!--n:redteam_accepted-->0<!--/n--> are accepted; the independent recount on the demo chain ends <!--n:audit_mock-->PASS: 40/40 checks<!--/n-->. On public testnet, one live run (17 Dec 2026): six transactions, `AUDIT PASS`, and its spend was paid before the result was final, which the current rules flag ([details](#live-testnet-run)).
+**In numbers.** <!--n:tests_passed-->985<!--/n--> tests pass; the authors' red team tries <!--n:redteam_total-->41<!--/n--> attacks and <!--n:redteam_accepted-->0<!--/n--> are accepted; the independent recount on the demo chain ends <!--n:audit_mock-->PASS: 40/40 checks<!--/n-->. On public testnet, one live run (17 Dec 2026): six transactions, `AUDIT PASS`, and its spend was paid before the result was final, which the current rules flag ([details](#live-testnet-run)).
 
 | Works today | Not yet |
 |---|---|
@@ -160,6 +160,7 @@ Everything below goes past the template's requirements. Each row names the comma
 | **Follow notifications in the Telegram bot.** `/follow <campaign>` tells a chat about confirmed donations (amount, block, the 8-character donor code), recorded spends (receipt, a note if paid before the deadline or before finality), proposals and their tallies, and a changed audit result; `/mycode <code>` pings a donor when their donation is confirmed and when it counts in a decision. Each event is sent once (key `type:txid`, kept across restarts), at most 20 messages an hour per chat then a digest, a blocked bot drops everything, `/unfollow` deletes it all. Chat id and language only, never an address | `pytest tests/test_bot_follow.py`; [bot/README.md](bot/README.md); [PRIVACY.md](PRIVACY.md) |
 | **Draft ZIP for public-fund memos.** Memo grammar, vote keys, tally rules and 54 test vectors that the code is tested against | [docs/ZIP_DRAFT_PUBLIC_FUND_MEMOS.md](docs/ZIP_DRAFT_PUBLIC_FUND_MEMOS.md); `pytest tests/test_zip_draft_vectors.py` |
 | **Auditor pack.** One campaign's books for an accountant: `ledger.csv` (every donation, vote, anchor, spend with txid, height, time, zat and ZEC, donor as 8-character code, spend receipt text), `proposals.csv` (tally, quorum, finality, flags), `balance_check.json`, `manifest.json` with sha256 and the audit result, `README.txt` in kk, ru, en. The zip is deterministic; the verifier recomputes hashes and totals and refuses an edited file | `python -m tools export baspana-almaty --format zip`, then `python -m tools export --verify FILE.zip`; `GET /api/campaigns/baspana-almaty/export?format=zip`; `pytest tests/test_auditpack.py` |
+| **Check the pack in the browser.** Page `#/verify` recomputes the pack's SHA-256 hashes and totals on your device (Web Crypto, no upload, works from a file and in the static snapshot), with a sample pack and a tampered one that fails | `pytest tests/test_verify_in_browser.py`; [docs/VERIFY_IN_BROWSER.md](docs/VERIFY_IN_BROWSER.md) |
 | **Forum post draft.** Our memo format proposed to the Zcash community as a ZIP or an informational document; not posted, waiting for the owner | [docs/FORUM_POST_ZIP_DRAFT.md](docs/FORUM_POST_ZIP_DRAFT.md) |
 | **The audit in plain words** (kk, ru, en). 4 to 6 sentences a donor can read. Numbers and verdicts come only from `core.audit`; an optional local model may reword them and its text is dropped unless every number survives | `python -m tools explain baspana-almaty --lang kk` |
 | **Ecosystem findings.** 10 things we hit on Zcash, each with evidence, impact and status | [docs/ECOSYSTEM_FINDINGS.md](docs/ECOSYSTEM_FINDINGS.md) |
@@ -330,9 +331,9 @@ python infra/regtest/run_regtest.py      # private regtest chain in Docker, abou
 python infra/regtest/run_live_regtest.py # the infra/live.py scenario on regtest, about 3 min
 ```
 
-- Expected results: <!--n:tests_passed-->980<!--/n--> passed, <!--n:tests_skipped-->1<!--/n--> skipped (an optional QR decode test that needs `pyzbar`). The regtest run ends with `REGTEST E2E OK` after checking the API's tally and totals against the chain and both wallets' balances ([sample output](infra/README.md#works)); the live regtest run ends with `AUDIT PASS` and `LIVE REGTEST OK`. On the demo chain `python -m core.audit verify --mock` ends with <!--n:audit_mock-->PASS: 40/40 checks<!--/n-->.
+- Expected results: <!--n:tests_passed-->985<!--/n--> passed, <!--n:tests_skipped-->1<!--/n--> skipped (an optional QR decode test that needs `pyzbar`). The regtest run ends with `REGTEST E2E OK` after checking the API's tally and totals against the chain and both wallets' balances ([sample output](infra/README.md#works)); the live regtest run ends with `AUDIT PASS` and `LIVE REGTEST OK`. On the demo chain `python -m core.audit verify --mock` ends with <!--n:audit_mock-->PASS: 40/40 checks<!--/n-->.
 
-Speed on one laptop core (<!--n:bench_os-->Windows 11<!--/n-->, Python <!--n:bench_python-->3.13<!--/n-->, `python -m tools bench`): syncing <!--n:bench_rows-->20,000<!--/n--> chain rows takes <!--n:bench_sync_s-->0.24<!--/n--> s. The page is <!--n:page_files-->9<!--/n--> files, <!--n:page_kb-->409<!--/n--> KB, with <!--n:page_third_party-->0<!--/n--> third-party requests. Every number in this README is regenerated by `python -m tools numbers`, and a test fails when one drifts. The full benchmark, the audit commands and a command per claim: [docs/VERIFY.md](docs/VERIFY.md).
+Speed on one laptop core (<!--n:bench_os-->Windows 11<!--/n-->, Python <!--n:bench_python-->3.13<!--/n-->, `python -m tools bench`): syncing <!--n:bench_rows-->20,000<!--/n--> chain rows takes <!--n:bench_sync_s-->0.24<!--/n--> s. The page is <!--n:page_files-->9<!--/n--> files, <!--n:page_kb-->418<!--/n--> KB, with <!--n:page_third_party-->0<!--/n--> third-party requests. Every number in this README is regenerated by `python -m tools numbers`, and a test fails when one drifts. The full benchmark, the audit commands and a command per claim: [docs/VERIFY.md](docs/VERIFY.md).
 
 </details>
 

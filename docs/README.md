@@ -14,6 +14,7 @@ Start with the [project README](../README.md). Everything below is reference.
 | [LIVE_RUN.md](LIVE_RUN.md) | the second live testnet run, under the finality rule (state, txids, audit) |
 | [LIVE_RUN_1.md](LIVE_RUN_1.md) | see the six real testnet transactions of the first run and the spend that came before finality |
 | [LIVE_RUN_HOWTO.md](LIVE_RUN_HOWTO.md) | repeat the live run in two phases |
+| [VERIFY_IN_BROWSER.md](VERIFY_IN_BROWSER.md) | check an auditor pack in the browser, offline |
 | [VERIFY.md](VERIFY.md) | check each claim yourself: command per claim, audit commands, benchmark |
 | [INDEPENDENT_VERIFICATION.md](INDEPENDENT_VERIFICATION.md) | check the fund with a second wallet, not our code: three paths and what each proves |
 | [PHILOSOPHY.md](PHILOSOPHY.md) | why the project carries two lines of Abai |

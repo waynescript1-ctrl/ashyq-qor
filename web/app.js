@@ -991,6 +991,7 @@ zecd run</code></pre>
           <li>${t("chk_2")} ${whatIs("vk_what_a")}</li>
           <li>${t("chk_3")} <a href="#rc2-h" data-goto-receipt>${t("rc2_title")} ↓</a></li>
         </ol>
+        <p class="hint"><a href="#/verify">${t("vf_link")}</a></p>
       </section>
       <div class="audit-cols">
         <section class="panel report" aria-labelledby="rep-h">
@@ -1300,6 +1301,52 @@ python infra/live.py status</code></pre>
   }
 
   // the offline helper (core/ask.py): a stored, checked answer with its sources, or an honest "I do not know"
+  // auditor pack check in the browser: web/verify.js (loaded on first visit), Web Crypto, no network
+  function renderVerify() {
+    setTitle(t("vf_title"));
+    main.innerHTML = `
+      <nav class="crumbs"><a href="#/">${t("all")}</a> · <a href="#/audit">${t("audit_title")}</a></nav>
+      <h1 class="camp-title">${t("vf_title")}</h1>
+      <p class="audit-lead">${t("vf_lead")}</p>
+      <section class="panel vf" aria-labelledby="vf-h">
+        <h2 id="vf-h" class="sr-only">${t("vf_title")}</h2>
+        <label for="vf-file" class="hint">${t("vf_pick")}</label>
+        <input id="vf-file" type="file" accept=".zip,.json,application/zip,application/json">
+        <p class="vf-drop" id="vf-drop">${t("vf_drop")}</p>
+        <p class="inline"><button type="button" class="btn ghost" data-vf="sample">${t("vf_sample")}</button>
+          <button type="button" class="btn ghost" data-vf="tampered">${t("vf_tampered")}</button></p>
+        <div id="vf-out" class="vf-out" role="region" aria-live="polite" aria-atomic="true" aria-label="${t("vf_title")}" tabindex="-1"></div>
+      </section>
+      <section class="panel"><h2>${t("vf_not_t")}</h2><ul><li>${t("vf_not1")}</li><li>${t("vf_not2")}</li><li>${t("vf_not3")}</li></ul></section>`;
+    const out = document.getElementById("vf-out"), drop = document.getElementById("vf-drop");
+    const lib = () => window.AqVerify ? Promise.resolve() : new Promise((ok, no) => {
+      const s = document.createElement("script"); s.src = "verify.js"; s.onload = ok; s.onerror = no; document.head.appendChild(s); });
+    async function run(getBytes) {
+      out.innerHTML = `<p class="hint">${t("vf_busy")}</p>`;
+      try {
+        await lib();
+        const r = await AqVerify.verify(await AqVerify.read(await getBytes()));
+        const fail = r.lines.find((l) => l.st === "FAIL"), warn = r.lines.some((l) => l.st === "WARN" && l.name !== "wallet balance");
+        const head = fail ? t("vf_bad", { what: `${fail.name}: ${fail.detail}` }) : warn ? t("vf_okwarn") : t("vf_ok");
+        out.innerHTML = `<p class="vf-head ${fail ? "vf-no" : "vf-yes"}">${fail ? "✗" : "✓"} ${esc(head)}</p>
+          ${fail ? "" : `<p>${t("vf_counts", { r: r.counts.rows, d: r.counts.donations, v: r.counts.votes, s: r.counts.spends })}</p>`}
+          <ul class="vf-lines">${r.lines.map((l) => `<li class="vf-${l.st.toLowerCase()}"><b>${l.st}</b> ${esc(l.name)} <span class="hint">${esc(l.detail)}</span></li>`).join("")}</ul>`;
+      } catch (e) { out.innerHTML = `<p class="flag" role="alert">${t("vf_err", { e: esc(e.message || e) })}</p>`; }
+      out.focus({ preventScroll: true });
+    }
+    const sample = () => window.__SAMPLE_PACK__ ? Promise.resolve(new TextEncoder().encode(JSON.stringify(window.__SAMPLE_PACK__))) : fetch("sample-pack.json").then((r) => { if (!r.ok) throw new Error("sample-pack.json"); return r.arrayBuffer(); }).then((b) => new Uint8Array(b));
+    const file = (f) => run(async () => new Uint8Array(await f.arrayBuffer()));
+    document.getElementById("vf-file").addEventListener("change", (ev) => { if (ev.target.files[0]) file(ev.target.files[0]); });
+    main.querySelector(".vf").addEventListener("click", (ev) => {
+      const b = ev.target.closest("[data-vf]"); if (!b) return;
+      if (b.dataset.vf === "sample") run(sample);
+      else run(async () => { await lib(); const d = JSON.parse(new TextDecoder().decode(await sample())); return AqVerify.tamper(d, "ledger.csv", "50000000", "50000001"); });
+    });
+    ["dragover", "dragenter"].forEach((n) => drop.addEventListener(n, (ev) => { ev.preventDefault(); drop.classList.add("over"); }));
+    ["dragleave", "drop"].forEach((n) => drop.addEventListener(n, () => drop.classList.remove("over")));
+    drop.addEventListener("drop", (ev) => { ev.preventDefault(); if (ev.dataTransfer.files[0]) file(ev.dataTransfer.files[0]); });
+  }
+
   function renderAsk() {
     setTitle(t("ask_title"));
     const chips = [1, 2, 3].map((n) => `<li><button type="button" class="btn ghost" data-ask="${esc(t("ask_ex" + n))}">${t("ask_ex" + n)}</button></li>`).join("");
@@ -1436,6 +1483,7 @@ python infra/live.py status</code></pre>
     if (location.hash === "#/audit") { stopPoll(); return renderAudit().then(autoReceipt); }
     if (location.hash === "#/start") { stopPoll(); return renderFund(); }
     if (location.hash === "#/ask") { stopPoll(); return renderAsk(); }
+    if (location.hash === "#/verify") { stopPoll(); return renderVerify(); }
     const tl = location.hash.match(/^#\/c\/([\w-]+)\/timeline$/);
     if (tl) { stopPoll(); return renderTimeline(tl[1]); }
     const m = location.hash.match(/^#\/c\/([\w-]+)(?:\/(donate|vote)(?:\/(\d{1,9}))?)?$/);

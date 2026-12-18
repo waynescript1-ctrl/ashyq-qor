@@ -109,7 +109,9 @@ def build(out: Path) -> dict:
             (api / f"proposal-{key.rsplit('/', 1)[1]}.json").write_text(v["body"], encoding="utf-8")
 
     (out / "snapshot-data.json").write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
-    (out / "snapshot-data.js").write_text("window.__SNAPSHOT__ = " + json.dumps(data, ensure_ascii=False) + ";\n", encoding="utf-8")
+    (out / "snapshot-data.js").write_text("window.__SNAPSHOT__ = " + json.dumps(data, ensure_ascii=False) + ";\n"
+                                        # file:// forbids fetch of a sibling file: the verify page's sample travels in this script
+                                        + "window.__SAMPLE_PACK__ = " + (web / "sample-pack.json").read_text(encoding="utf-8").strip() + ";\n", encoding="utf-8")
     (out / "snapshot-shim.js").write_text(SHIM, encoding="utf-8")
     html = (out / "index.html").read_text(encoding="utf-8")
     tag = '<script src="i18n.js"></script>'
