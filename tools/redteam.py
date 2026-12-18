@@ -551,7 +551,10 @@ def _sb_leak(w: World, before: Snapshot) -> Outcome:
     tok, be, _ = sb.acquire(None, "visitor")
     req = be.payment_request("auyl-mektep", 100_000_000, "", None, "en")
     try:
-        be.vote_request(OPEN_P, "yes", seed=req["vote_key"])
+        from core import votekey
+
+        # a fresh code votes at level 0 with the key it reveals; the seed itself never goes to the server
+        be.vote_request(OPEN_P, "yes", vote_key=votekey.key_at(req["vote_key"], 0), level=0)
     except Exception:  # no weight yet is fine: the link attempt itself is what must stay private
         pass
     w.sync()

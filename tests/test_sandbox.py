@@ -15,6 +15,7 @@ from fastapi.testclient import TestClient  # noqa: E402
 from api.backend import Settings  # noqa: E402
 from api.main import create_app  # noqa: E402
 from api.sandbox import COOKIE, Sandbox, SandboxError  # noqa: E402
+from core import votekey  # noqa: E402
 
 SLUG = "auyl-mektep"
 REQ = f"/api/campaigns/{SLUG}/request"
@@ -57,7 +58,7 @@ def test_full_donor_path_in_the_sandbox_and_nothing_shared_changes():
         assert code in mine or "150000000" in mine
         # vote through the sandbox as well
         seed = r.json()["vote_key"]
-        v = c.post("/api/proposals/2/vote", json={"choice": "yes", "seed": seed})
+        v = c.post("/api/proposals/2/vote", json={"choice": "yes", "vote_key": votekey.key_at(seed, 0), "level": 0})
         assert v.status_code in (200, 409, 422)
         # the shared books, in this very process, are untouched
         assert shared_state(c) == before
