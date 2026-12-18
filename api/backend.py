@@ -51,6 +51,7 @@ class Settings:
     trusted_proxies: str = ""  # proxies whose X-Forwarded-For is believed (api/clientip.py); empty: none
     require_anchor: bool = False  # a proposal must be anchored on chain to pass (core/governance.py)
     stale_tip_s: int = health_mod.STALE_TIP_S  # chain tip unchanged this long -> banner (core/health.py)
+    public_demo: bool = False  # PUBLIC_DEMO=1: read-only, strict limits, banner (api/publicdemo.py)
 
     @classmethod
     def from_env(cls) -> "Settings":
@@ -64,7 +65,8 @@ class Settings:
 
         bday = os.environ.get("VIEWING_KEY_BIRTHDAY", "").strip()
         return cls(
-            rate_limit=flag("RATE_LIMIT", True),
+            rate_limit=flag("RATE_LIMIT", True) or flag("PUBLIC_DEMO", False),  # a public demo is always limited
+            public_demo=flag("PUBLIC_DEMO", False),
             explorer_tx=os.environ.get("EXPLORER_TX_URL", "").strip(),
             trusted_proxies=os.environ.get("TRUSTED_PROXIES", os.environ.get("FORWARDED_ALLOW_IPS", "")).strip(),
             require_anchor=flag("REQUIRE_ANCHOR", False),

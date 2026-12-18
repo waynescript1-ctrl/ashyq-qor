@@ -559,7 +559,7 @@ zecd run</code></pre>
   }
 
   function voteError(e) {
-    const known = ["voting_closed", "stale_level", "no_weight", "bad_key", "vote_keys_used_up"];
+    const known = ["voting_closed", "stale_level", "no_weight", "bad_key", "vote_keys_used_up", "demo_read_only"];
     return known.includes(e.detail) ? t("ve_" + e.detail) : t("load_error");
   }
 
@@ -712,7 +712,7 @@ zecd run</code></pre>
     try {
       state.note = f.querySelector("#don-note").value;
       state.request = await requestWithKey(zat, state.note);
-    } catch { msg.textContent = t("load_error"); btn.disabled = false; return; }
+    } catch (e) { msg.textContent = e.detail === "demo_read_only" ? t("ve_demo_read_only") : t("load_error"); btn.disabled = false; return; }
     renderDonate();
     document.getElementById("donate").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
     startPoll();
@@ -1220,11 +1220,15 @@ python infra/live.py status</code></pre>
 
   function applyChrome() {
     document.documentElement.lang = state.lang;
+    const demo = document.getElementById("demo-banner");
+    if (demo) {  // the public demo (and its frozen snapshot) says so first; the mock chain has its own line
+      const pub = state.meta.snapshot ? "snapshot_banner" : state.meta.public_demo ? "public_demo_banner" : "demo_banner";
+      demo.dataset.i18n = pub;
+      demo.hidden = !(state.meta.public_demo || state.meta.snapshot || state.meta.chain === "mock");
+    }
     document.querySelectorAll("[data-i18n]").forEach((el) => (el.textContent = t(el.dataset.i18n)));
     document.querySelectorAll("[data-lang]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.lang === state.lang)));
     applyTheme();
-    const demo = document.getElementById("demo-banner");
-    if (demo) demo.hidden = state.meta.chain !== "mock";
     showHealth();
     const tipEl = document.getElementById("p-tip");
     if (tipEl && state.health?.tip_height) tipEl.textContent = num(state.health.tip_height);

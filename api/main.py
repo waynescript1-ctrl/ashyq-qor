@@ -33,6 +33,7 @@ from core.qr import qr_svg as make_qr_svg
 
 from .backend import Backend, BackendError, Settings, normalize_code
 from .clientip import client_ip, parse_trusted
+from .publicdemo import BODY_LIMIT, DEMO_LIMITS, PublicDemo
 from .ratelimit import RateLimiter
 
 WEB_DIR = Path(__file__).resolve().parent.parent / "web"
@@ -101,8 +102,9 @@ class QrIn(StrictModel):
 class SecurityHeaders:
     """Pure ASGI: security headers on every response (API and static files); no caching of /api."""
 
-    def __init__(self, app):
+    def __init__(self, app, extra: list[tuple[bytes, bytes]] | None = None):
         self.app = app
+        self.extra = extra or []
 
     async def __call__(self, scope, receive, send):
         if scope["type"] != "http":
@@ -112,7 +114,7 @@ class SecurityHeaders:
         async def send_with_headers(message):
             if message["type"] == "http.response.start":
                 headers = [h for h in message.get("headers", []) if h[0].lower() != b"cache-control" or not is_api]
-                headers += SECURITY_HEADERS
+                headers += SECURITY_HEADERS + self.extra
                 if is_api:
                     headers.append((b"cache-control", b"no-store"))
                 message["headers"] = headers
@@ -172,7 +174,8 @@ def create_app(settings: Settings | None = None, *, run_sync_loop: bool = True, 
     trusted = parse_trusted(settings.trusted_proxies)  # a bad value stops the start, it is never guessed
     backend = Backend(settings, chain=chain)
     backend.explorer_tx  # noqa: B018  an invalid EXPLORER_TX_URL stops the start too
-    limiter = RateLimiter()
+    demo = settings.public_demo
+    limiter = RateLimiter(DEMO_LIMITS if demo else None)
 
     async def sync_loop() -> None:
         while True:
@@ -191,11 +194,23 @@ def create_app(settings: Settings | None = None, *, run_sync_loop: bool = True, 
 
     # Swagger UI and ReDoc load scripts from a CDN: off (the page makes no third-party requests).
     app = FastAPI(title="Ashyq Qor", lifespan=lifespan, docs_url=None, redoc_url=None,
-                  openapi_url="/api/openapi.json")
+                  openapi_url=None if demo else "/api/openapi.json")
     app.state.backend = backend
     app.state.limiter = limiter
-    app.add_middleware(BodyLimit)
-    app.add_middleware(SecurityHeaders)
+    # outermost last: headers wrap everything, then the demo gate, then the body cap
+    app.add_middleware(BodyLimit, limit=BODY_LIMIT if demo else MAX_BODY_BYTES)
+    if demo:
+        def resolve(scope) -> str:
+            peer = (scope.get("client") or (None,))[0]
+            xff = [v.decode("latin-1") for k, v in scope.get("headers", []) if k == b"x-forwarded-for"]
+            return client_ip(peer, xff, trusted)
+
+        app.add_middleware(PublicDemo, limiter=limiter, resolve=resolve)
+    app.add_middleware(SecurityHeaders, extra=[(b"strict-transport-security", b"max-age=31536000")] if demo else None)
+
+    @app.exception_handler(Exception)
+    async def crashed(_request: Request, _exc: Exception):
+        return JSONResponse({"detail": "server_error"}, status_code=500)  # no trace, no message
 
     @app.exception_handler(RequestValidationError)
     async def invalid(_request: Request, exc: RequestValidationError):
@@ -358,14 +373,19 @@ def create_app(settings: Settings | None = None, *, run_sync_loop: bool = True, 
             "last_sync": backend.last_sync,
             "chain": settings.chain if not settings.chain_factory else "custom",
             "network": settings.network,
-            "error": backend.last_error,
+            "error": None if demo else backend.last_error,
         }
+
+    @app.get("/healthz")
+    def healthz():
+        return {"status": "ok"}  # liveness only: nothing about the chain, the keys or the database
 
     @app.get("/api/meta")
     def meta():
         chain = "mock" if backend.report_network.startswith("demo") else settings.chain
         return {"zec_kzt": settings.zec_kzt, "network": settings.network, "chain": chain,
-                "viewing_key_birthday": backend.birthday, "explorer_tx": backend.explorer_tx}
+                "viewing_key_birthday": backend.birthday, "explorer_tx": backend.explorer_tx,
+                "public_demo": demo}
 
     def _qr(data: str) -> Response:
         if not data.startswith("zcash:"):
