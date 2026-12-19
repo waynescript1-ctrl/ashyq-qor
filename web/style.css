@@ -1028,3 +1028,35 @@ th[aria-sort="ascending"] .zcg-sort, th[aria-sort="descending"] .zcg-sort { colo
 @media (min-width: 900px) { .fd-row .fd-ba { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 24px; align-items: start; } }
 @media (max-width: 480px) { .top a[href="#/ask"], .top a[href="#/verify"] { display: none; } }
 @media (max-width: 400px) { .top a[href="#/audit"] { display: none; } }
+
+/* #/mine: my donation, checked in this browser from the public ledgers */
+.top .nav-mine { font-weight: 700; }
+.mn-form { display: grid; gap: 6px; max-width: 640px; margin-top: 18px; }
+.mn-form label { font-weight: 600; font-size: 15px; margin-top: 6px; }
+.mn-form label .hint { font-weight: 400; display: block; }
+.mn-form input { width: 100%; min-width: 0; }
+.mn-form #mn-txid { letter-spacing: 0; text-transform: none; font-weight: 400; font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 14px; }
+.mn-form .row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.mn-out { margin-top: 18px; display: grid; gap: 16px; }
+.mn-out:empty { display: none; }
+.mn-out > h2 { font: 600 24px/1.2 var(--serif); overflow-wrap: anywhere; }
+.mn-est { border-left: 3px solid var(--kok); padding-left: 12px; font-size: 14.5px; line-height: 1.5; max-width: 72ch; }
+.mn-camp { min-width: 0; }
+.mn-camp > h3 { font: 600 20px/1.3 var(--serif); margin-bottom: 6px; }
+.mn-camp h4 { font: 600 16px/1.35 var(--sans); margin: 16px 0 4px; }
+.mn-camp caption { text-align: left; font-weight: 600; padding-bottom: 6px; }
+.mn-table { min-width: 0; width: 100%; }
+.mn-table td { vertical-align: top; }
+.mn-ref { display: block; margin-top: 2px; font-size: 13px; color: var(--ink-2); overflow-wrap: anywhere; }
+.mn-ref .ext { margin-left: 4px; }
+.mn-left { margin-top: 10px; }
+.mn-seal, .mn-priv { margin-top: 18px; max-width: 900px; }
+.mn-priv h3 { font: 600 16px/1.35 var(--sans); margin: 12px 0 4px; }
+.mn-priv ul { margin: 0; padding-left: 1.2em; display: grid; gap: 6px; line-height: 1.5; }
+.mn-seal code, .mn-priv code { overflow-wrap: anywhere; }
+@media (max-width: 640px) {
+  .mn-table thead { display: none; }
+  .mn-table tr { display: block; padding: 8px 0; border-bottom: 1px solid var(--line); }
+  .mn-table td { display: block; padding: 2px 0; border: 0; }
+  .mn-table td[data-l]::before { content: attr(data-l) ": "; color: var(--ink-2); font-size: 13px; }
+}
