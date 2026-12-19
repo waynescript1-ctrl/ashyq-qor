@@ -1,0 +1,13 @@
+Copied unchanged from the sister project Mör (examples/ashyq-qor-q4 in its repository), public files only:
+
+  proofs/*.mor-proof.json   one Mör inclusion proof per document (format mor-proof/1)
+  seals.testnet.json        the sealer wallet's exported seal transactions (format mor-seals/1)
+
+The batch: 5 Ashyq Qor documents (quarterly report .md and .csv, the run-2 audit export, the paid AI
+reports and their books), salted, sealed on Zcash testnet in one memo
+  MOR1|a18fde3559484d5bfd7c31fab8ecf8b073c3b7120d560d55d3ae0638e5ae9f84|B5
+transaction 975cd7e78cebe229555c619bd58ead0fc3c041286228846aee5b51a67562c080, block 4762217
+(2026-12-19 11:24:25 UTC), by Mör's dedicated sealer wallet (not a fund or donor wallet).
+
+The documents themselves are not copied; the tests need only the commitments, paths and the seal memo.
+Used by tests/test_sealed_milestones.py (docs/SEALED_MILESTONES.md).
