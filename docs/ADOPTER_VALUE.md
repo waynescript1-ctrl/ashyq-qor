@@ -29,6 +29,51 @@ given. Steps are in [INTEGRATE.md](INTEGRATE.md); the architecture is in [ARCHIT
 What is barely measured yet: demand. The mainnet service is running receive-only and has had one buyer so far
 (19 Dec 2026, 0.001 ZEC, tx `5161a2d699a5d9675fe9c0009a7040bcb2d60164bd5b2909ca93032aa58e7a2a`, AI cost 0.4466 cents); every other sale was in testnet coins.
 
+## A fund in Kazakhstan: monthly cost in tenge
+
+What the fund itself pays each month, from our own measured numbers only:
+
+- **Network fees.** Our live testnet runs paid about 0.0001 per transaction (0.0015 for 14 transactions in
+  [LIVE_RUN_3.md](LIVE_RUN_3.md), 0.0011 for 11 in [LIVE_RUN_4.md](LIVE_RUN_4.md), 0.0013 for 13 in
+  [LIVE_RUN_5.md](LIVE_RUN_5.md)). The fund sends two per payout (the proposal anchor and the payout) and
+  one per month for the Mör seal of its report. Donors and voters pay their own fees; donations cost the fund
+  nothing.
+- **AI reports**, if the fund also sells them: at most 0.56 cents of inference per report (the worst
+  measured), while each report brings 0.001 ZEC.
+- **The computer.** The watch-only wallet and the API run on a computer the fund already has (a laptop is
+  enough: an audit of <!--n:bench_rows-->20,000<!--/n--> chain rows took <!--n:bench_audit_s-->0.31<!--/n--> s in our benchmark, [VERIFY.md](VERIFY.md)).
+  A rented server costs whatever the provider charges; we have not measured or paid for one.
+
+Formula: tenge per month = ((2 × payouts + 1) × 0.0001 × P + reports × 0.0056) × K, with P US dollars per
+ZEC and K tenge per US dollar. The table uses P = 40 (the example rate used throughout these docs) and
+K = 500, an assumed round rate for the example, not a dated market rate: multiply by today's rates.
+
+| Fund | Payouts a month | Reports a month | Transactions | Fees | AI cost | Fund pays | Reports bring in |
+|---|---|---|---|---|---|---|---|
+| small shelter | 4 | 10 | 9 | 0.0009 ZEC, 18 ₸ | 28 ₸ | **46 ₸** | 200 ₸ |
+| school or club fund | 10 | 30 | 21 | 0.0021 ZEC, 42 ₸ | 84 ₸ | **126 ₸** | 600 ₸ |
+| city-wide fund | 40 | 100 | 81 | 0.0081 ZEC, 162 ₸ | 280 ₸ | **442 ₸** | 2,000 ₸ |
+
+Not counted, because we have not measured it: the time of the people who run the fund, a rented server,
+and converting ZEC to tenge (the fund's own exchange, at its own fee).
+
+## Onboarding checklist for a fund in Kazakhstan
+
+1. Two people agree who holds the spending wallet and who checks it; the checker never needs the seed.
+2. Ask your accountant and lawyer how the fund records ZEC donations; this project gives no legal or tax
+   advice and does not convert to tenge.
+3. Create a fresh wallet offline (Zodl or Zashi on mainnet, or zecd) and write down the birthday height.
+4. `python -m tools newfund`: name, slug, kk/ru titles, rules preset, network ([ADOPT.md](ADOPT.md)).
+5. Publish the full viewing key and the birthday on the fund's page; anyone can then recompute the books.
+6. Run the watch-only service ([MAINNET.md](MAINNET.md)); `python -m tools preflight` must pass and refuses
+   a spending key on the server.
+7. Make one small test donation from your own wallet and check it: `python -m core.audit verify` and the
+   donor code under "Find my donation".
+8. Print the kk/ru QR poster: `python -m tools poster <slug> --url <your page>`.
+9. Tell donors how to check: their donor code on `#/mine`, the audit link, the quarterly report.
+10. Each quarter: `python -m tools quarterly`, seal it (`python -m tools seal`), publish both.
+11. Each payout: anchor the proposal, wait for the vote, pay with the `OUT|P<n>` memo, attach the receipt.
+
 ## Why it is safe to run
 
 | Risk | What stops it | Where it is checked |
