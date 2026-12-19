@@ -90,11 +90,12 @@ def freeze(chain: str = "mock") -> dict[str, dict]:
         get("/api/report")
         for name in REPORT_FILES:
             get(f"/api/report/{name}")
-    books = public_books()
-    if books is not None:
-        def put(key: str, value) -> None:
-            data[key] = {"status": 200, "body": json.dumps(value, ensure_ascii=False), "type": "application/json"}
+    def put(key: str, value) -> None:
+        data[key] = {"status": 200, "body": json.dumps(value, ensure_ascii=False), "type": "application/json"}
 
+    books = public_books()
+    put(PATH_KEY, path_page(books))  # #/path: python -m tools path --json, frozen with its links
+    if books is not None:
         put(BOOKS_KEY, books)
         # #/ai, read-only: no quote form, the recorded testnet payments and their reports, the totals
         put("/api/paid-reports/offer", {"enabled": False, "why_off": "snapshot", "recorded": True,
@@ -163,6 +164,70 @@ def recorded_reports(books: dict) -> dict:
                 item[k] = int(full[k]) if k == "as_of_height" and full[k].isdigit() else full[k]
         out.append(item)
     return {"explorer_tx": books.get("explorer_tx"), "reports": out}
+
+
+PATH_KEY = "/api/path"  # what #/path reads; only the static snapshot answers it
+REPO_URL = "https://github.com/waynescript1-ctrl/ashyq-qor"
+# The first mainnet sale of the paid AI service (docs/OVERPAY.md): the txid and AI cost are checked against the
+# public books; the block and the delivery time are from the same record in OVERPAY.md.
+FIRST_SALE = {"txid": "5161a2d699a5d9675fe9c0009a7040bcb2d60164bd5b2909ca93032aa58e7a2a", "block": 3693463,
+              "delivered_s": 15}
+_TX_PREFIX = re.compile(r"\b([0-9a-f]{12,64})(?:\.\.\.|\b)")
+_BLOCK = re.compile(r"\bblock (\d{1,9})\b")
+_FILE = re.compile(r"\b(docs/[A-Za-z0-9_./-]*[A-Za-z0-9_/-])")
+
+
+def _evidence_line(line: str, txids: list[str]) -> dict:
+    """One evidence line of tools path, split for the page: its verdict word, the text, and the full txids,
+    blocks and repository files it names. A txid prefix counts only if exactly one known txid has it."""
+    word, _, rest = line.strip().partition(" ")
+    status = word if word in ("PASS", "FAIL", "SKIP") else ""
+    text = rest if status else line.strip()
+    tx: list[str] = []
+    for m in _TX_PREFIX.finditer(text):
+        hits = [t for t in txids if t.startswith(m.group(1))]
+        if len(hits) == 1 and hits[0] not in tx:
+            tx.append(hits[0])
+    files = list(dict.fromkeys(m.group(1).rstrip("/.") for m in _FILE.finditer(text)))
+    return {"status": status, "text": text, "txids": tx,
+            "blocks": list(dict.fromkeys(int(b) for b in _BLOCK.findall(text))), "files": files}
+
+
+def path_page(books: dict | None = None) -> dict:
+    """python -m tools path --json for the page #/path, run here once (offline, committed records only), with
+    each evidence line split into links: txids resolved against the committed export, files as repository paths.
+    The first mainnet sale comes from the public books; it is a separate box, not a step of the path."""
+    from core.explorer import DEFAULT_TX
+    from tools import path as P
+
+    steps = P.run("en")
+    try:
+        rows = json.loads(P.LIVE_ROUND_EXPORT.read_text(encoding="utf-8")).get("rows") or []
+    except (OSError, ValueError):
+        rows = []
+    known = list(dict.fromkeys([P.DONATION_TXID, P.REPORT_TXID, P.SEAL_TXID]
+                               + [r["txid"] for r in rows if isinstance(r.get("txid"), str)]))
+    out_steps = []
+    for s in steps:
+        # the donor's code and the report buyer's code are private keys to a lookup: the page shows 4 characters
+        ev = [e.replace(P.DONOR_CODE, P.DONOR_CODE[:4] + "····").replace(P.REPORT_NONCE, P.REPORT_NONCE[:4] + "····")
+              for e in s.evidence]
+        item = {"n": s.n, "key": s.key, "status": s.status, "title": s.title,
+                "lines": [_evidence_line(e, known) for e in ev]}
+        if s.n in P.SEPARATE:
+            item["repo"] = P.SEPARATE[s.n][0]
+            item["lines"] = []  # the page says it in kk / ru / en; the command's own words are English only
+        out_steps.append(item)
+    sale = None
+    main = [o for o in (books or {}).get("orders", []) if o.get("network") == "main"]
+    hit = next((o for o in main if FIRST_SALE["txid"] in (o.get("txids") or [])), None)
+    if hit:
+        sale = {**FIRST_SALE, "network": "main", "received_zat": hit.get("received_zat"),
+                "ai_cost_cents": hit.get("ai_cost_cents"), "paid_at": hit.get("paid_at")}
+    return {"command": "python -m tools path --json", **P.summary(steps), "ok": not P.summary(steps)["failed"],
+            "donation": {"txid": P.DONATION_TXID, "amount_zat": P.DONATION_ZAT, "campaign": P.SLUG},
+            "repo_url": REPO_URL, "explorer_tx": {"test": DEFAULT_TX["testnet"], "main": DEFAULT_TX["mainnet"]},
+            "steps": out_steps, "first_sale": sale}
 
 
 def public_books() -> dict | None:
