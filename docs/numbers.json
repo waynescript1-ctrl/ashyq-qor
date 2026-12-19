@@ -128,7 +128,7 @@
   "source": "tools/project_numbers.py OPTIONAL_TESTS"
  },
  "tests_total": {
-  "text": "2184",
+  "text": "2185",
   "source": "pytest --collect-only -q"
  }
 }

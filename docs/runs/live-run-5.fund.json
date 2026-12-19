@@ -1,0 +1,71 @@
+{
+ "_comment": "Fund file of live run 5 (docs/LIVE_RUN_5.md): a copy of infra/fund2.json (same fund2 wallet and viewing key) with one new campaign, sport-zaly-r5, and the draft P6 published by 'python infra/live.py propose --draft 6'. P6 declares quorum_bps 8000: at least 80 % of the weight donated to the campaign by the deadline must vote yes or no. kitaphana-r3 and oqu-zaly-r4 are listed without their rules: their proposals and audits are in docs/runs/live-run-3.fund.json and docs/runs/live-run-4.fund.json. No keys: donor key-chain seeds stay in the gitignored infra/secrets.",
+ "campaigns": [
+  {
+   "slug": "baspana-almaty",
+   "title_kk": "Алматыдағы жануарлар баспанасына азық",
+   "title_ru": "Корм для приюта животных в Алматы",
+   "title_en": "Food for an animal shelter in Almaty",
+   "address": "auto",
+   "goal_zat": 500000000
+  },
+  {
+   "slug": "auyl-mektep",
+   "title_kk": "Ауыл мектебіне кітаптар",
+   "title_ru": "Книги для сельской школы",
+   "title_en": "Books for a village school",
+   "address": "auto",
+   "goal_zat": 300000000
+  },
+  {
+   "slug": "kitaphana-r3",
+   "title_kk": "Аудандық кітапханаға кітаптар (3-сынақ)",
+   "title_ru": "Книги для районной библиотеки (прогон 3)",
+   "title_en": "Books for a district library (run 3)",
+   "address": "auto",
+   "goal_zat": 1000000
+  },
+  {
+   "slug": "oqu-zaly-r4",
+   "title_kk": "Ауыл кітапханасының оқу залы (4-сынақ)",
+   "title_ru": "Читальный зал сельской библиотеки (прогон 4)",
+   "title_en": "Reading room of a village library (run 4)",
+   "address": "auto",
+   "goal_zat": 1000000
+  },
+  {
+   "slug": "sport-zaly-r5",
+   "title_kk": "Ауыл мектебінің спорт залы (5-сынақ)",
+   "title_ru": "Спортзал сельской школы (прогон 5)",
+   "title_en": "Sports hall of a village school (run 5)",
+   "address": "auto",
+   "goal_zat": 1000000
+  }
+ ],
+ "proposals": [
+  {
+   "id": 6,
+   "campaign_slug": "sport-zaly-r5",
+   "title_kk": "Спорт залына волейбол торы мен 4 доп",
+   "title_ru": "Волейбольная сетка и 4 мяча для спортзала",
+   "title_en": "A volleyball net and 4 balls for the sports hall",
+   "amount_zat": 300000,
+   "recipient": "«Спорт» дүкені",
+   "quorum_bps": 8000,
+   "deadline_height": 4763692,
+   "created_at": "2026-12-19T20:46:05+00:00"
+  }
+ ],
+ "drafts": [
+  {
+   "id": 6,
+   "campaign_slug": "sport-zaly-r5",
+   "title_kk": "Спорт залына волейбол торы мен 4 доп",
+   "title_ru": "Волейбольная сетка и 4 мяча для спортзала",
+   "title_en": "A volleyball net and 4 balls for the sports hall",
+   "amount_zat": 300000,
+   "recipient": "«Спорт» дүкені",
+   "quorum_bps": 8000
+  }
+ ]
+}

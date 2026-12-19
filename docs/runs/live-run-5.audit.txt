@@ -1,0 +1,203 @@
+# Live run 5 (docs/LIVE_RUN_5.md): command and audit outputs, in order.
+# live.py ran as: python infra/live.py --wallet-set run2 --api none --fund-file docs/runs/live-run-5.fund.json --state infra/secrets/live-run-5-testnet.json <command>
+
+## 1. Votes before the deadline (live.py; each hostile vote refused first, then sent with --force)
+
++ live.py vote --donor A --proposal 6 --choice yes
+donor A (ECXPZ7JR) votes yes on P6 with key level 0, weight 200000 zat
+  txid ca6062197858d1f00705606a8a73126a7a656bb3e7070a2d264526ab9e44108a
+  watch-only wallet: in ca6062197858d1f0.. mined at 4763598, 10000 zat, memo 'AQ1|sport-zaly-r5|VOTE|P6|ECXPZ7JR|yes|0.KQBC07YDQY26DW0W'
+  exit 0
++ live.py vote --donor B --proposal 6 --choice yes
+donor B (660XXPSK) votes yes on P6 with key level 0, weight 100000 zat
+  txid 6b0a16a5b49359290b1efc629a4ffcf2b09189409146e6d96836002ce9fa286a
+  watch-only wallet: in 6b0a16a5b4935929.. mined at 4763600, 10000 zat, memo 'AQ1|sport-zaly-r5|VOTE|P6|660XXPSK|yes|0.HFFBM38KH075Y712'
+  exit 0
++ live.py vote --donor B --proposal 6 --choice no
+donor B (660XXPSK) votes no on P6 with key level 1, weight 100000 zat
+  txid 6255ab781133a8d80929a8d4ac593ffcc3fca5265deee9104405f52cdc373fc3
+  watch-only wallet: in 6255ab781133a8d8.. mined at 4763603, 10000 zat, memo 'AQ1|sport-zaly-r5|VOTE|P6|660XXPSK|no|1.DNJA2Y93R2368HC5'
+  exit 0
++ live.py replay --txid ca6062197858d1f00705606a8a73126a7a656bb3e7070a2d264526ab9e44108a
+REFUSED a copy of the vote memo of ca6062197858d1f0.. (level 0) is stale_key: it counts for no one and the original keeps its place (--force sends it anyway)
+  exit 2
++ live.py replay --txid ca6062197858d1f00705606a8a73126a7a656bb3e7070a2d264526ab9e44108a --force
+  --force: replaying the vote memo of ca6062197858d1f0.. (mined at 4763598): 'AQ1|sport-zaly-r5|VOTE|P6|ECXPZ7JR|yes|0.KQBC07YDQY26DW0W'
+  txid bdfb61049b54a1a283cc9c7e84cce43ad1b63f1ad1af6b8627ec8ecdc5b79812
+  watch-only wallet: in bdfb61049b54a1a2.. mined at 4763607, 10000 zat, memo 'AQ1|sport-zaly-r5|VOTE|P6|ECXPZ7JR|yes|0.KQBC07YDQY26DW0W'
+  exit 0
++ live.py vote --donor X --proposal 6 --choice no
+REFUSED vote refused: X (GDTVBKD0) never donated to this fund: no_weight (--force sends it anyway)
+  exit 2
++ live.py vote --donor X --proposal 6 --choice no --force
+  --force: sending a vote the tally will not count: X (GDTVBKD0) never donated to this fund: no_weight
+X (GDTVBKD0) votes no on P6 in sport-zaly-r5 with key level 0
+  txid d54632f52ffc6bf585765e5aadbd286234a36184a4be3cc2db7902ac5ebc5091
+  watch-only wallet: in d54632f52ffc6bf5.. mined at 4763610, 10000 zat, memo 'AQ1|sport-zaly-r5|VOTE|P6|GDTVBKD0|no|0.642ATFX5921TQKQ9'
+  exit 0
++ live.py vote --donor C --key-of X --proposal 6 --choice no
+REFUSED vote refused: the key comes from X's chain (GDTVBKD0), not from 4QWXJ0VH's: bad_key (--force sends it anyway)
+  exit 2
++ live.py vote --donor C --key-of X --proposal 6 --choice no --force
+  --force: sending a vote the tally will not count: the key comes from X's chain (GDTVBKD0), not from 4QWXJ0VH's: bad_key
+C (4QWXJ0VH) votes no on P6 in sport-zaly-r5 with key level 0 (a key of another chain)
+  txid ef482521af21618aed0c382807bb5036898900d5da5af66abb23028ff80ae7b3
+  watch-only wallet: in ef482521af21618a.. mined at 4763613, 10000 zat, memo 'AQ1|sport-zaly-r5|VOTE|P6|4QWXJ0VH|no|0.642ATFX5921TQKQ9'
+  exit 0
++ live.py vote --donor C --proposal 99 --slug sport-zaly-r5 --choice yes
+REFUSED vote refused: P99 is not published in live-run-5.fund.json: unknown_proposal, counted nowhere, and its key level is used up (--force sends it anyway)
+  exit 2
++ live.py vote --donor C --proposal 99 --slug sport-zaly-r5 --choice yes --force
+  --force: sending a vote the tally will not count: P99 is not published in live-run-5.fund.json: unknown_proposal, counted nowhere, and its key level is used up
+C (4QWXJ0VH) votes yes on P99 in sport-zaly-r5 with key level 0
+  txid 33b6292bbc2542500c6dc7b08e974c3c5621618bfe4a05a33e4410db8b74d259
+  watch-only wallet: in 33b6292bbc254250.. mined at 4763614, 10000 zat, memo 'AQ1|sport-zaly-r5|VOTE|P99|4QWXJ0VH|yes|0.RQPE6VZ3KSR75NBB'
+  exit 0
++ live.py vote --donor C --proposal 6 --slug kitaphana-r3 --choice yes
+REFUSED vote refused: the memo names campaign 'kitaphana-r3' but P6 is in 'sport-zaly-r5': wrong_campaign (--force sends it anyway)
+  exit 2
++ live.py vote --donor C --proposal 6 --slug kitaphana-r3 --choice yes --force
+  --force: sending a vote the tally will not count: the memo names campaign 'kitaphana-r3' but P6 is in 'sport-zaly-r5': wrong_campaign
+C (4QWXJ0VH) votes yes on P6 in kitaphana-r3 with key level 1
+  txid d0646a4d7dcb3e6eca2f256129a885ec37a195f5ee2965781c4c54e51e321a64
+  watch-only wallet: in d0646a4d7dcb3e6e.. mined at 4763616, 10000 zat, memo 'AQ1|kitaphana-r3|VOTE|P6|4QWXJ0VH|yes|1.XZB0SYYSEJRBJFVJ'
+  exit 0
+
+[exited with code 0]
+
+## 2. Audit from the watch-only wallet, voting open
+
+$ python -m core.audit verify --zecd --fund docs/runs/live-run-5.fund.json --require-anchor
+Ashyq Qor audit, testnet, as of block 4763618: 67 rows from the viewing key
+  fund: raised 0.09804373 ZEC, spent 0.04045000 ZEC, balance 0.05759373 ZEC, 36 donations
+  auyl-mektep: raised 0.01640000, spent 0.00540000, balance 0.01100000
+  baspana-almaty: raised 0.05020000, spent 0.03030000, balance 0.01990000
+  kitaphana-r3: raised 0.00690000, spent 0.00275000, balance 0.00415000
+  oqu-zaly-r4: raised 0.00660000, spent 0.00170000, balance 0.00490000
+  sport-zaly-r5: raised 0.00470000, spent 0.00010000, balance 0.00460000
+  P6 [open] yes 0.00200000 (1) no 0.00100000 (1) spent 0.00000000
+
+Invariants (chain rows only):
+  PASS  rows are unique (txid, direction): 67 rows
+  PASS  fund raised = campaigns + unassigned: 9804373 = 9804373 zat
+  PASS  balance = raised - spent: 9804373 - 4045000 = 5759373 zat
+  PASS  P6 tally = sum of counted votes: yes 200000 no 100000 zat
+  PASS  P6 one counted vote per donor code: 2 counted
+  PASS  P6 spends backed by the vote: none flagged
+  PASS  P6 text pinned on chain: anchor at 4763594
+  PASS  incoming pools are counted, none dropped: ironwood 9804373 zat
+
+PASS: 8/8 checks
+
+## 3. After the deadline: the late vote
+
++ live.py vote --donor C --proposal 6 --choice yes
+REFUSED vote refused: voting on P6 closed at block 4763692 (tip 4763694): a vote mined now is late and does not count (--force sends it anyway)
+  exit 2
++ live.py vote --donor C --proposal 6 --choice yes --force
+  --force: sending a vote the tally will not count: voting on P6 closed at block 4763692 (tip 4763694): a vote mined now is late and does not count
+C (4QWXJ0VH) votes yes on P6 in sport-zaly-r5 with key level 2
+  txid 0aa6e793aa25f34d1219fc8d22f25128455c7b0eb05ae0ea3c529f799adf94c2
+  watch-only wallet: in 0aa6e793aa25f34d.. mined at 4763696, 10000 zat, memo 'AQ1|sport-zaly-r5|VOTE|P6|4QWXJ0VH|yes|2.8AWYD181DEBNEZSY'
+  exit 0
+
+[exited with code 0]
+
+## 4. Every vote with its tally status, and the refused payout
+
+$ python infra/live.py ... votes   # after the deadline
+P6 sport-zaly-r5: no_quorum, deadline 4763692, yes 200000 no 100000, eligible 400000, quorum 320000
+  ca6062197858d1f0.. block 4763598 ECXPZ7JR (A) L0 yes     weight  200000  counted
+  6b0a16a5b4935929.. block 4763600 660XXPSK (B) L0 yes     weight  100000  replaced
+  6255ab781133a8d8.. block 4763603 660XXPSK (B) L1 no      weight  100000  counted
+  bdfb61049b54a1a2.. block 4763607 ECXPZ7JR (A) L0 yes     weight       0  stale_key
+  d54632f52ffc6bf5.. block 4763610 GDTVBKD0 (X) L0 no      weight       0  no_weight
+  ef482521af21618a.. block 4763613 4QWXJ0VH (C) L0 no      weight       0  bad_key
+  d0646a4d7dcb3e6e.. block 4763616 4QWXJ0VH (C) L1 yes     weight       0  wrong_campaign
+  0aa6e793aa25f34d.. block 4763696 4QWXJ0VH (C) L2 yes     weight       0  late
+  33b6292bbc254250.. block 4763614 4QWXJ0VH (C) L0 yes     P99 sport-zaly-r5: unknown_proposal, key level 0 used up
+
+$ python infra/live.py ... spend --proposal 6 --receipt "invoice 51: net and balls" --amount-zat 200000
+P6 at tip 4763697: no_quorum, yes 200000 no 100000, quorum 320000 (NOT met), finalized False, anchor matches
+REFUSED spend refused: status is no_quorum; quorum not met (--force overrides)
+exit 2
+
+## 5. Audit from the watch-only wallet, after the deadline
+
+$ python -m core.audit verify --zecd --fund docs/runs/live-run-5.fund.json --require-anchor
+Ashyq Qor audit, testnet, as of block 4763697: 68 rows from the viewing key
+  fund: raised 0.09814373 ZEC, spent 0.04045000 ZEC, balance 0.05769373 ZEC, 36 donations
+  auyl-mektep: raised 0.01640000, spent 0.00540000, balance 0.01100000
+  baspana-almaty: raised 0.05020000, spent 0.03030000, balance 0.01990000
+  kitaphana-r3: raised 0.00690000, spent 0.00275000, balance 0.00415000
+  oqu-zaly-r4: raised 0.00660000, spent 0.00170000, balance 0.00490000
+  sport-zaly-r5: raised 0.00480000, spent 0.00010000, balance 0.00470000
+  P6 [no_quorum] yes 0.00200000 (1) no 0.00100000 (1) spent 0.00000000
+
+Invariants (chain rows only):
+  PASS  rows are unique (txid, direction): 68 rows
+  PASS  fund raised = campaigns + unassigned: 9814373 = 9814373 zat
+  PASS  balance = raised - spent: 9814373 - 4045000 = 5769373 zat
+  PASS  P6 tally = sum of counted votes: yes 200000 no 100000 zat
+  PASS  P6 one counted vote per donor code: 2 counted
+  PASS  P6 spends backed by the vote: none flagged
+  PASS  P6 text pinned on chain: anchor at 4763594
+  PASS  incoming pools are counted, none dropped: ironwood 9814373 zat
+
+PASS: 8/8 checks
+
+## 6. Result final (deadline + 10): the payout is still refused
+
+$ python infra/live.py ... spend --proposal 6 --receipt "invoice 51: net and balls" --amount-zat 200000   # result final
+P6 at tip 4763703: no_quorum, yes 200000 no 100000, quorum 320000 (NOT met), finalized True, anchor matches
+REFUSED spend refused: status is no_quorum; quorum not met (--force overrides)
+exit 2
+
+## 7. Final audit, watch-only wallet and offline from the export
+
+$ python -m core.audit verify --zecd --fund docs/runs/live-run-5.fund.json --require-anchor
+Ashyq Qor audit, testnet, as of block 4763703: 68 rows from the viewing key
+  fund: raised 0.09814373 ZEC, spent 0.04045000 ZEC, balance 0.05769373 ZEC, 36 donations
+  auyl-mektep: raised 0.01640000, spent 0.00540000, balance 0.01100000
+  baspana-almaty: raised 0.05020000, spent 0.03030000, balance 0.01990000
+  kitaphana-r3: raised 0.00690000, spent 0.00275000, balance 0.00415000
+  oqu-zaly-r4: raised 0.00660000, spent 0.00170000, balance 0.00490000
+  sport-zaly-r5: raised 0.00480000, spent 0.00010000, balance 0.00470000
+  P6 [no_quorum] yes 0.00200000 (1) no 0.00100000 (1) spent 0.00000000
+
+Invariants (chain rows only):
+  PASS  rows are unique (txid, direction): 68 rows
+  PASS  fund raised = campaigns + unassigned: 9814373 = 9814373 zat
+  PASS  balance = raised - spent: 9814373 - 4045000 = 5769373 zat
+  PASS  P6 tally = sum of counted votes: yes 200000 no 100000 zat
+  PASS  P6 one counted vote per donor code: 2 counted
+  PASS  P6 spends backed by the vote: none flagged
+  PASS  P6 text pinned on chain: anchor at 4763594
+  PASS  incoming pools are counted, none dropped: ironwood 9814373 zat
+
+PASS: 8/8 checks
+
+$ python -m core.audit verify --from-export docs/runs/live-run-5.export.json --require-anchor
+Ashyq Qor audit, testnet, as of block 4763703: 68 rows from the viewing key
+  fund: raised 0.09814373 ZEC, spent 0.04045000 ZEC, balance 0.05769373 ZEC, 36 donations
+  auyl-mektep: raised 0.01640000, spent 0.00540000, balance 0.01100000
+  baspana-almaty: raised 0.05020000, spent 0.03030000, balance 0.01990000
+  kitaphana-r3: raised 0.00690000, spent 0.00275000, balance 0.00415000
+  oqu-zaly-r4: raised 0.00660000, spent 0.00170000, balance 0.00490000
+  sport-zaly-r5: raised 0.00480000, spent 0.00010000, balance 0.00470000
+  P6 [no_quorum] yes 0.00200000 (1) no 0.00100000 (1) spent 0.00000000
+
+Invariants (chain rows only):
+  PASS  rows are unique (txid, direction): 68 rows
+  PASS  fund raised = campaigns + unassigned: 9814373 = 9814373 zat
+  PASS  balance = raised - spent: 9814373 - 4045000 = 5769373 zat
+  PASS  P6 tally = sum of counted votes: yes 200000 no 100000 zat
+  PASS  P6 one counted vote per donor code: 2 counted
+  PASS  P6 spends backed by the vote: none flagged
+  PASS  P6 text pinned on chain: anchor at 4763594
+  PASS  incoming pools are counted, none dropped: ironwood 9814373 zat
+offline: export of testnet at block 4763703, rows sha256 6aa0ac917c52cd0e59737e765594d65fa6fe541b3391eb119b4bd46ed1a9da0c
+
+the export holds no app answers: only the invariants were checked
+
+PASS: 8/8 checks
