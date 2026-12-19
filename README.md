@@ -34,6 +34,8 @@ Let not your left hand know what your right hand gives.
 
 **Proof, public testnet, 19 Dec 2026.** Run 2 on a fresh fund: <!--n:live2_status-->AUDIT PASS 8/8 on a fresh fund (19 Dec 2026)<!--/n-->, the spend mined after finality, six txids in [LIVE_RUN.md](docs/LIVE_RUN.md), MATCH 6/6 against the watch-only wallet's own list. Three paid AI reports, each paid in TAZ and delivered with Overpay inference: [d545601f…](https://testnet.cipherscan.app/tx/d545601f44624023f624a58b2ccbcfcf58f5ad82ad4a58398f878d840d263bb2), [616df6ee…](https://testnet.cipherscan.app/tx/616df6ee3ff3932a86700bb6646906c71bf4132a521e93e7022c1df7f4b7d2ed), [49354f1e…](https://testnet.cipherscan.app/tx/49354f1e336c2571755a37576fc3d92117a3ca4b8f358190f5d7b3ef5aee3a66) (the last one delivered by the server on its own) ([OVERPAY.md](docs/OVERPAY.md#live-record-19-dec-2026-public-testnet)).
 
+**See it now:** [ashyq-qor.pages.dev](https://ashyq-qor.pages.dev/), the replay of testnet run 2 (a static copy, marked as a replay; no live wallet behind it).
+
 **Run it.** From a fresh clone, offline, no keys: `python -m tools quickstart` (`python3` on Ubuntu). It builds `.venv`, walks the whole flow on a demo chain, checks the run-2 evidence and opens the demo ([Quick start](#quick-start)).
 
 **Overpay challenge: ZEC in, inference out.** The page `#/ai` (or `python -m tools paidreport`) sells a campaign's audit in plain words for 0.001 ZEC: the payment's memo names the report, the server sees it through its watch-only wallet, orders the rewording from Overpay's inference API, checks every number against the audit and delivers. Its books compare ZEC received with the cents Overpay charged (0.28 to 0.56 cents per report so far) and say "self-funding: yes" above about $6 per ZEC. TAZ has no market value, so on testnet that is arithmetic, not earned money; moving ZEC into Overpay credits is a manual main-net step.
@@ -105,7 +107,7 @@ Real run on public Zcash testnet, 19 Dec 2026, on a fresh fund ([record and txid
 
 Offline: <!--n:tests_passed-->1205<!--/n--> tests pass; the authors' red team tries <!--n:redteam_total-->41<!--/n--> attacks and <!--n:redteam_accepted-->0<!--/n--> are accepted; the recount on the demo chain ends <!--n:audit_mock-->PASS: 40/40 checks<!--/n-->. The red team and the audit script are written by the authors: this is self-review.
 
-Three ways to see it: the static replay of run 2 (`python -m tools snapshot --chain replay`, then open `dist/snapshot-live2/index.html`, [PUBLIC_DEMO.md](docs/PUBLIC_DEMO.md#replay-of-the-second-live-run)); the offline demo (`python -m tools quickstart`); or your own wallet with the fund's key `infra/fund2.ufvk.txt` and start block `infra/fund2.birthday.txt` ([INDEPENDENT_VERIFICATION.md](docs/INDEPENDENT_VERIFICATION.md)). A five-minute path: [FOR_REVIEWERS.md](docs/FOR_REVIEWERS.md).
+Three ways to see it: the static replay of run 2 (online at [ashyq-qor.pages.dev](https://ashyq-qor.pages.dev/), or build it: `python -m tools snapshot --chain replay`, then open `dist/snapshot-live2/index.html`, [PUBLIC_DEMO.md](docs/PUBLIC_DEMO.md#replay-of-the-second-live-run)); the offline demo (`python -m tools quickstart`); or your own wallet with the fund's key `infra/fund2.ufvk.txt` and start block `infra/fund2.birthday.txt` ([INDEPENDENT_VERIFICATION.md](docs/INDEPENDENT_VERIFICATION.md)). A five-minute path: [FOR_REVIEWERS.md](docs/FOR_REVIEWERS.md).
 
 ## 3. Zcash Integration
 

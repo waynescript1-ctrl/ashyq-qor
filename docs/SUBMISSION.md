@@ -10,7 +10,7 @@ The form at buildz.cash/submit takes one project per team: one category and, on 
 | Project challenge | Overpay Challenge: Open for Business (live Overpay calls made and recorded: docs/OVERPAY.md) |
 | Project GitHub | https://github.com/waynescript1-ctrl/ashyq-qor |
 | Exact Git commit | the full hash printed by the command below |
-| Project demo | link to the video post in t.me/zcashkz/595 (VIDEO_POST_LINK) |
+| Project demo | link to the video post in t.me/zcashkz/595 (VIDEO_POST_LINK); replay page https://ashyq-qor.pages.dev/ |
 | Your name | Begzat Amangeldi (solo author; no teammates to add) |
 
 **Description, Category IV** (the form shows no length limit):
