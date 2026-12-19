@@ -30,6 +30,10 @@ per report and in total, and whether the service has paid for its own inference.
 into Overpay credits is a separate transfer from a spending wallet to the address Overpay gives
 (``GET /api/v1/merchant_credits/allowance_address`` or ``POST /api/v1/merchant_credits/load/zcash``,
 mainnet ZEC only); this module does not move money.
+
+Network (docs/MAINNET.md): ``ZCASH_NETWORK`` (test|main, default test) is the one setting. A quote to an
+address of the other network is refused, a book written on one network is never read on the other, and
+:func:`receive_only` wraps the wallet so that no spend or send RPC can leave the service, on any network.
 """
 
 from __future__ import annotations
@@ -48,7 +52,7 @@ from .memo import CROCKFORD, SLUG_RE, memo_to_text
 from .models import ZAT_PER_ZEC, LedgerTx
 from .zip321 import payment_uri
 
-PRICE_ZAT = 100_000          # 0.001 ZEC (TAZ on testnet) per report
+PRICE_ZAT = 100_000          # 0.001 of the network's coin per report (coin_name: ZEC on mainnet)
 NONCE_LEN = 10               # Crockford base32, 50 random bits
 MIN_CONF = 1
 LANGS = ("kk", "ru", "en")
@@ -57,10 +61,117 @@ MARK = "AQ1 RPT"
 _MEMO_RE = re.compile(rf"^AQ1[ \t]+RPT[ \t]+(\S+)[ \t]+(\S+)[ \t]+(\S+)$", re.I)
 _NONCE_RE = re.compile(rf"^[{CROCKFORD}]{{{NONCE_LEN}}}$")
 _FIX = str.maketrans({"I": "1", "L": "1", "O": "0"})
-CREDITS_NOTE = ("Converting earned ZEC into Overpay credits is a separate step: send mainnet ZEC from a spending "
-                "wallet to the address Overpay gives (GET /api/v1/merchant_credits/allowance_address, or "
-                "POST /api/v1/merchant_credits/load/zcash for one load; overpay.com/credits/load in the browser). "
-                "Testnet TAZ cannot load credits, and this service does not move money by itself.")
+NETWORK_ENV = "ZCASH_NETWORK"
+# what a receive-only service may ask its wallet; anything else (z_sendmany, sendtoaddress, ...) is refused
+READ_RPCS = frozenset({"getblockcount", "getblockhash", "getblockheader", "getblockchaininfo", "getwalletinfo",
+                       "getbalance", "getnewaddress", "z_listtransactions", "z_validateaddress", "listaddresses"})
+
+
+class NetworkError(ValueError):
+    """The service's network, its viewing key, its addresses, its wallet or its book disagree."""
+
+
+class SpendRefused(RuntimeError):
+    """A receive-only service was asked to call a wallet method that is not a read."""
+
+
+def service_network(env: dict[str, str] | None = None) -> str:
+    """``test`` (default) or ``main`` (also ``regtest``) from ZCASH_NETWORK; NetworkError on anything else."""
+    from .address import AddressError, network_name
+
+    env = dict(os.environ) if env is None else env
+    try:
+        return network_name(env.get(NETWORK_ENV, "").strip() or "test") or "test"
+    except AddressError as e:
+        raise NetworkError(f"{NETWORK_ENV}: {e}") from None
+
+
+def network_label(network: str) -> str:
+    return {"main": "mainnet", "test": "testnet"}.get(network, network)
+
+
+def coin_name(network: str) -> str:
+    """ZEC on mainnet; TAZ (free test coins, no market price) elsewhere."""
+    return "ZEC" if network == "main" else "TAZ"
+
+
+def credits_note(network: str = "test") -> str:
+    tail = ("" if network == "main" else
+            f" {network_label(network).capitalize()} {coin_name(network)} cannot load credits.")
+    return ("Converting earned ZEC into Overpay credits is a separate step: send mainnet ZEC from a spending "
+            "wallet to the address Overpay gives (GET /api/v1/merchant_credits/allowance_address, or "
+            "POST /api/v1/merchant_credits/load/zcash for one load; overpay.com/credits/load in the browser)."
+            + tail + " This service does not move money by itself.")
+
+
+CREDITS_NOTE = credits_note("test")
+
+
+def network_problems(network: str, *, ufvk: str | None = None, addresses: Iterable[str] = (),
+                     wallet_network: str | None = None, book: dict[str, Any] | None = None) -> list[str]:
+    """Every way the given pieces disagree with ``network`` (empty list: they agree). No network calls."""
+    from .address import AddressError, classify, classify_viewing_key
+
+    out: list[str] = []
+    want = network_label(network)
+    if ufvk:
+        try:
+            vk = classify_viewing_key(ufvk.strip())
+            if vk.network != network:
+                out.append(f"viewing key is for {network_label(vk.network)}, the service runs on {want}")
+            elif vk.kind not in ("ufvk", "uivk"):
+                out.append(f"viewing key is a {vk.kind}; give the Unified Full Viewing Key")
+        except AddressError as e:
+            out.append(f"viewing key: {e}")
+    for a in addresses:
+        try:
+            info = classify(a)
+        except AddressError as e:
+            out.append(f"address {a[:16]}...: {e}")
+            continue
+        if info.network != network:
+            out.append(f"address {a[:16]}... is for {network_label(info.network)}, the service runs on {want}")
+        elif not info.supports_memo:
+            out.append(f"address {a[:16]}... is {info.kind}: it cannot receive the report memo")
+    if wallet_network and wallet_network != network:
+        out.append(f"the wallet is on {network_label(wallet_network)}, the service runs on {want}")
+    if book is not None and book_network(book) not in (None, network):
+        out.append(f"the book {BOOK_FILE} holds {network_label(book_network(book) or '')} payments, the service "
+                   f"runs on {want}: give PAID_REPORTS_FILE a separate file")
+    return out
+
+
+def require_network(network: str, **pieces: Any) -> None:
+    """:func:`network_problems`, raised as one NetworkError (the service refuses to start)."""
+    problems = network_problems(network, **pieces)
+    if problems:
+        raise NetworkError("; ".join(problems))
+
+
+class ReceiveOnlyRpc:
+    """Passes the read methods of :data:`READ_RPCS` to the wallet; every other method raises SpendRefused
+    before anything is sent (an allow list: a send method nobody thought of is refused too)."""
+
+    receive_only = True
+
+    def __init__(self, rpc: Any):
+        self._rpc = rpc
+
+    def call(self, method: str, *params: Any) -> Any:
+        if str(method).strip().lower() not in READ_RPCS:
+            raise SpendRefused(f"{method}: refused, the paid report service is receive-only")
+        return self._rpc.call(method, *params)
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(self._rpc, name)
+
+
+def receive_only(chain: Any) -> Any:
+    """The same chain with its wallet RPC behind :class:`ReceiveOnlyRpc` (a chain without one is unchanged)."""
+    rpc = getattr(chain, "rpc", None)
+    if rpc is not None and not getattr(rpc, "receive_only", False):
+        chain.rpc = ReceiveOnlyRpc(rpc)
+    return chain
 
 
 # --- memo -----------------------------------------------------------------------------
@@ -102,14 +213,22 @@ def parse_report_memo(memo: str | bytes | None) -> tuple[str, str, str] | None:
     return slug, lang, nonce
 
 
-def quote(slug: str, lang: str, address: str, price_zat: int = PRICE_ZAT, nonce: str | None = None) -> dict[str, Any]:
-    """What the buyer pays: address, amount, memo and the ZIP 321 link (for a QR or a wallet)."""
+def quote(slug: str, lang: str, address: str, price_zat: int = PRICE_ZAT, nonce: str | None = None,
+          network: str | None = None) -> dict[str, Any]:
+    """What the buyer pays: address, amount, memo and the ZIP 321 link (for a QR or a wallet).
+
+    The address must take memos on ``network`` (default: ZCASH_NETWORK, test): NetworkError otherwise,
+    so a testnet address is never offered for mainnet ZEC, nor the other way round."""
+    network = network or service_network()
+    problems = network_problems(network, addresses=[address])
+    if problems:
+        raise NetworkError(problems[0])
     n = normalize_nonce(nonce) if nonce else new_nonce()
     if n is None:
         raise ValueError("bad nonce")
     memo = report_memo(slug, lang, n)
     return {"nonce": n, "campaign": slug, "lang": lang, "amount_zat": price_zat, "address": address,
-            "memo": memo, "uri": payment_uri(address, price_zat, memo)}
+            "memo": memo, "uri": payment_uri(address, price_zat, memo), "network": network}
 
 
 # --- the book (one JSON file, written atomically by the service, read by the API) ---------
@@ -138,6 +257,19 @@ def load_book(path: Path) -> dict[str, Any]:
     d.setdefault("waiting", {})
     d.setdefault("price_zat", PRICE_ZAT)
     return d
+
+
+def book_network(book: dict[str, Any]) -> str | None:
+    """The network a book was written on; an older book with entries and no mark is testnet; None: fresh."""
+    if book.get("network"):
+        return str(book["network"])
+    return "test" if book.get("reports") or book.get("payments") or book.get("waiting") else None
+
+
+def claim_book(book: dict[str, Any], network: str) -> None:
+    """Mark ``book`` as written on ``network``; NetworkError if it already holds another network's payments."""
+    require_network(network, book=book)
+    book["network"] = network
 
 
 def save_book(path: Path, book: dict[str, Any]) -> None:
@@ -172,11 +304,14 @@ class Event:
 
 def process(book: dict[str, Any], txs: Iterable[LedgerTx], *, campaigns: set[str], make_report: MakeReport,
             min_conf: int = MIN_CONF, now: Callable[[], str] = _now,
-            can_order: Callable[[], bool] | None = None) -> list[Event]:
+            can_order: Callable[[], bool] | None = None, network: str | None = None) -> list[Event]:
     """Read incoming report payments into ``book`` and deliver every nonce that is fully paid.
 
     ``can_order`` (optional) is asked before each model order; False holds the paid report (status stays
-    ``paid``, ``held: daily_cap``) until a later pass, e.g. when a daily AI spend cap is reached."""
+    ``paid``, ``held: daily_cap``) until a later pass, e.g. when a daily AI spend cap is reached.
+    ``network`` (optional) marks the book; a book of another network raises NetworkError, nothing read."""
+    if network is not None:
+        claim_book(book, network)
     price = int(book.get("price_zat") or PRICE_ZAT)
     events: list[Event] = []
     waiting: dict[str, Any] = {}
@@ -304,7 +439,7 @@ def books(book: dict[str, Any], usd_per_zec: float | None = None) -> dict[str, A
     out: dict[str, Any] = {"reports": len(rows), "delivered": sum(x["status"] == "delivered" for x in rows),
                            "revenue_zat": revenue, "ai_cost_cents": cost, "rows": rows,
                            "usd_per_zec": usd_per_zec, "revenue_cents": None, "margin_cents": None,
-                           "self_funding": "unknown"}
+                           "self_funding": "unknown", "network": book_network(book)}
     if usd_per_zec:
         out["revenue_cents"] = round(revenue / ZAT_PER_ZEC * usd_per_zec * 100, 4)
         out["margin_cents"] = round(out["revenue_cents"] - cost, 4)

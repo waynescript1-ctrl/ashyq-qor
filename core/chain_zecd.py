@@ -230,6 +230,29 @@ class ZecdChain:
         bal = self.rpc.call("getbalance", "*", minconf)
         return int((Decimal(str(bal)) * ZAT_PER_ZEC).to_integral_value())
 
+    # --- network checks (docs/MAINNET.md) -------------------------------------
+
+    def wallet_network(self) -> str:
+        """``main`` / ``test`` / ``regtest``: the network the zecd wallet is on (getblockchaininfo ``chain``)."""
+        name = str((self.rpc.call("getblockchaininfo") or {}).get("chain") or "").strip().lower()
+        name = {"mainnet": "main", "testnet": "test"}.get(name, name)
+        if name not in ("main", "test", "regtest"):
+            raise ZecdError(f"getblockchaininfo: unknown chain {name!r}")
+        return name
+
+    def can_spend(self) -> bool:
+        """True if the wallet holds spending keys (getwalletinfo ``private_keys_enabled``); a watch-only
+        wallet built from a UFVK says False. Unknown (field missing) counts as True: fail closed."""
+        info = self.wallet_info()
+        return info.get("private_keys_enabled") is not False
+
+
+def network_of_viewing_key(key: str) -> str:
+    """``main`` / ``test`` / ``regtest`` of a UFVK (or UIVK / Sapling viewing key); AddressError if it is not one."""
+    from .address import classify_viewing_key
+
+    return classify_viewing_key(key).network
+
 
 def public_viewing_key(path: str | Path | None = None) -> str | None:
     """The fund's UFVK as published by infra/setup_wallets.py (infra/fund.ufvk.txt)."""
