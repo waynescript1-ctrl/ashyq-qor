@@ -1,5 +1,81 @@
-# Live run
+# Live run (second run, finality rule applied)
 
-Second live testnet run, under the finality rule: **not run yet**. `python infra/live.py run --phase 1` and `--phase 2` write this file with txids, heights, UTC times, the audit output and the rules applied; steps in [LIVE_RUN_HOWTO.md](LIVE_RUN_HOWTO.md).
+Transactions of the live scenario (`infra/live.py run`), testnet, as the fund's watch-only wallet sees them. Amounts in ZEC; memos are what the fund's viewing key decrypts. The first run is kept in [LIVE_RUN_1.md](LIVE_RUN_1.md).
 
-The first run (17 Dec 2026) is kept as it was recorded in [LIVE_RUN_1.md](LIVE_RUN_1.md); its spend was paid before the result was final.
+Started 2026-12-19T02:08:54+00:00, phase 1 finished 2026-12-19T02:17:43+00:00, spend and audit 2026-12-19T04:19:54+00:00 (UTC).
+
+| step | sent (UTC) | txid | height | ZEC | memo |
+|---|---|---|---|---|---|
+| donation | 2026-12-19T02:08:55+00:00 | [`8ddf71a246737af7…`](https://testnet.cipherscan.app/tx/8ddf71a246737af74581a2527fc017c0ecf022a9c3dc479fb1dfc65c8646a991) | 4760892 | 0.03000000 | `AQ1\|baspana-almaty\|80BZDDPG\|for the shelter` |
+| donation | 2026-12-19T02:09:11+00:00 | [`3b228a1bb30487a8…`](https://testnet.cipherscan.app/tx/3b228a1bb30487a80db58395d675ee4b8f98165ae94efe1e841b2004def80ce1) | 4760894 | 0.02000000 | `AQ1\|baspana-almaty\|39T5HNA3\|` |
+| anchor | 2026-12-19T02:15:57+00:00 | [`1c397ef9f40e202e…`](https://testnet.cipherscan.app/tx/1c397ef9f40e202eb242600bbe1e325dc4ed31e0c6a3bd990b36f2ae076d766d) | 4760906 | fee only | `AQ1\|baspana-almaty\|PROP\|P1\|370c33877b7f62777300ee09e8cbba4d15b22a2ad1824f36e6da8203034ce4e2` |
+| vote | 2026-12-19T02:16:28+00:00 | [`105bdc835cc49952…`](https://testnet.cipherscan.app/tx/105bdc835cc499525a60f5601733447e5a1c66d266ce871008ce804e729f615e) | 4760907 | 0.00010000 | `AQ1\|baspana-almaty\|VOTE\|P1\|80BZDDPG\|yes\|0.FKJDMDTAYDTNG2PQ` |
+| vote | 2026-12-19T02:17:13+00:00 | [`1056017de2bd397f…`](https://testnet.cipherscan.app/tx/1056017de2bd397f17ca6eda6d01cc6b1edc1dd805e531a2ebeac22f667e0693) | 4760908 | 0.00010000 | `AQ1\|baspana-almaty\|VOTE\|P1\|39T5HNA3\|no\|0.W7TBBGCNK6XTE6Z1` |
+| spend | 2026-12-19T04:18:53+00:00 | [`f9a88a82f5b94184…`](https://testnet.cipherscan.app/tx/f9a88a82f5b941848f844fbb0e7063976889e974ea8494a018d5613a142b7c48) | 4761184 | 0.03000000 | `AQ1\|baspana-almaty\|OUT\|P1\|run 2: 30 kg dry food, invoice 12` |
+
+Tally at height 4761185: P1 `baspana-almaty` **approved**, yes 0.03000000 / no 0.02000000 ZEC, spent 0.03010000 of 0.20000000, deadline 4761171, flags: none.
+
+## What happened before this run
+
+This run uses a **fresh fund** (new wallet, viewing key in `infra/fund2.ufvk.txt`). An earlier attempt the same morning ran on the first fund's viewing key and reused the proposal number P1 that run 1 had already used; its audit failed (FAIL, 6 of 8 checks) because the key also shows run 1's spend made before finality. That spend of the aborted attempt (`eb1b36b1fc0428d4…`, 0.03 ZEC, height 4760869) stays on the first fund's key and is not part of this record. Run 1 stays documented in [LIVE_RUN_1.md](LIVE_RUN_1.md).
+
+## Rules applied
+
+- Finality: a spend is allowed only when the result is final, i.e. the chain height is at least deadline + 10 = 4761181 (deadline 4761171). The script waited for that height; the spend was mined at 4761184, after it.
+- The spend carries a memo receipt (`OUT`) under the approved proposal P1 and is counted: no `before_deadline`, `before_finality`, `not_approved` or other flag.
+- The proposal text is pinned by its anchor transaction; the audit ran with the anchor required.
+- Every transaction of phase 1 was checked to be still mined before the spend (no reorg).
+- The audit below runs from the watch-only wallet of the fund's viewing key; it passed only with zero flagged spends.
+
+The fund file as it was during the run, with proposal P1 published: [runs/live-run-2.fund.json](runs/live-run-2.fund.json).
+
+## Commands
+
+```
+python infra/live.py run --phase 1
+python infra/live.py run --phase 2 --wait
+```
+
+Steps are in [LIVE_RUN_HOWTO.md](LIVE_RUN_HOWTO.md).
+
+## Audit output
+
+```
+Ashyq Qor audit, testnet, as of block 4761185: 6 rows from the viewing key
+  fund: raised 0.05020000 ZEC, spent 0.03020000 ZEC, balance 0.02000000 ZEC, 2 donations
+  auyl-mektep: raised 0.00000000, spent 0.00000000, balance 0.00000000
+  baspana-almaty: raised 0.05020000, spent 0.03020000, balance 0.02000000
+  P1 [approved] yes 0.03000000 (1) no 0.02000000 (1) spent 0.03010000
+
+Invariants (chain rows only):
+  PASS  rows are unique (txid, direction): 6 rows
+  PASS  fund raised = campaigns + unassigned: 5020000 = 5020000 zat
+  PASS  balance = raised - spent: 5020000 - 3020000 = 2000000 zat
+  PASS  P1 tally = sum of counted votes: yes 3000000 no 2000000 zat
+  PASS  P1 one counted vote per donor code: 2 counted
+  PASS  P1 spends backed by the vote: none flagged
+  PASS  P1 text pinned on chain: anchor at 4760906
+  PASS  incoming pools are counted, none dropped: ironwood 5020000 zat
+
+flagged spends: 0; counted spends: 1
+
+$ python -m tools verify --zecd --fund <fund file>
+Ashyq Qor audit, testnet, as of block 4761185: 6 rows from the viewing key
+  fund: raised 0.05020000 ZEC, spent 0.03020000 ZEC, balance 0.02000000 ZEC, 2 donations
+  auyl-mektep: raised 0.00000000, spent 0.00000000, balance 0.00000000
+  baspana-almaty: raised 0.05020000, spent 0.03020000, balance 0.02000000
+  P1 [approved] yes 0.03000000 (1) no 0.02000000 (1) spent 0.03010000
+
+Invariants (chain rows only):
+  PASS  rows are unique (txid, direction): 6 rows
+  PASS  fund raised = campaigns + unassigned: 5020000 = 5020000 zat
+  PASS  balance = raised - spent: 5020000 - 3020000 = 2000000 zat
+  PASS  P1 tally = sum of counted votes: yes 3000000 no 2000000 zat
+  PASS  P1 one counted vote per donor code: 2 counted
+  PASS  P1 spends backed by the vote: none flagged
+  PASS  P1 text pinned on chain: anchor at 4760906
+  PASS  incoming pools are counted, none dropped: ironwood 5020000 zat
+
+PASS: 8/8 checks
+AUDIT PASS
+```
