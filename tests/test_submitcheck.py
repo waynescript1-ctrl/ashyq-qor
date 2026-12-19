@@ -75,9 +75,10 @@ def test_this_readme_timeline_matches_git_history():
                       capture_output=True, text=True).stdout.strip() != "false":
         pytest.skip("needs the full git history")
     assert timeline.check(ROOT) == []
-    sha = timeline.through(TEMPLATE_README)
+    text = (ROOT / timeline.target(ROOT)).read_text(encoding="utf-8")
+    sha = timeline.through(text)
     rendered = timeline.render(ROOT, sha)
-    assert rendered == timeline.section(TEMPLATE_README)
+    assert rendered == timeline.section(text)
     assert "judge" not in rendered.lower() and "scor" not in rendered.lower()
 
 
@@ -105,6 +106,20 @@ def test_timeline_check_write_and_staleness(repo):
     readme = repo / "README.md"
     readme.write_text(readme.read_text(encoding="utf-8").replace("Work during", "Work before"), encoding="utf-8")
     assert "differs" in timeline.check(repo)[0]  # a hand edit is caught
+
+
+def test_timeline_can_live_in_docs(repo):
+    """With docs/TIMELINE.md holding the markers, the section is written there and README-only commits stay fresh."""
+    (repo / "docs").mkdir()
+    (repo / "docs" / "TIMELINE.md").write_text(f"# T\n\n{timeline.BEGIN}\n{timeline.END}\n", encoding="utf-8")
+    git(repo, "add", "docs/TIMELINE.md")
+    git(repo, "commit", "-q", "-m", "Move the timeline", date="2026-12-17T11:00:00+05:00")
+    assert timeline.target(repo) == "docs/TIMELINE.md"
+    assert timeline.write(repo)
+    assert "Move the timeline" in timeline.section((repo / "docs" / "TIMELINE.md").read_text(encoding="utf-8"))
+    git(repo, "commit", "-q", "-am", "Timeline", date="2026-12-17T12:00:00+05:00")
+    commit(repo, "README.md", "# P\nshorter\n", "README only", "2026-12-19T12:00:00+05:00")
+    assert timeline.check(repo) == [] and timeline.stale_commits(repo) == []
 
 
 def test_timeline_keeps_crlf(repo):

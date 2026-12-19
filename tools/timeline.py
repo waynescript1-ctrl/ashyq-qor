@@ -4,13 +4,14 @@
     python -m tools timeline --check    # exit 1 if the README section differs from the history it names
     python -m tools timeline --print    # print the section for HEAD, change nothing
 
-The README section between ``<!--timeline:begin-->`` and ``<!--timeline:end-->`` is written
-only by this tool. It lists every non-merge commit reachable from a named commit ("through"),
+The section between ``<!--timeline:begin-->`` and ``<!--timeline:end-->`` is written only by
+this tool. It lives in ``docs/TIMELINE.md`` when that file has the markers (the README then links
+to it), otherwise in README.md. It lists every non-merge commit reachable from a named commit ("through"),
 split at the event start (19 Dec 2026 11:00, UTC+5) by commit time. Commit time, not author
 time: a commit rebased or cherry-picked during the event counts as during the event.
 
 The section cannot list the commit that writes it. It is fresh when every commit after
-"through" changes only README.md; otherwise ``timeline`` regenerates it for HEAD.
+"through" changes only README.md or the timeline file; otherwise ``timeline`` regenerates it for HEAD.
 """
 
 from __future__ import annotations
@@ -28,6 +29,7 @@ EVENT_START = datetime(2026, 12, 19, 11, 0, tzinfo=TZ)
 BEGIN, END = "<!--timeline:begin-->", "<!--timeline:end-->"
 SECTION = re.compile(re.escape(BEGIN) + r"\n(.*?)" + re.escape(END), re.S)
 THROUGH = re.compile(r"through commit `([0-9a-f]{40})`")
+DOC = "docs/TIMELINE.md"
 
 
 # A commit subject that reads ambiguously in this table is shown reworded; the commit itself is unchanged.
@@ -103,8 +105,15 @@ def _exists(root: Path, sha: str) -> bool:
                           capture_output=True).returncode == 0
 
 
-def check(root: Path = ROOT, readme: str = "README.md") -> list[str]:
-    """Problems with the README section: missing, unknown commit, or text that differs from the history."""
+def target(root: Path = ROOT) -> str:
+    """The file that holds the section: docs/TIMELINE.md when it has the markers, else README.md."""
+    p = root / DOC
+    return DOC if p.is_file() and BEGIN in p.read_text(encoding="utf-8") else "README.md"
+
+
+def check(root: Path = ROOT, readme: str | None = None) -> list[str]:
+    """Problems with the section: missing, unknown commit, or text that differs from the history."""
+    readme = readme or target(root)
     text = (root / readme).read_text(encoding="utf-8")
     s, sha = section(text), through(text)
     if s is None:
@@ -118,8 +127,10 @@ def check(root: Path = ROOT, readme: str = "README.md") -> list[str]:
     return []
 
 
-def stale_commits(root: Path = ROOT, readme: str = "README.md") -> list[str]:
-    """Commits after the named one that change more than README.md (each would be missing from the section)."""
+def stale_commits(root: Path = ROOT, readme: str | None = None) -> list[str]:
+    """Commits after the named one that change more than README.md and the timeline file (each would be
+    missing from the section)."""
+    readme = readme or target(root)
     sha = through((root / readme).read_text(encoding="utf-8"))
     if sha is None or not _exists(root, sha):
         return ["(no commit named)"]
@@ -127,13 +138,14 @@ def stale_commits(root: Path = ROOT, readme: str = "README.md") -> list[str]:
     stale = []
     for c in out.split():
         files = [f for f in _git(root, "diff-tree", "--no-commit-id", "--name-only", "-r", c).split("\n") if f]
-        if any(f != readme for f in files):
+        if any(f not in (readme, "README.md") for f in files):
             stale.append(c)
     return stale
 
 
-def write(root: Path = ROOT, readme: str = "README.md") -> bool:
+def write(root: Path = ROOT, readme: str | None = None) -> bool:
     """Rewrite the section for HEAD unless it is already fresh. True if the file changed."""
+    readme = readme or target(root)
     p = root / readme
     text = p.read_text(encoding="utf-8")
     if section(text) is None:
@@ -163,10 +175,10 @@ def main(argv: list[str] | None = None) -> int:
             print(line)
         if stale:
             print(f"note: {len(stale)} commit(s) after the named one are not listed yet; run python -m tools timeline")
-        print("FAIL" if problems else "PASS: README timeline matches git history")
+        print("FAIL" if problems else f"PASS: {target()} timeline matches git history")
         return 1 if problems else 0
     changed = write()
-    print("README.md timeline rewritten for HEAD; commit it" if changed else "README.md timeline is up to date")
+    print(f"{target()} timeline rewritten for HEAD; commit it" if changed else f"{target()} timeline is up to date")
     return 0
 
 
