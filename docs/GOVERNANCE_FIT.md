@@ -43,7 +43,7 @@ Not done yet: the app (`/api/proposals`), the page, the bot and `python -m core.
 
 ## Self-dealing, large holders, check my vote
 
-Two optional rules per campaign, `core.governance.VoteRule`, passed as `tally_all(..., vote_rules={slug: VoteRule(...)})`. A campaign without one, and a proposal without `recipient_codes`, is tallied exactly as before: the run-2 tally and the demo tally keep the same bytes (`tests/test_selfvote.py`), and the run-2 audit still gives `PASS: 8/8 checks`.
+Two optional rules per campaign, `core.governance.VoteRule`, passed as `tally_all(..., vote_rules={slug: VoteRule(...)})`. A campaign without one, and a proposal without `recipient_codes`, is tallied exactly as before: the run-2 tally and the demo tally keep the same bytes (`tests/test_selfvote.py`; the demo's pinned value changed once, when its proposals gained arguments for and against), and the run-2 audit still gives `PASS: 8/8 checks`.
 
 | Pain point | Our rule | Where tested | Limit |
 |---|---|---|---|

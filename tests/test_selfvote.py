@@ -28,7 +28,9 @@ _n = iter(range(1, 10_000))
 
 # sha256 of every tally's JSON before this feature existed (computed with the previous core/governance.py)
 RUN2_TALLY_SHA = "39044b2f62adf74a0a5e2b9487c76d6c32362f5a28952a78edd58fead3f49040"
-DEMO_TALLY_SHA = "d8f9a160a1ce815816be6da4f6763152f4deeecc940a69b0f48f4665c8629792"
+# changed once on purpose: the demo proposals gained arguments for / against (core/chain_mock.py _ARGS), part of each
+# proposal's text and anchored digest (was d8f9a160...); the run-2 tally above, whose proposals have none, did not change
+DEMO_TALLY_SHA = "c288ee8c348264ebaaf8010810a8b0fa3a6311df2280639285e7db4892f1ad85"
 
 
 def tx(direction, amount, memo, height):

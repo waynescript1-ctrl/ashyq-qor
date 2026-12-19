@@ -37,7 +37,7 @@ def test_digest_is_unchanged_without_arguments_and_pins_them_when_set():
     p = replace(DEMO_PROPOSALS[0], arguments={})
     old = proposal_digest(p)
     d = p.to_dict()
-    d.pop("arguments")
+    d.pop("arguments", None)
     assert proposal_digest(load_proposal(d)) == old  # proposals published before arguments existed
     assert proposal_digest(replace(p, arguments=ARGS)) != old
     assert proposal_digest(replace(p, arguments={"for": {"en": "other"}})) != proposal_digest(replace(p, arguments=ARGS))

@@ -140,7 +140,10 @@ class Proposal:
         return d.get(lang) or d.get("en") or d.get("ru") or d.get("kk") or ""
 
     def to_dict(self) -> dict[str, Any]:
-        return asdict(self)
+        d = asdict(self)
+        if not d.get("arguments"):  # absent, not {}: tallies and packs of proposals without arguments keep their bytes
+            d.pop("arguments", None)
+        return d
 
 
 @dataclass
