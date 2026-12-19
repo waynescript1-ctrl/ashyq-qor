@@ -1,0 +1,431 @@
+"""Provider-agnostic rewording of the explainer's template text (docs/AI_HELPER.md).
+
+The code computes every number and verdict (core/explain.py). A model may only
+reword that text, and its wording is used only if :func:`guard` passes: the same
+numbers, amounts, txids, donor codes and verdict words as the template, nothing
+added. Otherwise the template text is kept and the reason is returned with it.
+
+Backends (``INFERENCE_BACKEND`` or ``--backend``):
+
+* ``none``  (default): the template text as is, nothing leaves the machine;
+* ``local``: the small local model core/explain.py uses (llama-server or llama_cpp);
+* ``http``:  any OpenAI-compatible ``POST {INFERENCE_BASE_URL}/chat/completions``
+  with ``INFERENCE_MODEL`` and ``INFERENCE_API_KEY``, read from the environment only;
+* ``overpay``: Overpay's AI Inference listing as its public docs describe it
+  (``POST /api/v1/orders`` paid from credits with ``authorization_cents`` as the
+  per-call cap, then ``GET /api/v1/orders/{id}`` until ``fulfillment_status`` is
+  ``delivered``), with ``OVERPAY_API_KEY``, ``OVERPAY_LISTING_ID``, ``OVERPAY_MAX_CENTS``
+  (default 5). Written against the docs and a local stub only: not yet called against the live service.
+
+What leaves the machine with a remote backend: one fixed instruction plus the public
+template text (campaign title, totals, proposal numbers and titles, verdicts,
+the verify command). Text that holds a donor code, a vote key or a viewing key
+is not sent at all. The key goes only into the Authorization header: it is never
+logged, printed, stored or put into an error message.
+
+Every call that reaches a model is counted in ``INFERENCE_DATA_DIR`` (default
+``data/``, not tracked by git) so donors can see what the helper costs
+(``python -m tools explain --cost``) and vote on paying for it.
+"""
+
+from __future__ import annotations
+
+import json
+import logging
+import math
+import os
+import re
+import tempfile
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+import uuid
+from dataclasses import dataclass
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any, Callable
+
+from . import explain as ex
+from .memo import CROCKFORD
+from .models import ZAT_PER_ZEC
+
+log = logging.getLogger("ashyq.inference")
+
+ROOT = Path(__file__).resolve().parent.parent
+BACKENDS = ("none", "local", "http", "overpay")
+PAID = ("http", "overpay")
+USAGE_FILE = "inference_usage.json"
+
+MAX_INPUT_CHARS = 6000      # a template longer than this is not sent anywhere
+MAX_OUTPUT_CHARS = 4000     # a longer answer is rejected
+MAX_RESPONSE_BYTES = 256 * 1024
+MAX_TOKENS = 600
+DEFAULT_TIMEOUT = 30.0
+MAX_TIMEOUT = 120.0
+
+TXID = re.compile(r"(?<![0-9a-fA-F])[0-9a-f]{64}(?![0-9a-fA-F])")
+_C = f"[{CROCKFORD}]"
+DONOR_CODE = re.compile(rf"(?<![0-9A-Za-z])(?=[0-9A-Z-]*[0-9])(?=[0-9A-Z-]*[A-Z]){_C}{{4}}-?{_C}{{4,5}}(?![0-9A-Za-z])")
+VOTE_KEY = re.compile(rf"(?<![0-9A-Za-z])[0-9]{{1,3}}\.{_C}{{16}}(?![0-9A-Za-z])")
+VIEWING_KEY = re.compile(r"\b(?:uview|uivk|zxview|zxivk|uviewtest|uivktest)[0-9a-z]{20,}", re.I)
+
+
+def verdict_words(lang: str) -> list[str]:
+    """Words that state a verdict: proposal statuses, "final", the failed-checks warning."""
+    words = [s[lang] for s in ex.STATUS.values()]
+    words.append(ex.T["final"][lang])
+    words.append(ex.T["fail"][lang].split(":")[0])  # "Warning" / "Внимание" / "Назар аударыңыз"
+    return sorted(set(words), key=len, reverse=True)
+
+
+def _found_verdicts(text: str, lang: str) -> set[str]:
+    low, out = text.lower(), set()
+    for w in verdict_words(lang):  # longest first, so "no quorum" is not also read as a shorter word
+        if w.lower() in low:
+            out.add(w)
+            low = low.replace(w.lower(), " ")
+    return out
+
+
+def tokens(text: str, lang: str) -> dict[str, set[str]]:
+    """Txids, donor codes, numbers and verdict words of a text (numbers outside txids and codes)."""
+    txids = set(TXID.findall(text))
+    rest = TXID.sub(" ", text)
+    codes = {c.replace("-", "") for c in DONOR_CODE.findall(rest)}
+    rest = DONOR_CODE.sub(" ", rest)
+    return {"txids": txids, "donor codes": codes, "numbers": set(ex.NUMBER.findall(rest)),
+            "verdict words": _found_verdicts(text, lang)}
+
+
+def guard(template: str, rewritten: str, lang: str) -> tuple[bool, list[str]]:
+    """(ok, reasons): the rewording keeps every fact token of the template and adds none."""
+    if not rewritten.strip():
+        return False, ["empty answer"]
+    if len(rewritten) > MAX_OUTPUT_CHARS:
+        return False, [f"answer longer than {MAX_OUTPUT_CHARS} characters"]
+    a, b = tokens(template, lang), tokens(rewritten, lang)
+    why = []
+    for kind in a:
+        lost, added = sorted(a[kind] - b[kind]), sorted(b[kind] - a[kind])
+        if lost:
+            why.append(f"lost {kind} " + ", ".join(lost))
+        if added:
+            why.append(f"added {kind} " + ", ".join(added))
+    return not why, why
+
+
+def outbound_problem(text: str) -> str | None:
+    """Why this text must not leave the machine, or None."""
+    if len(text) > MAX_INPUT_CHARS:
+        return f"text longer than {MAX_INPUT_CHARS} characters"
+    if VOTE_KEY.search(text):
+        return "text holds a vote key"
+    if VIEWING_KEY.search(text):
+        return "text holds a viewing key"
+    if DONOR_CODE.search(TXID.sub(" ", text)):
+        return "text holds a donor code"
+    return None
+
+
+# --- backends ---------------------------------------------------------------------
+
+Call = Callable[[str], "tuple[str, dict[str, int] | None]"]
+
+
+@dataclass
+class Backend:
+    name: str
+    call: Call | None  # None: no model, the template is used
+    why: str           # where the text goes, or why there is no model
+    remote: bool = False
+
+
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *args: Any, **kw: Any) -> None:  # the key must not follow a redirect
+        return None
+
+
+def _timeout(env: dict[str, str]) -> float:
+    try:
+        t = float(env.get("INFERENCE_TIMEOUT", DEFAULT_TIMEOUT))
+    except ValueError:
+        t = DEFAULT_TIMEOUT
+    return min(max(t, 1.0), MAX_TIMEOUT)
+
+
+def _check_base(base: str) -> str | None:
+    u = urllib.parse.urlsplit(base)
+    local = u.hostname in ("127.0.0.1", "localhost", "::1")
+    if u.scheme != "https" and not (u.scheme == "http" and local):
+        return "the base URL must be https:// (plain http only for localhost)"
+    return None
+
+
+def _json_request(opener: urllib.request.OpenerDirector, url: str, key: str, timeout: float,
+                  body: dict[str, Any] | None = None, headers: dict[str, str] | None = None) -> Any:
+    """One JSON request with the key in the Authorization header only; capped response, no redirects."""
+    h = {"Authorization": "Bearer " + key, "Accept": "application/json"} | (headers or {})
+    data = None
+    if body is not None:
+        data = json.dumps(body).encode()
+        h["Content-Type"] = "application/json"
+    req = urllib.request.Request(url, data=data, method="POST" if body is not None else "GET", headers=h)
+    with opener.open(req, timeout=timeout) as r:
+        raw = r.read(MAX_RESPONSE_BYTES + 1)
+    if len(raw) > MAX_RESPONSE_BYTES:
+        raise ValueError("response too large")
+    return json.loads(raw)
+
+
+def _int_fields(d: Any, names: tuple[str, ...]) -> dict[str, int]:
+    if not isinstance(d, dict):
+        return {}
+    return {k: int(d[k]) for k in names if isinstance(d.get(k), (int, float)) and not isinstance(d.get(k), bool)
+            and d[k] >= 0}
+
+
+def _http_backend(env: dict[str, str]) -> Backend:
+    base = env.get("INFERENCE_BASE_URL", "").strip().rstrip("/")
+    model = env.get("INFERENCE_MODEL", "").strip()
+    key = env.get("INFERENCE_API_KEY", "").strip()
+    missing = [n for n, v in (("INFERENCE_BASE_URL", base), ("INFERENCE_MODEL", model), ("INFERENCE_API_KEY", key))
+               if not v]
+    if missing:
+        return Backend("http", None, "http backend not configured: set " + ", ".join(missing))
+    if (bad := _check_base(base)):
+        return Backend("http", None, "INFERENCE_BASE_URL: " + bad)
+    timeout = _timeout(env)
+    opener = urllib.request.build_opener(_NoRedirect)
+    u = urllib.parse.urlsplit(base)
+
+    def call(prompt: str) -> tuple[str, dict[str, int] | None]:
+        d = _json_request(opener, base + "/chat/completions", key, timeout,
+                          {"model": model, "messages": [{"role": "user", "content": prompt}],
+                           "temperature": 0, "max_tokens": MAX_TOKENS})
+        text = d["choices"][0]["message"]["content"]
+        if not isinstance(text, str):
+            raise ValueError("no text in the response")
+        return text, _int_fields(d.get("usage"), ("prompt_tokens", "completion_tokens")) or None
+
+    return Backend("http", call, f"OpenAI-compatible endpoint at {u.scheme}://{u.hostname}", remote=True)
+
+
+OVERPAY_BASE = "https://overpay.com"
+OVERPAY_LISTING = "7d695e95-6c9c-5a26-a685-57fec7f8bfad"  # "AI Inference" in Overpay's docs (docs/services/inference)
+OVERPAY_MODEL = "openai/gpt-5-mini"
+OVERPAY_FAILED = ("failed", "cancelled", "rejected")
+OVERPAY_MAX_CENTS = 5  # authorization_cents per call: the cap one call may hold
+
+
+class ProviderError(Exception):
+    """A provider's own failure code (never its message text, which may echo a request)."""
+
+
+def _overpay_backend(env: dict[str, str]) -> Backend:
+    key = env.get("OVERPAY_API_KEY", "").strip()
+    if not key:
+        return Backend("overpay", None, "overpay backend not configured: set OVERPAY_API_KEY")
+    base = (env.get("OVERPAY_BASE_URL") or OVERPAY_BASE).strip().rstrip("/")
+    if (bad := _check_base(base)):
+        return Backend("overpay", None, "OVERPAY_BASE_URL: " + bad)
+    model = (env.get("OVERPAY_MODEL") or OVERPAY_MODEL).strip()
+    listing = (env.get("OVERPAY_LISTING_ID") or OVERPAY_LISTING).strip()
+    cap = _int_fields({"c": _num(env.get("OVERPAY_MAX_CENTS", OVERPAY_MAX_CENTS))}, ("c",)).get("c", OVERPAY_MAX_CENTS)
+    timeout = _timeout(env)
+    try:
+        poll = min(max(float(env.get("OVERPAY_POLL_SECONDS", "1")), 0.05), 10.0)
+    except ValueError:
+        poll = 1.0
+    opener = urllib.request.build_opener(_NoRedirect)
+    api = base + "/api/v1/orders"
+
+    def call(prompt: str) -> tuple[str, dict[str, int] | None]:
+        body: dict[str, Any] = {"listing_id": listing, "pay": "merchant_credits",
+                                "buyer_note": json.dumps({"model": model, "prompt": prompt}),
+                                "authorization_cents": cap}  # the most one call may hold; the unused part is refunded
+        deadline = time.monotonic() + timeout
+        order = _json_request(opener, api, key, timeout, body, {"Idempotency-Key": str(uuid.uuid4())})["data"]
+        oid = str(order["id"])
+        if not re.fullmatch(r"[A-Za-z0-9_-]{1,100}", oid):
+            raise ValueError("odd order id")
+        while order.get("fulfillment_status") != "delivered" or order.get("delivered_content") is None:
+            if order.get("fulfillment_status") in OVERPAY_FAILED:
+                raise ProviderError("order " + str(order["fulfillment_status"]))
+            left = deadline - time.monotonic()
+            if left <= 0:
+                raise TimeoutError("order not delivered in time")
+            time.sleep(min(poll, left))
+            order = _json_request(opener, f"{api}/{oid}", key, max(left, 1.0))["data"]
+        out = json.loads(order["delivered_content"])
+        if out.get("error"):
+            raise ProviderError("delivery error " + re.sub(r"[^a-z0-9_]", "", str(out.get("reason_code") or ""))[:40])
+        text = out.get("description")
+        if not isinstance(text, str):
+            raise ValueError("no text in the delivery")
+        usage = _int_fields(out.get("usage"), ("prompt_tokens", "completion_tokens", "input_tokens", "output_tokens"))
+        usage = {"prompt_tokens": usage.get("prompt_tokens", usage.get("input_tokens", 0)),
+                 "completion_tokens": usage.get("completion_tokens", usage.get("output_tokens", 0))} if usage else {}
+        charged = _int_fields(out, ("charged_cents",)) or (
+            {"charged_cents": order["captured_cents"]} if _int_fields(order, ("captured_cents",)) else {})
+        authorized = _int_fields(order, ("authorized_cents",)).get("authorized_cents", cap)
+        return text, usage | charged | {"authorized_cents": authorized}
+
+    return Backend("overpay", call, f"Overpay AI Inference ({model}) at {urllib.parse.urlsplit(base).hostname}",
+                   remote=True)
+
+
+def _num(v: Any) -> float | None:
+    try:
+        return float(v)
+    except (TypeError, ValueError):
+        return None
+
+
+def get_backend(name: str | None = None, env: dict[str, str] | None = None) -> Backend:
+    env = dict(os.environ) if env is None else env
+    name = (name or env.get("INFERENCE_BACKEND") or "none").strip().lower()
+    if name not in BACKENDS:
+        raise ValueError(f"backend must be one of {BACKENDS}")
+    if name == "none":
+        return Backend("none", None, "no model: template text")
+    if name == "local":
+        runtime, why = ex.find_runtime(env)
+        if runtime is None:
+            return Backend("local", None, why)
+        return Backend("local", lambda p: (runtime(p), None), why)
+    return _http_backend(env) if name == "http" else _overpay_backend(env)
+
+
+# --- usage counter -----------------------------------------------------------------
+
+
+def data_dir(env: dict[str, str] | None = None) -> Path:
+    env = dict(os.environ) if env is None else env
+    return Path(env.get("INFERENCE_DATA_DIR") or ROOT / "data")
+
+
+def month_now() -> str:
+    return datetime.now(timezone.utc).strftime("%Y-%m")
+
+
+def load_usage(path: Path) -> dict[str, Any]:
+    try:
+        d = json.loads(path.read_text(encoding="utf-8"))
+        return d if isinstance(d, dict) and isinstance(d.get("months"), dict) else {"months": {}}
+    except (OSError, ValueError):
+        return {"months": {}}
+
+
+def record(path: Path, backend: str, outcome: str, prompt: str, answer: str,
+           usage: dict[str, int] | None, month: str | None = None) -> None:
+    """Count one model call. Only counts and sizes are stored, never the text."""
+    d = load_usage(path)
+    m = d["months"].setdefault(month or month_now(), {}).setdefault(
+        backend, {"calls": 0, "accepted": 0, "rejected": 0, "failed": 0, "tokens": 0, "estimated_tokens": 0,
+                  "charged_cents": 0, "authorized_cents": 0})
+    m["calls"] += 1
+    m[outcome] = m.get(outcome, 0) + 1
+    for k in ("charged_cents", "authorized_cents"):  # what a call was allowed to hold vs what it cost
+        m[k] = m.get(k, 0) + (usage or {}).get(k, 0)
+    if usage and (usage.get("prompt_tokens") or usage.get("completion_tokens")):
+        m["tokens"] += usage.get("prompt_tokens", 0) + usage.get("completion_tokens", 0)
+    else:  # the provider gave no count: about 4 characters per token
+        n = math.ceil((len(prompt) + len(answer)) / 4)
+        m["tokens"] += n
+        m["estimated_tokens"] += n
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=".usage-")
+        with os.fdopen(fd, "w", encoding="utf-8") as fh:
+            json.dump(d, fh, indent=1, sort_keys=True)
+        os.replace(tmp, path)
+    except OSError as e:  # counting must never break the explainer
+        log.warning("inference usage not saved: %s", type(e).__name__)
+
+
+# --- rephrase ----------------------------------------------------------------------
+
+
+def rephrase_result(text: str, lang: str, backend: Backend | None = None, *,
+                    env: dict[str, str] | None = None, usage_file: Path | None = None) -> dict[str, Any]:
+    """{"text", "source": "model"|"template", "backend", "note"}."""
+    if lang not in ex.LANGS:
+        raise ValueError(f"lang must be one of {ex.LANGS}")
+    env = dict(os.environ) if env is None else env
+    b = backend or get_backend(None, env)
+    res = {"text": text, "source": "template", "backend": b.name}
+    if b.call is None:
+        return res | {"note": b.why}
+    problem = outbound_problem(text) if b.remote else (
+        f"text longer than {MAX_INPUT_CHARS} characters" if len(text) > MAX_INPUT_CHARS else None)
+    if problem:
+        return res | {"note": f"not sent ({problem}): template text"}
+    prompt = ex.PROMPT[lang].format(text=text)
+    usage_path = usage_file or data_dir(env) / USAGE_FILE
+    try:
+        raw, usage = b.call(prompt)
+    except Exception as e:  # noqa: BLE001 - a model failure never breaks the explainer; no message text (it may echo a header)
+        kind = (f"HTTP {e.code}" if isinstance(e, urllib.error.HTTPError)
+                else f"ProviderError: {e}" if isinstance(e, ProviderError) else type(e).__name__)
+        log.info("inference %s failed: %s", b.name, kind)
+        record(usage_path, b.name, "failed", prompt, "", None)
+        return res | {"note": f"model failed ({kind}): template text"}
+    out = ex._strip_think(raw)
+    ok, why = guard(text, out, lang)
+    record(usage_path, b.name, "accepted" if ok else "rejected", prompt, raw, usage)
+    if not ok:
+        return res | {"note": "model output rejected by the guard (" + "; ".join(why) + "): template text"}
+    return {"text": out, "source": "model", "backend": b.name,
+            "note": f"reworded by {b.why}; every number, txid, donor code and verdict checked against the template"}
+
+
+def rephrase(text: str, lang: str, backend: Backend | None = None, **kw: Any) -> str:
+    """The reworded text if the guard passes, else the template text."""
+    return rephrase_result(text, lang, backend, **kw)["text"]
+
+
+# --- cost of the helper's inference, for a donor vote -------------------------------
+
+
+def cost_report(usage: dict[str, Any], month: str, *, zec_per_1k_tokens: float | None,
+                fund_balance_zat: int | None, usd_per_zec: float | None = None) -> dict[str, Any]:
+    """Calls and tokens of one month, the cost of the paid backends (http, overpay), its share of the fund.
+
+    Cost: what Overpay reports it charged (``charged_cents``) at ``usd_per_zec``, plus the tokens of
+    providers that report no charge at ``zec_per_1k_tokens``. Unknown if a needed price is not given."""
+    m = usage.get("months", {}).get(month, {})
+    paid = [m[b] for b in PAID if b in m]
+    calls, toks = sum(x.get("calls", 0) for x in paid), sum(x.get("tokens", 0) for x in paid)
+    cents = sum(x.get("charged_cents", 0) for x in paid)
+    authorized = sum(x.get("authorized_cents", 0) for x in paid)
+    priced_by_tokens = sum(x.get("tokens", 0) for x in paid if not x.get("charged_cents"))
+    out: dict[str, Any] = {"month": month, "backends": m, "paid_calls": calls, "paid_tokens": toks,
+                           "estimated_tokens": sum(x.get("estimated_tokens", 0) for x in paid),
+                           "charged_cents": cents, "authorized_cents": authorized, "cost_zat": None, "share_of_fund": None}
+    zat = 0.0
+    if cents:
+        if not usd_per_zec:
+            return out
+        zat += cents / 100 / usd_per_zec * ZAT_PER_ZEC
+    if priced_by_tokens:
+        if zec_per_1k_tokens is None:
+            return out
+        zat += priced_by_tokens / 1000 * zec_per_1k_tokens * ZAT_PER_ZEC
+    out["cost_zat"] = math.ceil(zat)
+    if fund_balance_zat:
+        out["share_of_fund"] = out["cost_zat"] / fund_balance_zat
+    return out
+
+
+DRAFT_FILE = ROOT / "knowledge" / "inference_proposal.json"
+PLACEHOLDER = "PLACEHOLDER"
+
+
+def load_draft(path: Path = DRAFT_FILE) -> dict[str, Any]:
+    return json.loads(Path(path).read_text(encoding="utf-8"))
+
+
+def draft_ready(draft: dict[str, Any]) -> bool:
+    """False while the recipient is still the placeholder (no provider address yet)."""
+    return PLACEHOLDER not in str(draft.get("recipient", ""))
