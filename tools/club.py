@@ -1,4 +1,4 @@
-"""Student club voting on DEMO DATA: python -m tools club demo|budget [--members N] [--lang kk|ru|en]
+"""Student club voting on DEMO DATA: python -m tools club demo|budget|ccf [--members N] [--lang kk|ru|en]
 
 ``demo``: a club of N members pays dues, the treasurer publishes a proposal (with a conflict-of-interest
 disclosure and two milestones) and pins its text on chain, each member's eligibility is checked, votes are
@@ -6,6 +6,9 @@ collected, the tally is read, the spend waits for the result to be final, and th
 
 ``budget``: participatory budgeting. Three proposals compete for one budget; the approved ones are funded
 from the top by weighted "yes" votes until the budget runs out (rule: :func:`allocate`).
+
+``ccf``: a quarterly round after ZIP 1016 (Coinholder-Controlled Fund): four proposals, a public review
+window, an absolute quorum, one veto by the fund and one overdue milestone report (:class:`CcfRound`).
 
 Everything runs on a fresh MockChain (no real coins, no network) through the app's own code: the API
 answers eligibility (POST /api/voting) and builds every vote (POST /api/proposals/<id>/vote), the tally is
@@ -450,9 +453,246 @@ def run_budget(members: int = 6, lang: str = "en", out=print) -> dict[str, Any]:
         club.close()
 
 
+# --- a quarterly round after ZIP 1016 (Coinholder-Controlled Fund), DEMO DATA ----------------
+
+CCF_SLUG = "community-fund"
+CCF_QUORUM_ZAT = 8_000_000  # 0.08 ZEC: the demo's absolute quorum (ZIP 1016 on mainnet: 420,000 ZEC)
+REVIEW_BLOCKS = 8  # public review before voting (ZIP 1016: 30 days)
+CCF_VOTE_BLOCKS = 16
+CCF_HOLDERS = [("Aruzhan", 5_000_000), ("Daniyar", 4_000_000), ("Madina", 3_000_000), ("Nurlan", 2_000_000),
+               ("Saule", 2_000_000), ("Timur", 1_000_000)]
+VETO_REASON = "The recipient did not pass the legal check required for a grant; the fund cannot pay it."
+REPORT_TEXT = "P1 M1 report: kk and ru wallet strings translated, 1,240 lines, reviewed by two native speakers."
+# (id, titles kk/ru/en, amount, milestones [(title en, share %, due blocks after finality or 0)])
+CCF_PROPOSALS = [
+    (1, ("Әмиянды қазақ және орыс тіліне аудару", "Перевод кошелька на казахский и русский", "Wallet translation to Kazakh and Russian"),
+     6_000_000, [("Strings translated", 50, 6), ("Release with the translation", 50, 60)]),
+    (2, ("Блок-эксплорер айнасы", "Зеркало блок-эксплорера", "Block explorer mirror"), 4_000_000, []),
+    (3, ("Студенттер кездесуі", "Встреча студентов", "Student meetup"), 2_000_000, []),
+    (4, ("Аппараттық әмиян нұсқаулығы", "Руководство по аппаратному кошельку", "Hardware wallet guide"),
+     5_000_000, [("Draft guide", 40, 8), ("Final guide", 60, 60)]),
+]
+# who votes how: (holder index, proposal id, choice); the first one is cast during the review window
+CCF_EARLY_VOTE = (1, 1, "no")
+CCF_VOTES = [(0, 1, "yes"), (1, 1, "yes"), (2, 1, "no"), (3, 1, "yes"),
+             (0, 2, "yes"), (2, 2, "yes"), (4, 2, "no"),
+             (5, 3, "yes"), (4, 3, "abstain"),
+             (0, 4, "yes"), (1, 4, "yes"), (3, 4, "no")]
+
+TC: dict[str, dict[str, str]] = {
+    "banner": {
+        "kk": "ДЕМО ДЕРЕКТЕР: MockChain, нақты монета жоқ, желі жоқ. ZIP 1016 үлгісіндегі тоқсандық раунд (Coinholder-Controlled Fund).",
+        "ru": "ДЕМО-ДАННЫЕ: MockChain, настоящих монет нет, сети нет. Квартальный раунд по образцу ZIP 1016 (Coinholder-Controlled Fund).",
+        "en": "DEMO DATA: MockChain, no real coins, no network. A quarterly round after ZIP 1016 (Coinholder-Controlled Fund).",
+    },
+    "rule": {"kk": "Ереже zip1016: кворум {q} ZEC (абсолютті; mainnet-те 420 000 ZEC), жай көпшілік, дауыс беруге дейін {r} блок ашық талқылау",
+             "ru": "Правило zip1016: кворум {q} ZEC (абсолютный; в mainnet 420 000 ZEC), простое большинство, {r} блоков открытого обсуждения до голосования",
+             "en": "Rule zip1016: quorum {q} ZEC (absolute; 420,000 ZEC on mainnet), simple majority, {r} blocks of public review before voting"},
+    "c1": {"kk": "1. Монета ұстаушылар қорды толтырады", "ru": "1. Держатели монет пополняют фонд", "en": "1. Coinholders fund the round"},
+    "gift": {"kk": "  {name:<8} код {code}: {amount} ZEC", "ru": "  {name:<8} код {code}: {amount} ZEC",
+             "en": "  {name:<8} code {code}: {amount} ZEC"},
+    "c2": {"kk": "2. Ұсыныстар жарияланады, мәтіндері блокчейнде бекітіледі",
+           "ru": "2. Предложения опубликованы, тексты закреплены в блокчейне",
+           "en": "2. Proposals are published, their texts pinned on chain"},
+    "prop": {"kk": "  P{id}: {title}, {amount} ZEC", "ru": "  P{id}: {title}, {amount} ZEC", "en": "  P{id}: {title}, {amount} ZEC"},
+    "ms": {"kk": "    M{n}: {title}, {amount} ZEC, есеп {due} блокқа дейін", "ru": "    M{n}: {title}, {amount} ZEC, отчёт до блока {due}",
+           "en": "    M{n}: {title}, {amount} ZEC, report due by block {due}"},
+    "window": {"kk": "  Талқылау {r} блокқа дейін, дауыс беру {d} блокқа дейін",
+               "ru": "  Обсуждение до блока {r}, голосование до блока {d}",
+               "en": "  Public review until block {r}, voting until block {d}"},
+    "c3": {"kk": "3. Талқылау кезінде берілген дауыс саналмайды", "ru": "3. Голос во время обсуждения не считается",
+           "en": "3. A vote cast during the review does not count"},
+    "early": {"kk": "  {name} P{id} бойынша ерте дауыс берді, блок {h}: voted_before_review_end",
+              "ru": "  {name} проголосовал(а) по P{id} раньше срока, блок {h}: voted_before_review_end",
+              "en": "  {name} voted on P{id} too early, block {h}: voted_before_review_end"},
+    "c4": {"kk": "4. Дауыс беру", "ru": "4. Голосование", "en": "4. Voting"},
+    "vote": {"kk": "  {name:<8} P{id} «{c}», блок {h}", "ru": "  {name:<8} P{id} «{c}», блок {h}",
+             "en": "  {name:<8} P{id} {c}, block {h}"},
+    "c5": {"kk": "5. Нәтиже: абсолютті кворум және жай көпшілік", "ru": "5. Итог: абсолютный кворум и простое большинство",
+           "en": "5. Result: absolute quorum and simple majority"},
+    "tally": {"kk": "  P{id}: {st}. Иә {y}, жоқ {n}, қалыс {a} ZEC; қатысты {t} / кворум {q} ZEC",
+              "ru": "  P{id}: {st}. За {y}, против {n}, воздержались {a} ZEC; участие {t} из кворума {q} ZEC",
+              "en": "  P{id}: {st}. Yes {y}, no {n}, abstain {a} ZEC; took part {t} of quorum {q} ZEC"},
+    "c6": {"kk": "6. Вето: қор P{id} бойынша вето жібереді (ZIP 1016-да Key-Holder ұйымдары)",
+           "ru": "6. Вето: фонд налагает вето на P{id} (в ZIP 1016 это делают Key-Holder организации)",
+           "en": "6. Veto: the fund vetoes P{id} (in ZIP 1016, the Key-Holder Organizations)"},
+    "veto": {"kk": "  Себебі: {why}\n  Блок {h}: {memo}", "ru": "  Причина: {why}\n  Блок {h}: {memo}",
+             "en": "  Reason: {why}\n  Block {h}: {memo}"},
+    "c7": {"kk": "7. Кезеңдер мен есептер", "ru": "7. Этапы и отчёты", "en": "7. Milestones and reports"},
+    "paid": {"kk": "  Блок {h}: P{id} M{n} төленді, {amount} ZEC", "ru": "  Блок {h}: оплачен P{id} M{n}, {amount} ZEC",
+             "en": "  Block {h}: paid P{id} M{n}, {amount} ZEC"},
+    "report": {"kk": "  Блок {h}: P{id} M{n} есебі бекітілді (sha256 {d}…)",
+               "ru": "  Блок {h}: отчёт P{id} M{n} закреплён (sha256 {d}…)",
+               "en": "  Block {h}: report of P{id} M{n} pinned (sha256 {d}…)"},
+    "overdue": {"kk": "  P{id} M{n} есебі {due} блокқа дейін келмеді: milestone_overdue, жаңа дауыс керек",
+                "ru": "  Отчёт P{id} M{n} не пришёл до блока {due}: milestone_overdue, нужен новый голос",
+                "en": "  The report of P{id} M{n} was due by block {due} and did not come: milestone_overdue, a new vote is due"},
+    "c8": {"kk": "8. Белгілер", "ru": "8. Флаги", "en": "8. Flags"},
+    "flags": {"kk": "  P{id} [{st}]: {f}", "ru": "  P{id} [{st}]: {f}", "en": "  P{id} [{st}]: {f}"},
+    "noflags": {"kk": "белгі жоқ", "ru": "флагов нет", "en": "no flags"},
+    "c9": {"kk": "9. Аудит: блокчейн жолдарынан, zip1016 ережесімен", "ru": "9. Аудит: из строк блокчейна, по правилу zip1016",
+           "en": "9. Audit: from chain rows, with the zip1016 rule"},
+    "next": {"kk": "Тоқсандық есеп: python -m tools quarterly --from {a} --to {b}",
+             "ru": "Квартальный отчёт: python -m tools quarterly --from {a} --to {b}",
+             "en": "Quarterly report: python -m tools quarterly --from {a} --to {b}"},
+    "abstain": {"kk": "қалыс", "ru": "воздерж.", "en": "abstain"},
+    "st_vetoed": {"kk": "вето", "ru": "вето", "en": "vetoed"},
+}
+
+
+class CcfRound:
+    """A quarterly round on a fresh MockChain, driven with the core functions only (no app): the zip1016
+    rule lives in core.governance and is passed to the tally explicitly (the app and core.audit do not
+    apply it yet, docs/GOVERNANCE_FIT.md)."""
+
+    def __init__(self, lang: str = "en", out=None):
+        from core.governance import Zip1016Rule
+
+        self.lang, self.out = lang, out or (lambda *_: None)
+        self.chain = MockChain(tip=BASE_HEIGHT, fixtures=False)
+        self.campaign = Campaign(slug=CCF_SLUG, title_kk="Қауымдастық қоры", title_ru="Фонд сообщества",
+                                 title_en="Community fund", address=demo_address(CCF_SLUG), goal_zat=20_000_000,
+                                 created_at=height_time(BASE_HEIGHT))
+        self.chain.campaigns = [self.campaign]
+        self.holders = [Member(n, demo_seed(f"ccf-{i}"), votekey.donor_code_for_seed(demo_seed(f"ccf-{i}")), a)
+                        for i, (n, a) in enumerate(CCF_HOLDERS)]
+        self.proposals: list[Proposal] = []
+        self.rule: Any = None
+        self.Rule = Zip1016Rule
+        self.start = BASE_HEIGHT + 1
+
+    def say(self, key: str, **kw: Any) -> None:
+        self.out(TC[key][self.lang].format(**kw) if key in TC else T[key][self.lang].format(**kw))
+
+    @property
+    def tip(self) -> int:
+        return self.chain.tip_height()
+
+    def mine_to(self, height: int) -> None:
+        if self.tip < height:
+            self.chain.mine(height - self.tip)
+
+    def cast(self, i: int, pid: int, choice: str) -> int:
+        from core.governance import next_level
+        from core.memo import vote_memo
+
+        m = self.holders[i]
+        lvl = next_level(self.chain.list_transactions(), m.code)
+        self.chain.add_tx("in", 10_000, vote_memo(CCF_SLUG, pid, m.code, choice, lvl, votekey.key_at(m.seed, lvl)))
+        return self.chain.mine()  # one vote per block (docs/CLUB_VOTING.md, "One thing we found")
+
+    def out_tx(self, amount: int, memo: str) -> int:
+        self.chain.add_tx("out", amount, memo)
+        return self.chain.mine()
+
+    def tallies(self) -> dict[int, Any]:
+        from core.governance import tally_all
+
+        return tally_all(self.proposals, self.chain.list_transactions(), self.tip, rules={CCF_SLUG: self.rule})
+
+    def run(self) -> dict[str, Any]:
+        import hashlib
+
+        from core.memo import report_memo, veto_memo
+
+        lg = self.lang
+        self.out(TC["banner"][lg])
+        self.out("")
+        self.say("c1")
+        for m in self.holders:
+            self.chain.add_tx("in", m.dues, donation_memo(CCF_SLUG, m.code, "round Q1"))
+            self.say("gift", name=m.name, code=m.code, amount=zec(m.dues))
+        self.chain.mine()
+        self.out("")
+        self.say("c2")
+        published = self.tip + 1
+        review_until = published + REVIEW_BLOCKS
+        deadline = review_until + CCF_VOTE_BLOCKS
+        final = deadline + FINALITY_DEPTH + 1
+        self.rule = self.Rule(quorum_zat=CCF_QUORUM_ZAT, review_until=review_until)
+        for pid, titles, amount, mss in CCF_PROPOSALS:
+            raw = [{"title_kk": t, "title_ru": t, "title_en": t, "amount_zat": amount * share // 100,
+                    "due_height": final + due} for t, share, due in mss]
+            p = Proposal(id=pid, campaign_slug=CCF_SLUG, title_kk=titles[0], title_ru=titles[1], title_en=titles[2],
+                         amount_zat=amount, recipient=f"grantee-{pid}", deadline_height=deadline,
+                         created_at=height_time(self.tip), milestones=check_milestones(raw, amount))
+            self.proposals.append(p)
+            self.chain.add_tx("out", ANCHOR_FEE_ZAT, anchor_memo(CCF_SLUG, pid, proposal_digest(p)))
+            self.say("prop", id=pid, title=p.title(lg), amount=zec(amount))
+            for n, m in enumerate(p.milestones, 1):
+                self.say("ms", n=n, title=m["title_en"], amount=zec(m["amount_zat"]), due=m["due_height"])
+        self.chain.mine()
+        self.say("rule", q=zec(CCF_QUORUM_ZAT), r=REVIEW_BLOCKS)
+        self.say("window", r=review_until, d=deadline)
+        self.out("")
+        self.say("c3")
+        i, pid, choice = CCF_EARLY_VOTE
+        self.say("early", name=self.holders[i].name, id=pid, h=self.cast(i, pid, choice))
+        self.mine_to(review_until)
+        self.out("")
+        self.say("c4")
+        for i, pid, choice in CCF_VOTES:
+            c = TC["abstain"][lg] if choice == "abstain" else T[choice][lg]
+            self.say("vote", name=self.holders[i].name, id=pid, c=c, h=self.cast(i, pid, choice))
+        self.mine_to(deadline)
+        self.out("")
+        self.say("c5")
+        for pid, t in sorted(self.tallies().items()):
+            self.say("tally", id=pid, st=self.status(t.status), y=zec(t.yes_zat), n=zec(t.no_zat), a=zec(t.abstain_zat),
+                     t=zec(t.yes_zat + t.no_zat + t.abstain_zat), q=zec(t.quorum_zat))
+        self.out("")
+        self.say("c6", id=2)
+        reason = hashlib.sha256(VETO_REASON.encode()).hexdigest()
+        memo = veto_memo(CCF_SLUG, 2, reason)
+        self.say("veto", why=VETO_REASON, h=self.out_tx(ANCHOR_FEE_ZAT, memo), memo=memo)
+        self.out("")
+        self.say("c7")
+        self.mine_to(final - 1)
+        p1, p4 = self.proposals[0], self.proposals[3]
+        self.pay(p1, 1)
+        h = self.out_tx(ANCHOR_FEE_ZAT, report_memo(CCF_SLUG, 1, 1, hashlib.sha256(REPORT_TEXT.encode()).hexdigest()))
+        self.say("report", h=h, id=1, n=1, d=hashlib.sha256(REPORT_TEXT.encode()).hexdigest()[:12])
+        self.pay(p1, 2)
+        self.pay(p4, 1)
+        due = p4.milestones[0]["due_height"]
+        self.mine_to(due + 1)
+        self.say("overdue", id=4, n=1, due=due)
+        self.out("")
+        res = self.tallies()
+        self.say("c8")
+        for pid, t in sorted(res.items()):
+            self.say("flags", id=pid, st=self.status(t.status), f=", ".join(t.flags) or TC["noflags"][lg])
+        self.out("")
+        self.say("c9")
+        from .quarterly import rule_audit
+
+        _, checks = rule_audit(self.chain.list_transactions(), [CCF_SLUG], self.proposals, self.tip,
+                               {CCF_SLUG: self.rule})
+        for name, ok, detail in checks:
+            self.out(f"  {'PASS' if ok else 'FAIL'}  {name}: {detail}")
+        k = sum(1 for _, ok, _ in checks if ok)
+        self.say("verdict_ok" if k == len(checks) else "verdict_bad", k=k, n=len(checks))
+        self.say("next", a=self.start, b=self.tip)
+        return {"tallies": {pid: t.to_dict() for pid, t in res.items()}, "passed": k, "checks": len(checks),
+                "ok": k == len(checks), "tip": self.tip, "start": self.start}
+
+    def pay(self, p: Proposal, n: int) -> None:
+        amount = p.milestones[n - 1]["amount_zat"]
+        h = self.out_tx(amount, spend_memo(CCF_SLUG, f"grant P{p.id} M{n}", proposal_id=p.id, milestone=n))
+        self.say("paid", h=h, id=p.id, n=n, amount=zec(amount))
+
+    def status(self, st: str) -> str:
+        return (TC.get("st_" + st) or T["st_" + st])[self.lang]
+
+
+def run_ccf(lang: str = "en", out=print) -> dict[str, Any]:
+    return CcfRound(lang, out).run()
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="python -m tools club", description=__doc__.split("\n\n")[0])
-    ap.add_argument("what", choices=("demo", "budget"), help="demo: one proposal end to end; budget: three compete")
+    ap.add_argument("what", choices=("demo", "budget", "ccf"),
+                    help="demo: one proposal end to end; budget: three compete; ccf: a ZIP 1016 quarterly round")
     ap.add_argument("--members", type=int, default=6, help="club size, 3 to 40 (default 6; the last one has not paid)")
     ap.add_argument("--lang", choices=("kk", "ru", "en"), default="en")
     a = ap.parse_args(argv)
@@ -461,6 +701,10 @@ def main(argv: list[str] | None = None) -> int:
     from .report import safe_stdout
 
     safe_stdout()
+    if a.what == "ccf":
+        r = run_ccf(a.lang)
+        sys.stdout.flush()
+        return 0 if r["ok"] else 1
     r = (run_demo if a.what == "demo" else run_budget)(a.members, a.lang)
     sys.stdout.flush()
     return 0 if r["ok"] else 1
