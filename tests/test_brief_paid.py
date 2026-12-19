@@ -198,7 +198,8 @@ def test_a_model_that_adds_a_fact_is_refused_and_the_template_is_published(world
     v = pr.public_view(pr.load_book(book), q["nonce"])
     assert v["source"] == "template" and "rejected by the guard" in v["note"] and "999" not in v["text"]
     assert v["text"].startswith("P1 «") and "одобрено" in v["text"] and "Получатель: " in v["text"]
-    assert v["charged_cents"] == 0.41  # a rejected answer is paid for too: it is in the books
+    # a rejected answer is paid for too, and so is its one retry: both are in the books
+    assert v["charged_cents"] == 0.82 and len(model.prompts) == 2 and "999" in model.prompts[1]
 
 
 def test_unknown_proposal_or_campaign_is_kept_without_a_model_call(world):

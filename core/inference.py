@@ -18,9 +18,9 @@ Backends (``INFERENCE_BACKEND`` or ``--backend``):
   (default 5). Called against the live service on 2026-12-19 (3 orders, all delivered); the charge
   is read from the order's ``captured_cents``, a fractional number of cents (see :func:`charge_of`).
 
-What leaves the machine with a remote backend: one fixed instruction plus the public
-template text (campaign title, totals, proposal numbers and titles, verdicts,
-the verify command). Text that holds a donor code, a vote key or a viewing key
+What leaves the machine with a remote backend: one fixed instruction, the template's own
+facts listed with their labels, the guard's reasons on a retry, and the public template text
+(campaign title, totals, proposal numbers and titles, verdicts, the verify command). Text that holds a donor code, a vote key or a viewing key
 is not sent at all. The key goes only into the Authorization header: it is never
 logged, printed, stored or put into an error message.
 
@@ -432,43 +432,155 @@ def record(path: Path, backend: str, outcome: str, prompt: str, answer: str,
         log.warning("inference usage not saved: %s", type(e).__name__)
 
 
+# --- prompt: the facts the answer must keep, listed with their labels ----------------
+
+PROMPT = {  # short on purpose; the first blank line of a prompt is the one before the text
+    "en": "Rewrite this text in simpler English for a non-technical donor. Do not add any number, fact or opinion. "
+          "Keep every item of this list exactly as written (same digits, same decimal point or comma, same unit), "
+          "next to the same word:\n{facts}\n{retry}Text:\n\n{text}",
+    "ru": "Перескажи этот текст проще, для донора без технических знаний, на русском. Не добавляй чисел, фактов и "
+          "оценок. Каждый пункт списка оставь точно как написано (те же цифры, та же запятая, та же единица), "
+          "рядом с тем же словом:\n{facts}\n{retry}Текст:\n\n{text}",
+    "kk": "Осы мәтінді техникадан алыс донорға түсінікті етіп, қазақ тілінде қарапайым айтып бер. Жаңа сан, дерек "
+          "немесе баға қоспа. Тізімдегі әр тармақты дәл солай қалдыр (сол цифрлар, сол үтір, сол бірлік), сол "
+          "сөздің қасында:\n{facts}\n{retry}Мәтін:\n\n{text}",
+}
+RETRY = {
+    "en": "Your previous answer was refused: {why}. Write it again and keep every item of the list.\n",
+    "ru": "Предыдущий ответ отклонён: {why}. Перепиши заново и сохрани каждый пункт списка.\n",
+    "kk": "Алдыңғы жауап қабылданбады: {why}. Қайта жаз, тізімнің әр тармағын сақта.\n",
+}
+FACT_LABEL = {"raised": "raised", "donations": "donations", "spent": "spent", "balance": "balance",
+              "height": "block height", "yes": "yes", "no": "no"}
+MAX_ATTEMPTS = 2  # the first answer, and one retry with the guard's reasons if the guard refused it
+
+
+def required_facts(text: str, lang: str) -> list[str]:
+    """The facts the guard will look for, in the order of the text: each number with its unit and the
+    labels the fact guard ties it to ("4762020 (block height)"), then the verdict words and txids."""
+    t = fg.words_to_digits(text, lang)
+    rest = DONOR_CODE.sub(" ", TXID.sub(" ", t))
+    labels: dict[str, list[str]] = {}
+    for k, nums in fg.label_numbers(rest, lang).items():
+        for n in nums:
+            if FACT_LABEL[k] not in labels.setdefault(n, []):
+                labels[n].append(FACT_LABEL[k])
+    units: dict[str, str] = {}  # the unit as the text writes it (ZEC, TAZ, zat)
+    for m in fg.NUM_UNIT.finditer(rest):
+        units.setdefault(m.group(1), m.group(0)[len(m.group(1)):].strip())
+    out, seen = [], set()
+    for n in ex.NUMBER.findall(DONOR_CODE.sub(" ", TXID.sub(" ", text))):  # digits as written; words stay words
+        if n in seen:
+            continue
+        seen.add(n)
+        unit = f" {units[n]}" if n in units else ""
+        out.append(f"- {n}{unit}" + (f" ({', '.join(labels[n])})" if labels.get(n) else ""))
+    out += [f"- «{w}»" for w in sorted(_found_verdicts(t, lang))]
+    out += [f"- {x}" for x in sorted(set(TXID.findall(t)))]
+    return out
+
+
+def retry_why(reasons: list[str]) -> str:
+    """The guard's reasons as plain instructions for the second try ("you dropped 4762020")."""
+    said = []
+    for r in reasons:
+        m = re.match(r"(lost|added) (numbers|txids|donor codes|verdict words) (.+)$", r)
+        if m:
+            said.append(("you dropped " if m.group(1) == "lost" else "you added, not in the text: ") + m.group(3))
+        else:
+            said.append("you changed: " + r)
+    return "; ".join(said)
+
+
+def build_prompt(text: str, lang: str, reasons: list[str] | None = None) -> str:
+    """The instruction, the required facts with their labels, the guard's reasons on a retry, then the text."""
+    facts = "\n".join(required_facts(text, lang)) or "-"
+    retry = RETRY[lang].format(why=retry_why(reasons)) if reasons else ""
+    return PROMPT[lang].format(facts=facts, retry=retry, text=text)
+
+
 # --- rephrase ----------------------------------------------------------------------
 
 
+def _charge(usage: dict[str, Any] | None) -> dict[str, Any]:
+    return {k: (usage or {})[k] for k in ("charged_cents", "authorized_cents", "order_id") if k in (usage or {})}
+
+
 def rephrase_result(text: str, lang: str, backend: Backend | None = None, *,
-                    env: dict[str, str] | None = None, usage_file: Path | None = None) -> dict[str, Any]:
-    """{"text", "source": "model"|"template", "backend", "note"}."""
+                    env: dict[str, str] | None = None, usage_file: Path | None = None,
+                    may_retry: Callable[[float], bool] | None = None,
+                    max_attempts: int = MAX_ATTEMPTS) -> dict[str, Any]:
+    """{"text", "source": "model"|"model_retry"|"template", "backend", "note", "guard_reasons", "attempts",
+    "charge"}.
+
+    If the guard refuses the first answer, the model is asked once more with the guard's reasons
+    appended; the second answer goes through the same guard, else the template is kept. Every call is
+    counted and paid for: ``charge`` sums the cents of all attempts, ``attempts`` lists each one.
+    ``may_retry(cents spent so far)`` (e.g. a daily cap) can refuse the second call."""
     if lang not in ex.LANGS:
         raise ValueError(f"lang must be one of {ex.LANGS}")
     env = dict(os.environ) if env is None else env
     b = backend or get_backend(None, env)
-    res = {"text": text, "source": "template", "backend": b.name}
+    res: dict[str, Any] = {"text": text, "source": "template", "backend": b.name, "guard_reasons": [],
+                           "attempts": []}
     if b.call is None:
         return res | {"note": b.why}
     problem = outbound_problem(text) if b.remote else (
         f"text longer than {MAX_INPUT_CHARS} characters" if len(text) > MAX_INPUT_CHARS else None)
     if problem:
         return res | {"note": f"not sent ({problem}): template text"}
-    prompt = ex.PROMPT[lang].format(text=text)
     usage_path = usage_file or data_dir(env) / USAGE_FILE
-    try:
-        raw, usage = b.call(prompt)
-    except Exception as e:  # noqa: BLE001 - a model failure never breaks the explainer; no message text (it may echo a header)
-        kind = (f"HTTP {e.code}" if isinstance(e, urllib.error.HTTPError)
-                else f"ProviderError: {e}" if isinstance(e, ProviderError) else type(e).__name__)
-        log.info("inference %s failed: %s", b.name, kind)
-        record(usage_path, b.name, "failed", prompt, "", None)
-        return res | {"note": f"model failed ({kind}): template text"}
-    out = ex._strip_think(raw)
-    ok, why = guard(text, out, lang)
-    record(usage_path, b.name, "accepted" if ok else "rejected", prompt, raw, usage)
-    # what this one call cost and which provider order it was (a rejected answer is paid for too)
-    res["charge"] = {k: (usage or {})[k] for k in ("charged_cents", "authorized_cents", "order_id")
-                     if k in (usage or {})}
-    if not ok:
-        return res | {"note": "model output rejected by the guard (" + "; ".join(why) + "): template text"}
-    return res | {"text": out, "source": "model",
-                  "note": f"reworded by {b.why}; every number, txid, donor code and verdict checked against the template"}
+    attempts: list[dict[str, Any]] = res["attempts"]
+    reasons: list[str] = []
+    note = ""
+    for n in range(max(1, max_attempts)):
+        if n:
+            spent = sum(cents(a.get("charged_cents")) or 0 for a in attempts)
+            if may_retry is not None and not may_retry(spent):
+                note = "; no retry (daily AI spend cap)"
+                break
+        prompt = build_prompt(text, lang, reasons if n else None)
+        if b.remote and n and outbound_problem(prompt.replace(text, " ")):
+            note = "; no retry (the reasons hold a token that must not leave the machine)"
+            break
+        try:
+            raw, usage = b.call(prompt)
+        except Exception as e:  # noqa: BLE001 - a model failure never breaks the explainer; no message text (it may echo a header)
+            kind = (f"HTTP {e.code}" if isinstance(e, urllib.error.HTTPError)
+                    else f"ProviderError: {e}" if isinstance(e, ProviderError) else type(e).__name__)
+            log.info("inference %s failed: %s", b.name, kind)
+            record(usage_path, b.name, "failed", prompt, "", None)
+            attempts.append({"guard": "failed", "reasons": [kind]})
+            if not n:
+                return res | {"note": f"model failed ({kind}): template text"}
+            note = f"; the retry failed ({kind})"
+            break
+        out = ex._strip_think(raw)
+        ok, why = guard(text, out, lang)
+        record(usage_path, b.name, "accepted" if ok else "rejected", prompt, raw, usage)
+        attempts.append(_charge(usage) | {"guard": "passed" if ok else "rejected", "reasons": why})
+        res["charge"] = _total_charge(attempts)  # a rejected answer is paid for too
+        if ok:
+            res["text"], res["source"] = out, "model_retry" if n else "model"
+            first = f" on the second try, after the guard refused the first ({'; '.join(reasons)})" if n else ""
+            return res | {"note": f"reworded by {b.why}{first}; every number, txid, donor code and verdict "
+                                  "checked against the template"}
+        reasons = why
+        res["guard_reasons"] = res["guard_reasons"] + why
+    tries = sum(a["guard"] == "rejected" for a in attempts)
+    return res | {"note": f"model output rejected by the guard ({'; '.join(reasons)})"
+                          + (f" on {tries} tries" if tries > 1 else "") + note + ": template text"}
+
+
+def _total_charge(attempts: list[dict[str, Any]]) -> dict[str, Any]:
+    out: dict[str, Any] = {}
+    for a in attempts:
+        for k in ("charged_cents", "authorized_cents"):
+            if k in a:
+                out[k] = add_cents(out.get(k, 0), a[k])
+        if "order_id" in a:
+            out["order_id"] = a["order_id"] if "order_id" not in out else f"{out['order_id']},{a['order_id']}"
+    return out
 
 
 def rephrase(text: str, lang: str, backend: Backend | None = None, **kw: Any) -> str:

@@ -197,6 +197,7 @@ UNITS = {
 _UNIT_RX = {u: re.compile(p, re.I) for u, p in UNITS.items()}
 _UNIT_ANY = "|".join(f"(?P<{u}>{p})" for u, p in UNITS.items())
 _NUM_UNIT = re.compile(rf"(\d+(?:[.,]\d+)*)\s?(?:{_UNIT_ANY})", re.I)
+NUM_UNIT = _NUM_UNIT  # a number and the unit written after it (core/inference.py lists them in the prompt)
 
 
 _UNIT_AFTER = re.compile(rf"\s?(?:{_UNIT_ANY})", re.I)

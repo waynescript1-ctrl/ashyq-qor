@@ -427,11 +427,12 @@ def test_the_prompt_holds_only_the_public_template(tmp_path):
         for lang in ("kk", "ru", "en"):
             sent.clear()
             tpr.report_maker(be, stub, env={"INFERENCE_DATA_DIR": str(tmp_path)})(slug, lang)
-            assert len(sent) == 1, (slug, lang)
+            assert len(sent) == 2, (slug, lang)  # "x" is refused, then retried once with the guard's reasons
             n += 1
-            prompt = sent[0]
             template = " ".join(be.explain(slug, lang)["sentences"])
-            assert prompt == inf.ex.PROMPT[lang].format(text=template) and NONCE not in prompt
+            assert sent[0] == inf.build_prompt(template, lang) and sent[0].endswith("\n\n" + template)
+            prompt = sent[1]  # the retry: the same, plus the guard's reasons about "x"
+            assert prompt.endswith("\n\n" + template) and NONCE not in prompt
             assert not inf.TXID.search(prompt) and not inf.VOTE_KEY.search(prompt)
             assert not inf.VIEWING_KEY.search(prompt) and not inf.DONOR_CODE.search(prompt)
             for r in rows:
