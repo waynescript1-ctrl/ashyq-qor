@@ -930,6 +930,9 @@ def main(argv: list[str] | None = None) -> int:
     common(v)
     v.add_argument("--api", help="base URL of a running app to compare with; with --mock the default is an "
                                  "in-process app on its own demo chain")
+    v.add_argument("--frost", metavar="FILE", help="the fund's public FROST record (a fund file with the key 'frost', "
+                                                   "written by infra/live.py): every payout of its campaigns must name "
+                                                   "a valid 2-of-3 authorization of exactly that payout")
     r = sub.add_parser("report", help="write report.csv, report.json and SHA256SUMS")
     common(r)
     r.add_argument("--from-height", type=int, default=0)
@@ -1111,6 +1114,18 @@ def _run(a: argparse.Namespace, chain: Any, slugs: list[str], props: list[Propos
         lines += address_checks(chain, addrs)
         addrs_seen = addrs
         _print_checks(f"App vs chain ({a.api or 'in-process app on its own demo chain'}):", lines)
+    if getattr(a, "frost", None):  # each payout next to its 2-of-3 FROST authorization (docs/FROST.md)
+        from .frost_auth import audit_lines, load_frost_doc
+
+        try:
+            frost_doc = load_frost_doc(a.frost)
+        except (OSError, ValueError) as e:
+            print(f"FAIL: cannot read the FROST record: {e}", file=sys.stderr)
+            return 2
+        flines = audit_lines(txs, slugs, props, as_of, frost_doc, network=network)
+        _print_checks(f"FROST: each payout of {', '.join(frost_doc.get('campaigns') or [])} and its authorization "
+                      f"(group key {str(frost_doc['group']['group_vk'])[:16]}…):", flines)
+        lines = lines + flines
     zns: list[tuple[str, str, str]] = []
     if not a.from_export:
         names, fund_addrs, zkey = load_zns(a.fund) if not a.mock else ({}, {}, None)
