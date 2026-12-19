@@ -13,10 +13,13 @@ result. Rules (CONTRACT.md, "Governance"):
 2. A vote counts only if it is confirmed, mined at or below the deadline, names
    a proposal of the same campaign, and its vote key verifies against the
    donor code (core/votekey.py).
-3. Votes are processed in chain order (height, then txid). A verified key must
-   use a higher level than every earlier verified key of the same code,
-   otherwise it is a replay and is ignored. Every verified key, even one in a
-   vote that does not count (late, wrong proposal), raises that level.
+3. Votes are processed block by block (the order inside a block is not visible
+   with the viewing key). A verified key must use a higher level than every
+   verified key of the same code in earlier blocks, otherwise it is a replay and
+   is ignored. Within one block only the code's highest level can count; lower
+   levels are ``stale_key``, and if that level appears in transactions with
+   different content (a copy) none of them counts. Every verified key, even one
+   in a vote that does not count (late, wrong proposal), raises that level.
 4. One code = one vote per proposal: the last counted vote wins.
 5. After the deadline: approved if yes weight > no weight, rejected otherwise
    ("no_votes" when nobody with weight voted). With a quorum (``quorum_bps``)
@@ -192,6 +195,49 @@ def _vote_txs(ledger: Iterable[LedgerTx]) -> list[tuple[LedgerTx, Any]]:
     return out
 
 
+def _vote_rows(votes: list[tuple[LedgerTx, Any]], donors: set[str]) -> list[tuple[LedgerTx, Any, VoteRow]]:
+    """Each vote with its key status, in chain order; status "" = passed the key rules, judge it further.
+
+    The viewing key shows a vote's block height and txid, not its position inside the block, so a
+    block is judged as a whole. Per donor code and block, only the highest verified level that is
+    above every level of earlier blocks can count: anyone who reads a key can hash it down to every
+    lower level, so a lower level in the same block proves nothing and is ``stale_key``. If that
+    highest level appears in several transactions with different content (proposal, campaign or
+    choice), it is a copy and none of them counts (all ``stale_key``); identical copies count once
+    (the lowest txid). Every verified key, even one that does not count, raises the code's level.
+    """
+    rows = [(t, pm, VoteRow(t.txid, pm.donor_code, pm.choice, pm.vote_level, t.block_height, 0, "",
+                            pm.proposal_id)) for t, pm in votes]
+    blocks: dict[int, list[tuple[Any, VoteRow]]] = {}
+    for t, pm, row in rows:
+        if not _confirmed(t):
+            row.status = "pending"
+        elif pm.donor_code not in donors:
+            row.status = "no_weight"  # never donated: cannot count, skip the slow PBKDF2 check
+        elif not votekey.verify(pm.vote_key, pm.vote_level, pm.donor_code):
+            row.status = "bad_key"
+        else:
+            blocks.setdefault(t.block_height, []).append((pm, row))
+    top_level: dict[str, int] = {}
+    for height in sorted(blocks):
+        by_code: dict[str, list[tuple[Any, VoteRow]]] = {}
+        for pm, row in blocks[height]:
+            by_code.setdefault(pm.donor_code, []).append((pm, row))
+        for code, items in by_code.items():
+            best = max(pm.vote_level for pm, _ in items)
+            if best <= top_level.get(code, -1):
+                for _, row in items:
+                    row.status = "stale_key"
+                continue
+            top_level[code] = best
+            tops = [(pm, row) for pm, row in items if pm.vote_level == best]
+            one = len({(pm.campaign_slug, pm.proposal_id, pm.choice) for pm, _ in tops}) == 1
+            for pm, row in items:
+                if not (one and row is tops[0][1]):
+                    row.status = "stale_key"
+    return rows
+
+
 def _donor_codes(ledger: Iterable[LedgerTx]) -> set[str]:
     """Codes that received at least one confirmed donation (any campaign, any height)."""
     out: set[str] = set()
@@ -277,25 +323,11 @@ def tally_all(
             if first["block_height"] > p.deadline_height:
                 r.flags.append("anchored_late")
 
-    top_level: dict[str, int] = {}
     last: dict[tuple[int, str], VoteRow] = {}
-    for t, pm in _vote_txs(ledger):
+    for t, pm, row in _vote_rows(_vote_txs(ledger), donors):
         pid, code = pm.proposal_id, pm.donor_code
         p = props.get(pid)
-        row = VoteRow(t.txid, code, pm.choice, pm.vote_level, t.block_height, 0, "", pid)
-        if not _confirmed(t):
-            row.status = "pending"
-            if p is not None:
-                results[pid].votes.append(row)
-            continue
-        if code not in donors:
-            row.status = "no_weight"  # never donated: cannot count, skip the slow PBKDF2 check
-        elif not votekey.verify(pm.vote_key, pm.vote_level, code):
-            row.status = "bad_key"
-        elif pm.vote_level <= top_level.get(code, -1):
-            row.status = "stale_key"
-        else:
-            top_level[code] = pm.vote_level
+        if not row.status:  # the one vote of its code that the key rules let through in its block
             if p is None:
                 row.status = "unknown_proposal"
             elif p.campaign_slug != pm.campaign_slug:

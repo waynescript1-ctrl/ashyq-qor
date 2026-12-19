@@ -102,16 +102,65 @@ def test_copied_key_with_flipped_choice_is_stale():
     assert status_of(r, 3) == ["stale_key"] and (r.yes_zat, r.no_zat) == (ZEC, 0)
 
 
-def test_mempool_copy_mined_first_in_the_same_block_wins_once_and_the_donor_recovers():
-    """Residual risk G3: order inside a block is by txid. The donor answers with the next level."""
-    p = prop()
-    good = vote(9, SEED_A, "yes", 0, H0 + 10)
-    thief = tx(2, "in", 10_000, good.memo_raw.replace("|yes|", "|no|"), H0 + 10)  # lower txid, same block
-    r = tally(p, [donation(1, SEED_A), good, thief], TIP)
-    assert status_of(r, 2) == ["counted"] and status_of(r, 9) == ["stale_key"] and r.no_zat == ZEC
-    again = vote(10, SEED_A, "yes", 1, H0 + 11)  # level 1: the copier cannot compute it
-    r = tally(p, [donation(1, SEED_A), good, thief, again], TIP)
-    assert status_of(r, 10) == ["counted"] and status_of(r, 2) == ["replaced"] and (r.yes_zat, r.no_zat) == (ZEC, 0)
+def test_mempool_copy_in_the_same_block_counts_for_no_one_and_the_donor_recovers():
+    """G3: the viewing key does not show the order inside a block, so a block is judged as a whole.
+    A copy of the block's highest key with other content cancels it for both (whatever the txids);
+    the donor's earlier vote stays, and the next level (which the copier cannot compute) wins."""
+    p = prop(id=1)
+    p2 = prop(id=2)
+    earlier = vote(5, SEED_A, "yes", 0, H0 + 5)
+    good = vote(9, SEED_A, "no", 1, H0 + 10)
+    for thief_n in (2, 12):  # the copy's txid below and above the original
+        for change in (("|no|", "|yes|"), ("|P1|", "|P2|")):
+            thief = tx(thief_n, "in", 10_000, good.memo_raw.replace(*change), H0 + 10)
+            r = tally_all([p, p2], [donation(1, SEED_A), earlier, good, thief], TIP)
+            assert status_of(r[1], 9) == ["stale_key"] and status_of(r[1], 5) == ["counted"]
+            assert (r[1].yes_zat, r[1].no_zat) == (ZEC, 0) and (r[2].yes_zat, r[2].no_zat) == (0, 0)
+    again = vote(10, SEED_A, "no", 2, H0 + 11)  # level 2: the copier cannot compute it
+    r = tally(p, [donation(1, SEED_A), earlier, good, thief, again], TIP)
+    assert status_of(r, 10) == ["counted"] and status_of(r, 5) == ["replaced"] and (r.yes_zat, r.no_zat) == (0, ZEC)
+
+
+def test_a_copier_cannot_change_any_tally_with_keys_from_one_block():
+    """Every copy an attacker can build from a revealed key (same level, or any lower level, which the
+    key hashes down to), mined in the same block as the original, for any proposal and choice, at any
+    txid: no tally moves towards the attacker. The original either still counts or counts for no one."""
+    p1, p2 = prop(id=1), prop(id=2)
+    base = [donation(1, SEED_A), donation(2, SEED_B), anchor(3, p1), anchor(4, p2)]
+    good = vote(50, SEED_A, "yes", 3, H0 + 10)
+    honest = tally_all([p1, p2], base + [good], TIP)
+    key3 = votekey.key_at(SEED_A, 3)
+    for lvl in range(4):
+        k = votekey.step_n(key3, 3 - lvl)  # what anyone can compute from the revealed key
+        for pid in (1, 2):
+            for choice in ("yes", "no"):
+                for n in (10, 90):
+                    memo = vote_memo(SLUG, pid, code(SEED_A), choice, lvl, k)
+                    r = tally_all([p1, p2], base + [good, tx(n, "in", 10_000, memo, H0 + 10)], TIP)
+                    assert r[2].yes_zat == r[2].no_zat == r[1].no_zat == 0
+                    assert r[1].yes_zat in (honest[1].yes_zat, 0)
+                    if lvl < 3:  # a lower level proves nothing: the original still counts
+                        assert status_of(r[1], 50) == ["counted"] and status_of(r[pid], n) == ["stale_key"]
+
+
+def test_two_votes_of_one_member_in_one_block_resolve_by_level_not_txid():
+    """Documented rule: in one block only the member's highest level counts; the lower one is
+    stale_key whatever the txids (it could have been derived by anyone from the higher key)."""
+    p1, p2 = prop(id=1), prop(id=2)
+    for n_low, n_high in ((2, 9), (9, 2)):
+        led = [donation(1, SEED_A), vote(n_low, SEED_A, "yes", 0, H0 + 10, pid=1),
+               vote(n_high, SEED_A, "no", 1, H0 + 10, pid=2)]
+        r = tally_all([p1, p2], led, TIP)
+        assert status_of(r[1], n_low) == ["stale_key"] and status_of(r[2], n_high) == ["counted"]
+        assert (r[1].yes_zat, r[2].no_zat) == (0, ZEC)
+    # identical copies of one vote in a block count once (the lowest txid)
+    v = vote(7, SEED_A, "yes", 0, H0 + 10)
+    r = tally(p1, [donation(1, SEED_A), v, tx(3, "in", 10_000, v.memo_raw, H0 + 10)], TIP)
+    assert status_of(r, 3) == ["counted"] and status_of(r, 7) == ["stale_key"] and r.yes_zat == ZEC
+    # in separate blocks both count
+    led = [donation(1, SEED_A), vote(9, SEED_A, "yes", 0, H0 + 10, pid=1), vote(2, SEED_A, "no", 1, H0 + 11, pid=2)]
+    r = tally_all([p1, p2], led, TIP)
+    assert (r[1].yes_zat, r[2].no_zat) == (ZEC, ZEC)
 
 
 def test_vote_from_a_code_that_never_donated_has_no_weight(monkeypatch):
