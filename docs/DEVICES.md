@@ -91,6 +91,7 @@ Only what we ran ourselves (20 Dec 2026):
 | Windows 11, headless Chromium with an iPhone Safari user agent | the install bar shows the Share → "Add to Home Screen" line and no button, follows the language, and "Not now" lasts after reload | pass (an emulated user agent, not an iPhone) |
 | Windows 11, headless Chromium, a synthetic `beforeinstallprompt` event | "Install app" appears and calls the browser's prompt | pass (the event was made by the test, not by Chrome's install rules) |
 | Windows 11, Python 3.13 | the server sends the manifest as `application/manifest+json`, the worker with `worker-src 'self'` in the CSP; `python -m tools snapshot` puts manifest, worker and icons next to `index.html` | pass |
+| Windows 11, headless Chromium, the snapshot folder on a plain local HTTP server | the worker registers; with the network off and the server stopped, the front page reloads the same from the cache | pass (run by hand, not a test) |
 | CI: Ubuntu, Windows, macOS | the test job (`.github/workflows/ci.yml`) now runs on `macos-latest` too | added, not yet run |
 
 Not verified on a device: a real Android phone or emulator, a real iPhone or iPad, a real install prompt in
