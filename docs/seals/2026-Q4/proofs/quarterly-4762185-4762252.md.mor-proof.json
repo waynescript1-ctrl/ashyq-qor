@@ -1,0 +1,21 @@
+{
+  "format": "mor-proof/1",
+  "file": "quarterly-4762185-4762252.md",
+  "commitment": "f91fe31657ff4a9dd5ff5ed2196a83b36b5642cc68a331071e7b2d69745f3bfa",
+  "salt": "4f564a9cf992cd1b6fbf54c13c7c4db66a45bd2dbcc44c9b4fa2b006ed891c71",
+  "index": 6,
+  "size": 7,
+  "path": [
+    "be2cf0deef49fe1ca1a00f41a1d19fbc45ea54237d5028cd2aca8c1f70bc752a",
+    "4c8a9ec621a587cdfc169028ca2935ce4ddf2b755cf2e6f3b7ef1e383450e15d"
+  ],
+  "root": "48a672f3bfc8798e1b4ac874f34ef88670e4b81575c814324d3c9fe66a9ac662",
+  "memo": "MOR1|48a672f3bfc8798e1b4ac874f34ef88670e4b81575c814324d3c9fe66a9ac662|B7",
+  "txid": "85baacf915970db92a149750a0feb67757f2c200747417d6b3a4a8f0b369f89d",
+  "sealed": {
+    "txid": "85baacf915970db92a149750a0feb67757f2c200747417d6b3a4a8f0b369f89d",
+    "height": 4762782,
+    "time": "2026-12-19T15:10:11+00:00",
+    "network": "test"
+  }
+}

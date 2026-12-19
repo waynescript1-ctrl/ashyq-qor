@@ -1,0 +1,100 @@
+{
+  "format": "ashyq-qor-seals/1",
+  "period": "2026-Q4",
+  "made_at": "2026-12-19T15:11:40+00:00",
+  "made_with": "python -m mor (repository mor/)",
+  "memo": "MOR1|48a672f3bfc8798e1b4ac874f34ef88670e4b81575c814324d3c9fe66a9ac662|B7",
+  "root": "48a672f3bfc8798e1b4ac874f34ef88670e4b81575c814324d3c9fe66a9ac662",
+  "leaves": 7,
+  "txid": "85baacf915970db92a149750a0feb67757f2c200747417d6b3a4a8f0b369f89d",
+  "block": 4762782,
+  "network": "test",
+  "batch": "documents.mor-batch.json",
+  "seal_list": "seals.json",
+  "files": [
+    {
+      "file": "documents/quarterly-4762185-4762252.md",
+      "source": "docs/runs/live-round/quarterly-4762185-4762252.md",
+      "sha256": "f04ba18b32bf2388bfa32d3e11d024d8f4187732111ca69350e66ce9c43a3c9d",
+      "commitment": "f91fe31657ff4a9dd5ff5ed2196a83b36b5642cc68a331071e7b2d69745f3bfa",
+      "leaf": 7,
+      "leaves": 7,
+      "root": "48a672f3bfc8798e1b4ac874f34ef88670e4b81575c814324d3c9fe66a9ac662",
+      "txid": "85baacf915970db92a149750a0feb67757f2c200747417d6b3a4a8f0b369f89d",
+      "block": 4762782,
+      "proof": "proofs/quarterly-4762185-4762252.md.mor-proof.json"
+    },
+    {
+      "file": "documents/quarterly-4762185-4762252.csv",
+      "source": "docs/runs/live-round/quarterly-4762185-4762252.csv",
+      "sha256": "7ad98d694dc275dff55eca1565ce63524a764b4934ee1477ae7d4d8126a0613b",
+      "commitment": "6b124ede888726f1a466bf953d8626572012dbe4663b3b0fd38c9796355d82fc",
+      "leaf": 6,
+      "leaves": 7,
+      "root": "48a672f3bfc8798e1b4ac874f34ef88670e4b81575c814324d3c9fe66a9ac662",
+      "txid": "85baacf915970db92a149750a0feb67757f2c200747417d6b3a4a8f0b369f89d",
+      "block": 4762782,
+      "proof": "proofs/quarterly-4762185-4762252.csv.mor-proof.json"
+    },
+    {
+      "file": "documents/live-round.audit.json",
+      "source": "docs/runs/live-round.audit.json",
+      "sha256": "17117a2d40a0c60979202ff26f70147969b90882cf9a82b9f29ba12952ba8b99",
+      "commitment": "0dd49a799f1f2cf25d6cfcac495bcdb39ced1467ed25fa71b5c731a2268401d2",
+      "leaf": 2,
+      "leaves": 7,
+      "root": "48a672f3bfc8798e1b4ac874f34ef88670e4b81575c814324d3c9fe66a9ac662",
+      "txid": "85baacf915970db92a149750a0feb67757f2c200747417d6b3a4a8f0b369f89d",
+      "block": 4762782,
+      "proof": "proofs/live-round.audit.json.mor-proof.json"
+    },
+    {
+      "file": "documents/paid-report-books.public.json",
+      "source": "docs/runs/paid-report-books.public.json",
+      "sha256": "3bc9b5ed1381cf952d837f9251084700654db6db314d91a80510a8b85f9da05d",
+      "commitment": "a9ec2c09a2fec076a8db20bba999b7c62c8e7f3fc5993acaee6e41489dec6f49",
+      "leaf": 3,
+      "leaves": 7,
+      "root": "48a672f3bfc8798e1b4ac874f34ef88670e4b81575c814324d3c9fe66a9ac662",
+      "txid": "85baacf915970db92a149750a0feb67757f2c200747417d6b3a4a8f0b369f89d",
+      "block": 4762782,
+      "proof": "proofs/paid-report-books.public.json.mor-proof.json"
+    },
+    {
+      "file": "documents/paid-report-live.reports.txt",
+      "source": "docs/runs/paid-report-live.reports.txt",
+      "sha256": "aa1cab1c81e5e108898ce5d817fe5c26c3d17e60661eff4f2e4aeb78b616420f",
+      "commitment": "21e9b62c051305a19e63d4c1181a3300bf6e7d30dac3bde9fb1a3a2e96841d49",
+      "leaf": 5,
+      "leaves": 7,
+      "root": "48a672f3bfc8798e1b4ac874f34ef88670e4b81575c814324d3c9fe66a9ac662",
+      "txid": "85baacf915970db92a149750a0feb67757f2c200747417d6b3a4a8f0b369f89d",
+      "block": 4762782,
+      "proof": "proofs/paid-report-live.reports.txt.mor-proof.json"
+    },
+    {
+      "file": "documents/paid-report-live.books.txt",
+      "source": "docs/runs/paid-report-live.books.txt",
+      "sha256": "ff9b5ed3e95f6b25f5107809d6c6eb941d7ad86c3b2049abc2a778a61609e493",
+      "commitment": "baadd00e9d82d1a69238ae686ae9a1113b13b741fd24a1d8a9d001624a3c1e58",
+      "leaf": 4,
+      "leaves": 7,
+      "root": "48a672f3bfc8798e1b4ac874f34ef88670e4b81575c814324d3c9fe66a9ac662",
+      "txid": "85baacf915970db92a149750a0feb67757f2c200747417d6b3a4a8f0b369f89d",
+      "block": 4762782,
+      "proof": "proofs/paid-report-live.books.txt.mor-proof.json"
+    },
+    {
+      "file": "documents/REPORT.md",
+      "source": "docs/zcg_replay/REPORT.md",
+      "sha256": "8dc77f9092ed5b9388c0d03fd7717b431b682c09a38ad5da76bcdbc7e3d4829c",
+      "commitment": "550cafa4d9de9ec5213c7bb4a1aca661aee1f5a73dc524e14cae0c07d88383a8",
+      "leaf": 1,
+      "leaves": 7,
+      "root": "48a672f3bfc8798e1b4ac874f34ef88670e4b81575c814324d3c9fe66a9ac662",
+      "txid": "85baacf915970db92a149750a0feb67757f2c200747417d6b3a4a8f0b369f89d",
+      "block": 4762782,
+      "proof": "proofs/REPORT.md.mor-proof.json"
+    }
+  ]
+}

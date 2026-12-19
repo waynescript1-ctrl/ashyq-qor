@@ -1,0 +1,22 @@
+{
+  "format": "mor-proof/1",
+  "file": "REPORT.md",
+  "commitment": "550cafa4d9de9ec5213c7bb4a1aca661aee1f5a73dc524e14cae0c07d88383a8",
+  "salt": "737561cd58fb2dda1923dcaff5e86ea10757ba8abb802461f251f32429996327",
+  "index": 0,
+  "size": 7,
+  "path": [
+    "5372cba510131dd2bdf727b37abb4c65f11f830ab7a283bf1bb8984a5b49c3ee",
+    "bb088e3433af28a734c6e67f79631fe21d54c3ea1358a52e434eca186a2b3e9c",
+    "d489bf5a883c44c52cd5e6e4fa49a9b5c6d8b195828dd039b24622bc2b274a50"
+  ],
+  "root": "48a672f3bfc8798e1b4ac874f34ef88670e4b81575c814324d3c9fe66a9ac662",
+  "memo": "MOR1|48a672f3bfc8798e1b4ac874f34ef88670e4b81575c814324d3c9fe66a9ac662|B7",
+  "txid": "85baacf915970db92a149750a0feb67757f2c200747417d6b3a4a8f0b369f89d",
+  "sealed": {
+    "txid": "85baacf915970db92a149750a0feb67757f2c200747417d6b3a4a8f0b369f89d",
+    "height": 4762782,
+    "time": "2026-12-19T15:10:11+00:00",
+    "network": "test"
+  }
+}

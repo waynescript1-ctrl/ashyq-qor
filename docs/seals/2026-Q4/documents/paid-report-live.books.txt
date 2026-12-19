@@ -1,0 +1,9 @@
+paid AI reports: 2 (2 delivered), price 0.001 ZEC
+  4YE739S9HN auyl-mektep ru delivered        received 0.001 ZEC, AI cost 0.332 cents (model), margin 49.668 cents
+  G56R5D61RF baspana-almaty kk delivered        received 0.001 ZEC, AI cost 0.5622 cents (model), margin 49.4378 cents
+revenue: 0.002 ZEC; AI cost: 0.8942 US cents (= $0.008942)
+at 500 USD per ZEC: revenue 100 cents, margin 99.1058 cents; self-funding: yes
+  (testnet TAZ has no market price: the rate values it as if it were ZEC)
+overpay account, 2026-12: 6 orders, US cents authorized 30, captured 2.5747 (= $0.025747), released 27.4253, core credits left 4997.4253
+  the local counter says 0.8942: the account is what counts (calls made before the fractional-cents fix were counted as 0)
+Converting earned ZEC into Overpay credits is a separate step: send mainnet ZEC from a spending wallet to the address Overpay gives (GET /api/v1/merchant_credits/allowance_address, or POST /api/v1/merchant_credits/load/zcash for one load; overpay.com/credits/load in the browser). Testnet TAZ cannot load credits, and this service does not move money by itself.

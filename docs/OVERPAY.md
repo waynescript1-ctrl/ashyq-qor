@@ -139,6 +139,8 @@ with the recorded paid reports for `#/ai` (read-only, txids, no buyer code; the 
 [runs/paid-report-live.reports.txt](runs/paid-report-live.reports.txt) has it); `tests/test_books_page.py`
 checks the export, the record against this file, both pages in kk/ru/en and hostile strings.
 
+**Delivered reports are sealed in batches**: `python -m tools seal` puts the delivered report texts, their books and the public books export, with the period's other public outputs, into one Mör seal on Zcash, and `python -m tools seal --verify` checks each file offline ([SEALING.md](SEALING.md)).
+
 **Break-even.** One number, from the formula in [ADOPTER_VALUE.md](ADOPTER_VALUE.md): margin per report =
 0.1 × P − cost in cents, at P US dollars per ZEC. With the worst measured campaign report (0.56 cents) it is
 positive above **$5.60 per ZEC**. Other products cost more per order: the ZCG review (0.8139 cents) breaks even
