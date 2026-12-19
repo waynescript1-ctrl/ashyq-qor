@@ -71,6 +71,16 @@ an abstain vote is not a vote. With it:
   ``paid_without_report`` (not counted); an approved proposal whose milestone has no report by
   its due height is flagged ``milestone_overdue`` (under ZIP 1016 that is the signal to hold a
   new vote: here a new proposal).
+
+Optional, against self-dealing and large holders: the rule :class:`VoteRule` per campaign (passed to
+:func:`tally_all` as ``vote_rules={slug: rule}``). A proposal may list ``recipient_codes``: donor codes
+the recipient controls, declared by the recipient and pinned inside the anchored digest. Votes from those
+codes carry ``self_vote`` and are summed separately in the tally (``self_votes``) in every case; with
+``exclude_self_votes`` they get the status ``self_vote`` and do not count. ``weight_cap_zat`` caps the
+weight of one donor code (the vote row keeps ``capped_from_zat``). Without a rule and without
+``recipient_codes`` the tally and its JSON are exactly as before. Limits: a code the recipient did not
+declare cannot be told apart (codes are pseudonymous), and a cap limits one code, not one person:
+splitting donations across codes gets around it.
 """
 
 from __future__ import annotations
@@ -100,6 +110,53 @@ VOTED_EARLY, ABSTAIN_IGNORED = "voted_before_review_end", "abstain_ignored"  # v
 VETOED = "vetoed"  # proposal status and spend flag
 PAID_WITHOUT_REPORT, MILESTONE_OVERDUE = "paid_without_report", "milestone_overdue"  # flags
 ZIP1016_ONLY = (VOTED_EARLY, ABSTAIN_IGNORED, VETOED, PAID_WITHOUT_REPORT, MILESTONE_OVERDUE)
+SELF_VOTE = "self_vote"  # vote status under VoteRule(exclude_self_votes=True), and the row flag of any self vote
+MAX_RECIPIENT_CODES = 50
+
+
+@dataclass(frozen=True)
+class VoteRule:
+    """A campaign rule against self-dealing and large holders (both off by default).
+
+    ``exclude_self_votes``: votes from a proposal's declared ``recipient_codes`` do not count.
+    ``weight_cap_zat``: the most weight one donor code can give (0: no cap). It caps a code, not a person.
+    """
+
+    exclude_self_votes: bool = False
+    weight_cap_zat: int = 0
+
+    def __post_init__(self) -> None:
+        if isinstance(self.weight_cap_zat, bool) or not isinstance(self.weight_cap_zat, int) or self.weight_cap_zat < 0:
+            raise ValueError("weight_cap_zat must be a non-negative integer")
+
+    def cap(self, w: int) -> int:
+        return min(w, self.weight_cap_zat) if self.weight_cap_zat else w
+
+    def to_dict(self) -> dict[str, Any]:
+        return {"exclude_self_votes": self.exclude_self_votes, "weight_cap_zat": self.weight_cap_zat}
+
+
+@dataclass
+class RecipientProposal(Proposal):
+    """A proposal whose recipient declared the donor codes it controls (part of the anchored digest)."""
+
+    recipient_codes: list[str] = field(default_factory=list)
+
+
+def recipient_codes(p: Proposal) -> frozenset[str]:
+    return frozenset(getattr(p, "recipient_codes", None) or ())
+
+
+def check_recipient_codes(raw: Any) -> list[str]:
+    """Validate a proposal's ``recipient_codes``: donor codes, normalized, without repeats, sorted."""
+    if raw in (None, []):
+        return []
+    if not isinstance(raw, list) or len(raw) > MAX_RECIPIENT_CODES:
+        raise ValueError(f"recipient_codes must be a list of at most {MAX_RECIPIENT_CODES} donor codes")
+    try:
+        return sorted({normalize_donor_code(c) for c in raw})
+    except MemoError:
+        raise ValueError("recipient_codes must hold donor codes (8 characters)") from None
 
 
 @dataclass(frozen=True)
@@ -130,9 +187,16 @@ class VoteRow:
     weight_zat: int
     status: str  # counted | replaced | pending | late | stale_key | bad_key | no_weight | wrong_campaign | unknown_proposal
     proposal_id: int
+    self_vote: bool = False  # the code is one of the proposal's declared recipient_codes
+    capped_from_zat: int = 0  # the weight before VoteRule.weight_cap_zat, when the cap cut it
 
     def to_dict(self) -> dict[str, Any]:
-        return self.__dict__.copy()
+        d = self.__dict__.copy()
+        # the optional keys appear only when used, so older outputs stay byte-identical
+        for k in ("self_vote", "capped_from_zat"):
+            if not d[k]:
+                d.pop(k)
+        return d
 
 
 @dataclass
@@ -158,9 +222,15 @@ class Tally:
     abstain_zat: int = 0
     abstain_voters: int = 0
     veto: dict[str, Any] | None = None  # first on-chain veto of this proposal
+    vote_rule: VoteRule | None = None  # the campaign's VoteRule, if any
+    self_votes: dict[str, Any] | None = None  # votes of the declared recipient codes, when the proposal has any
 
     def to_dict(self) -> dict[str, Any]:
         d = self._base_dict()
+        if self.vote_rule is not None:
+            d["vote_rule"] = self.vote_rule.to_dict()
+        if self.self_votes is not None:
+            d["self_votes"] = self.self_votes
         # keys of the optional ZIP 1016 features appear only when used, so older outputs stay byte-identical
         if self.rule is not None:
             d.update(rule=self.rule.to_dict(), abstain_zat=self.abstain_zat, abstain_voters=self.abstain_voters)
@@ -197,11 +267,11 @@ class Tally:
 def proposal_digest(p: Proposal) -> str:
     """sha256 of the proposal's canonical JSON, so copies of the text can be compared.
 
-    ``quorum_bps``, ``disclosure_*`` and ``milestones`` enter the digest only
+    ``quorum_bps``, ``disclosure_*``, ``milestones`` and ``recipient_codes`` enter the digest only
     when set, so digests of proposals published before they existed do not change.
     """
     doc = {k: v for k, v in p.to_dict().items() if k != "created_at"}
-    for k in ("quorum_bps", "disclosure_kk", "disclosure_ru", "disclosure_en", "milestones"):
+    for k in ("quorum_bps", "disclosure_kk", "disclosure_ru", "disclosure_en", "milestones", "recipient_codes"):
         if not doc.get(k):
             doc.pop(k, None)
     return hashlib.sha256(json.dumps(doc, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
@@ -363,14 +433,16 @@ def reports(ledger: Iterable[LedgerTx]) -> dict[tuple[str, int, int], list[dict[
 
 def tally_all(
     proposals: Iterable[Proposal], ledger: Iterable[LedgerTx], tip_height: int, *, require_anchor: bool = False,
-    rules: dict[str, Zip1016Rule] | None = None,
+    rules: dict[str, Zip1016Rule] | None = None, vote_rules: dict[str, VoteRule] | None = None,
 ) -> dict[int, Tally]:
     """Tally every proposal at once from the fund's ledger (all campaigns, all rows, each txid once).
 
     ``rules``: optional ``{campaign_slug: Zip1016Rule}``; campaigns without one keep the default rules.
+    ``vote_rules``: optional ``{campaign_slug: VoteRule}`` (self votes excluded, weight cap per code).
     """
     ledger = unique_rows(ledger)
     rules = rules or {}
+    vote_rules = vote_rules or {}
     props = {p.id: p for p in proposals}
     results: dict[int, Tally] = {}
     w_cache: dict[tuple[str, int], dict[str, int]] = {}
@@ -388,6 +460,10 @@ def tally_all(
     for p in props.values():
         open_ = tip_height < p.deadline_height
         eligible = weights(ledger, p.campaign_slug, min(tip_height, p.deadline_height))
+        vr = vote_rules.get(p.campaign_slug)
+        if vr is not None:  # the weight that can count under the rule: capped, without excluded self votes
+            own = recipient_codes(p) if vr.exclude_self_votes else frozenset()
+            eligible = {c: vr.cap(w) for c, w in eligible.items() if c not in own}
         r = results[p.id] = Tally(
             proposal=p,
             tip_height=tip_height,
@@ -396,7 +472,11 @@ def tally_all(
             eligible_zat=sum(eligible.values()),
             finalized=tip_height >= p.deadline_height + FINALITY_DEPTH,
             rule=rules.get(p.campaign_slug),
+            vote_rule=vr,
         )
+        if recipient_codes(p):
+            r.self_votes = {"recipient_codes": len(recipient_codes(p)), "excluded": bool(vr and vr.exclude_self_votes),
+                            "yes_zat": 0, "no_zat": 0, "abstain_zat": 0, "voters": 0}
         r.milestones = [dict(m, n=i + 1, spent_zat=0) for i, m in enumerate(p.milestones)]
         for m in r.milestones if r.rule is not None else ():
             found_r = reported.get((p.campaign_slug, p.id, m["n"]))
@@ -424,6 +504,7 @@ def tally_all(
         pid, code = pm.proposal_id, pm.donor_code
         p = props.get(pid)
         rule = results[pid].rule if p is not None else None
+        row.self_vote = p is not None and code in recipient_codes(p)
         if pm.choice == "abstain" and rule is None:
             continue  # without the zip1016 rule an abstain is no vote (as before the rule existed); its key still counts
         if not row.status:  # the one vote of its code that the key rules let through in its block
@@ -440,11 +521,15 @@ def tally_all(
             elif pm.choice == "abstain" and not rule.abstain:
                 row.status = ABSTAIN_IGNORED
             else:
+                vr = results[pid].vote_rule
                 row.weight_zat = weight_map(p).get(code, 0)
+                if vr is not None and vr.cap(row.weight_zat) < row.weight_zat:
+                    row.capped_from_zat, row.weight_zat = row.weight_zat, vr.cap(row.weight_zat)
                 if row.weight_zat <= 0:
                     row.status = "no_weight"
                 else:
-                    row.status = "counted"
+                    excluded = row.self_vote and vr is not None and vr.exclude_self_votes
+                    row.status = SELF_VOTE if excluded else "counted"
                     prev = last.get((pid, code))
                     if prev is not None:
                         prev.status = "replaced"
@@ -454,6 +539,11 @@ def tally_all(
 
     for (pid, _code), row in last.items():
         r = results[pid]
+        if row.self_vote and r.self_votes is not None:  # shown apart, whether it counts or not
+            r.self_votes[f"{row.choice}_zat"] += row.weight_zat
+            r.self_votes["voters"] += 1
+        if row.status == SELF_VOTE:
+            continue  # excluded by the campaign's VoteRule
         # the weight shown while voting is open grows with later donations up to the deadline
         if row.choice == "yes":
             r.yes_zat += row.weight_zat
@@ -597,6 +687,72 @@ def tally(proposal: Proposal, ledger: Iterable[LedgerTx], tip_height: int) -> Ta
     return tally_all([proposal], ledger, tip_height)[proposal.id]
 
 
+# --- "check my vote": what one donor code's donations and votes did ---------------
+
+# why a vote of this code did not count, or counted with less weight (keys of web/i18n.js "mv_why_*")
+WHY_NOT = {
+    "replaced": "a later vote of the same code replaced it",
+    "pending": "not mined yet",
+    "late": "mined after the deadline",
+    "stale_key": "its key level was not above the code's earlier keys (a copy or a reused key)",
+    "bad_key": "the vote key does not belong to this donor code",
+    "no_weight": "no confirmed donation of this code to the campaign by the deadline",
+    "wrong_campaign": "the vote names another campaign",
+    "unknown_proposal": "no such proposal",
+    VOTED_EARLY: "cast during the public review window, before voting opened",
+    ABSTAIN_IGNORED: "abstain votes do not count in this campaign",
+    SELF_VOTE: "the code is one of the recipient's declared codes, and this campaign excludes self votes",
+    "capped": "counted, but the campaign caps one code's weight",
+}
+
+
+def my_vote(
+    proposals: Iterable[Proposal], ledger: Iterable[LedgerTx], tip_height: int, donor_code: str,
+    campaign_slug: str | None = None, *, rules: dict[str, Zip1016Rule] | None = None,
+    vote_rules: dict[str, VoteRule] | None = None, require_anchor: bool = False,
+) -> dict[str, Any]:
+    """One donor code's donations and votes, and for each vote whether it counted and why not.
+
+    Takes only the donor code, which is public in every memo of that code; never the vote-key seed.
+    VoteError("bad_code") for anything that is not a donor code (a vote key included).
+    """
+    code = check_code(donor_code)
+    ledger = unique_rows(ledger)
+    props = [p for p in proposals if campaign_slug is None or p.campaign_slug == campaign_slug]
+    donations = []
+    for t in sorted(ledger, key=_order):
+        if t.direction != "in":
+            continue
+        pm = parse_memo(t.memo_raw)
+        if pm.kind != "donation" or pm.donor_code != code or (campaign_slug and pm.campaign_slug != campaign_slug):
+            continue
+        donations.append({"txid": t.txid, "campaign": pm.campaign_slug, "amount_zat": t.amount_zat,
+                          "block_height": t.block_height, "confirmed": _confirmed(t)})
+    res = tally_all(props, ledger, tip_height, require_anchor=require_anchor, rules=rules, vote_rules=vote_rules)
+    votes = []
+    for pid in sorted(res):
+        r = res[pid]
+        for v in r.votes:
+            if v.donor_code != code:
+                continue
+            why = v.status if v.status != "counted" else ("capped" if v.capped_from_zat else None)
+            votes.append({
+                "proposal_id": pid, "campaign": r.proposal.campaign_slug,
+                "title": {lang: r.proposal.title(lang) for lang in ("kk", "ru", "en")},
+                "proposal_status": r.status, "txid": v.txid, "block_height": v.block_height, "choice": v.choice,
+                "level": v.level, "status": v.status, "counted": v.status == "counted", "weight_zat": v.weight_zat,
+                "capped_from_zat": v.capped_from_zat, "self_vote": v.self_vote,
+                "why": why, "why_text": WHY_NOT.get(why or "", ""),
+            })
+    return {
+        "donor_code": code, "campaign": campaign_slug, "tip_height": tip_height,
+        "donations": donations,
+        "confirmed_zat": sum(d["amount_zat"] for d in donations if d["confirmed"]),
+        "votes": votes,
+        "next_level": key_levels(ledger).get(code, -1) + 1,
+    }
+
+
 # --- building a vote ---------------------------------------------------------
 
 
@@ -719,7 +875,9 @@ def _main(argv: list[str] | None = None) -> int:
 
 def load_proposal(d: dict[str, Any]) -> Proposal:
     fields = Proposal.__dataclass_fields__
-    return Proposal(**{k: d[k] for k in fields if k in d} | ({"created_at": d.get("created_at", "")}))
+    base = {k: d[k] for k in fields if k in d} | ({"created_at": d.get("created_at", "")})
+    codes = check_recipient_codes(d.get("recipient_codes"))
+    return RecipientProposal(**base, recipient_codes=codes) if codes else Proposal(**base)
 
 
 def check_code(code: str) -> str:
