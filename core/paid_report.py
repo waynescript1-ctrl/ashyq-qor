@@ -43,6 +43,10 @@ reworded. A report memo (``AQ1 RPT``) reads exactly as before; a book row of a b
 Network (docs/MAINNET.md): ``ZCASH_NETWORK`` (test|main, default test) is the one setting. A quote to an
 address of the other network is refused, a book written on one network is never read on the other, and
 :func:`receive_only` wraps the wallet so that no spend or send RPC can leave the service, on any network.
+
+Two chains (docs/MAINNET.md): ``PAYMENT_NETWORK`` with ``PAYMENT_ZECD_URL`` reads payments from a wallet of
+its own (e.g. a mainnet watch-only wallet) while the report still describes the fund of ``ZCASH_NETWORK``
+(e.g. the public testnet fund). Quotes, the book and the receive-only checks follow the payment network.
 """
 
 from __future__ import annotations
@@ -75,6 +79,7 @@ _TARGET_RE = re.compile(r"^([a-z0-9-]+):[pP]?([1-9][0-9]{0,8})$")
 _NONCE_RE = re.compile(rf"^[{CROCKFORD}]{{{NONCE_LEN}}}$")
 _FIX = str.maketrans({"I": "1", "L": "1", "O": "0"})
 NETWORK_ENV = "ZCASH_NETWORK"
+PAYMENT_NETWORK_ENV = "PAYMENT_NETWORK"
 # what a receive-only service may ask its wallet; anything else (z_sendmany, sendtoaddress, ...) is refused
 READ_RPCS = frozenset({"getblockcount", "getblockhash", "getblockheader", "getblockchaininfo", "getwalletinfo",
                        "getbalance", "getnewaddress", "z_listtransactions", "z_validateaddress", "listaddresses"})
@@ -97,6 +102,20 @@ def service_network(env: dict[str, str] | None = None) -> str:
         return network_name(env.get(NETWORK_ENV, "").strip() or "test") or "test"
     except AddressError as e:
         raise NetworkError(f"{NETWORK_ENV}: {e}") from None
+
+
+def payment_network(env: dict[str, str] | None = None) -> str:
+    """The network the price is paid on: PAYMENT_NETWORK, else ZCASH_NETWORK (data and payments on one chain)."""
+    from .address import AddressError, network_name
+
+    env = dict(os.environ) if env is None else env
+    raw = env.get(PAYMENT_NETWORK_ENV, "").strip()
+    if not raw:
+        return service_network(env)
+    try:
+        return network_name(raw) or "test"
+    except AddressError as e:
+        raise NetworkError(f"{PAYMENT_NETWORK_ENV}: {e}") from None
 
 
 def network_label(network: str) -> str:
@@ -256,9 +275,9 @@ def quote(slug: str, lang: str, address: str, price_zat: int = PRICE_ZAT, nonce:
     """What the buyer pays: address, amount, memo and the ZIP 321 link (for a QR or a wallet).
     With ``proposal`` the memo buys a pre-vote brief of that proposal instead of the campaign report.
 
-    The address must take memos on ``network`` (default: ZCASH_NETWORK, test): NetworkError otherwise,
-    so a testnet address is never offered for mainnet ZEC, nor the other way round."""
-    network = network or service_network()
+    The address must take memos on ``network`` (default: :func:`payment_network`, test): NetworkError
+    otherwise, so a testnet address is never offered for mainnet ZEC, nor the other way round."""
+    network = network or payment_network()
     problems = network_problems(network, addresses=[address])
     if problems:
         raise NetworkError(problems[0])

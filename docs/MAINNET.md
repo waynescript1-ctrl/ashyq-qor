@@ -1,9 +1,17 @@
 # Paid reports on Zcash mainnet, receive-only
 
-**Status.** The code, the checks and the example configuration are ready; **nothing has run on mainnet
-yet**. Every paid report so far was paid in testnet TAZ ([OVERPAY.md](OVERPAY.md)). This page is the
-operator's step list for the first real sale: one buyer pays 0.001 ZEC with a memo and gets a campaign's
-audit in plain words.
+**Status.** The code, the checks and the example configuration are ready, and a mainnet watch-only
+wallet has been made and synced for the first sale (19 Dec 2026, birthday height 3,692,861); **no mainnet
+payment has been received yet**. Every paid report so far was paid in testnet TAZ ([OVERPAY.md](OVERPAY.md)).
+This page is the operator's step list for the first real sale: one buyer pays 0.001 ZEC with a memo and gets
+a campaign's audit in plain words.
+
+**The first sale uses two chains: the report describes the public testnet fund; the payment is real mainnet
+ZEC.** A mainnet fund made today has no campaigns, no donations and no votes, so its report would say only
+that nothing happened. The fund with real activity is the public testnet fund (`infra/fund2.json`,
+campaign `baspana-almaty`), so that is what the first buyer pays for; see
+[Two chains](#two-chains-a-testnet-fund-report-paid-in-mainnet-zec) below. The delivered text says so in
+its first line, in the buyer's language, and its amounts are testnet coins (TAZ), which have no market price.
 
 **What "receive-only" means here.** The server holds a viewing key, never a spending key. Its wallet is a
 zecd watch-only wallet made from the UFVK. On top of that, `core/paid_report.py` puts the wallet RPC behind
@@ -65,6 +73,37 @@ disagrees with it:
    (`PAID_REPORTS_MIN_CONF`, about 75 seconds a block) `serve` orders the report and prints `delivered`;
    `python -m tools paidreport show <nonce>` prints it.
 
+## Two chains: a testnet fund report paid in mainnet ZEC
+
+Set `PAYMENT_NETWORK` and `PAYMENT_ZECD_URL` and the service reads payments from a wallet of their own,
+while the report is still built from the fund's wallet (`ZECD_URL`, `FUND_FILE`, `VIEWING_KEY`) on
+`ZCASH_NETWORK`. Without them nothing changes: payments and data are one chain, as above.
+
+| Setting | First sale | What it is |
+|---|---|---|
+| `ZCASH_NETWORK` | `test` | the fund the reports describe |
+| `ZECD_URL`, `ZECD_RPC_PASSWORD` | watch2, `127.0.0.1:18272` | the fund's testnet watch-only wallet |
+| `FUND_FILE`, `VIEWING_KEY` | `infra/fund2.json`, `infra/fund2.ufvk.txt` | the testnet campaigns and their UFVK |
+| `PAYMENT_NETWORK` | `main` | the network the price is paid on |
+| `PAYMENT_ZECD_URL` | `127.0.0.1:18282` | the mainnet watch-only wallet money arrives at |
+| `PAYMENT_ZECD_RPC_PASSWORD` | env or the git-ignored infra env file | that wallet's RPC password |
+| `PAYMENT_VIEWING_KEY`, `PAYMENT_VIEWING_KEY_BIRTHDAY` | the mainnet UFVK, its birthday height | checked by `preflight` and at `serve` start |
+| `PAID_REPORTS_FILE` | a book of its own | marked `main`: it holds mainnet payments |
+
+What follows the payment network: the quote's address (a fresh address of the payment wallet), the
+book's network mark, the price's coin name, the daily cap required on mainnet, the refusal of `pay` and
+`buy`, and the watch-only check (`private_keys_enabled=false`), which is made on the payment wallet, the one
+money arrives at. What follows `ZCASH_NETWORK`: the fund's viewing key, its campaign addresses and the fund
+wallet's own network. Both wallets sit behind the receive-only RPC allow list. `serve` prints
+`two chains: payments in ZEC on mainnet (PAYMENT_ZECD_URL); reports describe the testnet fund (ZECD_URL)`,
+and every delivered report or brief starts with a line saying the same to the buyer (added after the fact
+guard, never sent to a model). `tests/test_two_chains.py` runs the whole flow against two fake wallets and
+every refusal (payment wallet on testnet or holding spending keys, fund wallet on mainnet, swapped viewing
+keys, a different `PAYMENT_NETWORK` with no payment wallet).
+
+Only `python -m tools paidreport` (`preflight`, `quote`, `serve`, `show`, `books`) knows about two chains;
+`python -m api` does not: do not sell from the page in this mode.
+
 ## What stays private
 
 | Private (never in git, a chat, a log, or on the server unless said) | Public or harmless |
@@ -105,6 +144,7 @@ UTC day. On mainnet `serve` will not start without a cap.
   For the first sale use the CLI (`serve` and `quote`), and do not run both watchers on one book.
 * The page still says "testnet" in its header and banners (`web/i18n.js`, `web/index.html`): it is not
   ready to face a mainnet buyer. Send the quote from the CLI instead.
-* A mainnet fund starts empty: the report describes the mainnet campaign's own ledger, so a new campaign's
-  report says that nothing was raised yet. Pick a campaign with real activity, or say so to the buyer.
+* A mainnet fund starts empty: on one chain the report describes the mainnet campaign's own ledger, so a new
+  campaign's report says that nothing was raised yet. The first sale therefore uses two chains (above): the
+  report describes the public testnet fund, the payment is real mainnet ZEC, and the report says so.
 * No refunds: an overpayment or a duplicate payment is kept and shown in the books, nothing is sent back.
