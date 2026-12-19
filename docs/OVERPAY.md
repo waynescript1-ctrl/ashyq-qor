@@ -204,6 +204,28 @@ Overpay honouring it as the header promises. The key is written in the book with
 `idempotency_key`, also for a call that failed) to match it with the account's orders; it is not secret
 and does not reveal the txid or the nonce. Tested against a fake order API (`tests/test_paid_once.py`).
 
+## Per order: held, charged, released, margin; what is sent
+
+`#/books` lists for every order what Overpay held for its model calls (`held_cents`, the book's
+`authorized_cents`), what it charged, what it released (held minus charged: Overpay returns the unused part
+of the hold; a live order read back showed 0.4761 charged of 5 held and 4.5239 released) and the margin
+against what the buyer paid (testnet coins have no value, so minus the AI cost; mainnet ZEC needs a price,
+else the ZEC price above which the order covers its AI). Each UTC day ends with a total row: orders, coins
+received, AI spend, margin, template fallbacks. The export carries `held_cents` and each call (`attempts`:
+fact-guard result, charge, idempotency key) only where the book recorded them; an older order says "not
+recorded" and nothing is estimated. In the committed record the hold is known for the five orders whose book
+was kept (5 cents each) and not for the two added by hand.
+
+`#/ai` shows "What is sent to the AI": the instruction, the public input (the report's template sentences)
+and the whole first prompt of a sample report (baspana-almaty on the recorded live run, kk/ru/en), built by
+`prompt_preview` in `core/paid_report.py` through `report_input`, the function the paid call itself uses,
+and `core.inference.build_prompt`; nothing is sent to build it (`python -m tools paidreport prompt`).
+No donor code, vote key, address, viewing key, buyer code or donor's memo is in it; the one piece of memo text
+is the receipt note the fund wrote on its own payment out, which the public audit already shows.
+`tests/test_ai_prompt_view.py` scans the built prompt for each of these. The price is in ZEC only: no
+ZEC-to-tenge rate with a date is stored in the repository; the page shows tenge next to ZEC once one is
+committed (`KZT_RATE_FILE` in `tools/paidreport.py`).
+
 ## Live record, 19 Dec 2026 (public testnet)
 
 Two payments of 0.001 TAZ from the donor wallet to fresh addresses of the fund2 watch-only wallet, one

@@ -13,6 +13,7 @@
                                     watcher (serve, or python -m api with PAID_REPORTS=1) + print it
   demo [slug] [--proposal P1] [--zcg]  the whole flow on the MockChain (DEMO DATA, nothing is paid)
   preflight [--network main]        is the configuration complete for that network (no network calls)
+  prompt [slug] [--lang ru] [--json]  what a paid report sends to the model, built offline (nothing is sent)
 
 The chain is CHAIN=mock (DEMO DATA) or CHAIN=zecd (ZECD_URL, ZECD_RPC_PASSWORD, FUND_FILE, as the API).
 The network is ZCASH_NETWORK (test|main, default test): the viewing key, the addresses, the wallet and the
@@ -332,6 +333,8 @@ PUBLIC_STATUSES = ("delivered", "held", "paid", "waiting", "duplicate", "conflic
 _TXID = re.compile(r"^[0-9a-f]{64}$")
 _DAY = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 _STAMP = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$")
+_IDEM = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
+GUARDS = ("passed", "rejected", "failed")
 
 
 def _pub_cents(v: Any) -> float:
@@ -356,7 +359,26 @@ def public_row(r: dict[str, Any]) -> dict[str, Any]:
             "paid_at": paid_at, "day": day, "ai_cost_cents": _pub_cents(r.get("ai_cost_cents")),
             "calls": r.get("calls") if isinstance(r.get("calls"), int) and 0 <= r["calls"] < 100 else 0,
             "source": r.get("source") if r.get("source") in pr.SOURCES else "",
-            "status": r.get("status") if r.get("status") in PUBLIC_STATUSES else "other"}
+            "status": r.get("status") if r.get("status") in PUBLIC_STATUSES else "other"} | _held_and_calls(r)
+
+
+def _held_and_calls(r: dict[str, Any]) -> dict[str, Any]:
+    """What the book recorded of the Overpay side, only if it did (an older order has no such field, and the
+    page then says "not recorded" instead of guessing): ``held_cents``, the authorization Overpay held for
+    the order's calls; ``attempts``, each model call with its fact-guard result, its charge and its
+    idempotency key (a one-way hash, not secret). Never an order id, a prompt, a text or a key."""
+    out: dict[str, Any] = {}
+    if isinstance(r.get("held_cents"), (int, float)) and not isinstance(r["held_cents"], bool):
+        out["held_cents"] = _pub_cents(r["held_cents"])
+    calls = r.get("attempts")
+    if isinstance(calls, list) and calls:
+        out["attempts"] = [{"guard": a.get("guard") if a.get("guard") in GUARDS else "other",
+                            "charged_cents": _pub_cents(a["charged_cents"])
+                            if isinstance(a.get("charged_cents"), (int, float)) else None,
+                            "idempotency_key": a.get("idempotency_key")
+                            if isinstance(a.get("idempotency_key"), str) and _IDEM.match(a["idempotency_key"]) else None}
+                           for a in calls[:10] if isinstance(a, dict)]
+    return out
 
 
 def public_orders(book: dict[str, Any]) -> list[dict[str, Any]]:
@@ -373,7 +395,9 @@ def public_orders(book: dict[str, Any]) -> list[dict[str, Any]]:
             "paid_at": seen[0] if seen else None,
             "day": str(r.get("delivered_at") or (seen[0] if seen else ""))[:10] or None,
             "ai_cost_cents": cost, "calls": len(r.get("attempts") or []) or (1 if cost else 0),
-            "source": r.get("source", ""), "status": r.get("status", "")}))
+            "source": r.get("source", ""), "status": r.get("status", ""),
+            # the hold and each call, as the book has them (absent in a book that predates the field)
+            "held_cents": r.get("authorized_cents"), "attempts": r.get("attempts")}))
     return out
 
 
@@ -441,7 +465,72 @@ def load_public(path: Path = PUBLIC_RECORD) -> dict[str, Any] | None:
     for k in ("record", "note"):  # where the rows come from, a plain sentence
         if isinstance(d.get(k), str):
             out[k] = d[k][:500]
+    try:  # #/ai "What is sent to the AI" reads it from the same frozen answer (no network, built here)
+        out["ai_input"] = ai_input()
+    except Exception:  # noqa: BLE001 - the books stand without it; the page then says it is not available
+        pass
     return out
+
+
+# --- what a paid report sends to the model (#/ai), built offline by the code the real call runs ----------
+
+AI_INPUT_FORMAT = "ashyq-qor-ai-input/1"
+AI_SAMPLE_CAMPAIGN = "baspana-almaty"  # a campaign of the recorded live testnet run (CHAIN=replay)
+KZT_RATE_FILE = ROOT / "docs" / "runs" / "zec-kzt.rate.json"  # {"kzt_per_zec", "date", "source"}; none committed yet
+
+
+def dated_kzt_rate(path: Path = KZT_RATE_FILE) -> dict[str, Any] | None:
+    """A ZEC-to-tenge rate stored in the repository with the day it was read, or None (then prices stay in ZEC)."""
+    import json
+
+    try:
+        d = json.loads(Path(path).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    rate, day, src = (d.get(k) if isinstance(d, dict) else None for k in ("kzt_per_zec", "date", "source"))
+    if not (isinstance(rate, (int, float)) and not isinstance(rate, bool) and 0 < rate < 1e9
+            and isinstance(day, str) and _DAY.match(day)):
+        return None
+    return {"kzt_per_zec": float(rate), "date": day, "source": src[:200] if isinstance(src, str) else ""}
+
+
+_AI_INPUT: dict[str, Any] | None = None
+
+
+def ai_input(slug: str = AI_SAMPLE_CAMPAIGN) -> dict[str, Any]:
+    """The sample campaign report's prompt in kk / ru / en, as :func:`core.paid_report.prompt_preview` builds it
+    on the recorded live run (CHAIN=replay, read-only, offline): the backend's own ``explain`` is the input of a
+    real report (:func:`report_maker`), so the text shown is the text a buyer's payment would send."""
+    import copy
+
+    global _AI_INPUT
+    if _AI_INPUT is None or _AI_INPUT.get("campaign") != slug:
+        from api.backend import Backend, Settings
+
+        backend = Backend(Settings(db_path=":memory:", chain="replay", rate_limit=False))
+        backend.sync()
+        camp = backend.store.get_campaign(slug)
+        _AI_INPUT = {"format": AI_INPUT_FORMAT, "chain": "replay", "campaign": slug, "price_zat": pr.PRICE_ZAT,
+                     "titles": {lang: camp.title(lang) for lang in pr.LANGS} if camp else {},
+                     "kzt_rate": dated_kzt_rate(), "command": "python -m tools paidreport prompt --lang",
+                     "by_lang": {lang: pr.prompt_preview(backend.explain, slug, lang) for lang in pr.LANGS}}
+    return copy.deepcopy(_AI_INPUT)
+
+
+def cmd_prompt(a: argparse.Namespace) -> int:
+    """Print what a paid campaign report sends to the model; nothing is sent."""
+    import json
+
+    d = ai_input(a.slug)
+    if a.json:
+        print(json.dumps(d, ensure_ascii=False, indent=1))
+        return 0
+    v = d["by_lang"][a.lang]
+    print(f"# the prompt of a paid report of {d['campaign']} ({a.lang}) on the recorded live run, block "
+          f"{v['as_of_height']}; model {v['model']}, at most {v['authorization_cents']} cents held per call; "
+          f"not sent: {', '.join(v['not_sent'])}")
+    print(v["prompt"])
+    return 0
 
 
 def cmd_books(a: argparse.Namespace) -> int:
@@ -827,13 +916,17 @@ def main(argv: list[str] | None = None) -> int:
     d.add_argument("--zcg", action="store_true", help="a review of the public ZCG grants replay")
     d.add_argument("--lang", choices=pr.LANGS, default="en")
     d.add_argument("--backend", choices=inf.BACKENDS)
+    pm = sub.add_parser("prompt", help="what a paid report sends to the model (sample, offline, nothing is sent)")
+    pm.add_argument("slug", nargs="?", default=AI_SAMPLE_CAMPAIGN)
+    pm.add_argument("--lang", choices=pr.LANGS, default="en")
+    pm.add_argument("--json", action="store_true", help="all three languages as JSON (the page #/ai reads this)")
     pf = sub.add_parser("preflight", help="is the configuration complete for a network (no network calls)")
     pf.add_argument("--network", choices=("test", "main", "testnet", "mainnet"), default="test")
     a = ap.parse_args(argv)
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     return {"quote": cmd_quote, "serve": cmd_serve, "show": cmd_show, "books": cmd_books, "pay": cmd_pay,
-            "buy": cmd_buy, "demo": cmd_demo, "preflight": cmd_preflight}[a.cmd](a)
+            "buy": cmd_buy, "demo": cmd_demo, "preflight": cmd_preflight, "prompt": cmd_prompt}[a.cmd](a)
 
 
 if __name__ == "__main__":  # pragma: no cover
