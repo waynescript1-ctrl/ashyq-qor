@@ -1,0 +1,29 @@
+{
+ "_comment": "Made by python -m tools newfund, preset 'club' (a club: members pay dues and vote on each spend (weight = dues paid), quorum 50%), network test. Load it with FUND_FILE. address 'auto' = a fresh address of the fund's watch-only wallet. 'drafts' are not shown until published: python infra/live.py propose --draft 1 --hours 72 sets the deadline and pins the text on chain.",
+ "campaigns": [
+  {
+   "slug": "robotics-club",
+   "title_kk": "Robotics club",
+   "title_ru": "Robotics club",
+   "title_en": "Robotics club",
+   "address": "auto",
+   "goal_zat": 0
+  }
+ ],
+ "proposals": [],
+ "drafts": [
+  {
+   "id": 1,
+   "campaign_slug": "robotics-club",
+   "title_kk": "Бірінші ұсыныс (ауыстырыңыз)",
+   "title_ru": "Первое предложение (замените)",
+   "title_en": "First proposal (replace me)",
+   "amount_zat": 10000000,
+   "recipient": "who is paid and how to check them (replace me)",
+   "quorum_bps": 5000,
+   "disclosure_kk": "",
+   "disclosure_ru": "",
+   "disclosure_en": ""
+  }
+ ]
+}

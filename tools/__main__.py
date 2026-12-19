@@ -4,6 +4,7 @@
   doctor    is this machine ready (Python, deps, Docker, zecd, ports, keys, secrets)
   demo      offline demo with seeded DEMO DATA on the MockChain
   verify    independent audit: recompute totals and tally from chain rows, compare with the app
+  newfund   set up your own open fund (charity, club, grant round): a config folder, no keys, no network (docs/ADOPT.md)
   club      student club voting on DEMO DATA: club demo|budget [--members N] [--lang kk|ru|en] (docs/CLUB_VOTING.md)
   bench     sync speed, tally of 10,000 vote memos, page weight
   redteam   adversarial chain rows through sync, tally and audit: "0 of N attacks accepted"
@@ -74,6 +75,8 @@ def main(argv: list[str] | None = None) -> int:
         from .doctor import main as run
     elif cmd == "demo":
         from .demo import main as run
+    elif cmd == "newfund":
+        from .newfund import main as run
     elif cmd == "club":
         from .club import main as run
     elif cmd == "bench":
