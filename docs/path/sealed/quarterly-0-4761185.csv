@@ -1,0 +1,6 @@
+section,block_height,txid,campaign,proposal,milestone,amount_zat,status,flag,detail
+incoming,,,baspana-almaty,,,5000000,,,2 donations
+incoming,,,baspana-almaty,,,20000,,,2 votes
+decision,4761171,,baspana-almaty,P1,,3000000,approved,,yes 3000000 no 2000000 abstain 0 quorum 0
+payout,4760906,1c397ef9f40e202eb242600bbe1e325dc4ed31e0c6a3bd990b36f2ae076d766d,baspana-almaty,P1,,10000,counted,,anchor
+payout,4761184,f9a88a82f5b941848f844fbb0e7063976889e974ea8494a018d5613a142b7c48,baspana-almaty,P1,,3010000,counted,,grant
