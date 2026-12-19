@@ -108,3 +108,17 @@ def test_refused_message_names_the_next_command():
     doc = {"proposals": [{"id": 1}], "drafts": [{"id": 1}, {"id": 2}]}
     msg = m.propose_hint(doc, 1, "fund.json")
     assert "propose --draft 1 --replace" in msg and "propose --draft 2" in msg
+
+
+def test_run2_set_checks_its_own_files_and_names_its_command(tmp_path, capsys):
+    root = make_root(tmp_path)
+    shutil.copy(ROOT / "infra" / "fund2.json", root / "infra" / "fund2.json")
+    p = Preflight(root=root, rpcs=wallets(World()), tcp=lambda h, p: True, get=lambda u: (200, {"ready": True, "payout": "0.125"}),
+                  run_git=lambda *a: "", now=lambda: NOW, wallet_set="run2")
+    p.run()
+    names = {c.name: c for c in p.checks}
+    assert names["secret files (names only)"].status == "FAIL"  # fund2.init.txt is not there
+    assert "fund2" in names["secret files (names only)"].detail
+    assert names["public viewing key file"].status == "FAIL" and "fund2.ufvk.txt" in names["public viewing key file"].detail
+    assert p.next_cmd == "python infra/live.py --wallet-set run2 run --phase 1"
+    assert names["fund.json"].status == "PASS" and "no published proposals" in names["fund.json"].detail

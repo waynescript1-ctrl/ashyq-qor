@@ -60,8 +60,8 @@ def git(*args: str) -> str:
     return r.stdout.strip()
 
 
-def make_rpcs(live) -> dict[str, Any]:
-    net = live.NETS["testnet"]
+def make_rpcs(live, wallet_set: str = "run1") -> dict[str, Any]:
+    net = live.net_for("testnet", wallet_set)
     try:
         pw = live.resolve_password(net)
     except live.Failed:
@@ -72,16 +72,20 @@ def make_rpcs(live) -> dict[str, Any]:
 class Preflight:
     def __init__(self, root: Path = ROOT, rpcs: dict[str, Any] | None = None, tcp: Callable[[str, int], bool] = tcp_tls,
                  get: Callable[[str], tuple[int, Any]] = http_get, run_git: Callable[..., str] = git,
-                 faucet_url: str | None = None, now: Callable[[], datetime] | None = None, hours: float = 2.0):
+                 faucet_url: str | None = None, now: Callable[[], datetime] | None = None, hours: float = 2.0,
+                 wallet_set: str = "run1"):
         self.live = _live()
+        self.wset = self.live.WALLET_SETS[wallet_set]
+        self.wallet_set = wallet_set
         self.root, self.tcp, self.get, self.git = root, tcp, get, run_git
-        self.rpcs = make_rpcs(self.live) if rpcs is None else rpcs
+        self.rpcs = make_rpcs(self.live, wallet_set) if rpcs is None else rpcs
         self.faucet_url = (faucet_url or self.live.DEFAULT_FAUCET).rstrip("/")
         self.now = now or (lambda: datetime.now(timezone.utc))
         self.hours = hours
         self.tip: int | None = None
         self.per_block = float(self.live.BLOCK_S)
-        self.next_cmd = "python infra/live.py run --phase 1"
+        self.cli = "python infra/live.py" + ("" if wallet_set == "run1" else f" --wallet-set {wallet_set}")
+        self.next_cmd = f"{self.cli} run --phase 1"
         self.checks: list[Check] = []
 
     def add(self, status: str, name: str, detail: str = "") -> None:
@@ -91,12 +95,12 @@ class Preflight:
     def secrets(self) -> None:
         sec = self.root / "infra" / "secrets"
         have = {n: (self.root / "infra" / n).is_file() for n in (".env",)}
-        have.update({f"secrets/{n}.init.txt": (sec / f"{n}.init.txt").is_file() for n in ("fund", "donor")})
+        have.update({f"secrets/{n}.init.txt": (sec / f"{n}.init.txt").is_file() for n in self.wset["secrets"]})
         miss = [n for n, ok in have.items() if not ok]
         self.add("FAIL" if miss else "PASS", "secret files (names only)",
                  ("missing: " + ", ".join(miss) + " (python infra/setup_wallets.py)") if miss else ", ".join(have))
-        self.add("PASS" if (self.root / "infra" / "fund.ufvk.txt").is_file() else "FAIL", "public viewing key file",
-                 "infra/fund.ufvk.txt")
+        self.add("PASS" if (self.root / self.wset["ufvk"]).is_file() else "FAIL", "public viewing key file",
+                 self.wset["ufvk"])
 
     # 2
     def light_server(self) -> None:
@@ -164,14 +168,14 @@ class Preflight:
     def fund_state(self) -> None:
         lv = self.live
         try:
-            doc = json.loads((self.root / "infra" / "fund.json").read_text(encoding="utf-8"))
+            doc = json.loads((self.root / self.wset["fund_file"]).read_text(encoding="utf-8"))
         except (OSError, ValueError) as e:
             self.add("FAIL", "fund file", str(e)[:100])
             return
         props, drafts = doc.get("proposals", []), doc.get("drafts", [])
         run = {}
         try:
-            run = json.loads((self.root / "infra" / "secrets" / "live2-testnet.json").read_text(encoding="utf-8")).get("run") or {}
+            run = json.loads((self.root / (self.wset["state"] or "infra/secrets/live2-testnet.json")).read_text(encoding="utf-8")).get("run") or {}
         except (OSError, ValueError):
             pass
         finality = 10
@@ -181,7 +185,7 @@ class Preflight:
             if run.get("allowed_height") and self.tip is not None:
                 self._timeline(run["deadline_height"], run["allowed_height"], "run state")
                 if run.get("phase1_done"):
-                    self.next_cmd = "python infra/live.py run --phase 2 --wait"
+                    self.next_cmd = f"{self.cli} run --phase 2 --wait"
             else:
                 blocks = math.ceil(self.hours * 3600 / self.per_block)
                 eta = self.now() + timedelta(seconds=(blocks + finality) * self.per_block)
@@ -211,13 +215,13 @@ class Preflight:
                 self._timeline(dl, dl + finality, f"P{pid}")
             free = next((d["id"] for d in drafts if d["id"] not in {x.get("id") for x in props}), None)
             if anchored is False:
-                self.next_cmd = f"python infra/live.py propose --draft {pid} --replace"
+                self.next_cmd = f"{self.cli} propose --draft {pid} --replace"
             elif final:
-                self.next_cmd = "python infra/live.py run --phase 2"
+                self.next_cmd = f"{self.cli} run --phase 2"
             elif anchored:
-                self.next_cmd = "wait until the finality height, then: python infra/live.py run --phase 2 --wait"
+                self.next_cmd = f"wait until the finality height, then: {self.cli} run --phase 2 --wait"
             if free is not None and anchored is not False:
-                self.add("PASS", "next free draft", f"P{free}: python infra/live.py propose --draft {free}")
+                self.add("PASS", "next free draft", f"P{free}: {self.cli} propose --draft {free}")
 
     def _timeline(self, deadline: int, allowed: int, what: str) -> None:
         left = max(0, allowed - self.tip)
@@ -246,8 +250,10 @@ class Preflight:
 def main(argv: list[str] | None = None, pre: Preflight | None = None) -> int:
     ap = argparse.ArgumentParser(prog="python -m tools preflight", description=__doc__.split("\n\n")[0])
     ap.add_argument("--json", action="store_true")
+    ap.add_argument("--wallet-set", choices=("run1", "run2"), default="run1",
+                    help="run2: fund2 + watch2 wallets, infra/fund2.json, state live3-testnet.json")
     a = ap.parse_args(argv)
-    pre = pre or Preflight()
+    pre = pre or Preflight(wallet_set=a.wallet_set)
     checks = pre.run()
     rc = emit(checks, as_json=a.json, title="Ashyq Qor live-run preflight")
     cmd = pre.next_cmd if rc == 0 else "fix the FAIL lines above, then run: python -m tools preflight"

@@ -1,0 +1,39 @@
+# zecd config for the "watch2" wallet (second live run, watch-only from infra/fund2.ufvk.txt) (testnet, light mode via the public zec.rocks lightwalletd).
+# The RPC password is NOT here: it comes from ZECD_RPC_PASSWORD (infra/.env).
+network = "test"
+datadir = "/var/lib/zecd"
+default_wallet = "default"
+
+[wallets.default]
+dir = "/var/lib/zecd/default"
+
+[backend]
+# "zecrocks" = testnet.zec.rocks:443 over TLS on network "test". Override with ZECD_SERVER
+# in infra/.env (e.g. "https://<host>:443") if that server is down.
+server = "zecrocks"
+connect_timeout_secs = 10
+reconnect_base_secs = 1
+reconnect_max_secs = 60
+
+[rpc]
+bind = "0.0.0.0"
+port = 18272
+user = "zec"
+
+[pools]
+enabled = ["sapling", "orchard"]
+# Orchard-only UAs: history names the receiver paid, so a single-receiver UA matches 1:1.
+default_receivers = ["orchard"]
+
+[sync]
+interval_secs = 15
+fetch_memos = true
+
+[health]
+bind = "0.0.0.0"
+port = 9273
+readiness = "connected"
+
+[log]
+level = "info"
+format = "text"

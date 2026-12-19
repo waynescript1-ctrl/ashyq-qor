@@ -180,3 +180,21 @@ def test_faucet_not_ready_and_failed_and_timeout():
 def test_run_needs_less_than_one_claim():
     need = sum(lm.to_zat(d[1]) for d in lm.DONATIONS) + 2 * lm.VOTE_AMOUNT_ZAT + 5 * lm.FEE_EST_ZAT
     assert need <= lm.FAUCET_PAYOUT_ZAT and lm.SPEND_ZAT + 2 * lm.FEE_EST_ZAT <= sum(lm.to_zat(d[1]) for d in lm.DONATIONS)
+
+
+def test_wallet_set_run2_uses_fresh_ports_state_and_fund_file():
+    n1, n2 = lm.net_for("testnet"), lm.net_for("testnet", "run2")
+    assert n1.ports == {"fund": 18232, "donor": 18242, "watch": 18252}
+    assert n2.ports == {"fund": 18262, "donor": 18242, "watch": 18272}  # the donor wallet is shared
+    assert lm.NETS["testnet"].ports == n1.ports  # not mutated
+    assert lm.net_for("regtest", "run2").ports == lm.NETS["regtest"].ports
+    a = lm.parser().parse_args(["--wallet-set", "run2", "run", "--phase", "1"])
+    assert a.wallet_set == "run2" and lm.WALLET_SETS["run2"]["state"].endswith("live3-testnet.json")
+    assert lm.parser().parse_args(["status"]).wallet_set == "run1"
+
+
+def test_fund2_json_is_fund_json_with_no_proposals():
+    f1 = json.loads((ROOT / "infra" / "fund.json").read_text(encoding="utf-8"))
+    f2 = json.loads((ROOT / "infra" / "fund2.json").read_text(encoding="utf-8"))
+    assert f2["proposals"] == []  # P1 is free again in the fresh fund
+    assert f2["campaigns"] == f1["campaigns"] and f2["drafts"] == f1["drafts"]

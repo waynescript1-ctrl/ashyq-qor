@@ -9,7 +9,13 @@ only the datadirs move to ~/zecd/data/<name> inside WSL. WSL2 forwards the ports
                                              # infra/secrets/*.init.txt (mnemonics never printed)
     python infra/wsl_wallets.py up | down | status
 
-Options: --distro NAME (default Ubuntu), --only watch|fund|donor (repeatable).
+Options: --distro NAME (default Ubuntu), --only watch|fund|donor|fund2|watch2 (repeatable),
+--set run1|run2 (default run1).
+
+--set run2 is the second live run on a fresh fund (docs/LIVE_RUN_2_PLAN.md): `init` creates a NEW fund2
+wallet (seed -> infra/secrets/fund2.init.txt only, never printed), writes its public viewing key to
+infra/fund2.ufvk.txt and the birthday to infra/fund2.birthday.txt, then pairs watch2 with that key.
+fund2 RPC 18262, watch2 RPC 18272. The donor wallet (18242) and the run-1 wallets are not touched.
 """
 
 from __future__ import annotations
@@ -27,7 +33,9 @@ VERSION = "0.11.0-rc1"
 TARBALL = f"zecd-{VERSION}-linux-amd64.tar.gz"
 URL = f"https://github.com/zecrocks/zecd/releases/download/v{VERSION}/{TARBALL}"
 SHA256 = "ec47faf897bc0a0319e21d823424e368c3a3a4f1fa345ba6cde7a33cc1c348d9"
-WALLETS = {"watch": (18252, 9253), "fund": (18232, 9233), "donor": (18242, 9243)}
+WALLETS = {"watch": (18252, 9253), "fund": (18232, 9233), "donor": (18242, 9243),
+           "fund2": (18262, 9263), "watch2": (18272, 9273)}
+SETS = {"run1": ["watch", "fund", "donor"], "run2": ["fund2", "watch2"]}  # fund2 first: watch2 needs its key
 BIN = f"$HOME/zecd/zecd-{VERSION}-linux-amd64/zecd"
 DATA = "$HOME/zecd/data"
 _MNEMONIC_RE = re.compile(r"\b(?:[a-z]{3,8}\s+){11,}[a-z]{3,8}\b")
@@ -74,14 +82,59 @@ def toml_of(name: str) -> str:
     return (INFRA / "zecd" / f"{name}.toml").read_text(encoding="utf-8")
 
 
+def init_run2(n: str, distro: str, sh) -> int:
+    """fund2: restore from infra/secrets/fund2.init.txt if it holds a mnemonic, else create a NEW wallet
+    (seed saved to that gitignored file, UFVK to infra/fund2.ufvk.txt). watch2: from infra/fund2.ufvk.txt."""
+    conf = f"--conf={DATA}/{n}.toml --server=zecrocks"
+    bfile, ufile = INFRA / "fund2.birthday.txt", INFRA / "fund2.ufvk.txt"
+    if n == "fund2":
+        mn = read_mnemonic("fund2")
+        if mn:  # restore (the seed file exists, the wallet does not): same birthday as when it was created
+            bd = bfile.read_text().strip() if bfile.exists() else None
+            cmd = f"{BIN} init {conf} --restore" + (f" --birthday={bd}" if bd else "")
+            rc, out = sh(cmd, mn + "\n")
+        else:
+            rc, out = sh(f"{BIN} chain-info {conf}")
+            m = re.search(r"birthday for new\s+(\d+)", out)
+            if rc or not m:
+                print("fund2: chain-info failed:", out[-400:])
+                return 1
+            bd = m.group(1)
+            rc, out = sh(f"{BIN} init {conf} --birthday={bd}", raw=True)
+            sec = INFRA / "secrets"
+            sec.mkdir(exist_ok=True)
+            (sec / "fund2.init.txt").write_text(out, encoding="utf-8")  # holds the mnemonic: gitignored
+            out = ""
+            if rc == 0:
+                bfile.write_text(f"{bd}\n", encoding="ascii")
+        if rc:
+            print(f"fund2: init rc={rc}", out[-400:])
+            return rc
+        rc, out = sh(f"{BIN} export-ufvk {conf}")
+        m = re.search(r"\buview(?:test)?1[0-9a-z]+\b", out)
+        if not m:
+            print("fund2: export-ufvk gave no UFVK")
+            return 1
+        ufile.write_text(m.group(0) + "\n", encoding="ascii")
+        print(f"fund2: init rc=0; seed in infra/secrets/fund2.init.txt, public key in infra/fund2.ufvk.txt")
+        return 0
+    if not ufile.exists():
+        print("watch2: infra/fund2.ufvk.txt is missing: init fund2 first")
+        return 1
+    bd = bfile.read_text().strip() if bfile.exists() else None
+    rc, out = sh(f"{BIN} init {conf} --ufvk={ufile.read_text().strip()}" + (f" --birthday={bd}" if bd else ""))
+    print(f"watch2: init rc={rc}", "" if rc == 0 else out[-400:])
+    return rc
+
+
 def run(a: argparse.Namespace) -> int:
-    names = a.only or list(WALLETS)
+    names = a.only or SETS[a.set]
     pw = {"ZECD_RPC_PASSWORD": password()}
     d = a.distro
 
-    def sh(script, stdin=None):
+    def sh(script, stdin=None, raw=False):  # raw: only for output that goes straight into infra/secrets
         r = wsl(d, script, stdin, pw)
-        return r.returncode, redact(r.stdout + r.stderr)
+        return r.returncode, (r.stdout + r.stderr) if raw else redact(r.stdout + r.stderr)
 
     if a.cmd == "install":
         rc, out = sh(f"set -e; mkdir -p ~/zecd && cd ~/zecd && curl -sSLf -o z.tgz {URL} && "
@@ -99,6 +152,10 @@ def run(a: argparse.Namespace) -> int:
             if rc:
                 print(out)
                 return rc
+            if n in ("fund2", "watch2"):
+                if init_run2(n, d, sh) != 0:
+                    return 1
+                continue
             base = f"{BIN} init --conf={DATA}/{n}.toml --server=zecrocks --birthday=$(cat ~/zecd/birthday)"
             if n == "watch":
                 ufvk = (INFRA / "fund.ufvk.txt").read_text(encoding="ascii").strip()
@@ -135,6 +192,7 @@ def main(argv=None) -> int:
     ap.add_argument("cmd", choices=["install", "init", "up", "down", "status"])
     ap.add_argument("--distro", default="Ubuntu")
     ap.add_argument("--only", action="append", choices=list(WALLETS))
+    ap.add_argument("--set", choices=sorted(SETS), default="run1")
     return run(ap.parse_args(argv))
 
 

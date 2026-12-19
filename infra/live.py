@@ -14,7 +14,7 @@
 
 Global options (before the command): ``--net testnet|regtest`` (ports and network, default testnet),
 ``--api URL`` (the running app, default http://127.0.0.1:8000; ``none`` builds memos locally),
-``--fund-file`` (default infra/fund.json), ``--state`` (default infra/secrets/live-<net>.json:
+``--wallet-set run2`` (a fresh fund: docs/LIVE_RUN_2_PLAN.md), ``--fund-file`` (default infra/fund.json), ``--state`` (default infra/secrets/live-<net>.json:
 donor vote-key seeds live there, never in the repository), ``--record-file``.
 
 Every memo is built by core (``core.memo``), checked with ``core.memo.parse_memo`` and every
@@ -29,6 +29,7 @@ or approved but not final yet: deadline + FINALITY_DEPTH blocks not reached).
 from __future__ import annotations
 
 import argparse
+import dataclasses
 import json
 import math
 import os
@@ -88,6 +89,25 @@ NETS = {
     "regtest": Net("regtest", {"fund": 18332, "donor": 18342, "watch": 18352}, "regtest", None,
                    zebra_url="http://127.0.0.1:18432/", password="regtest-only"),
 }
+
+
+# Wallet sets: run1 is the original fund (its viewing key holds run 1 and the aborted attempt, so the audit
+# flags them for good); run2 is a fresh fund + fresh watch-only wallet, the donor wallet is shared.
+WALLET_SETS = {
+    "run1": {"ports": None, "fund_file": "infra/fund.json", "state": None, "ufvk": "infra/fund.ufvk.txt",
+             "secrets": ("fund", "donor")},
+    "run2": {"ports": {"fund": 18262, "donor": 18242, "watch": 18272}, "fund_file": "infra/fund2.json",
+             "state": "infra/secrets/live3-testnet.json", "ufvk": "infra/fund2.ufvk.txt",
+             "secrets": ("fund2", "donor")},
+}
+
+
+def net_for(name: str, wallet_set: str = "run1") -> Net:
+    ports = WALLET_SETS[wallet_set]["ports"]
+    net = NETS[name]
+    if ports and name == "testnet":
+        return dataclasses.replace(net, ports=dict(ports))
+    return net
 
 
 class Refused(Exception):
@@ -1151,6 +1171,9 @@ def parser() -> argparse.ArgumentParser:
     ap.add_argument("--net", choices=sorted(NETS), default="testnet")
     ap.add_argument("--api", default=os.environ.get("LIVE_API", "http://127.0.0.1:8000"),
                     help="the running app; 'none' builds memos and links locally with core")
+    ap.add_argument("--wallet-set", choices=sorted(WALLET_SETS), default="run1",
+                    help="run2 = fresh fund2 + watch2 wallets (ports 18262/18272), infra/fund2.json, "
+                         "state infra/secrets/live3-testnet.json; the donor wallet is shared")
     ap.add_argument("--fund-file", type=Path, default=None)
     ap.add_argument("--state", type=Path, default=None)
     ap.add_argument("--record-file", type=Path, default=ROOT / "docs" / "LIVE_RUN.md")
@@ -1202,7 +1225,8 @@ def parser() -> argparse.ArgumentParser:
 
 
 def build_live(a: argparse.Namespace) -> Live:
-    net = NETS[a.net]
+    ws = getattr(a, "wallet_set", "run1")
+    net = net_for(a.net, ws)
     rpcs = {name: ZecdRpc(f"http://127.0.0.1:{port}/", "zec", resolve_password(net, name), timeout=120)
             for name, port in net.ports.items()}
     fund_file = a.fund_file or (ROOT / "infra" / "fund.json" if net.name == "testnet"
@@ -1211,12 +1235,18 @@ def build_live(a: argparse.Namespace) -> Live:
     if run and not a.fund_file:  # a working copy: infra/fund.json is only read
         fund_file = ROOT / "infra" / "secrets" / f"live2-{net.name}.fund.json"
     state = a.state or ROOT / "infra" / "secrets" / f"live{'2' if run else ''}-{net.name}.json"
+    template = ROOT / "infra" / "fund.json"
+    if ws != "run1" and net.name == "testnet":  # a fresh fund: its own file is the one the API serves
+        spec = WALLET_SETS[ws]
+        template = ROOT / spec["fund_file"]
+        fund_file = a.fund_file or template
+        state = a.state or ROOT / spec["state"]
     api = None if str(a.api).lower() == "none" else Api(a.api)
     return Live(rpcs, net, fund_file=fund_file, state_file=state, record_file=a.record_file, api=api,
                 mine=zebra_miner(net.zebra_url) if net.zebra_url else None,
                 poll=2.0 if net.zebra_url else 15.0, timeout=a.timeout,
                 faucet=Faucet(a.faucet_url) if run and not a.no_faucet and net.name == "testnet" else None,
-                numbers_root=ROOT if run else None, fund_template=ROOT / "infra" / "fund.json",
+                numbers_root=ROOT if run else None, fund_template=template,
                 external_verify=(lambda: _tools_verify(net, fund_file, resolve_password(net))) if run else None)
 
 
