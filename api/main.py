@@ -400,6 +400,15 @@ def create_app(settings: Settings | None = None, *, run_sync_loop: bool = True, 
         return Response(r["_files"][name], media_type=media,
                         headers={"content-disposition": f'attachment; filename="{fname}"'})
 
+    @app.get("/api/reports/{nonce}", dependencies=[limit("lookup")])
+    def paid_report(nonce: str = PathParam(max_length=16)):
+        """A paid AI report by its nonce (core/paid_report.py, docs/OVERPAY.md), written by
+        `python -m tools paidreport serve`; the same 404 for unknown, unpaid and malformed nonces."""
+        from core import paid_report as pr
+
+        v = pr.public_view(pr.load_book(pr.book_path()), nonce)
+        return v if v is not None else not_found_code()
+
     @app.get("/api/campaigns/{slug}/export", dependencies=[limit("report")])
     def campaign_export(slug: str, request: Request, format: Literal["zip", "csv", "json"] = "zip"):
         r = be(request).export_pack(slug, format)
