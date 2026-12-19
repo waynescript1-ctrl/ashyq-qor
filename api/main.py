@@ -39,7 +39,7 @@ from .backend import Backend, BackendError, Settings, normalize_code
 from .clientip import client_ip, parse_trusted
 from .sandbox import COOKIE, Sandbox, SandboxError, TTL_S
 from .publicdemo import BODY_LIMIT, DEMO_LIMITS, PublicDemo
-from .paidreports import PaidReports
+from .paidreports import SAMPLE as SAMPLE_402, PaidReports
 from .ratelimit import RateLimiter
 
 WEB_DIR = Path(__file__).resolve().parent.parent / "web"
@@ -451,14 +451,42 @@ def create_app(settings: Settings | None = None, *, run_sync_loop: bool = True, 
         return Response(r["_files"][name], media_type=media,
                         headers={"content-disposition": f'attachment; filename="{fname}"'})
 
+    # --- HTTP 402 Payment Required: a quote, then the report under its nonce (docs/OVERPAY.md) ---
+    def _new_report(campaign: str, lang: str, proposal: int | None, request: Request, created: bool) -> JSONResponse:
+        if not SLUG_RE.match(campaign) or backend.store.get_campaign(campaign) is None:
+            raise HTTPException(404, "campaign_not_found")
+        if not paid.enabled:  # the replay, the public demo, a server that sells nothing: a labelled sample
+            return JSONResponse(SAMPLE_402, status_code=402)
+        try:
+            body, _again = paid.create(campaign, lang, peer(request), proposal,
+                                       request.headers.get("idempotency-key"))
+        except BackendError as e:
+            fail(e)
+        headers = {"Location": body["poll"]} if created else {}
+        return JSONResponse(body, status_code=402, headers=headers)
+
+    @app.post("/api/reports", dependencies=[limit("quote")])
+    def new_report_post(body: ReportQuoteIn, request: Request):
+        """402 Payment Required: nonce, amount, a fresh address, memo, ZIP 321 link, expiry. Send the same
+        Idempotency-Key header again to get the same quote back."""
+        return _new_report(body.campaign, body.lang, body.proposal, request, True)
+
+    @app.get("/api/reports/new", dependencies=[limit("quote")])
+    def new_report_get(request: Request, campaign: str = Query(max_length=64), lang: Lang = "kk",
+                       proposal: int | None = Query(default=None, ge=1, le=MAX_ID)):
+        """The same as POST /api/reports, for clients that can only GET."""
+        return _new_report(campaign, lang, proposal, request, False)
+
     @app.get("/api/reports/{nonce}", dependencies=[limit("lookup")])
     def paid_report(nonce: str = PathParam(max_length=16)):
-        """A paid AI report by its nonce (core/paid_report.py, docs/OVERPAY.md), written by
-        `python -m tools paidreport serve`; the same 404 for unknown, unpaid and malformed nonces."""
-        from core import paid_report as pr
-
-        v = pr.public_view(pr.load_book(paid.path if paid.enabled else pr.book_path()), nonce)
-        return v if v is not None else not_found_code()
+        """A paid AI report by its nonce (core/paid_report.py, docs/OVERPAY.md): 402 with the payment info while
+        unpaid, 202 once the payment is seen, 200 with the report, 409 on a conflict; the same 404 for unknown
+        and malformed nonces."""
+        out = paid.resource(nonce)
+        if out is None:
+            return not_found_code()
+        code, body, headers = out
+        return JSONResponse(body, status_code=code, headers=headers)
 
     # --- the paid AI report on the page (api/paidreports.py, docs/OVERPAY.md) ---
     @app.get("/api/paid-reports/offer")
@@ -494,6 +522,14 @@ def create_app(settings: Settings | None = None, *, run_sync_loop: bool = True, 
         """Aggregates only: how many reports, ZEC received, AI cost, self-funding; never a nonce."""
         try:
             return paid.books()
+        except BackendError as e:
+            fail(e)
+
+    @app.get("/api/paid-reports/payback", dependencies=[limit("report")])
+    def paid_payback():
+        """One line: mainnet ZEC received against every cent of AI paid, self-funding since when (or not yet)."""
+        try:
+            return paid.payback()
         except BackendError as e:
             fail(e)
 

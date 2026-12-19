@@ -242,6 +242,7 @@
         <span class="pt-home-txt"><b>${t("pt_title")}</b> <span>${t("pt_home")}</span></span>
         <span class="pt-home-go" aria-hidden="true">→</span>
       </a>
+      <p class="pb-line pb-home" id="pb-home" role="note" hidden></p>
       <section class="intro">
         <h2 class="intro-h">${t("hero")}</h2>
         <p>${t("hero_sub")}</p>
@@ -257,6 +258,7 @@
       </section>
       <section class="kzmap" id="kzmap" aria-labelledby="map-h" hidden></section>`;
     fillMap();
+    fillPayback();
     main.querySelectorAll(".pulse[data-d]").forEach((el) => { el.style.setProperty("--d", el.dataset.d); });
     main.querySelector("#home-find")?.addEventListener("submit", submitHomeFind);
     drawListStrips();
@@ -384,6 +386,33 @@
           ${notes ? `<p class="hint map-notes">${notes}</p>` : ""}
         </div>
       </div>`;
+  }
+
+  // One payback line (tools/paidreport.py payback, from the public books): mainnet ZEC received against every
+  // cent of AI the service paid, and since when it pays for itself, or not yet, or which ZEC price it needs.
+  // Only known shapes are shown; numbers go through num/zec, dates must look like dates.
+  const PB_STATUS = ["since", "not_yet", "needs_price"];
+  const pbDay = (v) => (typeof v === "string" && /^\d{4}-\d{2}-\d{2}/.test(v) ? esc(v.slice(0, 10)) : "");
+  const pbTime = (v) => (typeof v === "string" && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(v) ? `${esc(v.slice(0, 10))} ${esc(v.slice(11, 16))} UTC` : pbDay(v));
+  function paybackHtml(p) {
+    if (!p || typeof p !== "object" || !PB_STATUS.includes(p.status) || !isNum(p.revenue_main_zat) || !isNum(p.ai_cost_cents)) return "";
+    const rate = isNum(p.usd_per_zec) && p.usd_per_zec > 0 ? p.usd_per_zec : null;
+    let rev = `${zec(p.revenue_main_zat, 8)} ZEC`;
+    if (rate && isNum(p.revenue_usd)) rev += ` ${t("pb_usd", { u: num(p.revenue_usd, 2), r: num(rate, 2), d: pbDay(p.rate_date) || "—" })}`;
+    if (isNum(p.revenue_test_zat) && p.revenue_test_zat > 0) rev += ` ${t("pb_test", { z: zec(p.revenue_test_zat, 8) })}`;
+    const st = p.status === "since" ? t("pb_since", { d: pbTime(p.since) || "—" })
+      : p.status === "needs_price" && isNum(p.breakeven_usd_per_zec) ? t("pb_needs_price", { p: num(p.breakeven_usd_per_zec, 2) })
+      : t("pb_not_yet");
+    const asof = t("pb_asof", { d: pbDay(p.as_of) || "—" }) + (pbTime(p.last_paid_at) ? ` ${t("pb_last", { d: pbTime(p.last_paid_at) })}` : "");
+    return `${t("pb_line", { r: rev, c: num(p.ai_cost_cents, 4) })} <b class="pb-st pb-${p.status}">${st}</b> <span class="hint">${asof}</span>`;
+  }
+  async function fillPayback() {
+    if (state.payback === undefined) {
+      try { state.payback = await api("/api/paid-reports/payback"); } catch { state.payback = null; }
+    }
+    const box = document.getElementById("pb-home");  // the visitor may have left the page meanwhile
+    const html = paybackHtml(state.payback);
+    if (box && html) { box.innerHTML = `${html} <a href="#/books">${t("bk_link")}</a>`; box.hidden = false; }
   }
 
   async function fillMap() {
@@ -1635,6 +1664,7 @@ python infra/live.py status</code></pre>
         ${brief ? aiBriefBody(v, lang) : `<p class="ai-text" lang="${lang}">${esc(v.text)}</p>`}
         <p class="ai-check" role="note">${t("ai_checked", { h: num(v.as_of_height || 0) })}</p>
         <p class="hint">${t((v.source === "model" || v.source === "model_retry") ? "ai_src_model" : "ai_src_template", { b: esc(v.backend || "none") })} ${t("ai_cost", { c: cents(v.charged_cents) })}</p>
+        ${v.reused === true ? `<p class="ai-reused" role="note">${t("ai_reused")}</p>` : ""}
         ${v.demo ? `<p class="memo-warn" role="note">${t("ai_demo_report")}</p>` : ""}
         ${v.note ? `<details class="tech"><summary>${t("ai_tech")}</summary><p><code>${esc(v.note)}</code></p></details>` : ""}
       </article>`;
@@ -2216,7 +2246,7 @@ python infra/live.py status</code></pre>
       const at = r.paid_at && !isNaN(toDate(r.paid_at)) ? `${esc(r.day)} ${esc(String(r.paid_at).slice(11, 16))} UTC` : esc(r.day ?? t("zcg_unknown"));
       return `<tr><td>${at}</td><th scope="row">${bkProduct(r.product)}</th><td>${bkNet(r.network)}</td><td class="bk-tx">${txs}</td>
         <td class="num">${bkZec(r.received_zat, r.network)}</td><td class="num">${bkRec(r.held_cents)}</td><td class="num">${bkCents(r.ai_cost_cents)}</td>
-        <td class="num">${bkReleased(r)}</td><td class="num bk-m">${bkMargin([r])}</td><td>${bkSource(r.source)}${bkCalls(r)}</td><td>${bkStatus(r.status)}</td></tr>`;
+        <td class="num">${bkReleased(r)}</td><td class="num bk-m">${bkMargin([r])}</td><td>${bkSource(r.source)}${r.reused === true ? ` <span class="bk-reused">${t("bk_reused")}</span>` : ""}${bkCalls(r)}</td><td>${bkStatus(r.status)}</td></tr>`;
     };
     // each UTC day's orders, then that day's total: orders, coins received, AI spend, margin, template fallbacks
     const dayKeys = [...new Set(orders.map((r) => String(r.day ?? "")))];
@@ -2238,6 +2268,7 @@ python infra/live.py status</code></pre>
       <nav class="crumbs"><a href="#/">${t("all")}</a> · <a href="#/ai">${t("ai_title")}</a></nav>
       <h1 class="camp-title">${t("bk_title")}</h1>
       <p class="audit-lead">${t("bk_lead")}</p>
+      ${paybackHtml(d.payback) ? `<p class="pb-line" role="note">${paybackHtml(d.payback)}</p>` : ""}
       <section class="panel bk-honest" aria-labelledby="bk-honest-h">
         <h2 id="bk-honest-h">${t("bk_honest_h")}</h2>
         <ul>

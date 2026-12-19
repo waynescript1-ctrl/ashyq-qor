@@ -60,7 +60,8 @@ def freeze(chain: str = "mock") -> dict[str, dict]:
     from api.main import create_app
 
     data: dict[str, dict] = {}
-    with TestClient(create_app(Settings(db_path=":memory:", chain=chain, rate_limit=False), run_sync_loop=False)) as c:
+    with TestClient(create_app(Settings(db_path=":memory:", chain=chain, rate_limit=False), run_sync_loop=False,
+                               paid_env={})) as c:
         def get(path: str, key: str | None = None, patch=None) -> dict | None:
             r = c.get(path)
             if r.status_code != 200:
@@ -87,6 +88,10 @@ def freeze(chain: str = "mock") -> dict[str, dict]:
         for p in get("/api/proposals") or []:
             get(f"/api/proposals/{p['proposal']['id']}")
         get("/api/zcg")  # the ZCG grants replay (#/zcg): tools/zcg_replay.py on docs/zcg_replay/grants.json
+        # HTTP 402: a server that sells nothing answers a labelled sample (no nonce, no address, no link)
+        r = c.get(f"/api/reports/new?campaign={campaigns[0]['campaign']['slug']}&lang=en") if campaigns else None
+        if r is not None and r.status_code == 402 and r.json().get("sample") is True:
+            data["/api/reports/new"] = {"status": 402, "body": r.text, "type": "application/json"}
         get("/api/report")
         for name in REPORT_FILES:
             get(f"/api/report/{name}")
@@ -97,6 +102,7 @@ def freeze(chain: str = "mock") -> dict[str, dict]:
     put(PATH_KEY, path_page(books))  # #/path: python -m tools path --json, frozen with its links
     if books is not None:
         put(BOOKS_KEY, books)
+        put(PAYBACK_KEY, books["payback"] | {"books": "record"})  # the front page's payback line
         # #/ai, read-only: no quote form, the recorded testnet payments and their reports, the totals
         put("/api/paid-reports/offer", {"enabled": False, "why_off": "snapshot", "recorded": True,
                                         "price_zat": books["price_zat"]})
@@ -110,6 +116,7 @@ def freeze(chain: str = "mock") -> dict[str, dict]:
     return data
 
 
+PAYBACK_KEY = "/api/paid-reports/payback"
 BOOKS_KEY = "/api/paid-reports/ledger"  # what #/books reads; only the static snapshot answers it
 RECORDED_KEY = "/api/paid-reports/recorded"  # #/ai in the snapshot: the recorded live testnet reports
 RUNS = ROOT / "docs" / "runs"
