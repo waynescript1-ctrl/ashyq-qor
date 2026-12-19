@@ -18,6 +18,12 @@
   <meta name="twitter:card" content="summary_large_image">
   <script src="theme-init.js"></script>
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Ashyq Qor">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black">
   <link rel="preload" href="fonts/golos-text.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="style.css">
 </head>
@@ -51,6 +57,12 @@
 
   <p class="demo-banner" id="demo-banner" role="note" data-i18n="demo_banner" hidden></p>
   <p class="sync-banner" id="sync-banner" role="status" hidden></p>
+  <p class="sync-banner offline-banner" id="offline-banner" role="status" hidden></p>
+  <div class="install-bar" id="install-bar" hidden>
+    <p id="install-text"></p>
+    <button type="button" class="btn" id="install-go" hidden></button>
+    <button type="button" class="install-off" id="install-off"></button>
+  </div>
   <main id="main" tabindex="-1"></main>
 
   <footer class="foot"><blockquote class="abai"><p lang="kk">Адамшылықтың алды — махаббат, ғадаләт, сезім.</p><p class="abai-tr" data-i18n="quote_tr"></p><p class="abai-src"><cite data-i18n="quote_src"></cite></p></blockquote><p data-i18n="footer"></p><p><a href="#/findings" data-i18n="fd_title">Found in Zcash, and fixed</a> · <a href="#/mine" data-i18n="mn_title">My donation</a> · <a href="#/start" data-i18n="nav_funds">For funds</a> · <a href="#/ecosystem" data-i18n="eco_title">Five tools, one path</a> · <a href="#/compare" data-i18n="nav_compare">Compare</a> · <a href="#/ai" data-i18n="nav_ai">AI report</a> · <a href="#/zcg" data-i18n="nav_zcg">ZCG grants</a> · <a href="#/ask" data-i18n="nav_ask">Ask</a> · <a href="#/audit" data-i18n="how_check">Check the fund yourself</a></p></footer>
@@ -69,5 +81,6 @@
   <script defer src="compare.js"></script>
   <script defer src="mine.js"></script>
   <script defer src="app.js"></script>
+  <script defer src="pwa.js"></script>
 </body>
 </html>
