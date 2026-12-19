@@ -647,13 +647,40 @@ def report_maker(explain: Callable[[str, str], "dict[str, Any] | None"], ai: Any
     from . import inference as inf
 
     def make(slug: str, lang: str) -> dict[str, Any]:
-        data = explain(slug, lang)
-        if data is None:
-            raise KeyError(slug)
-        text = " ".join(data["sentences"])  # the template, never a reworded text
+        text, height = report_input(explain, slug, lang)
         res = inf.rephrase_result(text, lang, ai, env=env, may_retry=may_retry)
-        return res | {"as_of_height": data["as_of_height"]}
+        return res | {"as_of_height": height}
     return make
+
+
+def report_input(explain: Callable[[str, str], "dict[str, Any] | None"], slug: str, lang: str) -> tuple[str, int]:
+    """The text a campaign report sends to the model, and the block it is counted to: the template sentences
+    of the recomputed audit, never a reworded text. Shared by :func:`report_maker` and :func:`prompt_preview`."""
+    data = explain(slug, lang)
+    if data is None:
+        raise KeyError(slug)
+    return " ".join(data["sentences"]), data["as_of_height"]
+
+
+# What never goes to the model with a campaign report (the page #/ai lists these; tests/test_ai_prompt_view*.py
+# scans the built prompt for each kind).
+NOT_SENT = ("donor_codes", "addresses", "viewing_keys", "memos", "buyer_code", "api_key")
+
+
+def prompt_preview(explain: Callable[[str, str], "dict[str, Any] | None"], slug: str, lang: str) -> dict[str, Any]:
+    """Exactly what a paid campaign report sends to the model, without sending it: the instruction template,
+    the public input text (:func:`report_input`, the same call the real report makes), the facts the answer
+    must keep and the whole first prompt as :func:`core.inference.build_prompt` writes it. Pure: no model,
+    no network, nothing written. ``outbound_problem`` is the check the real call runs before anything
+    leaves the machine (None: the text may be sent)."""
+    from . import inference as inf
+
+    text, height = report_input(explain, slug, lang)
+    return {"product": "report", "campaign": slug, "lang": lang, "as_of_height": height,
+            "instruction": inf.PROMPT[lang], "retry_instruction": inf.RETRY[lang],
+            "input_text": text, "facts": inf.required_facts(text, lang), "prompt": inf.build_prompt(text, lang),
+            "outbound_problem": inf.outbound_problem(text), "model": inf.OVERPAY_MODEL,
+            "authorization_cents": inf.OVERPAY_MAX_CENTS, "not_sent": list(NOT_SENT)}
 
 
 # --- the pre-vote brief: facts from the tally, a summary the model may reword, the rest verbatim ------
