@@ -1670,6 +1670,41 @@ python infra/live.py status</code></pre>
       <p><a href="#/books">${t("bk_link")}</a></p></section>`;
   }
 
+  // "What is sent to the AI": the sample report's prompt exactly as core.paid_report.prompt_preview builds it
+  // (the same code as a real paid call, run offline on the recorded live run; frozen with the books export).
+  // Every string from the data is escaped; the price is in ZEC, in tenge only with a dated rate on record.
+  function aiSentHtml(d) {
+    const by = d && typeof d === "object" && d.by_lang && typeof d.by_lang === "object" ? d.by_lang : null;
+    const v = by ? by[state.lang] || by.en : null;
+    if (!v || typeof v.prompt !== "string") {
+      return `<section class="panel ai-sent" aria-labelledby="ai-sent-h"><h2 id="ai-sent-h">${t("ai_sent_h")}</h2>
+        <p class="ai-sent-none" role="note">${t("ai_sent_never")}</p><p class="hint">${t("ai_sent_missing")}</p></section>`;
+    }
+    const lang = LANGS.includes(v.lang) ? v.lang : state.lang;
+    const facts = Array.isArray(v.facts) ? v.facts.map((x) => `<li><code>${esc(x)}</code></li>`).join("") : "";
+    const price = isNum(d.price_zat) ? zec(d.price_zat, 8) : "0.001";
+    const r = d.kzt_rate;
+    const kzt = r && isNum(r.kzt_per_zec) && r.kzt_per_zec > 0 && typeof r.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(r.date)
+      ? t("ai_sent_kzt", { k: num((isNum(d.price_zat) ? d.price_zat : 100000) / 1e8 * r.kzt_per_zec, 0), d: esc(r.date), s: esc(String(r.source || "").slice(0, 200)) })
+      : t("ai_sent_no_kzt");
+    return `
+      <section class="panel ai-sent" aria-labelledby="ai-sent-h">
+        <h2 id="ai-sent-h">${t("ai_sent_h")}</h2>
+        <p>${t("ai_sent_lead", { c: esc(typeof d.titles?.[lang] === "string" ? d.titles[lang] : campTitle(String(d.campaign ?? ""))), h: nOr(v.as_of_height) })}</p>
+        <p class="ai-sent-none" role="note">${t("ai_sent_never")}</p>
+        <p class="ai-price">${t("ai_price", { p: price })} <span class="hint">${kzt}</span></p>
+        <h3>${t("ai_sent_instr")}</h3>
+        <pre class="ai-pre" lang="${lang}" tabindex="0"><code>${esc(v.instruction)}</code></pre>
+        <h3>${t("ai_sent_input")}</h3>
+        <pre class="ai-pre" lang="${lang}" tabindex="0"><code>${esc(v.input_text)}</code></pre>
+        <h3>${t("ai_sent_facts")}</h3>
+        <ul class="ai-sent-facts">${facts}</ul>
+        <details class="tech"><summary>${t("ai_sent_whole")}</summary><pre class="ai-pre" lang="${lang}" tabindex="0"><code>${esc(v.prompt)}</code></pre></details>
+        <p class="hint">${t("ai_sent_model", { m: esc(v.model), c: nOr(v.authorization_cents, 4) })} ${t("ai_sent_retry")} <code>${esc(v.retry_instruction)}</code></p>
+        <p class="hint">${t("ai_sent_repro")} <code>python -m tools paidreport prompt --lang ${lang}</code></p>
+      </section>`;
+  }
+
   function aiBuyHtml(o) {
     const q = state.aiQuote;
     if (!q) {
@@ -1740,7 +1775,8 @@ python infra/live.py status</code></pre>
       <h1 class="camp-title">${t("ai_title")}</h1>
       <p class="audit-lead">${t("ai_lead")}</p>
       <p><a href="#/books">${t("bk_link")}</a></p>
-      ${demo}${body}`;
+      ${demo}${body}
+      ${aiSentHtml(state.books?.ai_input)}`;
     loadQrs(main);
   }
 
@@ -1761,6 +1797,8 @@ python infra/live.py status</code></pre>
       try { state.aiRecorded = await api("/api/paid-reports/recorded"); } catch { state.aiRecorded = null; }
       await loadAiBooks();
     }
+    // the prompt view comes with the public books export (only the static snapshot serves it; elsewhere it says so)
+    if (!state.books) { try { state.books = await api("/api/paid-reports/ledger"); } catch { state.books = null; } }
     drawAi();
     if (state.aiQuote && !AI_DONE.includes(state.aiView?.status)) startAiPoll();
   }
@@ -2092,6 +2130,34 @@ python infra/live.py status</code></pre>
     return parts.map(([n, z]) => bkZec(z, n)).join(" + ") || bkZec(0, "test");
   }
   const bkEven = (s) => (isNum(s.breakeven_usd_per_zec) ? t("bk_even_v", { p: num(s.breakeven_usd_per_zec, 2) }) : "—");
+  // Overpay per order, only as the book recorded it (older orders have no hold on record: "not recorded",
+  // never a guess). Released = held − charged: Overpay returns the unused part of the hold.
+  const c4 = (v) => Math.round(v * 1e4) / 1e4;
+  const bkRec = (c) => (isNum(c) ? num(c, 4) : `<span class="bk-nr">${t("bk_not_rec")}</span>`);
+  const bkReleased = (r) => (isNum(r.held_cents) && isNum(r.ai_cost_cents) && r.held_cents >= r.ai_cost_cents ? num(c4(r.held_cents - r.ai_cost_cents), 4) : bkRec(null));
+  const bkSigned = (v) => `${v < 0 ? "−" : ""}${num(Math.abs(v), 4)}`;
+  // margin of a set of orders against what the buyers paid: testnet coins are worth nothing (margin = −AI cost);
+  // mainnet ZEC needs a price (the record's usd_per_zec), else the ZEC price above which it covers its AI
+  function bkMargin(rows) {
+    const rate = isNum(state.books?.usd_per_zec) && state.books.usd_per_zec > 0 ? state.books.usd_per_zec : null;
+    const part = (n) => rows.filter((r) => r.network === n);
+    const cost = (rs) => c4(rs.reduce((a, r) => a + (isNum(r.ai_cost_cents) ? r.ai_cost_cents : 0), 0));
+    const recv = (rs) => rs.reduce((a, r) => a + (isNum(r.received_zat) ? r.received_zat : 0), 0);
+    const out = [];
+    const test = part("test"), main = part("main");
+    if (test.length) out.push((main.length ? `${t("bk_net_test")}: ` : "") + bkSigned(-cost(test)));
+    if (main.length) {
+      const z = recv(main) / 1e8, c = cost(main);
+      out.push((test.length ? `${t("bk_net_main")}: ` : "") + (rate ? bkSigned(c4(z * rate * 100 - c))
+        : z > 0 && c > 0 ? t("bk_margin_even", { p: num(c / 100 / z, 2) }) : t("bk_net_price")));
+    }
+    return out.join("; ") || "—";
+  }
+  function bkCalls(r) {
+    if (!Array.isArray(r.attempts) || !r.attempts.length) return "";
+    const items = r.attempts.map((a, i) => `<li>${t("bk_call", { n: num(i + 1), g: ["passed", "rejected", "failed"].includes(a?.guard) ? t(`bk_g_${a.guard}`) : t("zcg_unknown"), c: bkRec(a?.charged_cents) })}${typeof a?.idempotency_key === "string" && /^[0-9a-f-]{36}$/.test(a.idempotency_key) ? ` <code title="Idempotency-Key">${esc(a.idempotency_key.slice(0, 8))}…</code>` : ""}</li>`).join("");
+    return `<details class="bk-calls"><summary>${t("bk_calls_n", { n: num(r.attempts.length) })}</summary><ol>${items}</ol></details>`;
+  }
 
   async function renderBooks() {
     setTitle(t("bk_title"));
@@ -2125,12 +2191,23 @@ python infra/live.py status</code></pre>
       return `<tr><th scope="row">${esc(s.day)}</th><td>${bkNets(mine)}</td><td class="num">${nOr(s.orders)}</td>
         <td class="num">${bkRecv(mine)}</td><td class="num">${bkCents(s.ai_cost_cents)}</td><td>${capCell}</td></tr>`;
     }).join("") || `<tr><td colspan="6" class="empty">${t("bk_none")}</td></tr>`;
-    const orderRows = orders.map((r) => {
+    const orderRow = (r) => {
       const txs = (Array.isArray(r.txids) ? r.txids : []).map((x) => bkTx(x, r.network)).join("<br>") || `<span class="hint">${t("bk_no_tx")}</span>`;
       const at = r.paid_at && !isNaN(toDate(r.paid_at)) ? `${esc(r.day)} ${esc(String(r.paid_at).slice(11, 16))} UTC` : esc(r.day ?? t("zcg_unknown"));
       return `<tr><td>${at}</td><th scope="row">${bkProduct(r.product)}</th><td>${bkNet(r.network)}</td><td class="bk-tx">${txs}</td>
-        <td class="num">${bkZec(r.received_zat, r.network)}</td><td class="num">${bkCents(r.ai_cost_cents)}</td><td>${bkSource(r.source)}</td><td>${bkStatus(r.status)}</td></tr>`;
-    }).join("") || `<tr><td colspan="8" class="empty">${t("bk_none")}</td></tr>`;
+        <td class="num">${bkZec(r.received_zat, r.network)}</td><td class="num">${bkRec(r.held_cents)}</td><td class="num">${bkCents(r.ai_cost_cents)}</td>
+        <td class="num">${bkReleased(r)}</td><td class="num">${bkMargin([r])}</td><td>${bkSource(r.source)}${bkCalls(r)}</td><td>${bkStatus(r.status)}</td></tr>`;
+    };
+    // each UTC day's orders, then that day's total: orders, coins received, AI spend, margin, template fallbacks
+    const dayKeys = [...new Set(orders.map((r) => String(r.day ?? "")))];
+    const orderRows = dayKeys.map((k) => {
+      const mine = orders.filter((r) => String(r.day ?? "") === k), s = days.find((x) => x.day === k) || {};
+      const n = isNum(s.orders) ? s.orders : mine.filter((r) => Array.isArray(r.txids) && r.txids.length).length;
+      const fall = isNum(s.template) ? s.template : mine.filter((r) => r.status === "delivered" && r.source === "template").length;
+      return mine.map(orderRow).join("") + `<tr class="bk-sum"><th scope="row" colspan="4">${t("bk_sum_day", { d: esc(k || t("zcg_unknown")), n: nOr(n) })}</th>
+        <td class="num">${bkRecv(mine)}</td><td class="num">—</td><td class="num">${bkCents(isNum(s.ai_cost_cents) ? s.ai_cost_cents : null)}</td><td class="num">—</td>
+        <td class="num">${bkMargin(mine)}</td><td colspan="2">${t("bk_sum_fallback", { n: nOr(fall) })}</td></tr>`;
+    }).join("") || `<tr><td colspan="11" class="empty">${t("bk_none")}</td></tr>`;
     const table = (id, cols, body) => `
         <div class="cmp-wrap" role="region" aria-labelledby="${id}" tabindex="0">
           <table class="bk-table"><caption class="sr-only">${t(id.replace(/-/g, "_"))}</caption>
@@ -2165,7 +2242,8 @@ python infra/live.py status</code></pre>
       </section>
       <section class="cmp-sec" aria-labelledby="bk-ord-h">
         <h2 id="bk-ord-h">${t("bk_ord_h")}</h2>
-        ${table("bk-ord-h", [["bk_c_when"], ["bk_c_product"], ["bk_c_net_label"], ["bk_c_tx"], ["bk_c_received", 1], ["bk_c_cost", 1], ["bk_c_source"], ["bk_c_status"]], orderRows)}
+        <p class="hint">${t("bk_ord_lead")}</p>
+        ${table("bk-ord-h", [["bk_c_when"], ["bk_c_product"], ["bk_c_net_label"], ["bk_c_tx"], ["bk_c_received", 1], ["bk_c_held", 1], ["bk_c_charged", 1], ["bk_c_released", 1], ["bk_c_margin", 1], ["bk_c_source"], ["bk_c_status"]], orderRows)}
         <p class="hint">${t("bk_tx_note")}</p>
       </section>
       <p class="hint">${t("bk_repro")}</p>`;
