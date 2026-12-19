@@ -48,6 +48,11 @@ report; tracker dates are estimates; our rules are a model; questions, not findi
 sources are appended verbatim. No grant and no person is named. A book row carries ``kind: zcg`` and the
 campaign ``zcg``; it needs no campaign of this fund.
 
+Same data, reused (docs/OVERPAY.md#same-data-reused): each maker carries ``snapshot(...)``, a sha256 of exactly
+what it would send to the model. A paid order whose product, campaign, language and snapshot match an order
+already delivered with the model's text gets that text again: no second model call, AI cost 0, the row marked
+``reused`` and the note "same data, reused". The other buyer's nonce is kept in the private book only.
+
 Network (docs/MAINNET.md): ``ZCASH_NETWORK`` (test|main, default test) is the one setting. A quote to an
 address of the other network is refused, a book written on one network is never read on the other, and
 :func:`receive_only` wraps the wallet so that no spend or send RPC can leave the service, on any network.
@@ -59,6 +64,7 @@ its own (e.g. a mainnet watch-only wallet) while the report still describes the 
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import re
@@ -485,14 +491,73 @@ def process(book: dict[str, Any], txs: Iterable[LedgerTx], *, campaigns: set[str
     for r in book["reports"].values():
         if r["status"] != "paid":
             continue
+        maker, args = _maker_for(r, make_report, make_brief, make_zcg)
+        snap = snapshot_of(maker, args)
+        reused = _reuse(book, r, snap, now) if snap else None
+        if reused is not None:  # same data delivered before: no model call, so the daily cap does not hold it
+            r.pop("held", None)
+            events.append(reused)
+            continue
         if can_order is not None and not can_order():
             if r.get("held") != "daily_cap":
                 events.append(Event("held", r["nonce"], "", "daily AI spend cap reached; ordered after it resets"))
             r["held"] = "daily_cap"
             continue
         r.pop("held", None)
-        events.append(_deliver(r, make_report, now, make_brief, make_zcg, network=network or book_network(book)))
+        ev = _deliver(r, make_report, now, make_brief, make_zcg, network=network or book_network(book))
+        if snap and r["status"] == "delivered":
+            r["snapshot"] = snap
+        events.append(ev)
     return events
+
+
+REUSED_NOTE = ("same data, reused: an earlier order of the same product, campaign and language was answered from "
+               "exactly the same data, so its text is delivered again with no new model call (AI cost 0)")
+REUSABLE_SOURCES = ("model", "model_retry")  # a template text is ordered again: the model gets another chance
+
+
+def snapshot_digest(kind: str, campaign: str, lang: str, proposal: int | None, *parts: str) -> str:
+    """sha256 of what an order would send to the model, with what it is for: equal digests, equal input."""
+    h = hashlib.sha256("\x1f".join([kind, campaign, lang, str(proposal or "")] + list(parts)).encode("utf-8"))
+    return "sha256:" + h.hexdigest()
+
+
+def _maker_for(r: dict[str, Any], make_report: MakeReport, make_brief: MakeBrief | None,
+               make_zcg: MakeZcg | None) -> tuple[Any, tuple]:
+    kind = r.get("kind")
+    if kind == "zcg":
+        return make_zcg or zcg_maker(zcg_source(), None), (r["lang"],)
+    if kind == "brief":
+        return make_brief, (r["campaign"], int(r["proposal"]), r["lang"])
+    return make_report, (r["campaign"], r["lang"])
+
+
+def snapshot_of(maker: Any, args: tuple) -> str | None:
+    """The maker's ``snapshot(*args)``, or None (no snapshot: never reused; a failure: ordered as usual)."""
+    fn = getattr(maker, "snapshot", None)
+    if fn is None:
+        return None
+    try:
+        out = fn(*args)
+    except Exception:  # noqa: BLE001 - the data is not readable now: the order goes the usual way
+        return None
+    return out if isinstance(out, str) and out.startswith("sha256:") else None
+
+
+def _reuse(book: dict[str, Any], r: dict[str, Any], snap: str, now: Callable[[], str]) -> Event | None:
+    src = next((x for x in sorted(book.get("reports", {}).values(), key=lambda x: str(x.get("delivered_at", "")))
+                if x is not r and x.get("status") == "delivered" and x.get("snapshot") == snap
+                and _what(x) == _what(r) and x.get("source") in REUSABLE_SOURCES and x.get("text")), None)
+    if src is None:
+        return None
+    r.update({"status": "delivered", "text": src["text"], "source": src.get("source"), "note": REUSED_NOTE,
+              "backend": src.get("backend", ""), "as_of_height": src.get("as_of_height"), "delivered_at": now(),
+              "charged_cents": 0.0, "authorized_cents": 0.0, "order_id": "", "attempts": [], "guard_reasons": [],
+              "reused": True, "reused_from": src["nonce"], "snapshot": snap})
+    if src.get("as_of"):
+        r["as_of"] = src["as_of"]
+    r.pop("last_error", None)
+    return Event("delivered", r["nonce"], "", "same data, reused: no model call, AI cost 0 cents")
 
 
 def _deliver(r: dict[str, Any], make_report: MakeReport, now: Callable[[], str],
@@ -569,6 +634,8 @@ def public_view(book: dict[str, Any], nonce: str) -> dict[str, Any] | None:
                                       "charged_cents")}
         if out["kind"] == "zcg" and r.get("as_of"):
             out["as_of"] = r["as_of"]
+        if r.get("reused"):
+            out["reused"] = True  # same data, reused; whose order it came from stays in the private book
     return out
 
 
@@ -583,6 +650,7 @@ def books(book: dict[str, Any], usd_per_zec: float | None = None) -> dict[str, A
                      "received_zat": got, "charged_cents": cost, "source": r.get("source", ""),
                      "margin_cents": margin, "kind": r.get("kind") or "report", "proposal": r.get("proposal"),
                      "calls": len(r.get("attempts") or []) or (1 if cost else 0),
+                     "reused": bool(r.get("reused")),
                      "guard_reasons": list(r.get("guard_reasons") or [])})
     revenue = sum(x["received_zat"] for x in rows)
     from .inference import add_cents
@@ -593,6 +661,7 @@ def books(book: dict[str, Any], usd_per_zec: float | None = None) -> dict[str, A
     out: dict[str, Any] = {"reports": len(rows), "delivered": sum(x["status"] == "delivered" for x in rows),
                            "briefs": sum(x["kind"] == "brief" for x in rows),
                            "zcg_reviews": sum(x["kind"] == "zcg" for x in rows),
+                           "reused": sum(x["reused"] for x in rows),
                            "by_kind": {k: _kind_stats([x for x in rows if x["kind"] == k]) for k in PRODUCTS},
                            "revenue_zat": revenue, "ai_cost_cents": cost, "rows": rows,
                            "usd_per_zec": usd_per_zec, "revenue_cents": None, "margin_cents": None,
@@ -650,6 +719,8 @@ def report_maker(explain: Callable[[str, str], "dict[str, Any] | None"], ai: Any
         text, height = report_input(explain, slug, lang)
         res = inf.rephrase_result(text, lang, ai, env=env, may_retry=may_retry)
         return res | {"as_of_height": height}
+    make.snapshot = lambda slug, lang: snapshot_digest("report", slug, lang, None,  # type: ignore[attr-defined]
+                                                       report_input(explain, slug, lang)[0])
     return make
 
 
@@ -863,6 +934,11 @@ def brief_maker(source: Callable[[str, int, str], "dict[str, Any]"], ai: Any,
         res = inf.rephrase_result(" ".join(data["sentences"]), lang, ai, env=env, may_retry=may_retry)
         return res | {"text": res["text"] + "\n\n" + "\n".join(data["tail"]), "summary": res["text"],
                       "as_of_height": data["as_of_height"]}
+
+    def snapshot(slug: str, pid: int, lang: str) -> str:
+        data = source(slug, pid, lang)
+        return snapshot_digest("brief", slug, lang, pid, *data["sentences"], *data["tail"])
+    make.snapshot = snapshot  # type: ignore[attr-defined]
     return make
 
 
@@ -1084,6 +1160,11 @@ def zcg_maker(source: Callable[[str], "dict[str, Any]"], ai: Any, env: dict[str,
                          "note": "model output named a grant: template text"}
         return res | {"text": res["text"] + "\n\n" + "\n".join(data["tail"]), "summary": res["text"],
                       "as_of": data["as_of"], "as_of_height": None}
+
+    def snapshot(lang: str) -> str:
+        data = source(lang)
+        return snapshot_digest("zcg", ZCG_TARGET, lang, None, *data["sentences"], *data["tail"])
+    make.snapshot = snapshot  # type: ignore[attr-defined]
     return make
 
 
