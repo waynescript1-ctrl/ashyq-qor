@@ -8,6 +8,13 @@
     python infra/live.py spend --proposal 1 --receipt "invoice 12" # only once P1 is approved and final
     python infra/live.py veto --proposal 3 --reason "..."         # fund -> itself, AQ1|slug|VETO|P3|<sha256>
     python infra/live.py report --proposal 2 --milestone 1 --report "..."  # AQ1|slug|RPT|P2|M1|<sha256>
+    python infra/live.py member --label R1                        # committee member: key chain, prints its code
+    python infra/live.py draw --proposal 4                        # review_draw: reviewers from the block hash
+    python infra/live.py rcommit --member R1 --proposal 4 --opinion approve   # sealed opinion: commitment
+    python infra/live.py rreveal --member R1 --proposal 4         # ... opened after the commit phase
+    python infra/live.py dispute --donor B --proposal 4 --reason not_delivered  # dispute_window: DISPUTE memo
+    python infra/live.py resolve --member R1 --proposal 4 --decision uphold --proof R.mor-proof.json \
+        --mor-proof R.mor-proof.json --mor-seals seals.json       # RESOLVE naming the sealed reasoning
     python infra/live.py audit                                    # watch-only recount vs the API
     python infra/live.py record                                   # txids + explorer links -> docs/LIVE_RUN.md
     python infra/live.py run --phase 1                            # resumable: fund, donate, anchor, vote; prints the spend height
@@ -646,6 +653,9 @@ class Live:
             if m["spent_zat"] + amount > m["amount_zat"]:
                 problems.append(f"{amount} zat would exceed milestone M{ms} ({m['amount_zat']} zat, "
                                 f"{m['spent_zat']} already spent)")
+        held = self.dispute_hold(p, a, self.ledger(), tip)
+        if held:
+            problems.append(held)
         if problems:
             if not a.force:
                 raise Refused("spend refused: " + "; ".join(problems) + " (--force overrides)")
@@ -705,6 +715,313 @@ class Live:
                                                                          if due else ""))
         return self._fund_note("report", report_memo(p.campaign_slug, p.id, a.milestone, digest), "report",
                                a.dry_run, a.no_wait, proposal=p.id, milestone=a.milestone, report=a.report)
+
+    # --- reviewer draw, sealed opinions, disputes (docs/REVIEW_DRAW.md, docs/DISPUTES.md) ------------------
+
+    def campaign_rules(self) -> tuple[dict[str, Any], dict[str, Any]]:
+        """``review_draw`` and ``dispute_window`` rules of the fund file's campaigns: ``({slug: rule}, {slug: rule})``."""
+        from core.audit import review_rules_of
+        from core.disputes import rules_of
+
+        camps = self.load_fund()["campaigns"]
+        return review_rules_of(camps), rules_of(camps)
+
+    def key_owner(self, label: str) -> tuple[str, str]:
+        """(seed, code) of a donor or committee member of this run (seeds only in the state file)."""
+        st = self.load_state()
+        d = st["donors"].get(label) or st.get("members", {}).get(label)
+        if d is None:
+            raise Failed(f"unknown label {label!r}: donate first, or add a committee member (member --label)")
+        return d["seed"], d["code"]
+
+    def next_level(self, code: str, ledger: list[LedgerTx]) -> int:
+        """One key chain per code: above every verified level the code revealed (votes, delegations, disputes,
+        resolutions, reviewer memos; mined or pending) and every level this run sent."""
+        from core.draw import parse_review_memo
+        from core.memo import parse_dispute_memo
+
+        top = int(self.load_state().get("levels", {}).get(code, -1))
+        for t in ledger:
+            if t.direction != "in":
+                continue
+            rm = parse_review_memo(t.memo_raw)
+            if rm is not None:
+                c, lvl, key = rm.code, rm.level, rm.key
+            else:
+                pm = parse_memo(t.memo_raw)
+                if pm.kind == "foreign" and pm.campaign_slug is not None:
+                    pm = parse_dispute_memo(t.memo_raw) or pm
+                if pm.kind not in ("vote", "deleg", "dispute", "resolve"):
+                    continue
+                c, lvl, key = pm.donor_code, pm.vote_level, pm.vote_key
+            if c == code and votekey.verify(key, lvl, code):
+                top = max(top, lvl)
+        return top + 1
+
+    def send_keyed(self, step: str, slug: str, memo: str, code: str, level: int, no_wait: bool, **extra: Any) -> str:
+        """A memo that reveals a key of ``code``'s chain, sent from the donor wallet to the fund (any wallet can send
+        it: the key authenticates). The level is stored before the wait, so a retry never reuses it."""
+        addr = self.campaign(slug).address
+        txid = self.send("donor", addr, VOTE_AMOUNT_ZAT, memo)
+        st = self.load_state()
+        st.setdefault("levels", {})[code] = max(level, int(st.get("levels", {}).get(code, -1)))
+        self.save_state(st)
+        self.add_step(step, txid, VOTE_AMOUNT_ZAT, memo, code=code, **extra)
+        self.out(f"  txid {txid}")
+        if not no_wait:
+            self.wait_seen(txid, "in")
+        return txid
+
+    def cmd_member(self, a: argparse.Namespace) -> int:
+        st = self.load_state()
+        members = st.setdefault("members", {})
+        if a.label in members or a.label in st["donors"]:
+            raise Refused(f"label {a.label!r} is already used in this run")
+        seed = votekey.generate_seed()
+        code = votekey.donor_code_for_seed(seed)
+        members[a.label] = {"seed": seed, "code": code}
+        self.save_state(st)
+        self.out(f"committee member {a.label}: code {code} (its key chain's seed is in {self.state_file.name} only); "
+                 "put the code into the campaign's review_draw / dispute_window committee")
+        return 0
+
+    def draw_of(self, p: Proposal, rule: Any, ledger: list[LedgerTx]) -> dict[str, Any]:
+        """Pin block H, draw block H + delay, its hash from the node, and the reviewers drawn (core.draw)."""
+        from core.draw import check_block_hash, draw_reviewers, review_all
+
+        found = anchors(ledger).get((p.campaign_slug, p.id))
+        if not found:
+            raise Refused(f"P{p.id} is not pinned on chain yet: no draw")
+        h = found[0]["block_height"]
+        dh = h + rule.delay
+        tip = self.tip()
+        d: dict[str, Any] = {"pinned_height": h, "draw_height": dh, "tip": tip, "block_hash": None, "drawn": []}
+        if tip < dh:
+            return d
+        try:
+            bh = check_block_hash(self.rpcs["watch"].call("getblockhash", dh))
+        except (ZecdError, ValueError) as e:
+            raise Failed(f"cannot read the hash of block {dh}: {e}") from None
+        from core.governance import conflicted_codes, recipient_codes
+
+        excluded = (conflicted_codes(p) | recipient_codes(p)) & set(rule.committee)
+        d.update(block_hash=bh, excluded=sorted(excluded),
+                 drawn=draw_reviewers(bh, p.campaign_slug, p.id, rule.committee, rule.k, excluded))
+        d["review"] = review_all([p], ledger, tip, {p.campaign_slug: rule}, {dh: bh})[p.id]
+        return d
+
+    def _review_rule(self, p: Proposal) -> Any:
+        rule = self.campaign_rules()[0].get(p.campaign_slug)
+        if rule is None:
+            raise Refused(f"campaign {p.campaign_slug!r} has no review_draw rule in {self.fund_file.name}")
+        return rule
+
+    def cmd_draw(self, a: argparse.Namespace) -> int:
+        p = self.proposal(a.proposal)
+        rule = self._review_rule(p)
+        d = self.draw_of(p, rule, self.ledger())
+        self.out(f"P{p.id} {p.campaign_slug}: pinned at {d['pinned_height']}, draw block {d['draw_height']} "
+                 f"(delay {rule.delay}), tip {d['tip']}")
+        if d["block_hash"] is None:
+            self.out(f"  draw block not mined yet: {d['draw_height'] - d['tip']} blocks to go, nobody is drawn")
+            return EXIT_NOT_YET
+        labels = {m["code"]: k for k, m in self.load_state().get("members", {}).items()}
+        self.out(f"  block hash {d['block_hash']}")
+        self.out(f"  drawn {rule.k} of {len(rule.committee)}: "
+                 + ", ".join(f"{c} ({labels.get(c, '?')})" for c in d["drawn"])
+                 + (f"; excluded {', '.join(d['excluded'])}" if d["excluded"] else ""))
+        rv = d["review"]
+        if rule.commit_reveal:
+            self.out(f"  commits count in blocks {d['draw_height'] + 1}..{rv['commit_until']}"
+                     + (f"; commit phase ended at {rv['commit_end']}, reveals until {rv['reveal_until']}"
+                        if rv.get("commit_end") is not None else ""))
+        for o in rv["opinions"]:
+            self.out(f"  {o['kind']:7} {o['code']} {o['txid'][:16]}.. at {o['block_height']}: {o['status']}")
+        return 0
+
+    def _drawn_member(self, p: Proposal, rule: Any, label: str, ledger: list[LedgerTx]) -> tuple[dict, str, str]:
+        seed, code = self.key_owner(label)
+        d = self.draw_of(p, rule, ledger)
+        if d["block_hash"] is None:
+            raise Refused(f"the draw block {d['draw_height']} is not mined yet ({d['draw_height'] - d['tip']} blocks)")
+        if code not in d["drawn"]:
+            raise Refused(f"{label} ({code}) was not drawn for P{p.id}: drawn {', '.join(d['drawn'])}")
+        return d, seed, code
+
+    def cmd_rcommit(self, a: argparse.Namespace) -> int:
+        import secrets as _secrets
+        import string
+
+        from core.draw import commit_memo, commitment, parse_review_memo
+
+        p = self.proposal(a.proposal)
+        rule = self._review_rule(p)
+        if not rule.commit_reveal:
+            raise Refused(f"campaign {p.campaign_slug!r} has no review_commit_reveal: send an open REVIEW instead")
+        ledger = self.ledger()
+        d, seed, code = self._drawn_member(p, rule, a.member, ledger)
+        until = d["draw_height"] + rule.commit_blocks
+        if d["tip"] >= until:
+            raise Refused(f"the commit phase ends at block {until} (tip {d['tip']}): a commitment now is commit_late")
+        st = self.load_state()
+        key_ = f"P{p.id}:{code}"
+        if key_ in st.get("commits", {}):
+            raise Refused(f"{a.member} already committed on P{p.id} (the first commitment binds)")
+        salt = "".join(_secrets.choice(string.ascii_letters + string.digits) for _ in range(32))
+        digest = commitment(p.campaign_slug, p.id, code, a.opinion, salt)
+        level = self.next_level(code, ledger)
+        memo = commit_memo(p.campaign_slug, p.id, code, digest, level, votekey.key_at(seed, level))
+        rm = parse_review_memo(memo)
+        if rm is None or rm.kind != "commit" or rm.digest != digest or not votekey.verify(rm.key, level, code):
+            raise Failed(f"commit memo does not parse back: {memo!r}")
+        st.setdefault("commits", {})[key_] = {"opinion": a.opinion, "salt": salt, "digest": digest}
+        self.save_state(st)  # the salt is kept before anything is sent: without it the commitment cannot be opened
+        self.out(f"{a.member} ({code}) commits on P{p.id} with key level {level}: sha256 {digest} "
+                 f"(opinion and salt stay in {self.state_file.name} until the reveal)")
+        self.send_keyed("rcommit", p.campaign_slug, memo, code, level, a.no_wait, proposal=p.id, member=a.member)
+        return 0
+
+    def cmd_rreveal(self, a: argparse.Namespace) -> int:
+        from core.draw import parse_review_memo, reveal_memo
+
+        p = self.proposal(a.proposal)
+        rule = self._review_rule(p)
+        ledger = self.ledger()
+        d, seed, code = self._drawn_member(p, rule, a.member, ledger)
+        c = self.load_state().get("commits", {}).get(f"P{p.id}:{code}")
+        if c is None:
+            raise Refused(f"{a.member} has no commitment on P{p.id} in this run: nothing to open")
+        rv = d["review"]
+        mine = [o for o in rv["opinions"] if o["code"] == code and o["kind"] == "commit"]
+        if not any(o["status"] == "committed" for o in mine):
+            raise Refused(f"{a.member}'s commitment is not mined and counted yet: "
+                          f"{', '.join(o['status'] for o in mine) or 'not seen'}")
+        end, last = rv["commit_end"], rv["reveal_until"]
+        if d["tip"] < end:
+            raise Refused(f"the commit phase ends at block {end} (tip {d['tip']}): a reveal now would be reveal_early")
+        if d["tip"] >= last:
+            raise Refused(f"the reveal window closed at block {last} (tip {d['tip']})")
+        level = self.next_level(code, ledger)
+        memo = reveal_memo(p.campaign_slug, p.id, code, c["opinion"], c["salt"], level, votekey.key_at(seed, level))
+        rm = parse_review_memo(memo)
+        if rm is None or rm.kind != "reveal" or rm.salt != c["salt"]:
+            raise Failed(f"reveal memo does not parse back: {memo!r}")
+        self.out(f"{a.member} ({code}) reveals {c['opinion']} on P{p.id} with key level {level} "
+                 f"(commit phase ended at {end}, reveals count until {last})")
+        self.send_keyed("rreveal", p.campaign_slug, memo, code, level, a.no_wait, proposal=p.id, member=a.member,
+                        opinion=c["opinion"])
+        return 0
+
+    def _dispute_rule(self, p: Proposal) -> Any:
+        rule = self.campaign_rules()[1].get(p.campaign_slug)
+        if rule is None:
+            raise Refused(f"campaign {p.campaign_slug!r} has no dispute_window rule in {self.fund_file.name}")
+        return rule
+
+    def dispute_state(self, p: Proposal, ledger: list[LedgerTx], tip: int, seal: Any = None) -> dict[str, Any]:
+        """The proposal's payouts and dispute memos as the audit judges them at ``tip`` (core/disputes.py)."""
+        rule = self._dispute_rule(p)
+        res = tally_all(self.proposals(), ledger, tip, dispute_rules={p.campaign_slug: rule}, dispute_seal=seal)
+        return res[p.id].disputes or {"payouts": [], "memos": [], "open": 0}
+
+    def cmd_dispute(self, a: argparse.Namespace) -> int:
+        from core.governance import weights
+        from core.memo import dispute_memo, parse_dispute_memo
+
+        p = self.proposal(a.proposal)
+        rule = self._dispute_rule(p)
+        seed, code = self.key_owner(a.donor)
+        ledger, tip = self.ledger(), self.tip()
+        ds = self.dispute_state(p, ledger, tip)
+        live = [pay for pay in ds["payouts"] if pay["block_height"] <= tip and tip + 1 <= pay["window_until"]]
+        if not live:
+            raise Refused(f"no payout of P{p.id} is open to dispute at tip {tip} "
+                          f"({len(ds['payouts'])} counted payout(s); window {rule.blocks} blocks after each)")
+        pay = live[-1]
+        w = weights(ledger, p.campaign_slug, pay["block_height"]).get(code, 0)
+        if w <= 0:
+            raise Refused(f"{a.donor} ({code}) gave nothing to {p.campaign_slug} by block {pay['block_height']}: "
+                          "no dispute weight")
+        level = self.next_level(code, ledger)
+        memo = dispute_memo(p.campaign_slug, p.id, code, a.reason, level, votekey.key_at(seed, level))
+        pm = parse_dispute_memo(memo)
+        if pm is None or pm.kind != "dispute" or pm.donor_code != code or pm.choice != a.reason:
+            raise Failed(f"dispute memo does not parse back: {memo!r}")
+        self.out(f"{a.donor} ({code}) disputes payout {pay['txid'][:16]}.. of P{p.id} (block {pay['block_height']}, "
+                 f"window until {pay['window_until']}): {a.reason}, weight {w} of threshold {pay['threshold_zat']} zat, "
+                 f"key level {level}")
+        self.send_keyed("dispute", p.campaign_slug, memo, code, level, a.no_wait, proposal=p.id, donor=a.donor,
+                        payout=pay["txid"])
+        return 0
+
+    def _seal(self, a: argparse.Namespace) -> Any:
+        proofs, seals = getattr(a, "mor_proof", None) or [], getattr(a, "mor_seals", None)
+        if not (proofs and seals):
+            return None
+        from core.audit_seal import load_mor
+
+        return load_mor(proofs, seals)
+
+    def cmd_resolve(self, a: argparse.Namespace) -> int:
+        from core.audit_seal import load_proofs
+        from core.memo import parse_dispute_memo, resolve_memo
+
+        p = self.proposal(a.proposal)
+        rule = self._dispute_rule(p)
+        seed, code = self.key_owner(a.member)
+        if code not in rule.committee:
+            raise Refused(f"{a.member} ({code}) is not on the dispute committee of {p.campaign_slug}")
+        from core.governance import conflicted_codes, recipient_codes
+
+        if code in conflicted_codes(p) | recipient_codes(p):
+            raise Refused(f"{a.member} ({code}) is conflicted on P{p.id}: the resolution would be flagged")
+        if not a.mor_proof or not a.mor_seals:
+            raise Refused("a resolution names a Mör seal of its written reasoning: pass --mor-proof and --mor-seals")
+        proofs = load_proofs([a.proof]) if a.proof else []
+        if len(proofs) != 1:
+            raise Refused("--proof must be the one Mör proof file of the reasoning (*.mor-proof.json)")
+        from core.audit_seal import proof_txid
+
+        ref = (proof_txid(proofs[0]), str(proofs[0]["commitment"]).lower())
+        ledger, tip = self.ledger(), self.tip()
+        chk = self._seal(a).verify(ref, tip + 1)
+        if not chk.get("ok"):
+            raise Refused(f"the seal does not check for a resolution mined after block {tip}: {chk.get('why')}")
+        ds = self.dispute_state(p, ledger, tip)
+        open_ = [pay for pay in ds["payouts"] if pay["status"] == "disputed" and pay["disputed_height"] <= tip]
+        if not open_:
+            raise Refused(f"P{p.id} has no open dispute at tip {tip}: a resolution now is no_open_dispute")
+        level = self.next_level(code, ledger)
+        memo = resolve_memo(p.campaign_slug, p.id, code, a.decision, ref, level, votekey.key_at(seed, level))
+        pm = parse_dispute_memo(memo)
+        if pm is None or pm.kind != "resolve" or pm.text != f"MOR1:{ref[0]}:{ref[1]}":
+            raise Failed(f"resolve memo does not parse back: {memo!r}")
+        pay = open_[0]
+        self.out(f"{a.member} ({code}) resolves the dispute of payout {pay['txid'][:16]}.. (disputed at "
+                 f"{pay['disputed_height']}): {a.decision}, reasoning sealed in {ref[0][:16]}.. at block "
+                 f"{chk['seal_height']}, key level {level}")
+        self.send_keyed("resolve", p.campaign_slug, memo, code, level, a.no_wait, proposal=p.id, member=a.member,
+                        decision=a.decision, seal_txid=ref[0], commitment=ref[1])
+        return 0
+
+    def dispute_hold(self, p: Proposal, a: argparse.Namespace, ledger: list[LedgerTx], tip: int) -> str | None:
+        """Why a payout of ``p`` mined after ``tip`` would be held under the campaign's dispute_window, or None."""
+        if p.campaign_slug not in self.campaign_rules()[1]:
+            return None
+        from core.disputes import _hold
+
+        ds = self.dispute_state(p, ledger, tip, self._seal(a))
+        flag = _hold(ds["payouts"], tip + 1)
+        if flag is None:
+            return None
+        pay = next(x for x in ds["payouts"] if x["disputed_height"] is not None
+                   and (x["resolution"] is None or x["resolution"]["decision"] == "reverse"))
+        if flag == "paid_after_reverse":
+            return (f"the committee reversed payout {pay['txid'][:12]}: later payouts of P{p.id} are held "
+                    "(paid_after_reverse); the money moves only under a new proposal")
+        return (f"payout {pay['txid'][:12]} is disputed since block {pay['disputed_height']} and not resolved with a "
+                f"verified seal: the next payout would be paid_during_dispute"
+                + ("" if self._seal(a) else " (pass --mor-proof/--mor-seals if a sealed resolution is mined)"))
 
     def audit_once(self) -> tuple[list[tuple[str, bool, str]], int]:
         api = self.api
@@ -1265,6 +1582,13 @@ class _Moved(Exception):
 # --- CLI -----------------------------------------------------------------------------------
 
 
+def _mor_args(p: argparse.ArgumentParser) -> None:
+    p.add_argument("--mor-proof", action="append", default=[], metavar="PATH",
+                   help="Mör proof file(s) or a directory of them (seals named by resolutions)")
+    p.add_argument("--mor-seals", default=None, metavar="FILE",
+                   help="the sealer's seal list (mor-seals/1) or an export of its wallet")
+
+
 def parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(prog="python infra/live.py", description=__doc__.split("\n\n")[0])
     ap.add_argument("--net", choices=sorted(NETS), default="testnet")
@@ -1313,6 +1637,34 @@ def parser() -> argparse.ArgumentParser:
                    help="check the tally under the campaign's zip1016 rule (refuses vetoed, no_quorum)")
     s.add_argument("--force", action="store_true", help="spend even if the tally does not approve it")
     s.add_argument("--no-wait", action="store_true")
+    _mor_args(s)
+    mb = sub.add_parser("member", help="a new committee member: key chain seed in the state file, prints its code")
+    mb.add_argument("--label", required=True, help="label for this member in the run (R1, R2, ...)")
+    dr = sub.add_parser("draw", help="review_draw: pin block, draw block hash, the reviewers drawn, their memos")
+    dr.add_argument("--proposal", type=int, required=True)
+    rc = sub.add_parser("rcommit", help="review_commit_reveal: a drawn member commits to sha256(opinion, salt)")
+    rc.add_argument("--member", required=True)
+    rc.add_argument("--proposal", type=int, required=True)
+    rc.add_argument("--opinion", choices=("approve", "veto"), required=True)
+    rc.add_argument("--no-wait", action="store_true")
+    rr = sub.add_parser("rreveal", help="review_commit_reveal: open the member's commitment after the commit phase")
+    rr.add_argument("--member", required=True)
+    rr.add_argument("--proposal", type=int, required=True)
+    rr.add_argument("--no-wait", action="store_true")
+    ds = sub.add_parser("dispute", help="dispute_window: a donor disputes the proposal's latest payout")
+    ds.add_argument("--donor", required=True)
+    ds.add_argument("--proposal", type=int, required=True)
+    ds.add_argument("--reason", required=True, choices=("not_delivered", "poor_quality", "over_paid",
+                                                         "wrong_recipient", "false_report", "conflict", "other"))
+    ds.add_argument("--no-wait", action="store_true")
+    rs = sub.add_parser("resolve", help="dispute_window: a committee member closes the open dispute, naming the "
+                                        "Mör seal of the written reasoning")
+    rs.add_argument("--member", required=True)
+    rs.add_argument("--proposal", type=int, required=True)
+    rs.add_argument("--decision", choices=("uphold", "reverse"), required=True)
+    rs.add_argument("--proof", required=True, help="the Mör proof file of the reasoning (*.mor-proof.json)")
+    rs.add_argument("--no-wait", action="store_true")
+    _mor_args(rs)
     vt = sub.add_parser("veto", help="zip1016: the fund vetoes a proposal (VETO memo with the reason's sha256)")
     vt.add_argument("--proposal", type=int, required=True)
     vt.add_argument("--reason", required=True, help="the reason text; only its sha256 goes on chain")
