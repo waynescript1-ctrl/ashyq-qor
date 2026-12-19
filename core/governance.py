@@ -153,10 +153,22 @@ def _confirmed(t: LedgerTx) -> bool:
     return t.block_height is not None and t.confirmations > 0
 
 
-def weights(ledger: Iterable[LedgerTx], campaign_slug: str, max_height: int | None = None) -> dict[str, int]:
-    """donor_code -> confirmed donations to ``campaign_slug`` at height <= max_height."""
-    w: dict[str, int] = {}
+def unique_rows(ledger: Iterable[LedgerTx]) -> list[LedgerTx]:
+    """The ledger with each (txid, direction) once (the first copy): a source that lists the same
+    transaction twice (a rescan, a broken or hostile adapter) must not count its donation twice."""
+    seen: set[tuple[str, str]] = set()
+    out = []
     for t in ledger:
+        if (t.txid, t.direction) not in seen:
+            seen.add((t.txid, t.direction))
+            out.append(t)
+    return out
+
+
+def weights(ledger: Iterable[LedgerTx], campaign_slug: str, max_height: int | None = None) -> dict[str, int]:
+    """donor_code -> confirmed donations to ``campaign_slug`` at height <= max_height (each txid once)."""
+    w: dict[str, int] = {}
+    for t in unique_rows(ledger):
         if t.direction != "in" or not _confirmed(t):
             continue
         pm = parse_memo(t.memo_raw)
@@ -224,8 +236,8 @@ def anchors(ledger: Iterable[LedgerTx]) -> dict[tuple[str, int], list[dict[str, 
 def tally_all(
     proposals: Iterable[Proposal], ledger: Iterable[LedgerTx], tip_height: int, *, require_anchor: bool = False
 ) -> dict[int, Tally]:
-    """Tally every proposal at once from the fund's ledger (all campaigns, all rows)."""
-    ledger = list(ledger)
+    """Tally every proposal at once from the fund's ledger (all campaigns, all rows, each txid once)."""
+    ledger = unique_rows(ledger)
     props = {p.id: p for p in proposals}
     results: dict[int, Tally] = {}
     w_cache: dict[tuple[str, int], dict[str, int]] = {}
