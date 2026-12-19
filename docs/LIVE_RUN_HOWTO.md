@@ -15,6 +15,8 @@ The run is resumable: state (donor vote-key seeds, txids, heights) lives in the 
 
 Read-only (no transaction, no faucet claim, no secret printed). It checks the secret files by name, the light server testnet.zec.rocks:443 and the tip, the faucet's `GET /api/status`, donor and fund balances against what the run needs, which proposals infra/fund.json holds (anchored or final), the time the finality height (deadline + 10 blocks) is expected, and the git state. It ends with `Next command:`. If P1 is already in fund.json but not anchored, the refusal message and the preflight both name the exact command (`--replace`, or the next free draft).
 
+Fresh fund (run 2): add `--wallet-set run2` to `live.py` and `tools preflight`; see [LIVE_RUN_2_PLAN.md](LIVE_RUN_2_PLAN.md).
+
 ## Phase 1: fund, donate, anchor, vote
 
     python infra/live.py run --phase 1

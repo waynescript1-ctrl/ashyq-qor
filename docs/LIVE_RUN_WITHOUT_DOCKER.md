@@ -21,6 +21,9 @@ WSL2 distro. WSL2 forwards their ports to `127.0.0.1`, so `python infra/live.py`
 - Stop: `python infra/wsl_wallets.py down` (`status` shows what runs). `--only watch|fund|donor`
   and `--distro NAME` are available.
 
+For the fresh fund of run 2 (`fund2` 18262, `watch2` 18272) add `--set run2` to `init`, `up`, `down` and `status`;
+see [LIVE_RUN_2_PLAN.md](LIVE_RUN_2_PLAN.md).
+
 ## What was verified (2026-12-19)
 
 - The three wallets start, connect to testnet.zec.rocks, sync to the chain tip (height 4760528,
