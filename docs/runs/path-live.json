@@ -1,0 +1,84 @@
+{
+ "format": "ashyq-qor-path-live/1",
+ "network": "testnet",
+ "date": "2026-12-19",
+ "note": "One real testnet donation through the five tools. Steps 2 and 3 are separate submissions: their screenshots and run logs live in their repositories, named under record.",
+ "donation": {
+  "campaign": "auyl-mektep",
+  "donor_code": "115X5DVS",
+  "txid": "37dad24120f0c1317638b22f7958204b90a239588590ec3d637a3f5a96b50019",
+  "block": 4763020,
+  "amount_zat": 200000,
+  "memo": "AQ1|auyl-mektep|115X5DVS|path live: one donation"
+ },
+ "link": {
+  "uri": "zcash:utest1y28lfjqqce8f6uurmlheazhftwkplamz2vdmvt2evkpdymd5lzh4eaawn5zqv9l0d99smzgx4fm4nd07d73k5vkdvqmdjq9d6ycnl8jg?amount=0.002&memo=QVExfGF1eWwtbWVrdGVwfDExNVg1RFZTfHBhdGggbGl2ZTogb25lIGRvbmF0aW9u&label=Ashyq%20Qor%20auyl-mektep",
+  "address": "utest1y28lfjqqce8f6uurmlheazhftwkplamz2vdmvt2evkpdymd5lzh4eaawn5zqv9l0d99smzgx4fm4nd07d73k5vkdvqmdjq9d6ycnl8jg",
+  "made_with": "zip321-kit"
+ },
+ "wallet": {
+  "tool": "Unstoppable Wallet, Kazakhstan edition",
+  "repo": "waynescript1-ctrl/unstoppable-kazakhstan",
+  "what": "scanned the link's QR code on an Android emulator and paid 0.002 TAZ with its memo",
+  "record": {
+   "branch": "status",
+   "commit": "286738d738a5316c249e860eb4469a72b6901697",
+   "file": "STATUS.md",
+   "line": "22:10"
+  }
+ },
+ "name": {
+  "tool": "Zingo x ZNS",
+  "repo": "waynescript1-ctrl/zingo-zns-profile",
+  "what": "opened the same link first and showed Review via Nym; checked before paying (no ZNS name for the fund; address check shown); cancelled, sent nothing",
+  "paid": false,
+  "record": {
+   "branch": "zcashme-profile-check",
+   "commit": "e38f2f65851a9a44ba78ee36aa2beb7ff18b256c",
+   "file": "docs/RUN-TESTNET-2026-12-19.md"
+  }
+ },
+ "fund": {
+  "export": "docs/runs/path-live.audit.json",
+  "audit_view": "docs/runs/path-live.audit.txt",
+  "campaign_raised_zat": 1640000,
+  "quarterly": {
+   "from": 4762253,
+   "to": 4763084,
+   "md": "docs/runs/path-live/quarterly-4762253-4763084.md",
+   "csv": "docs/runs/path-live/quarterly-4762253-4763084.csv"
+  }
+ },
+ "seal": {
+  "period": "2026-Q4-path-live",
+  "dir": "docs/seals/2026-Q4-path-live",
+  "txid": "664ba365f4461601a49533c48dd9bf7a53108103ee2dc1b126cd7dd050a64bc7",
+  "block": 4763093
+ },
+ "also_paid": [
+  {
+   "what": "cashier invoice #8, 300 KZT",
+   "wallet": "Zingo x ZNS",
+   "txid": "7001c6198300ff7777a1cd91093ccbc73c3b1b9e8aadaff73eeaf2f2b959cde7",
+   "amount_zat": 97291,
+   "memo": "AQ1|dukeni-almaty|E7G2V9F5|#8 300 KZT",
+   "record": {
+    "repo": "waynescript1-ctrl/zingo-zns-profile",
+    "branch": "zcashme-profile-check",
+    "commit": "e38f2f65851a9a44ba78ee36aa2beb7ff18b256c"
+   }
+  },
+  {
+   "what": "cashier invoice #7, 1000 KZT",
+   "wallet": "Unstoppable Wallet, Kazakhstan edition",
+   "txid": "29e605fdb89f5eefebf6276632b5f8d4491c46da255ff4fb9ee7f30fa281f137",
+   "amount_zat": 323821,
+   "memo": "AQ1|dukeni-almaty|BWFVC0VA|#7 1000 KZT",
+   "record": {
+    "repo": "waynescript1-ctrl/unstoppable-kazakhstan",
+    "branch": "status",
+    "commit": "286738d738a5316c249e860eb4469a72b6901697"
+   }
+  }
+ ]
+}
