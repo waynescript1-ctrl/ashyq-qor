@@ -1,5 +1,6 @@
 """python -m tools <command> [args]: the same commands as the Makefile, on any OS.
 
+  quickstart  from a fresh clone: .venv, the main feature end to end, run-2 evidence, quick tests, demo on a free port
   doctor    is this machine ready (Python, deps, Docker, zecd, ports, keys, secrets)
   demo      offline demo with seeded DEMO DATA on the MockChain
   verify    independent audit: recompute totals and tally from chain rows, compare with the app
@@ -58,7 +59,9 @@ def main(argv: list[str] | None = None) -> int:
         print(__doc__)
         return 0
     cmd, rest = argv[0], argv[1:]
-    if cmd == "doctor":
+    if cmd == "quickstart":
+        from .quickstart import main as run
+    elif cmd == "doctor":
         from .doctor import main as run
     elif cmd == "demo":
         from .demo import main as run
