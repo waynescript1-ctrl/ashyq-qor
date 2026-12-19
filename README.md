@@ -214,6 +214,7 @@ It makes `.venv`, installs `requirements-dev.txt`, walks the main feature on a f
 python -m tools club demo --lang en      # a student club vote on DEMO DATA, ends AUDIT PASS 16/16
 python -m tools club budget --lang en    # participatory budget: three proposals, one budget
 python -m tools paidreport demo          # the paid report on the demo chain (no model: the template text)
+python -m tools crosscheck docs/runs/live-run-2.audit.json docs/runs/live-run-2.wallet-export.json   # run 2 against the wallet's own list: MATCH 6 of 6
 ```
 
 If `python3 -m venv` fails on Debian or Ubuntu, run `sudo apt install python3-venv` first. A two-minute walkthrough of the page: [docs/TRY_IT.md](docs/TRY_IT.md). Running a fund of your own: open `#/start` on the page.
