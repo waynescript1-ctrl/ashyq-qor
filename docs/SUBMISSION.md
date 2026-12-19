@@ -1,23 +1,25 @@
 # Submission form: text to paste
 
-The form at buildz.cash/submit takes one project per team: one category and, on the same form, at most one challenge. There is no second entry: the Overpay challenge is the "Project challenge" field of the same submission, with the same repository, commit and video.
+The form at buildz.cash/submit takes one project per team: one category and, on the same form, at most one challenge. The project is entered twice on that one form: in Category IV (Governance & Coordination) and in the Overpay challenge, with the same repository, commit and video. If the form asks for a separate challenge submission, paste the Overpay text below there.
 
 | Field | Paste |
 |---|---|
 | Project name | Ashyq Qor (Ашық қор, the open fund) |
-| One-line pitch | A charity fund on Zcash where the giver stays hidden and every coin's path is public: donors vote on spends, anyone recounts the books from one viewing key. |
-| Project category | Governance & Coordination |
-| Project challenge | Overpay Challenge: Open for Business, only if a live Overpay call is made and recorded before submitting; otherwise None selected (see below) |
+| One-line pitch | A charity fund on Zcash where the giver stays hidden and every coin's path is public: donors vote on spends, anyone recounts the books from one viewing key, and paid AI reports cover their own Overpay inference in ZEC. |
+| Project category | Category IV: Governance & Coordination |
+| Project challenge | Overpay Challenge: Open for Business (live Overpay calls made and recorded: docs/OVERPAY.md) |
 | Project GitHub | https://github.com/waynescript1-ctrl/ashyq-qor |
 | Exact Git commit | the full hash printed by the command below |
 | Project demo | link to the video post in t.me/zcashkz/595 (VIDEO_POST_LINK) |
 | Your name | Begzat Amangeldi (solo author; no teammates to add) |
 
-**Description** (the form shows no length limit; 574 characters):
+**Description, Category IV** (the form shows no length limit):
 
-> Small charities ask donors to trust them. Ashyq Qor is a donation fund on Zcash testnet: donors pay shielded from their own wallet with a memo carrying an anonymous donor code, vote on proposed spends weighted by what they gave, and every spend carries a receipt in its memo. The fund publishes one viewing key, so anyone can recount every donation, vote and spend; the server holds no spending key. Live run 2 on a fresh fund passed the audit 8/8 with the spend after the vote became final. Most of it was built before the event; docs/BUILD_LOG.md says what was built when.
+> Small charities ask donors to trust them. Ashyq Qor is a donation fund on Zcash testnet: donors pay shielded from their own wallet with a memo carrying an anonymous donor code, vote on proposed spends weighted by what they gave, and every spend carries a receipt in its memo. Proposals carry a conflict-of-interest disclosure and milestones and are pinned on chain; a Compare page sets them side by side. The fund publishes one viewing key, so anyone recounts every donation, vote and spend; the server holds no spending key. Live run 2 on a fresh fund passed the audit 8/8 with the spend after the vote became final. The same rules run a student club vote and a participatory budget round (`python -m tools club`, demo data). Every privacy and security claim has a test; `python -m tools quickstart` runs it all from a fresh clone. Most of it was built before the event; docs/BUILD_LOG.md says what was built when.
 
-**Overpay line, if that challenge is chosen:** the plain-words audit can be reworded by a model through Overpay's inference API (`--backend overpay`), and the fund pays for that inference in ZEC only after donors approve a spend proposal (docs/AI_HELPER.md). Honest status: tested against a local stub only, not yet against the live service.
+**Description, Overpay challenge:**
+
+> Ashyq Qor sells a campaign's audit in plain words for 0.001 ZEC. The buyer pays with a memo naming the report (page #/ai or `python -m tools paidreport`); the service sees the payment through its own watch-only wallet, waits for a confirmation, orders the rewording from Overpay's inference API, checks that every number, txid and verdict of the audit survives (else it delivers the template text) and publishes the report. Its books compare ZEC received with the cents Overpay charged and say whether the service is self-funding: at 0.28 to 0.56 cents per report it is above about $6 per ZEC. Three live testnet payments were delivered, the last by `python -m api` with PAID_REPORTS=1 on its own (txids in docs/OVERPAY.md). Honest limits: testnet TAZ has no market value, so self-funding is arithmetic; turning earned ZEC into Overpay credits is a manual main-net step; a daily AI spend cap holds reports once reached.
 
 **Final commit hash** (after the last push, on a clean `main`):
 
