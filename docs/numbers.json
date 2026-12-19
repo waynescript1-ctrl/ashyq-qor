@@ -92,15 +92,15 @@
   "source": "infra/live.py run --phase 2"
  },
  "page_files": {
-  "text": "11",
+  "text": "14",
   "source": "python -m tools bench (page weight is deterministic)"
  },
  "page_gzip_kb": {
-  "text": "341",
+  "text": "355",
   "source": "python -m tools bench (page weight is deterministic)"
  },
  "page_kb": {
-  "text": "732",
+  "text": "751",
   "source": "python -m tools bench (page weight is deterministic)"
  },
  "page_third_party": {
@@ -116,11 +116,11 @@
   "source": "python -m tools redteam"
  },
  "tests_browser": {
-  "text": "11",
+  "text": "14",
   "source": "tools/project_numbers.py browser_test_ids"
  },
  "tests_passed": {
-  "text": "2182",
+  "text": "2218",
   "source": "pytest --collect-only -q, minus tests that need optional extras"
  },
  "tests_skipped": {
@@ -128,7 +128,7 @@
   "source": "tools/project_numbers.py OPTIONAL_TESTS"
  },
  "tests_total": {
-  "text": "2185",
+  "text": "2220",
   "source": "pytest --collect-only -q"
  }
 }
