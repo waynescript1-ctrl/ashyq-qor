@@ -34,7 +34,7 @@ All of them with severity, status and evidence: [docs/FINDINGS.md](docs/FINDINGS
 2. **Open [ashyq-qor.pages.dev/#/books](https://ashyq-qor.pages.dev/#/books).** The public books of the paid AI service: every paid order with its txid and the cents of AI it cost, and the first mainnet sale.
 3. **Run `python -m tools quickstart`** in a fresh clone (`python3` on Ubuntu; offline, no keys). It builds `.venv`, walks donate, vote, spend and recount on a demo chain (PASS or FAIL per number), checks the run-2 evidence, then starts the demo server and prints its URL: open it in a browser, Ctrl+C stops the server ([Quick start](#quick-start)). `python -m tools path` replays steps 1, 4 and 5 of that path offline from committed records; steps 2 and 3 are separate submissions, and step 1 shows SKIP unless [zip321-kit](https://github.com/waynescript1-ctrl/zip321-kit) is cloned next to this repository ([PATH.md](docs/PATH.md)).
 
-The site is a static replay of recorded testnet data, marked as a replay: no live wallet behind it.
+The site is a static replay of recorded testnet data, marked as a replay: no live wallet behind it. To run the live paid-report service yourself in about two minutes: `python -m tools trylive` (simulated chain, labelled DEMO DATA) or `python -m tools trylive --testnet` (your testnet watch-only wallet); there is no always-on public instance ([TRY_IT.md](docs/TRY_IT.md#run-the-paid-report-service-yourself)).
 
 ![Ashyq Qor poster: a public fund on Zcash where donors stay private and anyone can check the money; the five-step path of one donation; first mainnet sale, quarterly audit PASS 14/14 on testnet, 40 Zcash Community Grants read by the same rules; ashyq-qor.pages.dev](docs/ashyq-poster.svg)
 
@@ -54,6 +54,7 @@ The site is a static replay of recorded testnet data, marked as a replay: no liv
 - **First mainnet sale, 19 Dec 2026:** tx [`5161a2d6…7a2a`](https://cipherscan.app/tx/5161a2d699a5d9675fe9c0009a7040bcb2d60164bd5b2909ca93032aa58e7a2a), block 3,693,463; the receive-only service delivered the report 15 seconds later on its own, for 0.4466 cents of AI.
 - **Every number checked:** a fact guard keeps the model's wording only if it keeps every number, txid and verdict of the audit; otherwise the template text goes out ([OVERPAY.md](docs/OVERPAY.md)).
 - **Public books:** [#/books](https://ashyq-qor.pages.dev/#/books) compares ZEC in with cents of AI out, per order and per day; a report pays for its AI above about $5.60 per ZEC, the worst measured campaign report ([ADOPTER_VALUE.md](docs/ADOPTER_VALUE.md)).
+- **Runs itself, up to the signature:** `python -m tools autoreload` reloads Overpay credits from earned ZEC (order + ZIP 321 link automatic; a person signs on mainnet); a fund's monthly cost in tenge and an onboarding checklist: [ADOPTER_VALUE.md](docs/ADOPTER_VALUE.md#a-fund-in-kazakhstan-monthly-cost-in-tenge).
 - **HTTP 402 for machines:** `POST /api/reports` answers 402 Payment Required with nonce, amount, a fresh address, memo, ZIP 321 link and expiry; the same URL per nonce turns 200 with the report once paid, and a second order of identical data reuses the text at AI cost 0 ([OVERPAY.md](docs/OVERPAY.md#http-402-payment-required)).
 
 > **What is proven, and what is not.**
@@ -167,7 +168,6 @@ Zcash is the product, not a payment add-on. Public books and private donors at t
 - **ZEC as revenue.** The paid report turns a ZEC payment into an Overpay inference order and keeps books of both ([OVERPAY.md](docs/OVERPAY.md)).
 - **Every cent visible.** `#/books` shows for every paid order what Overpay held, charged and released and the margin against the ZEC paid, with a total row per day; `#/ai` shows the exact prompt a paid report sends to the model, built offline by the same code, with no donor data, addresses or keys in it (`python -m tools paidreport prompt`).
 - **Credits from earned ZEC.** `python -m tools treasury` writes a capped, idempotent Overpay reload request (ZIP-321 link, never more than earned) that the treasurer pays from their own wallet; the server holds no spending key, and `--confirm <txid>` checks the payment on chain or marks it unverified ([docs/OVERPAY.md](docs/OVERPAY.md#credits-from-earned-zec)).
-- **Runs itself, up to the signature.** `python -m tools autoreload` watches the earnings and the credits balance, creates the Overpay ZEC load order when credits run low and the earnings cover it, and prints its exact ZIP-321 link; dry run by default, a pluggable signer, mainnet signed by a person (the service wallet stays receive-only); end to end on testnet against a fake Overpay endpoint ([docs/OVERPAY.md](docs/OVERPAY.md#runs-itself)).
 
 ### Why Zcash
 
