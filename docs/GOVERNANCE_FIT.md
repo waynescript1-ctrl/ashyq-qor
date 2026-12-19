@@ -14,7 +14,7 @@ How the governance ideas for Zcash voting map onto this repository. "Not yet" me
 | Self-dealing (forum thread "Does Coinholder Voting enable self-dealing?") | Partly: proposal `recipient_codes`, the donor codes the recipient declares as their own, pinned in the anchored digest; their votes are flagged `self_vote` and summed apart, and the campaign rule `exclude_self_votes` keeps them out ([below](#self-dealing-large-holders-check-my-vote)). Undeclared codes cannot be detected |
 | Large holders | Partly: campaign rule `weight_cap_zat`, the most weight one donor code gives. It caps a code, not a person |
 | "Did my vote count?" | `python -m tools myvote CODE --campaign SLUG` and the panel "Check my vote" on the campaign page: donations, each vote's key level, counted or not and why. Only the public donor code, never the vote-key seed |
-| Treasury coordination with FROST | Not yet. Spends are checked against approved, final proposals (`not_approved`, `before_deadline`, `before_finality`, `over_amount`), but one spending key signs; the FROST plan is in [FUTURE_FROST.md](FUTURE_FROST.md) |
+| Treasury coordination with FROST | Partly: three treasurers hold shares of one RedPallas key (FROST DKG, the Zcash Foundation's crates); a payout needs two of them to sign exactly that payout (fund, proposal, milestone, amount, recipient, digest of the final approved tally), else it is refused, and the audit lists each payout's authorization (`python -m tools frost demo`, `python -m tools club ccf --frost`; [FROST.md](FROST.md), [tests/test_frost_auth.py](../tests/test_frost_auth.py)). DEMO DATA only. FROST authorizes the payout in our governance layer; the on-chain spend is still signed by one wallet key |
 
 ## The four starter steps (Student Club Voting)
 

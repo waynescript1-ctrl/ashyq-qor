@@ -66,7 +66,7 @@ python -m tools quarterly --from-export snap.json --mor-proof proofs/ --mor-seal
 
 ## What it does not do
 
-- It does not stop a payment. One spending key signs; a payment during a hold is flagged and not counted, not refused (as for a veto). Binding custody is the FROST plan ([FUTURE_FROST.md](FUTURE_FROST.md)).
+- It does not stop a payment. One spending key signs; a payment during a hold is flagged and not counted, not refused (as for a veto). Binding custody on chain is not built ([FROST.md](FROST.md)).
 - It does not force the committee to act. An open dispute stays open, and visible, in every audit until someone resolves it ([THREAT_MODEL.md](THREAT_MODEL.md), G17).
 - The seal proves that the reasoning existed unchanged before the resolution, not that it is fair.
 - Donors holding the threshold can hold a payment in bad faith; the committee's sealed `uphold` is the answer (G16).

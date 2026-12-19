@@ -301,7 +301,7 @@ Speed on one laptop core (<!--n:bench_os-->Windows 11<!--/n-->, Python <!--n:ben
   - Live testnet runs: run 1, run 2, the path of one donation ([docs/PATH_LIVE.md](docs/PATH_LIVE.md)), run 3 with a reviewer draw and a dispute ([docs/LIVE_RUN_3.md](docs/LIVE_RUN_3.md)) and run 4 with sealed donor votes ([docs/LIVE_RUN_4.md](docs/LIVE_RUN_4.md)). Run 1 ([docs/LIVE_RUN_1.md](docs/LIVE_RUN_1.md)): its spend was mined before the vote result was final, which the current rules flag. Run 2 ([docs/LIVE_RUN.md](docs/LIVE_RUN.md)) was made under the finality rule and cross-checked against the same watch-only wallet's own list, not a second wallet.
   - Paid reports on testnet earn TAZ, which has no market value: "self-funding: yes" is computed at an assumed ZEC price. Refunds are out of scope; nothing is sent back.
   - Proposals are published by the fund in `infra/fund.json`. The on-chain anchor blocks approval only with `REQUIRE_ANCHOR=1`. Quorum is opt-in per proposal (`quorum_bps`). `infra/live.py spend` does not take a milestone yet.
-  - A vote is a public mandate, not a multisig. Threshold (FROST) custody is future work ([design note](docs/FUTURE_FROST.md)).
+  - A vote is a public mandate, not a multisig. On DEMO DATA a payout already needs 2 of 3 treasurers' FROST signature over exactly that payout (`python -m tools frost demo`, [docs/FROST.md](docs/FROST.md)); the on-chain spend is still signed by one wallet key.
   - The check that an address belongs to the key needs the auditor's own zecd.
 - Known issues and trust limits (details in [docs/THREAT_MODEL.md](docs/THREAT_MODEL.md)):
   - **Network upgrades ([docs/NETWORK_UPGRADES.md](docs/NETWORK_UPGRADES.md)).** Testnet is on NU8; zecd 0.11.0-rc1 is a pre-release, and that it works with NU8 and Ironwood is verified only by our own live runs. No fund has run on main net; there, only the receive-only paid-report service has run, with one sale so far ([MAINNET.md](docs/MAINNET.md)).
@@ -338,7 +338,7 @@ Project license: MIT, see [LICENSE](LICENSE).
 
 ## What's next
 
-A crosscheck with a second, independent wallet; a dedicated mainnet account per fund; paid reports that load real Overpay credits; threshold (FROST) custody ([design note](docs/FUTURE_FROST.md)); the audit in the browser. More: [FUTURE.md](docs/FUTURE.md). A picture tour, the live runs in full and every extra with its command: [docs/DETAILS.md](docs/DETAILS.md).
+A crosscheck with a second, independent wallet; a dedicated mainnet account per fund; paid reports that load real Overpay credits; FROST-signed Orchard spends on chain ([docs/FROST.md](docs/FROST.md)); the audit in the browser. More: [FUTURE.md](docs/FUTURE.md). A picture tour, the live runs in full and every extra with its command: [docs/DETAILS.md](docs/DETAILS.md).
 
 > «Адамшылықтың алды — махаббат, ғадаләт, сезім.»
 > The beginning of being human is love, justice, feeling. (Abai, Qara sözder, Word 45; translation ours)

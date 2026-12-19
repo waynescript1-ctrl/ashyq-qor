@@ -18,7 +18,6 @@ dependencies = [
  "pasta_curves",
  "rand_core",
  "reddsa",
- "serde",
  "serde_json",
 ]
 
