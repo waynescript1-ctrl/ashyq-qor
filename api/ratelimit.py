@@ -20,6 +20,7 @@ DEFAULT_LIMITS: dict[str, tuple[int, float]] = {
     "qr": (60, 60.0),  # QR rendering
     "ask": (30, 60.0),  # the offline helper: a few ms of CPU per question, nothing stored
     "report": (30, 60.0),  # report files: rebuilt from the whole ledger when it changed
+    "quote": (10, 60.0),  # paid AI report quotes (each may ask the wallet for a fresh address) and demo payments
 }
 
 

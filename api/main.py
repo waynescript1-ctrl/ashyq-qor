@@ -5,6 +5,7 @@ Env:  CHAIN=mock|zecd|replay  ASHYQ_DB=data/ashyq.sqlite  SYNC_INTERVAL=20  FUND
       VIEWING_KEY=uview...  VIEWING_KEY_BIRTHDAY=<height>  ZEC_KZT=<approx rate>  MOCK_AUTOPAY=<seconds>
       ZCASH_NETWORK=testnet|mainnet|regtest  RATE_LIMIT=1|0  REQUIRE_ANCHOR=0|1
       TRUSTED_PROXIES=<ip or cidr, ...>  (X-Forwarded-For is believed only from these; default none)
+      PAID_REPORTS=1  (sell AI reports and deliver them from a background watcher: api/paidreports.py)
 
 Hardening (SECURITY.md): strict CSP and other security headers on every response, request
 bodies capped at MAX_BODY_BYTES, strict JSON types, per-client rate limits on endpoints that
@@ -38,6 +39,7 @@ from .backend import Backend, BackendError, Settings, normalize_code
 from .clientip import client_ip, parse_trusted
 from .sandbox import COOKIE, Sandbox, SandboxError, TTL_S
 from .publicdemo import BODY_LIMIT, DEMO_LIMITS, PublicDemo
+from .paidreports import PaidReports
 from .ratelimit import RateLimiter
 
 WEB_DIR = Path(__file__).resolve().parent.parent / "web"
@@ -96,6 +98,15 @@ class VoteIn(StrictModel):
 
 class CodeIn(StrictModel):
     donor_code: str = Field(max_length=24)
+
+
+class ReportQuoteIn(StrictModel):
+    campaign: str = Field(max_length=64)
+    lang: Lang = "kk"
+
+
+class NonceIn(StrictModel):
+    nonce: str = Field(max_length=16)
 
 
 class QrIn(StrictModel):
@@ -188,7 +199,8 @@ async def _too_large(send) -> None:
     await send({"type": "http.response.body", "body": body})
 
 
-def create_app(settings: Settings | None = None, *, run_sync_loop: bool = True, chain=None) -> FastAPI:
+def create_app(settings: Settings | None = None, *, run_sync_loop: bool = True, chain=None,
+               paid_env: dict[str, str] | None = None) -> FastAPI:
     settings = settings or Settings.from_env()
     if settings.chain == "replay":  # a recording is never written to: always the read-only public face, in memory
         settings = dataclasses.replace(settings, public_demo=True, db_path=":memory:", require_anchor=True,
@@ -199,6 +211,7 @@ def create_app(settings: Settings | None = None, *, run_sync_loop: bool = True, 
     demo = settings.public_demo
     sbx = Sandbox(settings) if demo and settings.sandbox and isinstance(backend.chain, MockChain) else None
     limiter = RateLimiter(DEMO_LIMITS if demo else None)
+    paid = PaidReports(backend, paid_env, public_demo=demo)  # off unless PAID_REPORTS=1
 
     async def sync_loop() -> None:
         while True:
@@ -211,9 +224,12 @@ def create_app(settings: Settings | None = None, *, run_sync_loop: bool = True, 
         task = asyncio.create_task(sync_loop()) if run_sync_loop else None
         if task is None:
             backend.sync()
+        watcher = paid.start() if run_sync_loop else None  # hands-off delivery of paid reports
         yield
         if task:
             task.cancel()
+        if watcher:
+            paid.stop()
 
     # Swagger UI and ReDoc load scripts from a CDN: off (the page makes no third-party requests).
     app = FastAPI(title="Ashyq Qor", lifespan=lifespan, docs_url=None, redoc_url=None,
@@ -221,6 +237,7 @@ def create_app(settings: Settings | None = None, *, run_sync_loop: bool = True, 
     app.state.backend = backend
     app.state.limiter = limiter
     app.state.sandbox = sbx
+    app.state.paid = paid
     # outermost last: headers wrap everything, then the demo gate, then the body cap
     app.add_middleware(BodyLimit, limit=BODY_LIMIT if demo else MAX_BODY_BYTES)
     if demo:
@@ -406,8 +423,44 @@ def create_app(settings: Settings | None = None, *, run_sync_loop: bool = True, 
         `python -m tools paidreport serve`; the same 404 for unknown, unpaid and malformed nonces."""
         from core import paid_report as pr
 
-        v = pr.public_view(pr.load_book(pr.book_path()), nonce)
+        v = pr.public_view(pr.load_book(paid.path if paid.enabled else pr.book_path()), nonce)
         return v if v is not None else not_found_code()
+
+    # --- the paid AI report on the page (api/paidreports.py, docs/OVERPAY.md) ---
+    @app.get("/api/paid-reports/offer")
+    def paid_offer():
+        return paid.offer()
+
+    @app.post("/api/paid-reports/quote", dependencies=[limit("quote")])
+    def paid_quote(body: ReportQuoteIn, request: Request):
+        if not SLUG_RE.match(body.campaign):
+            raise HTTPException(404, "campaign_not_found")
+        try:
+            return paid.quote(body.campaign, body.lang, peer(request))
+        except BackendError as e:
+            fail(e)
+
+    @app.post("/api/paid-reports/status", dependencies=[limit("lookup")])
+    def paid_status(body: NonceIn):
+        """The report or its status, only to whoever holds the nonce (POST: the nonce stays out of URLs)."""
+        v = paid.status(body.nonce)
+        return v if v is not None else not_found_code()
+
+    @app.post("/api/paid-reports/simulate", dependencies=[limit("quote")])
+    def paid_simulate(body: NonceIn):
+        """DEMO DATA only (MockChain): pretend the buyer's wallet paid the quote."""
+        try:
+            return paid.simulate(body.nonce)
+        except BackendError as e:
+            fail(e)
+
+    @app.get("/api/paid-reports/books", dependencies=[limit("report")])
+    def paid_books():
+        """Aggregates only: how many reports, ZEC received, AI cost, self-funding; never a nonce."""
+        try:
+            return paid.books()
+        except BackendError as e:
+            fail(e)
 
     @app.get("/api/campaigns/{slug}/export", dependencies=[limit("report")])
     def campaign_export(slug: str, request: Request, format: Literal["zip", "csv", "json"] = "zip"):
