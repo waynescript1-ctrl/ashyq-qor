@@ -258,6 +258,11 @@ or empty (so digests of proposals written before these fields existed do not cha
 `": "`; non-ASCII characters written as themselves, not escaped. (This is Python's
 `json.dumps(doc, sort_keys=True, ensure_ascii=False)`.)
 
+The reference implementation also reads two optional lists of donor codes, each entering the digest
+only when not empty: `recipient_codes` (codes the recipient controls) and `conflicted_codes` (codes of
+voters or committee members with a declared conflict of interest on this proposal). Votes of those
+codes are flagged, and a fund MAY declare a campaign rule that does not count them.
+
 The fund anchors a proposal by sending `AQ1|<slug>|PROP|P<id>|<digest>` to an address of its own
 account. Only rows in the `out` direction count as anchors (anyone can send an `in` row with any
 memo, but only the spending key creates an outgoing transaction). Among confirmed outgoing

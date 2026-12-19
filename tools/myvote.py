@@ -13,6 +13,7 @@ Optional campaign rule (core.governance.VoteRule), applied to the chosen campaig
   --exclude-self-votes    votes from a proposal's declared recipient codes do not count
   --weight-cap-zat N      one code gives at most N zatoshi of weight
   --abstain               abstain is a vote (shown, never the majority)
+  --exclude-conflicted    votes of a proposal's declared conflicted codes do not count
 
 Docs: docs/GOVERNANCE_FIT.md ("Self-dealing, large holders, check my vote").
 """
@@ -72,7 +73,8 @@ def render(doc: dict[str, Any]) -> str:
         if v["capped_from_zat"]:
             w += f" (capped from {_zec(v['capped_from_zat'])})"
         lines.append(f"  P{v['proposal_id']} {v['title']['en']} [{v['proposal_status']}]: {CHOICE_WORD.get(v['choice'], v['choice'])}, "
-                     f"key level {v['level']}, {verdict}{w}" + (", self vote" if v["self_vote"] else ""))
+                     f"key level {v['level']}, {verdict}{w}" + (", self vote" if v["self_vote"] else "")
+                     + (", conflict of interest declared" if v.get("conflict") else ""))
         if v["why"]:
             lines.append(f"    why: {v['why']}: {v['why_text']}")
     if not doc["votes"]:
@@ -91,6 +93,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--exclude-self-votes", action="store_true")
     ap.add_argument("--weight-cap-zat", type=int, default=0)
     ap.add_argument("--abstain", action="store_true", help="abstain is a vote in this campaign")
+    ap.add_argument("--exclude-conflicted", action="store_true")
     ap.add_argument("--json", action="store_true", help="print the result as JSON")
     a = ap.parse_args(argv)
     try:
@@ -106,10 +109,10 @@ def main(argv: list[str] | None = None) -> int:
         print(f"unknown campaign {a.campaign!r}; known: {', '.join(slugs)}", file=sys.stderr)
         return 2
     vote_rules = None
-    if a.exclude_self_votes or a.weight_cap_zat or a.abstain:
+    if a.exclude_self_votes or a.weight_cap_zat or a.abstain or a.exclude_conflicted:
         try:
             rule = VoteRule(exclude_self_votes=a.exclude_self_votes, weight_cap_zat=a.weight_cap_zat,
-                            abstain=a.abstain)
+                            abstain=a.abstain, exclude_conflicted=a.exclude_conflicted)
         except ValueError as e:
             print(str(e), file=sys.stderr)
             return 2

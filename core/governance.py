@@ -82,6 +82,11 @@ weight of one donor code (the vote row keeps ``capped_from_zat``). Without a rul
 declare cannot be told apart (codes are pseudonymous), and a cap limits one code, not one person:
 splitting donations across codes gets around it.
 
+Conflict of interest: a proposal may list ``conflicted_codes``, codes of committee members or voters with a
+declared conflict on it, pinned inside the anchored digest like ``recipient_codes``. Their votes carry
+``conflict`` and are summed apart (``conflicts``); with ``VoteRule(exclude_conflicted=True)`` they get the
+status ``conflict``, do not count, and their weight leaves the eligible weight.
+
 Three-way votes (for / against / abstain, as ZCG votes): ``yes`` is "for" and ``no`` is "against" (readers
 also take the words ``for`` and ``against``). ``VoteRule(abstain=True)`` makes an ``abstain`` vote a vote: it
 counts as ``abstain_zat`` / ``abstain_voters`` and never toward the majority (approved = for > against);
@@ -117,6 +122,7 @@ VETOED = "vetoed"  # proposal status and spend flag
 PAID_WITHOUT_REPORT, MILESTONE_OVERDUE = "paid_without_report", "milestone_overdue"  # flags
 ZIP1016_ONLY = (VOTED_EARLY, ABSTAIN_IGNORED, VETOED, PAID_WITHOUT_REPORT, MILESTONE_OVERDUE)
 SELF_VOTE = "self_vote"  # vote status under VoteRule(exclude_self_votes=True), and the row flag of any self vote
+CONFLICT = "conflict"  # vote status under VoteRule(exclude_conflicted=True), and the row flag of a conflicted voter
 MAX_RECIPIENT_CODES = 50
 
 
@@ -129,12 +135,14 @@ class VoteRule:
     ``abstain``: an ``abstain`` vote is a vote (for / against / abstain, as ZCG votes): it is counted and shown
     as abstain, never toward the majority (approved = for weight > against weight).
     ``abstain_in_quorum``: abstain weight also counts toward the quorum (needs ``abstain``).
+    ``exclude_conflicted``: votes from a proposal's declared ``conflicted_codes`` do not count.
     """
 
     exclude_self_votes: bool = False
     weight_cap_zat: int = 0
     abstain: bool = False
     abstain_in_quorum: bool = False
+    exclude_conflicted: bool = False
 
     def __post_init__(self) -> None:
         if isinstance(self.weight_cap_zat, bool) or not isinstance(self.weight_cap_zat, int) or self.weight_cap_zat < 0:
@@ -153,30 +161,45 @@ class VoteRule:
         return d
 
 
-_RULE_OPTIONAL = ("abstain", "abstain_in_quorum")
+_RULE_OPTIONAL = ("abstain", "abstain_in_quorum", "exclude_conflicted")
 
 
 @dataclass
 class RecipientProposal(Proposal):
-    """A proposal whose recipient declared the donor codes it controls (part of the anchored digest)."""
+    """A proposal with declared codes, both part of the anchored digest: ``recipient_codes``, the donor codes
+    its recipient controls, and ``conflicted_codes``, codes of committee members or voters who declared a
+    conflict of interest on it (or were declared conflicted by the fund)."""
 
     recipient_codes: list[str] = field(default_factory=list)
+    conflicted_codes: list[str] = field(default_factory=list)
+
+    def to_dict(self) -> dict[str, Any]:
+        d = super().to_dict()
+        for k in ("recipient_codes", "conflicted_codes"):  # only when declared: older outputs stay byte-identical
+            if not d.get(k):
+                d.pop(k, None)
+        return d
 
 
 def recipient_codes(p: Proposal) -> frozenset[str]:
     return frozenset(getattr(p, "recipient_codes", None) or ())
 
 
-def check_recipient_codes(raw: Any) -> list[str]:
-    """Validate a proposal's ``recipient_codes``: donor codes, normalized, without repeats, sorted."""
+def conflicted_codes(p: Proposal) -> frozenset[str]:
+    return frozenset(getattr(p, "conflicted_codes", None) or ())
+
+
+def check_recipient_codes(raw: Any, name: str = "recipient_codes") -> list[str]:
+    """Validate a proposal's ``recipient_codes`` (or ``conflicted_codes``): donor codes, normalized, without
+    repeats, sorted."""
     if raw in (None, []):
         return []
     if not isinstance(raw, list) or len(raw) > MAX_RECIPIENT_CODES:
-        raise ValueError(f"recipient_codes must be a list of at most {MAX_RECIPIENT_CODES} donor codes")
+        raise ValueError(f"{name} must be a list of at most {MAX_RECIPIENT_CODES} donor codes")
     try:
         return sorted({normalize_donor_code(c) for c in raw})
     except MemoError:
-        raise ValueError("recipient_codes must hold donor codes (8 characters)") from None
+        raise ValueError(f"{name} must hold donor codes (8 characters)") from None
 
 
 @dataclass(frozen=True)
@@ -209,11 +232,12 @@ class VoteRow:
     proposal_id: int
     self_vote: bool = False  # the code is one of the proposal's declared recipient_codes
     capped_from_zat: int = 0  # the weight before VoteRule.weight_cap_zat, when the cap cut it
+    conflict: bool = False  # the code is one of the proposal's declared conflicted_codes
 
     def to_dict(self) -> dict[str, Any]:
         d = self.__dict__.copy()
         # the optional keys appear only when used, so older outputs stay byte-identical
-        for k in ("self_vote", "capped_from_zat"):
+        for k in ("self_vote", "capped_from_zat", "conflict"):
             if not d[k]:
                 d.pop(k)
         return d
@@ -244,6 +268,7 @@ class Tally:
     veto: dict[str, Any] | None = None  # first on-chain veto of this proposal
     vote_rule: VoteRule | None = None  # the campaign's VoteRule, if any
     self_votes: dict[str, Any] | None = None  # votes of the declared recipient codes, when the proposal has any
+    conflicts: dict[str, Any] | None = None  # votes of the declared conflicted codes, when the proposal has any
 
     def to_dict(self) -> dict[str, Any]:
         d = self._base_dict()
@@ -251,6 +276,8 @@ class Tally:
             d["vote_rule"] = self.vote_rule.to_dict()
         if self.self_votes is not None:
             d["self_votes"] = self.self_votes
+        if self.conflicts is not None:
+            d["conflicts"] = self.conflicts
         # keys of the optional ZIP 1016 features appear only when used, so older outputs stay byte-identical
         if self.rule is not None:
             d.update(rule=self.rule.to_dict(), abstain_zat=self.abstain_zat, abstain_voters=self.abstain_voters)
@@ -289,11 +316,12 @@ class Tally:
 def proposal_digest(p: Proposal) -> str:
     """sha256 of the proposal's canonical JSON, so copies of the text can be compared.
 
-    ``quorum_bps``, ``disclosure_*``, ``milestones`` and ``recipient_codes`` enter the digest only
+    ``quorum_bps``, ``disclosure_*``, ``milestones``, ``recipient_codes`` and ``conflicted_codes`` enter the digest only
     when set, so digests of proposals published before they existed do not change.
     """
     doc = {k: v for k, v in p.to_dict().items() if k != "created_at"}
-    for k in ("quorum_bps", "disclosure_kk", "disclosure_ru", "disclosure_en", "milestones", "recipient_codes"):
+    for k in ("quorum_bps", "disclosure_kk", "disclosure_ru", "disclosure_en", "milestones", "recipient_codes",
+              "conflicted_codes"):
         if not doc.get(k):
             doc.pop(k, None)
     return hashlib.sha256(json.dumps(doc, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
@@ -483,8 +511,9 @@ def tally_all(
         open_ = tip_height < p.deadline_height
         eligible = weights(ledger, p.campaign_slug, min(tip_height, p.deadline_height))
         vr = vote_rules.get(p.campaign_slug)
-        if vr is not None:  # the weight that can count under the rule: capped, without excluded self votes
-            own = recipient_codes(p) if vr.exclude_self_votes else frozenset()
+        if vr is not None:  # the weight that can count under the rule: capped, without excluded self / conflicted votes
+            own = (recipient_codes(p) if vr.exclude_self_votes else frozenset()) | (
+                conflicted_codes(p) if vr.exclude_conflicted else frozenset())
             eligible = {c: vr.cap(w) for c, w in eligible.items() if c not in own}
         r = results[p.id] = Tally(
             proposal=p,
@@ -499,6 +528,10 @@ def tally_all(
         if recipient_codes(p):
             r.self_votes = {"recipient_codes": len(recipient_codes(p)), "excluded": bool(vr and vr.exclude_self_votes),
                             "yes_zat": 0, "no_zat": 0, "abstain_zat": 0, "voters": 0}
+        if conflicted_codes(p):
+            r.conflicts = {"conflicted_codes": len(conflicted_codes(p)),
+                           "excluded": bool(vr and vr.exclude_conflicted),
+                           "yes_zat": 0, "no_zat": 0, "abstain_zat": 0, "voters": 0}
         r.milestones = [dict(m, n=i + 1, spent_zat=0) for i, m in enumerate(p.milestones)]
         for m in r.milestones if r.rule is not None else ():
             found_r = reported.get((p.campaign_slug, p.id, m["n"]))
@@ -527,6 +560,7 @@ def tally_all(
         p = props.get(pid)
         rule = results[pid].rule if p is not None else None
         row.self_vote = p is not None and code in recipient_codes(p)
+        row.conflict = p is not None and code in conflicted_codes(p)
         if pm.choice == "abstain" and rule is None and not (p is not None and _abstains(results[pid].vote_rule)):
             continue  # without a rule that counts abstain it is no vote (as before the rules existed); its key still counts
         if not row.status:  # the one vote of its code that the key rules let through in its block
@@ -551,7 +585,8 @@ def tally_all(
                     row.status = "no_weight"
                 else:
                     excluded = row.self_vote and vr is not None and vr.exclude_self_votes
-                    row.status = SELF_VOTE if excluded else "counted"
+                    stepped_aside = row.conflict and vr is not None and vr.exclude_conflicted
+                    row.status = SELF_VOTE if excluded else CONFLICT if stepped_aside else "counted"
                     prev = last.get((pid, code))
                     if prev is not None:
                         prev.status = "replaced"
@@ -564,7 +599,10 @@ def tally_all(
         if row.self_vote and r.self_votes is not None:  # shown apart, whether it counts or not
             r.self_votes[f"{row.choice}_zat"] += row.weight_zat
             r.self_votes["voters"] += 1
-        if row.status == SELF_VOTE:
+        if row.conflict and r.conflicts is not None:  # shown apart, whether it counts or not
+            r.conflicts[f"{row.choice}_zat"] += row.weight_zat
+            r.conflicts["voters"] += 1
+        if row.status in (SELF_VOTE, CONFLICT):
             continue  # excluded by the campaign's VoteRule
         # the weight shown while voting is open grows with later donations up to the deadline
         if row.choice == "yes":
@@ -731,6 +769,7 @@ WHY_NOT = {
     VOTED_EARLY: "cast during the public review window, before voting opened",
     ABSTAIN_IGNORED: "abstain votes do not count in this campaign",
     SELF_VOTE: "the code is one of the recipient's declared codes, and this campaign excludes self votes",
+    CONFLICT: "the code is declared conflicted on this proposal, and this campaign excludes such votes",
     "capped": "counted, but the campaign caps one code's weight",
 }
 
@@ -770,7 +809,7 @@ def my_vote(
                 "title": {lang: r.proposal.title(lang) for lang in ("kk", "ru", "en")},
                 "proposal_status": r.status, "txid": v.txid, "block_height": v.block_height, "choice": v.choice,
                 "level": v.level, "status": v.status, "counted": v.status == "counted", "weight_zat": v.weight_zat,
-                "capped_from_zat": v.capped_from_zat, "self_vote": v.self_vote,
+                "capped_from_zat": v.capped_from_zat, "self_vote": v.self_vote, "conflict": v.conflict,
                 "why": why, "why_text": WHY_NOT.get(why or "", ""),
             })
     return {
@@ -907,7 +946,10 @@ def load_proposal(d: dict[str, Any]) -> Proposal:
     fields = Proposal.__dataclass_fields__
     base = {k: d[k] for k in fields if k in d} | ({"created_at": d.get("created_at", "")})
     codes = check_recipient_codes(d.get("recipient_codes"))
-    return RecipientProposal(**base, recipient_codes=codes) if codes else Proposal(**base)
+    conflicted = check_recipient_codes(d.get("conflicted_codes"), "conflicted_codes")
+    if codes or conflicted:
+        return RecipientProposal(**base, recipient_codes=codes, conflicted_codes=conflicted)
+    return Proposal(**base)
 
 
 def check_code(code: str) -> str:
