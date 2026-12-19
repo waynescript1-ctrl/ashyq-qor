@@ -223,6 +223,8 @@ python -m tools paidreport demo          # the paid report on the demo chain (no
 python -m tools crosscheck docs/runs/live-run-2.audit.json docs/runs/live-run-2.wallet-export.json   # run 2 against the wallet's own list: MATCH 6 of 6
 ```
 
+On a phone or without Python: open the page and install it as an app (Android, iOS, Windows, macOS, Linux; the last public numbers stay readable offline): [docs/DEVICES.md](docs/DEVICES.md).
+
 If `python3 -m venv` fails on Debian or Ubuntu, run `sudo apt install python3-venv` first. A two-minute walkthrough of the page: [docs/TRY_IT.md](docs/TRY_IT.md). Running a fund of your own: open `#/start` on the page.
 
 **Earlier checks.** The whole flow passes end to end on a private regtest chain with real zecd wallets and zebra 8.0.0 ([log](infra/README.md#works)), and a recount from only the published viewing key passed on public testnet (13/13 at block 4,754,128). Category: Governance & Coordination. Network: Zcash testnet only.
