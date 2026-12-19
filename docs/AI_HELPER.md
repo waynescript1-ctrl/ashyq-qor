@@ -7,7 +7,46 @@ The code computes every number and verdict: `core/explain.py` fills fixed senten
 never decides, never sees the chain, the database or a wallet. Its answer is used only if
 `core/inference.py` finds in it exactly the same numbers, amounts, txids, donor codes and verdict
 words (approved, rejected, no quorum, the result is final, the failed-checks warning) as the
-template, and nothing new. Otherwise the template text is shown with the reason.
+template, and nothing new, with each key number still next to its own label (below). Otherwise the
+template text is shown with the reason.
+
+## How strict the guard is
+
+`core/inference.py` `guard` compares the sets of numbers, txids, donor codes and verdict words.
+`core/fact_guard.py` adds, for kk / ru / en, with fixed word lists and regular expressions (no model):
+
+- numbers written as words ("eight", "восемь", "сегіз", up to 20, the tens, hundreds, thousands, and
+  "трое", "үшеу") are read as digits, so a new number in words is a new number;
+- labels: in each clause, the amount nearest to raised / spent / balance / yes / no and the bare number
+  nearest to donations / block must be one the template puts next to the same label;
+- units: a number with ZEC, zat, tenge or dollars must have that unit in the template, and a currency
+  the template never names is refused;
+- hedges ("about", "примерно", "шамамен"), fractions ("half", "половина", "жартысы"), percentages and
+  claims ("audited", "mainnet", "certified", "гарантируем", "кепілдік") are refused unless the
+  template has them; so are short hex strings that look like a hash and are not part of a template txid.
+
+Measured on `tests/test_fact_guard_adversarial.py`: 55 broken rewordings of a report (kk 16, ru 18,
+en 21: swapped labels, numbers in words, wrong units, hedged or rounded amounts, invented block heights,
+txids, percentages, claims) and 15 honest rewordings that must pass.
+
+| | Broken answers rejected | Honest answers accepted |
+|---|---|---|
+| Before (token sets only) | 13 of 55 | 12 of 15 (the 3 that spell a number as a word were rejected) |
+| After (`core/fact_guard.py` added) | 55 of 55 | 15 of 15 |
+
+Also accepted after the change: both live model answers of 19 Dec 2026
+([record](runs/paid-report-live.reports.txt)) and every template against itself.
+
+The set was written together with the checks, so 55 of 55 is the score on cases the rules were built
+for, not a rate on unseen answers. What still slips (each kept as a passing test, so this list stays true):
+
+- two numbers swapped where neither has a label of its own: voter counts, two spend items, two proposals;
+- a negation ("has not yet spent 0.9 ZEC"), or a verdict moved to another proposal;
+- vague quantity words ("a few", "several", "бірнеше"), and kk "бір", which is also the article "a";
+- a swap written with words the label lists do not know ("saw 3.27 ZEC arrive", "holds 4.17 ZEC now").
+
+The other way round, an honest answer is still rejected when it spells a decimal amount in words or
+rounds a number: the guard keeps the template then, which is safe but loses the rewording.
 
 ## Backends (`INFERENCE_BACKEND` or `--backend`)
 

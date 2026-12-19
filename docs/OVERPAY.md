@@ -4,8 +4,9 @@
 service's shielded address with the memo `AQ1 RPT <campaign> <lang> <nonce>`. The service sees the
 payment through its own watch-only wallet (the same reader as the fund, `core/chain_zecd.py`), waits for a
 confirmation, orders the rewording of the campaign's recomputed audit from Overpay's inference API
-(`core/inference.py`), runs the strict fact guard (same numbers, txids and verdicts, nothing added; else
-the template text) and publishes the report under the nonce: `GET /api/reports/<nonce>` or
+(`core/inference.py`), runs the strict fact guard (same numbers, txids and verdicts, nothing added, key
+numbers next to their own labels, no new unit, hedge or claim; else the template text; what it still misses
+is listed in [AI_HELPER.md](AI_HELPER.md#how-strict-the-guard-is)) and publishes the report under the nonce: `GET /api/reports/<nonce>` or
 `python -m tools paidreport show <nonce>`. The books (`python -m tools paidreport books`) list per report
 the ZEC received, the cents Overpay charged and the margin, and say "self-funding: yes/no".
 
