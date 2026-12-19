@@ -1,0 +1,34 @@
+{
+  "format": "mor-batch/1",
+  "dir": "documents",
+  "size": 4,
+  "root": "0ce9dd237bffebce5318714b8d5a2e3b85689635b3b569c585d1c902931f2573",
+  "salted": true,
+  "memo": "MOR1|0ce9dd237bffebce5318714b8d5a2e3b85689635b3b569c585d1c902931f2573|B4",
+  "replaces": null,
+  "files": [
+    {
+      "name": "path-live.audit.json",
+      "commitment": "487d8785a0d256ec3563254934bf172b6e5213bd8f2bccce78861a546384f091",
+      "salt": "9ac38dc53b22c65349fa10419840fc7ece9c31a9ed20590f8786c3d9c6fabd7b"
+    },
+    {
+      "name": "path-live.audit.txt",
+      "commitment": "baa34601bffb4debd69dedd6c09705dcc8b605d833aa7fbf2fc2865a216788ec",
+      "salt": "450999253ccedf2b06a1a54348def13ad3695a84b974c57b0f2491c4a3d6f5a1"
+    },
+    {
+      "name": "quarterly-4762253-4763084.csv",
+      "commitment": "06abacde03506b8ce88e78a00f255bfc4889b39797c07742f49b7cc8b6d727c6",
+      "salt": "06029924227e9e7917709617631a0504b239bbd20554d969f74414ed4a63bff2"
+    },
+    {
+      "name": "quarterly-4762253-4763084.md",
+      "commitment": "ed3c565420fd0628e2fdfb82b9acdc6e201c5c8dba91c19db5405b87d5c3771c",
+      "salt": "3456d42fe028d8b1eb1afb0ebad1cd204ab427491cb16159bb9025840b43fba1"
+    }
+  ],
+  "txid": "664ba365f4461601a49533c48dd9bf7a53108103ee2dc1b126cd7dd050a64bc7",
+  "chain": "zecd",
+  "created_at": "2026-12-19T17:21:43+00:00"
+}

@@ -1,0 +1,52 @@
+$ python -m tools verify --zecd --fund <fund file> --as-of 4763084
+# fund2 watch-only wallet (viewing key only), testnet, 19 Dec 2026; fund file: the published campaigns of fund2, no proposals
+Ashyq Qor audit, testnet, as of block 4763084: 26 rows from the viewing key
+  fund: raised 0.07581112 ZEC, spent 0.03590000 ZEC, balance 0.03991112 ZEC, 12 donations
+  auyl-mektep: raised 0.01640000, spent 0.00540000, balance 0.01100000
+  baspana-almaty: raised 0.05020000, spent 0.03030000, balance 0.01990000
+
+Invariants (chain rows only):
+  PASS  rows are unique (txid, direction): 26 rows
+  PASS  fund raised = campaigns + unassigned: 7581112 = 7581112 zat
+  PASS  balance = raised - spent: 7581112 - 3590000 = 3991112 zat
+  PASS  incoming pools are counted, none dropped: ironwood 7581112 zat
+
+PASS: 4/4 checks
+
+$ python -m core.audit verify --from-export docs/runs/path-live.audit.json
+Ashyq Qor audit, testnet, as of block 4763084: 26 rows from the viewing key
+  fund: raised 0.07581112 ZEC, spent 0.03590000 ZEC, balance 0.03991112 ZEC, 12 donations
+  auyl-mektep: raised 0.01640000, spent 0.00540000, balance 0.01100000
+  baspana-almaty: raised 0.05020000, spent 0.03030000, balance 0.01990000
+
+Invariants (chain rows only):
+  PASS  rows are unique (txid, direction): 26 rows
+  PASS  fund raised = campaigns + unassigned: 7581112 = 7581112 zat
+  PASS  balance = raised - spent: 7581112 - 3590000 = 3991112 zat
+  PASS  incoming pools are counted, none dropped: ironwood 7581112 zat
+offline: export of testnet at block 4763084, rows sha256 c68106722c4d7fdc876a30fb95ad0310fcab70b912d87430593d6a4f16f24020
+
+the export holds no app answers: only the invariants were checked
+
+PASS: 4/4 checks
+
+$ python -m core.audit receipt 115X5DVS --from-export docs/runs/path-live.audit.json --fund <fund file>
+{
+ "as_of_height": 4763084,
+ "donations": [
+  {
+   "amount_zat": 200000,
+   "block_height": 4763020,
+   "campaign": "auyl-mektep",
+   "campaign_raised_zat": 1640000,
+   "confirmations": 65,
+   "in_total": true,
+   "memo": "AQ1|auyl-mektep|115X5DVS|path live: one donation",
+   "txid": "37dad24120f0c1317638b22f7958204b90a239588590ec3d637a3f5a96b50019"
+  }
+ ],
+ "donor_code": "115X5DVS",
+ "format": "ashyq-qor-receipt/1",
+ "proposals": [],
+ "sha256": "71709a6ebd70997295cd57beb543d0838f643c7efd54682d674981a987c3639e"
+}
