@@ -148,7 +148,7 @@ def test_mine_code_makes_no_request_of_its_own():
     for bad in ("fetch", "XMLHttpRequest", "sendBeacon", "WebSocket", "localStorage", "sessionStorage", "location", "cookie"):
         assert bad not in src, bad
     js = (WEB / "app.js").read_text(encoding="utf-8")
-    body = js[js.index("async function loadMine()"):js.index("function route()")]
+    body = js[js.index("async function loadMine()"):js.index("// ------------------------------------------------------------ #/path")]
     assert body.count("api(") == 2 and "postJson" not in body and "fetch(" not in body and "location.hash =" not in body
 
 
@@ -169,7 +169,7 @@ def _render(tmp_path: Path, payload: dict, hash_: str, lang: str = "en") -> str:
 
 def _payload() -> dict:
     camps = mock()
-    p = {"/api/meta": {"network": "testnet"}, "/api/campaigns": [{"campaign": c["campaign"]} for c in camps]}
+    p = {"/api/meta": {"network": "testnet", "explorer_tx": "https://testnet.cipherscan.app/tx/{txid}"}, "/api/campaigns": [{"campaign": c["campaign"]} for c in camps]}
     for c in camps:
         p[f"/api/campaigns/{c['campaign']['slug']}"] = c
     return p
@@ -183,7 +183,8 @@ def test_page_in_three_languages(tmp_path, lang, h1, priv):
     page = _render(tmp_path, _payload(), "#/mine", lang)
     assert f'<h1 class="camp-title">{h1}</h1>' in page and priv in page
     assert '<label for="mn-code">' in page and '<label for="mn-txid">' in page and 'aria-live="polite"' in page
-    assert "85baacf915970db92a149750a0feb67757f2c200747417d6b3a4a8f0b369f89d" in page
+    assert 'title="85baacf915970db92a149750a0feb67757f2c200747417d6b3a4a8f0b369f89d"' in page
+    assert 'href="https://testnet.cipherscan.app/tx/85baacf915970db92a149750a0feb67757f2c200747417d6b3a4a8f0b369f89d"' in page
     if lang != "en":
         for english in ("My donation", "Stays on this device", "Check here", "last sealed period"):
             assert english not in page, english
