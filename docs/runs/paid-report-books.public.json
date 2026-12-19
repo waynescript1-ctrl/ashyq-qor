@@ -1,0 +1,150 @@
+{
+ "format": "ashyq-qor-books-public/1",
+ "price_zat": 100000,
+ "daily_cap_cents": 50.0,
+ "usd_per_zec": null,
+ "networks": [
+  "test"
+ ],
+ "mainnet_orders": 0,
+ "orders": [
+  {
+   "product": "report",
+   "network": "test",
+   "txids": [
+    "d545601f44624023f624a58b2ccbcfcf58f5ad82ad4a58398f878d840d263bb2"
+   ],
+   "received_zat": 100000,
+   "paid_at": "2026-12-19T07:41:02+00:00",
+   "day": "2026-12-19",
+   "ai_cost_cents": 0.332,
+   "calls": 1,
+   "source": "model",
+   "status": "delivered"
+  },
+  {
+   "product": "report",
+   "network": "test",
+   "txids": [
+    "616df6ee3ff3932a86700bb6646906c71bf4132a521e93e7022c1df7f4b7d2ed"
+   ],
+   "received_zat": 100000,
+   "paid_at": "2026-12-19T07:42:29+00:00",
+   "day": "2026-12-19",
+   "ai_cost_cents": 0.5622,
+   "calls": 1,
+   "source": "model",
+   "status": "delivered"
+  },
+  {
+   "product": "report",
+   "network": "test",
+   "txids": [
+    "49354f1e336c2571755a37576fc3d92117a3ca4b8f358190f5d7b3ef5aee3a66"
+   ],
+   "received_zat": 100000,
+   "paid_at": "2026-12-19T08:48:28+00:00",
+   "day": "2026-12-19",
+   "ai_cost_cents": 0.2793,
+   "calls": 1,
+   "source": "model",
+   "status": "delivered"
+  },
+  {
+   "product": "brief",
+   "network": "test",
+   "txids": [
+    "250b124d9946bb4c2122232083407d3aadea4409846c9f80c7bc87573bccc4b8"
+   ],
+   "received_zat": 100000,
+   "paid_at": "2026-12-19T10:02:47+00:00",
+   "day": "2026-12-19",
+   "ai_cost_cents": 0.1912,
+   "calls": 1,
+   "source": "template",
+   "status": "delivered"
+  },
+  {
+   "product": "zcg",
+   "network": "test",
+   "txids": [
+    "e0618eac62ed5e1efcd8c763a243d87b2f52992a2b5b3d763bea876513be94c5"
+   ],
+   "received_zat": 100000,
+   "paid_at": null,
+   "day": "2026-12-19",
+   "ai_cost_cents": 0.8139,
+   "calls": 1,
+   "source": "model",
+   "status": "delivered"
+  },
+  {
+   "product": "report",
+   "network": "test",
+   "txids": [],
+   "received_zat": 0,
+   "paid_at": null,
+   "day": "2026-12-19",
+   "ai_cost_cents": 0.8533,
+   "calls": 1,
+   "source": "model",
+   "status": "repeat_order"
+  }
+ ],
+ "products": {
+  "report": {
+   "orders": 3,
+   "model_orders": 4,
+   "delivered": 3,
+   "template": 0,
+   "received_zat": 300000,
+   "ai_cost_cents": 2.0268,
+   "net_cents": -2.0268,
+   "breakeven_usd_per_zec": 6.76
+  },
+  "brief": {
+   "orders": 1,
+   "model_orders": 1,
+   "delivered": 1,
+   "template": 1,
+   "received_zat": 100000,
+   "ai_cost_cents": 0.1912,
+   "net_cents": -0.1912,
+   "breakeven_usd_per_zec": 1.91
+  },
+  "zcg": {
+   "orders": 1,
+   "model_orders": 1,
+   "delivered": 1,
+   "template": 0,
+   "received_zat": 100000,
+   "ai_cost_cents": 0.8139,
+   "net_cents": -0.8139,
+   "breakeven_usd_per_zec": 8.14
+  }
+ },
+ "days": [
+  {
+   "day": "2026-12-19",
+   "orders": 5,
+   "model_orders": 6,
+   "delivered": 5,
+   "template": 1,
+   "received_zat": 500000,
+   "ai_cost_cents": 3.0319,
+   "net_cents": -3.0319,
+   "breakeven_usd_per_zec": 6.06
+  }
+ ],
+ "totals": {
+  "orders": 5,
+  "model_orders": 6,
+  "delivered": 5,
+  "template": 1,
+  "received_zat": 500000,
+  "ai_cost_cents": 3.0319,
+  "net_cents": -3.0319,
+  "breakeven_usd_per_zec": 6.06
+ },
+ "record": "Public testnet, 19 Dec 2026: the service's book (4 paid orders) plus two orders recorded in docs/OVERPAY.md whose book file was not kept (the ZCG review, and one report ordered again by mistake with no new payment)."
+}
