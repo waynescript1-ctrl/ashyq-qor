@@ -9,6 +9,9 @@ Sources (all read only what a viewing key shows):
   --mock                  the app's demo chain (DEMO DATA, default rules)
   --from-export FILE      an export of ``python -m core.audit export`` (e.g. docs/runs/live-run-2.audit.json)
   --zip1016 QUORUM_ZAT:REVIEW_UNTIL[:CAMPAIGN]   the zip1016 rule on every campaign of the source, or on one
+  --abstain, --abstain-in-quorum   a VoteRule on every campaign: abstain is a vote (and counts for the quorum)
+  --exclude-conflicted    a VoteRule on every campaign: votes of a proposal's declared conflicted_codes do not count
+  --delegation            a VoteRule on every campaign: DELEG memos hand a code's weight to its delegate
 
 Same chain data and heights give byte-identical files. Docs: docs/GOVERNANCE_FIT.md ("ZIP 1016 in small").
 """
@@ -23,7 +26,7 @@ from pathlib import Path
 from typing import Any, Iterable
 
 from core.audit import audit
-from core.governance import Zip1016Rule, tally_all
+from core.governance import VoteRule, Zip1016Rule, tally_all
 from core.memo import parse_memo
 from core.models import LedgerTx, Proposal, ZAT_PER_ZEC
 
@@ -37,6 +40,9 @@ def _zec(zat: int) -> str:
     return f"{whole}.{frac:08d}"
 
 
+_CHOICE = {"yes": "for", "no": "against", "abstain": "abstain"}  # yes = for, no = against
+
+
 def _safe(s: Any) -> str:
     s = str(s)
     return "'" + s if s.startswith(_FORMULA_START) else s
@@ -46,7 +52,8 @@ def _safe(s: Any) -> str:
 
 
 def rule_audit(txs: Iterable[LedgerTx], slugs: Iterable[str], proposals: Iterable[Proposal], as_of: int,
-               rules: dict[str, Zip1016Rule] | None) -> tuple[dict[int, dict[str, Any]], list[tuple[str, bool, str]]]:
+               rules: dict[str, Zip1016Rule] | None, vote_rules: dict[str, VoteRule] | None = None,
+               ) -> tuple[dict[int, dict[str, Any]], list[tuple[str, bool, str]]]:
     """core.audit's invariants, with the per-proposal lines recomputed under ``rules``.
 
     The fund-wide lines (unique rows, raised, balance, pools) come from core.audit unchanged; the
@@ -55,7 +62,7 @@ def rule_audit(txs: Iterable[LedgerTx], slugs: Iterable[str], proposals: Iterabl
     """
     props = list(proposals)
     a = audit(txs, slugs, props, as_of)
-    res = tally_all(props, a.rows, as_of, rules=rules)
+    res = tally_all(props, a.rows, as_of, rules=rules, vote_rules=vote_rules)
     tallies = {pid: res[pid].to_dict() for pid in sorted(res)}
     checks = [c for c in a.checks if not c[0].startswith("P")]
     for pid, t in tallies.items():
@@ -75,15 +82,17 @@ def rule_audit(txs: Iterable[LedgerTx], slugs: Iterable[str], proposals: Iterabl
             checks.append((f"P{pid} text pinned on chain", False, "anchor does not match the published text"))
         else:  # as core.audit without REQUIRE_ANCHOR: a flag on the proposal, not a failed invariant
             checks.append((f"P{pid} text pinned on chain", True, "WARNING no anchor (a flag; anchors are not required)"))
-        if t.get("rule"):
-            took = t["yes_zat"] + t["no_zat"] + t.get("abstain_zat", 0)
+        vr = t.get("vote_rule") or {}
+        if t.get("rule") or (vr.get("abstain") and t["quorum_zat"]):
+            # zip1016: for + against + abstain; a VoteRule: abstain only with abstain_in_quorum
+            took = t["yes_zat"] + t["no_zat"] + (t.get("abstain_zat", 0) if t.get("rule") or vr.get("abstain_in_quorum") else 0)
             if t["status"] in ("approved", "rejected"):
                 ok_q = took >= t["quorum_zat"]
             elif t["status"] == "no_quorum":
                 ok_q = took < t["quorum_zat"]
             else:
                 ok_q = True
-            checks.append((f"P{pid} zip1016 quorum applied", ok_q,
+            checks.append((f"P{pid} {'zip1016 ' if t.get('rule') else ''}quorum applied", ok_q,
                            f"{t['status']}: took part {took} of quorum {t['quorum_zat']} zat"))
     return tallies, checks
 
@@ -93,11 +102,11 @@ def rule_audit(txs: Iterable[LedgerTx], slugs: Iterable[str], proposals: Iterabl
 
 def quarterly(txs: Iterable[LedgerTx], slugs: Iterable[str], proposals: Iterable[Proposal], tip: int,
               from_h: int, to_h: int, rules: dict[str, Zip1016Rule] | None = None,
-              source: str = "") -> dict[str, Any]:
+              source: str = "", vote_rules: dict[str, VoteRule] | None = None) -> dict[str, Any]:
     """Incoming, decisions, payouts and flags of the heights ``from_h..to_h`` (state as of ``to_h``)."""
     as_of = min(to_h, tip)
     slugs = sorted(set(slugs))
-    tallies, checks = rule_audit(txs, slugs, proposals, as_of, rules)
+    tallies, checks = rule_audit(txs, slugs, proposals, as_of, rules, vote_rules)
     a = audit(txs, slugs, proposals, as_of)
     rows = [r for r in a.rows if r.block_height is not None and from_h <= r.block_height <= as_of]
     incoming: dict[str, dict[str, int]] = {}
@@ -109,7 +118,7 @@ def quarterly(txs: Iterable[LedgerTx], slugs: Iterable[str], proposals: Iterable
         k = "votes" if r.kind == "vote" else "donations"
         c[k] += 1
         c[k + "_zat"] += r.amount_zat
-    decisions, payouts, flags, notes = [], [], [], []
+    decisions, payouts, flags, notes, conflicts, delegations = [], [], [], [], [], []
     for pid, t in tallies.items():
         p = t["proposal"]
         dl = p["deadline_height"]
@@ -126,6 +135,13 @@ def quarterly(txs: Iterable[LedgerTx], slugs: Iterable[str], proposals: Iterable
                 payouts.append({"proposal": pid, "campaign": p["campaign_slug"], "block_height": s["block_height"],
                                 "txid": s["txid"], "milestone": s.get("milestone"), "amount_zat": s["amount_zat"],
                                 "flag": s.get("flag", ""), "counted": not s.get("flag")})
+        for v in t["votes"]:  # votes of codes declared conflicted on this proposal, counted or not
+            if v.get("conflict") and v["block_height"] is not None and from_h <= v["block_height"] <= as_of:
+                conflicts.append({"proposal": pid, "campaign": p["campaign_slug"], "block_height": v["block_height"],
+                                  "txid": v["txid"], "donor_code": v["donor_code"], "choice": v["choice"],
+                                  "weight_zat": v["weight_zat"], "status": v["status"]})
+        for e in (t.get("delegation") or {}).get("entries", []):
+            delegations.append(dict(e, proposal=pid, campaign=p["campaign_slug"]))
         for f in t["flags"]:
             flags.append({"proposal": pid, "campaign": p["campaign_slug"], "flag": f})
         for m in t["milestones"]:
@@ -148,7 +164,10 @@ def quarterly(txs: Iterable[LedgerTx], slugs: Iterable[str], proposals: Iterable
     payouts.sort(key=lambda x: (x["block_height"], x["txid"]))
     return {"source": source, "from_height": from_h, "to_height": as_of, "campaigns": slugs,
             "rules": {s: r.to_dict() for s, r in sorted((rules or {}).items())},
+            **({"vote_rules": {s: r.to_dict() for s, r in sorted(vote_rules.items())}} if vote_rules else {}),
             "incoming": incoming, "decisions": decisions, "payouts": payouts, "flags": flags, "milestones": notes,
+            **({"conflicts": conflicts} if conflicts else {}),
+            **({"delegations": delegations} if delegations else {}),
             "closing": {"raised_zat": a.fund.raised_zat, "spent_zat": a.fund.spent_zat,
                         "balance_zat": a.fund.balance_zat},
             "checks": checks, "ok": all(ok for _, ok, _ in checks)}
@@ -165,6 +184,13 @@ def to_markdown(q: dict[str, Any]) -> str:
             L.append(f"Rule `zip1016` on `{s}`: quorum {_zec(r['quorum_zat'])} ZEC (absolute), simple majority, "
                      f"votes count after block {r['review_until']} (public review), abstain counts for quorum: "
                      f"{'yes' if r['abstain'] else 'no'}.")
+        L.append("")
+    for s, r in q.get("vote_rules", {}).items():
+        on = [k for k in ("abstain", "abstain_in_quorum", "exclude_self_votes", "exclude_conflicted",
+                               "delegation") if r.get(k)]
+        L.append(f"Vote rule on `{s}`: " + (", ".join(on) if on else "none")
+                 + (f", weight cap {_zec(r['weight_cap_zat'])} ZEC per code" if r.get("weight_cap_zat") else "") + ".")
+    if q.get("vote_rules"):
         L.append("")
     L += ["## Incoming", "", "| Campaign | Donations | ZEC | Votes | ZEC |", "|---|---|---|---|---|"]
     for s, c in sorted(q["incoming"].items()):
@@ -188,6 +214,19 @@ def to_markdown(q: dict[str, Any]) -> str:
             rep = f"block {m['report_height']}, sha256 {m['report_digest'][:12]}..." if m["report_height"] else "none"
             L.append(f"| P{m['proposal']} | M{m['milestone']} | {m['due_height'] or ''} | {rep} "
                      f"| {'yes' if m['overdue'] else 'no'} | {_zec(m['spent_zat'])} / {_zec(m['amount_zat'])} |")
+    if q.get("conflicts"):
+        L += ["", "## Conflicts of interest", "",
+              "Votes of codes the proposal declares conflicted (pinned in its anchored text).", "",
+              "| Block | Proposal | Code | Choice | ZEC | Status |", "|---|---|---|---|---|---|"]
+        for c in q["conflicts"]:
+            L.append(f"| {c['block_height']} | P{c['proposal']} | {c['donor_code']} | {_CHOICE[c['choice']]} "
+                     f"| {_zec(c['weight_zat'])} | {c['status']} |")
+    if q.get("delegations"):
+        L += ["", "## Delegations", "",
+              "State at each proposal's deadline; `used`: the weight counted with the delegate's own vote.", "",
+              "| Proposal | From | To | ZEC | What happened |", "|---|---|---|---|---|"]
+        for e in q["delegations"]:
+            L.append(f"| P{e['proposal']} | {e['from']} | {e['to']} | {_zec(e['weight_zat'])} | {e['status']} |")
     L += ["", "## Flags", ""]
     L += [f"- P{f['proposal']}: `{f['flag']}`" for f in q["flags"]] or ["- none"]
     c = q["closing"]
@@ -219,6 +258,12 @@ def to_csv(q: dict[str, Any]) -> str:
         w.writerow(["milestone", m["report_height"] or "", "", "", f"P{m['proposal']}", f"M{m['milestone']}",
                     m["spent_zat"], "overdue" if m["overdue"] else "ok", "milestone_overdue" if m["overdue"] else "",
                     f"due {m['due_height']} report {m['report_digest']}"])
+    for c in q.get("conflicts", []):
+        w.writerow(["conflict", c["block_height"], c["txid"], c["campaign"], f"P{c['proposal']}", "", c["weight_zat"],
+                    c["status"], "conflict", f"{c['donor_code']} {_CHOICE[c['choice']]}"])
+    for e in q.get("delegations", []):
+        w.writerow(["delegation", "", "", e["campaign"], f"P{e['proposal']}", "", e["weight_zat"], e["status"], "",
+                    f"{e['from']} to {e['to']}"])
     for f in q["flags"]:
         w.writerow(["flag", "", "", f["campaign"], f"P{f['proposal']}", "", "", "", f["flag"], ""])
     return buf.getvalue()
@@ -278,6 +323,14 @@ def _source(a: argparse.Namespace) -> tuple[list[LedgerTx], list[str], list[Prop
     return txs, slugs, props, tip, rules, src
 
 
+def _vote_rules(a: argparse.Namespace, slugs: list[str]) -> dict[str, VoteRule] | None:
+    if not (a.abstain or a.abstain_in_quorum or a.exclude_conflicted or a.delegation):
+        return None
+    rule = VoteRule(abstain=a.abstain or a.abstain_in_quorum, abstain_in_quorum=a.abstain_in_quorum,
+                    exclude_conflicted=a.exclude_conflicted, delegation=a.delegation)
+    return {s: rule for s in slugs}
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="python -m tools quarterly", description=__doc__.split("\n\n")[0])
     ap.add_argument("--from", dest="from_h", type=int, help="first block height of the quarter (default: 0)")
@@ -289,6 +342,11 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--fund", help="published campaigns and proposals for --from-export (default: those in the export)")
     ap.add_argument("--zip1016", metavar="QUORUM_ZAT:REVIEW_UNTIL[:CAMPAIGN]",
                     help="apply the zip1016 rule to every campaign, or only to CAMPAIGN")
+    ap.add_argument("--abstain", action="store_true", help="abstain is a vote (shown, never the majority)")
+    ap.add_argument("--abstain-in-quorum", action="store_true", help="abstain weight counts toward the quorum")
+    ap.add_argument("--delegation", action="store_true", help="DELEG memos hand a code's weight to its delegate")
+    ap.add_argument("--exclude-conflicted", action="store_true",
+                    help="votes of a proposal's declared conflicted_codes do not count")
     a = ap.parse_args(argv)
     from .report import safe_stdout
 
@@ -298,7 +356,8 @@ def main(argv: list[str] | None = None) -> int:
     to_h = a.to_h if a.to_h is not None else tip
     if from_h > to_h:
         ap.error("--from must not be above --to")
-    q = quarterly(txs, slugs, props, tip, from_h, to_h, rules, source)
+    vote_rules = _vote_rules(a, slugs)
+    q = quarterly(txs, slugs, props, tip, from_h, to_h, rules, source, vote_rules)
     md, cs = write(q, Path(a.out))
     k = sum(1 for _, ok, _ in q["checks"] if ok)
     print(f"{md}\n{cs}\nblocks {q['from_height']}..{q['to_height']}: {len(q['decisions'])} decisions, "

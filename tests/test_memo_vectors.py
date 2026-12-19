@@ -23,9 +23,11 @@ VEC = {name: [json.loads(line) for line in body.splitlines() if line.strip()] fo
 
 
 def test_the_document_has_the_memo_blocks():
-    assert {"aq1-encode", "aq1-parse", "memo-milestone", "memo-service-encode", "memo-service"} <= set(VEC)
+    assert {"aq1-encode", "aq1-parse", "memo-milestone", "memo-service-encode", "memo-service",
+            "memo-vote-choice-encode", "memo-vote-choice", "memo-deleg-encode", "memo-deleg"} <= set(VEC)
     assert len(BLOCK.findall(TEXT)) == len(VEC), "duplicate block name"
-    for name in ("memo-milestone", "memo-service-encode", "memo-service"):
+    for name in ("memo-milestone", "memo-service-encode", "memo-service", "memo-vote-choice-encode",
+                 "memo-vote-choice", "memo-deleg-encode", "memo-deleg"):
         assert f"`{name}`" in TEXT, f"{name} is not described in the Test vectors section"
 
 
@@ -40,7 +42,7 @@ def _every_memo():
 @pytest.mark.parametrize("block, v, memo", list(_every_memo()))
 def test_every_memo_in_the_document_is_read_without_error(block, v, memo):
     p = M.parse_memo(memo)  # never raises
-    assert p.kind in ("donation", "spend", "vote", "anchor", "foreign", "empty")
+    assert p.kind in ("donation", "spend", "vote", "anchor", "deleg", "foreign", "empty")
     if "kind" in v:
         assert p.kind == v["kind"]
     if "aq1_kind" in v:
@@ -88,6 +90,48 @@ def test_service_reader_rules_as_the_document_states_them():
     assert "nonce        = 10crockford" in TEXT and "100 000 zatoshi" in TEXT and "at most 120 characters" in TEXT
     assert R.parse_paid_memo("AQ1 RPT " + "a" * 100 + " ru 7KQ2M9XDAB") is None  # longer than 120
     assert R.parse_paid_memo("AQ1 RPT auyl-mektep ru 7KQ2M9XDAB".encode().ljust(512, b"\0"))["nonce"] == "7KQ2M9XDAB"
+
+
+@pytest.mark.parametrize("v", VEC["memo-vote-choice-encode"], ids=lambda v: v["args"][3])
+def test_vote_choice_sender_vectors(v):
+    assert getattr(M, v["fn"])(*v["args"]) == v["memo"]
+    assert M.parse_memo(v["memo"]).choice in M.CHOICES
+
+
+@pytest.mark.parametrize("v", VEC["memo-vote-choice"], ids=lambda v: v["memo"].split("|")[5])
+def test_vote_choice_reader_vectors(v):
+    p = M.parse_memo(v["memo"])
+    assert (p.kind, p.campaign_slug) == (v["kind"], v["slug"])
+    assert (p.donor_code, p.proposal_id, p.choice, p.vote_level, p.vote_key) == (
+        v.get("code"), v.get("proposal"), v.get("choice"), v.get("level"), v.get("key"))
+
+
+def test_vote_choices_as_the_document_states_them():
+    assert M.CHOICES == ("yes", "no", "abstain") and M.CHOICE_ALIASES == {"for": "yes", "against": "no"}
+    assert 'choice       = %s"yes" / %s"no" / %s"abstain"' in TEXT
+    assert {v["args"][3] for v in VEC["memo-vote-choice-encode"]} == {"for", "against", "abstain"}
+
+
+@pytest.mark.parametrize("v", VEC["memo-deleg-encode"], ids=lambda v: v["memo"])
+def test_deleg_sender_vectors(v):
+    assert getattr(M, v["fn"])(*v["args"]) == v["memo"]
+    p = M.parse_memo(v["memo"])
+    assert (p.kind, p.donor_code, p.delegate_code) == ("deleg", v["args"][1], v["args"][2])
+
+
+@pytest.mark.parametrize("v", VEC["memo-deleg"], ids=lambda v: v["memo"])
+def test_deleg_reader_vectors(v):
+    p = M.parse_memo(v["memo"])
+    assert (p.kind, p.campaign_slug) == (v["kind"], v["slug"])
+    assert (p.donor_code, p.delegate_code, p.vote_level, p.vote_key) == (
+        v.get("code"), v.get("delegate"), v.get("level"), v.get("key"))
+
+
+def test_deleg_grammar_and_size_as_the_document_states_them():
+    assert 'deleg        = prefix SEP slug SEP %s"DELEG" SEP donor-code SEP ( donor-code / %s"none" )' in TEXT
+    longest = M.deleg_memo("a" * 48, "05VA0QHP", "7KQ2M9XD", 999, "7NS9NANXQWWV3HWA")
+    assert len(longest.encode()) == 97 and "a delegation 97 bytes" in TEXT
+    assert {v["kind"] for v in VEC["memo-deleg"]} == {"deleg", "foreign"}
 
 
 def test_milestone_limits_as_the_document_states_them():

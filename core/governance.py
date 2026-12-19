@@ -81,6 +81,27 @@ weight of one donor code (the vote row keeps ``capped_from_zat``). Without a rul
 ``recipient_codes`` the tally and its JSON are exactly as before. Limits: a code the recipient did not
 declare cannot be told apart (codes are pseudonymous), and a cap limits one code, not one person:
 splitting donations across codes gets around it.
+
+Conflict of interest: a proposal may list ``conflicted_codes``, codes of committee members or voters with a
+declared conflict on it, pinned inside the anchored digest like ``recipient_codes``. Their votes carry
+``conflict`` and are summed apart (``conflicts``); with ``VoteRule(exclude_conflicted=True)`` they get the
+status ``conflict``, do not count, and their weight leaves the eligible weight.
+
+Three-way votes (for / against / abstain, as ZCG votes): ``yes`` is "for" and ``no`` is "against" (readers
+also take the words ``for`` and ``against``). ``VoteRule(abstain=True)`` makes an ``abstain`` vote a vote: it
+counts as ``abstain_zat`` / ``abstain_voters`` and never toward the majority (approved = for > against);
+the quorum is for + against, plus abstain with ``abstain_in_quorum=True``. Without it an abstain is no vote,
+as before.
+
+Delegation, one level, revocable (``VoteRule(delegation=True)``): a donor sends
+``AQ1|slug|DELEG|<code>|<delegate code or none>|<level>.<key>``. It reveals a key of the code's chain like a
+vote (so only the owner can delegate), and the key rules above apply to votes and DELEG memos together. For a
+proposal, the code's last DELEG of the campaign mined at or below the deadline decides (``none`` revokes;
+later ones change nothing). The delegator's weight joins the delegate's own counted vote on that proposal; a
+counted vote of the delegator overrides its delegation; weight handed to a delegate never travels on to the
+delegate's own delegate (no chains). ``Tally.delegation`` lists what each active delegation did. Without the
+rule DELEG memos hand over nothing, but their keys still raise the code's level (a revealed key can never
+be reused in a vote).
 """
 
 from __future__ import annotations
@@ -93,7 +114,7 @@ from dataclasses import dataclass, field
 from typing import Any, Iterable
 
 from . import votekey
-from .memo import MemoError, anchor_memo, normalize_donor_code, parse_memo, vote_memo
+from .memo import CHOICE_ALIASES, MemoError, anchor_memo, normalize_donor_code, parse_memo, vote_memo
 from .models import Campaign, LedgerTx, Proposal
 from .zip321 import payment_uri
 
@@ -111,52 +132,86 @@ VETOED = "vetoed"  # proposal status and spend flag
 PAID_WITHOUT_REPORT, MILESTONE_OVERDUE = "paid_without_report", "milestone_overdue"  # flags
 ZIP1016_ONLY = (VOTED_EARLY, ABSTAIN_IGNORED, VETOED, PAID_WITHOUT_REPORT, MILESTONE_OVERDUE)
 SELF_VOTE = "self_vote"  # vote status under VoteRule(exclude_self_votes=True), and the row flag of any self vote
+CONFLICT = "conflict"  # vote status under VoteRule(exclude_conflicted=True), and the row flag of a conflicted voter
 MAX_RECIPIENT_CODES = 50
 
 
 @dataclass(frozen=True)
 class VoteRule:
-    """A campaign rule against self-dealing and large holders (both off by default).
+    """A campaign rule against self-dealing and large holders, and for three-way votes (all off by default).
 
     ``exclude_self_votes``: votes from a proposal's declared ``recipient_codes`` do not count.
     ``weight_cap_zat``: the most weight one donor code can give (0: no cap). It caps a code, not a person.
+    ``abstain``: an ``abstain`` vote is a vote (for / against / abstain, as ZCG votes): it is counted and shown
+    as abstain, never toward the majority (approved = for weight > against weight).
+    ``abstain_in_quorum``: abstain weight also counts toward the quorum (needs ``abstain``).
+    ``exclude_conflicted``: votes from a proposal's declared ``conflicted_codes`` do not count.
+    ``delegation``: DELEG memos of this campaign hand a code's weight to a delegate (one level, revocable).
     """
 
     exclude_self_votes: bool = False
     weight_cap_zat: int = 0
+    abstain: bool = False
+    abstain_in_quorum: bool = False
+    exclude_conflicted: bool = False
+    delegation: bool = False
 
     def __post_init__(self) -> None:
         if isinstance(self.weight_cap_zat, bool) or not isinstance(self.weight_cap_zat, int) or self.weight_cap_zat < 0:
             raise ValueError("weight_cap_zat must be a non-negative integer")
+        if self.abstain_in_quorum and not self.abstain:
+            raise ValueError("abstain_in_quorum needs abstain=True")
 
     def cap(self, w: int) -> int:
         return min(w, self.weight_cap_zat) if self.weight_cap_zat else w
 
     def to_dict(self) -> dict[str, Any]:
-        return {"exclude_self_votes": self.exclude_self_votes, "weight_cap_zat": self.weight_cap_zat}
+        d: dict[str, Any] = {"exclude_self_votes": self.exclude_self_votes, "weight_cap_zat": self.weight_cap_zat}
+        for k in _RULE_OPTIONAL:  # the newer switches appear only when on, so older outputs stay byte-identical
+            if getattr(self, k):
+                d[k] = getattr(self, k)
+        return d
+
+
+_RULE_OPTIONAL = ("abstain", "abstain_in_quorum", "exclude_conflicted", "delegation")
 
 
 @dataclass
 class RecipientProposal(Proposal):
-    """A proposal whose recipient declared the donor codes it controls (part of the anchored digest)."""
+    """A proposal with declared codes, both part of the anchored digest: ``recipient_codes``, the donor codes
+    its recipient controls, and ``conflicted_codes``, codes of committee members or voters who declared a
+    conflict of interest on it (or were declared conflicted by the fund)."""
 
     recipient_codes: list[str] = field(default_factory=list)
+    conflicted_codes: list[str] = field(default_factory=list)
+
+    def to_dict(self) -> dict[str, Any]:
+        d = super().to_dict()
+        for k in ("recipient_codes", "conflicted_codes"):  # only when declared: older outputs stay byte-identical
+            if not d.get(k):
+                d.pop(k, None)
+        return d
 
 
 def recipient_codes(p: Proposal) -> frozenset[str]:
     return frozenset(getattr(p, "recipient_codes", None) or ())
 
 
-def check_recipient_codes(raw: Any) -> list[str]:
-    """Validate a proposal's ``recipient_codes``: donor codes, normalized, without repeats, sorted."""
+def conflicted_codes(p: Proposal) -> frozenset[str]:
+    return frozenset(getattr(p, "conflicted_codes", None) or ())
+
+
+def check_recipient_codes(raw: Any, name: str = "recipient_codes") -> list[str]:
+    """Validate a proposal's ``recipient_codes`` (or ``conflicted_codes``): donor codes, normalized, without
+    repeats, sorted."""
     if raw in (None, []):
         return []
     if not isinstance(raw, list) or len(raw) > MAX_RECIPIENT_CODES:
-        raise ValueError(f"recipient_codes must be a list of at most {MAX_RECIPIENT_CODES} donor codes")
+        raise ValueError(f"{name} must be a list of at most {MAX_RECIPIENT_CODES} donor codes")
     try:
         return sorted({normalize_donor_code(c) for c in raw})
     except MemoError:
-        raise ValueError("recipient_codes must hold donor codes (8 characters)") from None
+        raise ValueError(f"{name} must hold donor codes (8 characters)") from None
 
 
 @dataclass(frozen=True)
@@ -189,11 +244,14 @@ class VoteRow:
     proposal_id: int
     self_vote: bool = False  # the code is one of the proposal's declared recipient_codes
     capped_from_zat: int = 0  # the weight before VoteRule.weight_cap_zat, when the cap cut it
+    conflict: bool = False  # the code is one of the proposal's declared conflicted_codes
+    delegated_zat: int = 0  # part of weight_zat that delegators handed to this code (VoteRule.delegation)
+    delegators: int = 0  # how many codes' weight that is
 
     def to_dict(self) -> dict[str, Any]:
         d = self.__dict__.copy()
         # the optional keys appear only when used, so older outputs stay byte-identical
-        for k in ("self_vote", "capped_from_zat"):
+        for k in ("self_vote", "capped_from_zat", "conflict", "delegated_zat", "delegators"):
             if not d[k]:
                 d.pop(k)
         return d
@@ -224,6 +282,8 @@ class Tally:
     veto: dict[str, Any] | None = None  # first on-chain veto of this proposal
     vote_rule: VoteRule | None = None  # the campaign's VoteRule, if any
     self_votes: dict[str, Any] | None = None  # votes of the declared recipient codes, when the proposal has any
+    conflicts: dict[str, Any] | None = None  # votes of the declared conflicted codes, when the proposal has any
+    delegation: dict[str, Any] | None = None  # under VoteRule.delegation: what each active delegation did
 
     def to_dict(self) -> dict[str, Any]:
         d = self._base_dict()
@@ -231,9 +291,15 @@ class Tally:
             d["vote_rule"] = self.vote_rule.to_dict()
         if self.self_votes is not None:
             d["self_votes"] = self.self_votes
+        if self.conflicts is not None:
+            d["conflicts"] = self.conflicts
+        if self.delegation is not None:
+            d["delegation"] = self.delegation
         # keys of the optional ZIP 1016 features appear only when used, so older outputs stay byte-identical
         if self.rule is not None:
             d.update(rule=self.rule.to_dict(), abstain_zat=self.abstain_zat, abstain_voters=self.abstain_voters)
+        elif self.vote_rule is not None and self.vote_rule.abstain:
+            d.update(abstain_zat=self.abstain_zat, abstain_voters=self.abstain_voters)
         if self.veto is not None:
             d["veto"] = self.veto
         return d
@@ -267,11 +333,12 @@ class Tally:
 def proposal_digest(p: Proposal) -> str:
     """sha256 of the proposal's canonical JSON, so copies of the text can be compared.
 
-    ``quorum_bps``, ``disclosure_*``, ``milestones`` and ``recipient_codes`` enter the digest only
+    ``quorum_bps``, ``disclosure_*``, ``milestones``, ``recipient_codes`` and ``conflicted_codes`` enter the digest only
     when set, so digests of proposals published before they existed do not change.
     """
     doc = {k: v for k, v in p.to_dict().items() if k != "created_at"}
-    for k in ("quorum_bps", "disclosure_kk", "disclosure_ru", "disclosure_en", "milestones", "recipient_codes"):
+    for k in ("quorum_bps", "disclosure_kk", "disclosure_ru", "disclosure_en", "milestones", "recipient_codes",
+              "conflicted_codes"):
         if not doc.get(k):
             doc.pop(k, None)
     return hashlib.sha256(json.dumps(doc, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
@@ -313,12 +380,13 @@ def weights(ledger: Iterable[LedgerTx], campaign_slug: str, max_height: int | No
 
 
 def _vote_txs(ledger: Iterable[LedgerTx]) -> list[tuple[LedgerTx, Any]]:
+    """Incoming memos that reveal a vote key: votes and delegations (both raise the code's key level)."""
     out = []
     for t in ledger:
         if t.direction != "in":
             continue
         pm = parse_memo(t.memo_raw)
-        if pm.kind == "vote":
+        if pm.kind in ("vote", "deleg"):
             out.append((t, pm))
     out.sort(key=lambda x: _order(x[0]))
     return out
@@ -360,7 +428,7 @@ def _vote_rows(votes: list[tuple[LedgerTx, Any]], donors: set[str]) -> list[tupl
                 continue
             top_level[code] = best
             tops = [(pm, row) for pm, row in items if pm.vote_level == best]
-            one = len({(pm.campaign_slug, pm.proposal_id, pm.choice) for pm, _ in tops}) == 1
+            one = len({(pm.kind, pm.campaign_slug, pm.proposal_id, pm.choice, pm.delegate_code) for pm, _ in tops}) == 1
             for pm, row in items:
                 if not (one and row is tops[0][1]):
                     row.status = "stale_key"
@@ -368,14 +436,18 @@ def _vote_rows(votes: list[tuple[LedgerTx, Any]], donors: set[str]) -> list[tupl
 
 
 def _donor_codes(ledger: Iterable[LedgerTx]) -> set[str]:
-    """Codes that received at least one confirmed donation (any campaign, any height)."""
+    """Codes that received at least one confirmed donation (any campaign, any height), plus the codes a
+    confirmed DELEG memo of such a code names: a delegate may vote without donating (its own weight is 0)."""
     out: set[str] = set()
+    named: set[tuple[str, str]] = set()
     for t in ledger:
         if t.direction == "in" and _confirmed(t):
             pm = parse_memo(t.memo_raw)
             if pm.kind == "donation" and pm.donor_code:
                 out.add(pm.donor_code)
-    return out
+            elif pm.kind == "deleg" and pm.delegate_code:
+                named.add((pm.donor_code, pm.delegate_code))
+    return out | {to for frm, to in named if frm in out}
 
 
 def key_levels(ledger: Iterable[LedgerTx], *, include_pending: bool = True) -> dict[str, int]:
@@ -461,8 +533,9 @@ def tally_all(
         open_ = tip_height < p.deadline_height
         eligible = weights(ledger, p.campaign_slug, min(tip_height, p.deadline_height))
         vr = vote_rules.get(p.campaign_slug)
-        if vr is not None:  # the weight that can count under the rule: capped, without excluded self votes
-            own = recipient_codes(p) if vr.exclude_self_votes else frozenset()
+        if vr is not None:  # the weight that can count under the rule: capped, without excluded self / conflicted votes
+            own = (recipient_codes(p) if vr.exclude_self_votes else frozenset()) | (
+                conflicted_codes(p) if vr.exclude_conflicted else frozenset())
             eligible = {c: vr.cap(w) for c, w in eligible.items() if c not in own}
         r = results[p.id] = Tally(
             proposal=p,
@@ -477,6 +550,10 @@ def tally_all(
         if recipient_codes(p):
             r.self_votes = {"recipient_codes": len(recipient_codes(p)), "excluded": bool(vr and vr.exclude_self_votes),
                             "yes_zat": 0, "no_zat": 0, "abstain_zat": 0, "voters": 0}
+        if conflicted_codes(p):
+            r.conflicts = {"conflicted_codes": len(conflicted_codes(p)),
+                           "excluded": bool(vr and vr.exclude_conflicted),
+                           "yes_zat": 0, "no_zat": 0, "abstain_zat": 0, "voters": 0}
         r.milestones = [dict(m, n=i + 1, spent_zat=0) for i, m in enumerate(p.milestones)]
         for m in r.milestones if r.rule is not None else ():
             found_r = reported.get((p.campaign_slug, p.id, m["n"]))
@@ -499,14 +576,25 @@ def tally_all(
             if first["block_height"] > p.deadline_height:
                 r.flags.append("anchored_late")
 
+    keyed = _vote_rows(_vote_txs(ledger), donors)
+    # delegations that passed the key rules (a DELEG reveals a key like a vote), per proposal under the rule
+    delegs = [(t, pm) for t, pm, row in keyed if pm.kind == "deleg" and not row.status]
+    active: dict[int, dict[str, str]] = {}
+    for p in props.values():
+        vr = results[p.id].vote_rule
+        if vr is not None and vr.delegation:
+            active[p.id] = _active_delegations(delegs, p.campaign_slug, p.deadline_height)
     last: dict[tuple[int, str], VoteRow] = {}
-    for t, pm, row in _vote_rows(_vote_txs(ledger), donors):
+    for t, pm, row in keyed:
+        if pm.kind == "deleg":
+            continue  # its key raised the code's level above; what it hands over is applied below
         pid, code = pm.proposal_id, pm.donor_code
         p = props.get(pid)
         rule = results[pid].rule if p is not None else None
         row.self_vote = p is not None and code in recipient_codes(p)
-        if pm.choice == "abstain" and rule is None:
-            continue  # without the zip1016 rule an abstain is no vote (as before the rule existed); its key still counts
+        row.conflict = p is not None and code in conflicted_codes(p)
+        if pm.choice == "abstain" and rule is None and not (p is not None and _abstains(results[pid].vote_rule)):
+            continue  # without a rule that counts abstain it is no vote (as before the rules existed); its key still counts
         if not row.status:  # the one vote of its code that the key rules let through in its block
             if p is None:
                 row.status = "unknown_proposal"
@@ -518,18 +606,19 @@ def tally_all(
                 row.status = VOTED_EARLY  # cast during the public review window
                 if VOTED_EARLY not in results[pid].flags:
                     results[pid].flags.append(VOTED_EARLY)
-            elif pm.choice == "abstain" and not rule.abstain:
+            elif pm.choice == "abstain" and rule is not None and not rule.abstain:
                 row.status = ABSTAIN_IGNORED
             else:
                 vr = results[pid].vote_rule
                 row.weight_zat = weight_map(p).get(code, 0)
                 if vr is not None and vr.cap(row.weight_zat) < row.weight_zat:
                     row.capped_from_zat, row.weight_zat = row.weight_zat, vr.cap(row.weight_zat)
-                if row.weight_zat <= 0:
-                    row.status = "no_weight"
+                if row.weight_zat <= 0 and code not in active.get(pid, {}).values():
+                    row.status = "no_weight"  # (a delegate with no weight of its own waits for its delegators)
                 else:
                     excluded = row.self_vote and vr is not None and vr.exclude_self_votes
-                    row.status = SELF_VOTE if excluded else "counted"
+                    stepped_aside = row.conflict and vr is not None and vr.exclude_conflicted
+                    row.status = SELF_VOTE if excluded else CONFLICT if stepped_aside else "counted"
                     prev = last.get((pid, code))
                     if prev is not None:
                         prev.status = "replaced"
@@ -537,18 +626,24 @@ def tally_all(
         if p is not None:
             results[pid].votes.append(row)
 
+    for pid, act in active.items():
+        _apply_delegations(results[pid], act, last, weight_map(results[pid].proposal))
+
     for (pid, _code), row in last.items():
         r = results[pid]
         if row.self_vote and r.self_votes is not None:  # shown apart, whether it counts or not
             r.self_votes[f"{row.choice}_zat"] += row.weight_zat
             r.self_votes["voters"] += 1
-        if row.status == SELF_VOTE:
+        if row.conflict and r.conflicts is not None:  # shown apart, whether it counts or not
+            r.conflicts[f"{row.choice}_zat"] += row.weight_zat
+            r.conflicts["voters"] += 1
+        if row.status in (SELF_VOTE, CONFLICT):
             continue  # excluded by the campaign's VoteRule
         # the weight shown while voting is open grows with later donations up to the deadline
         if row.choice == "yes":
             r.yes_zat += row.weight_zat
             r.yes_voters += 1
-        elif row.choice == "abstain":  # only counted under a zip1016 rule: quorum, not majority
+        elif row.choice == "abstain":  # only counted under a rule that says so: never the majority
             r.abstain_zat += row.weight_zat
             r.abstain_voters += 1
         else:
@@ -560,7 +655,10 @@ def tally_all(
         if r.status != "open":
             if r.yes_voters or r.no_voters or r.abstain_voters:
                 r.status = "approved" if r.yes_zat > r.no_zat else "rejected"
-                if r.yes_zat + r.no_zat + r.abstain_zat < r.quorum_zat:
+                took = r.yes_zat + r.no_zat  # for + against; abstain only where the rule puts it in the quorum
+                if r.rule is not None or (r.vote_rule is not None and r.vote_rule.abstain_in_quorum):
+                    took += r.abstain_zat
+                if took < r.quorum_zat:
                     r.status = "no_quorum"
             if require_anchor and r.status == "approved" and (r.anchor is None or "anchor_mismatch" in r.flags
                                                               or "anchored_late" in r.flags):
@@ -624,6 +722,65 @@ def tally_all(
         if r.status == "approved" and any(m.get("overdue") for m in r.milestones):
             r.flags.append(MILESTONE_OVERDUE)  # ZIP 1016: a missed milestone can trigger a new vote
     return results
+
+
+def _active_delegations(delegs: list[tuple[LedgerTx, Any]], slug: str, deadline: int) -> dict[str, str]:
+    """donor_code -> delegate code at the deadline: the code's last confirmed DELEG of this campaign mined at
+    or below it (``none`` revokes). Later DELEG memos do not change a closed proposal."""
+    out: dict[str, str] = {}
+    for t, pm in sorted(delegs, key=lambda x: _order(x[0])):
+        if pm.campaign_slug != slug or not _confirmed(t) or t.block_height > deadline:
+            continue
+        if pm.delegate_code is None:
+            out.pop(pm.donor_code, None)
+        else:
+            out[pm.donor_code] = pm.delegate_code
+    return out
+
+
+def _apply_delegations(r: Tally, act: dict[str, str], last: dict[tuple[int, str], VoteRow],
+                       wmap: dict[str, int]) -> None:
+    """Add each delegator's weight to its delegate's own counted vote on this proposal, one level only.
+
+    A delegator's own counted vote overrides its delegation (``voted_directly``). Delegated weight joins only
+    a vote the delegate cast itself, never the delegate's own delegation, so it cannot travel further (no
+    chains). A delegator excluded by the rule (self vote, conflict) hands nothing over (``excluded``). Each
+    delegator's weight is capped like its own vote would be; the delegate's total is not capped.
+    """
+    pid, vr = r.proposal.id, r.vote_rule
+    assert vr is not None
+    excluded = (recipient_codes(r.proposal) if vr.exclude_self_votes else frozenset()) | (
+        conflicted_codes(r.proposal) if vr.exclude_conflicted else frozenset())
+    entries = []
+    for frm in sorted(act):
+        to, w = act[frm], vr.cap(wmap.get(frm, 0))
+        if w <= 0:
+            continue  # nothing to hand over
+        own, dv = last.get((pid, frm)), last.get((pid, to))
+        if frm in excluded:
+            st = "excluded"
+        elif own is not None:
+            st = "voted_directly"
+        elif dv is None:
+            st = "delegate_did_not_vote"
+        elif dv.status != "counted":
+            st = "delegate_excluded"
+        else:
+            st = "used"
+            dv.weight_zat += w
+            dv.delegated_zat += w
+            dv.delegators += 1
+        entries.append({"from": frm, "to": to, "weight_zat": w, "status": st})
+    for key, row in list(last.items()):
+        if key[0] == pid and row.weight_zat <= 0:  # a delegate whose delegators all voted themselves
+            row.status = "no_weight"
+            del last[key]
+    r.delegation = {"delegated_zat": sum(e["weight_zat"] for e in entries if e["status"] == "used"),
+                    "entries": entries}
+
+
+def _abstains(vr: VoteRule | None) -> bool:
+    return vr is not None and vr.abstain
 
 
 def _missing_report(milestones: list[dict[str, Any]], n: int, height: int) -> bool:
@@ -702,7 +859,17 @@ WHY_NOT = {
     VOTED_EARLY: "cast during the public review window, before voting opened",
     ABSTAIN_IGNORED: "abstain votes do not count in this campaign",
     SELF_VOTE: "the code is one of the recipient's declared codes, and this campaign excludes self votes",
+    CONFLICT: "the code is declared conflicted on this proposal, and this campaign excludes such votes",
     "capped": "counted, but the campaign caps one code's weight",
+}
+
+# what an active delegation did on one proposal (VoteRule.delegation; tools/myvote.py prints these)
+DELEGATION_STATUS = {
+    "used": "the delegate voted, and this code's weight counted with that vote",
+    "voted_directly": "this code voted itself, which overrides its delegation for this proposal",
+    "delegate_did_not_vote": "the delegate did not vote on this proposal, so this weight did not count",
+    "delegate_excluded": "the delegate's own vote did not count (self vote or conflict), so neither did this weight",
+    "excluded": "this code's votes are excluded on this proposal (self vote or conflict), delegated or not",
 }
 
 
@@ -741,16 +908,28 @@ def my_vote(
                 "title": {lang: r.proposal.title(lang) for lang in ("kk", "ru", "en")},
                 "proposal_status": r.status, "txid": v.txid, "block_height": v.block_height, "choice": v.choice,
                 "level": v.level, "status": v.status, "counted": v.status == "counted", "weight_zat": v.weight_zat,
-                "capped_from_zat": v.capped_from_zat, "self_vote": v.self_vote,
+                "capped_from_zat": v.capped_from_zat, "self_vote": v.self_vote, "conflict": v.conflict,
+                "delegated_zat": v.delegated_zat, "delegators": v.delegators,
                 "why": why, "why_text": WHY_NOT.get(why or "", ""),
             })
-    return {
+    # what this code's delegations did, and the weight others handed to it (VoteRule.delegation only)
+    delegated = [dict(e, proposal_id=pid) for pid in sorted(res) for e in (res[pid].delegation or {}).get("entries", [])
+                 if code in (e["from"], e["to"])]
+    own = [(t, pm) for t, pm in _vote_txs(ledger) if pm.donor_code == code]  # key rules are per code: exact
+    deleg_memos = [{"txid": t.txid, "campaign": pm.campaign_slug, "block_height": t.block_height,
+                    "delegate_code": pm.delegate_code, "status": row.status or "ok"}
+                   for t, pm, row in _vote_rows(own, _donor_codes(ledger))
+                   if pm.kind == "deleg" and (campaign_slug is None or pm.campaign_slug == campaign_slug)]
+    out = {
         "donor_code": code, "campaign": campaign_slug, "tip_height": tip_height,
         "donations": donations,
         "confirmed_zat": sum(d["amount_zat"] for d in donations if d["confirmed"]),
         "votes": votes,
         "next_level": key_levels(ledger).get(code, -1) + 1,
     }
+    if deleg_memos or delegated:  # only when the code has delegated or was delegated to: older outputs unchanged
+        out.update(deleg_memos=deleg_memos, delegations=delegated)
+    return out
 
 
 # --- building a vote ---------------------------------------------------------
@@ -801,6 +980,7 @@ def build_vote(
     if tip_height >= proposal.deadline_height:
         raise VoteError("voting_closed")
     choice = str(choice).strip().lower()
+    choice = CHOICE_ALIASES.get(choice, choice)  # for / against
     if choice not in ("yes", "no"):
         raise VoteError("bad_choice")
     if not 0 <= level <= votekey.CHAIN_LEN:
@@ -877,7 +1057,10 @@ def load_proposal(d: dict[str, Any]) -> Proposal:
     fields = Proposal.__dataclass_fields__
     base = {k: d[k] for k in fields if k in d} | ({"created_at": d.get("created_at", "")})
     codes = check_recipient_codes(d.get("recipient_codes"))
-    return RecipientProposal(**base, recipient_codes=codes) if codes else Proposal(**base)
+    conflicted = check_recipient_codes(d.get("conflicted_codes"), "conflicted_codes")
+    if codes or conflicted:
+        return RecipientProposal(**base, recipient_codes=codes, conflicted_codes=conflicted)
+    return Proposal(**base)
 
 
 def check_code(code: str) -> str:

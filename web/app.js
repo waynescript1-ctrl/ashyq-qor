@@ -624,13 +624,16 @@ zecd run</code></pre>
     // optional rules (core/governance.py VoteRule) and the recipient's declared codes: absent from older answers
     const sv = r.self_votes;
     const selfLine = sv ? `<p class="elig">${t(sv.excluded ? "p_self_excluded" : "p_self_votes", { y: zec(sv.yes_zat), n: zec(sv.no_zat), c: num(sv.recipient_codes) })}</p>` : "";
+    const cf = r.conflicts;
+    const conflictLine = cf ? `<p class="elig">${t(cf.excluded ? "p_conflicts_excluded" : "p_conflicts", { y: zec(cf.yes_zat), n: zec(cf.no_zat), c: num(cf.conflicted_codes) })}</p>` : "";
+    const abstainLine = "abstain_zat" in r ? `<p class="elig">${t("p_abstain", { v: zec(r.abstain_zat), n: num(r.abstain_voters) })}</p>` : "";
     const capLine = r.vote_rule && r.vote_rule.weight_cap_zat ? `<p class="elig">${t("p_weight_cap", { v: zec(r.vote_rule.weight_cap_zat) })}</p>` : "";
     const votes = r.votes.map((v) => `
       <li class="vs-${esc(v.status)}">
         <code>${mask(v.donor_code)}</code>
-        <span class="vc">${t(v.choice === "yes" ? "yes" : "no")}</span>
+        <span class="vc">${t(v.choice === "yes" ? "yes" : v.choice === "abstain" ? "abstain" : "no")}</span>
         <span class="vw">${v.weight_zat ? `${zec(v.weight_zat)} ZEC` : ""}</span>
-        <span class="vst">${t("vs_" + v.status)}${v.self_vote && v.status !== "self_vote" ? ` · ${t("vs_self_vote_flag")}` : ""}</span>
+        <span class="vst">${t("vs_" + v.status)}${v.self_vote && v.status !== "self_vote" ? ` · ${t("vs_self_vote_flag")}` : ""}${v.conflict && v.status !== "conflict" ? ` · ${t("vs_conflict_flag")}` : ""}</span>
       </li>`).join("");
     const voteUi = r.status === "open"
       ? (state.vote && state.vote.pid === id ? voteFlow(r) : `<button class="btn vote-btn" data-vote="${id}">${t("vote_btn")}</button>`)
@@ -649,7 +652,7 @@ zecd run</code></pre>
         ${bar("yes", r.yes_zat, scale, t("yes"), r.yes_voters)}
         ${bar("no", r.no_zat, scale, t("no"), r.no_voters)}
         <p class="elig">${t("eligible", { v: zec(r.eligible_zat) })}</p>
-        ${quorum}${selfLine}${capLine}
+        ${abstainLine}${quorum}${selfLine}${conflictLine}${capLine}
       </div>
       ${anchor}${anchorFlags ? `<p class="p-flags">${anchorFlags}</p>` : ""}
       ${spends || over ? `<div class="p-spends"><h4>${t("p_paid")}</h4><ul>${spends}</ul>${over}</div>` : ""}
@@ -949,7 +952,7 @@ zecd run</code></pre>
     const items = votes.map(([r, v]) => {
       const id = Number(r.proposal.id);
       const why = v.status !== "counted" ? v.status : (v.capped_from_zat ? "capped" : "");
-      const choice = v.choice === "yes" ? t("yes") : v.choice === "no" ? t("no") : esc(v.choice);
+      const choice = v.choice === "yes" ? t("yes") : v.choice === "no" ? t("no") : v.choice === "abstain" ? t("abstain") : esc(v.choice);
       return `<li class="${v.status === "counted" ? "" : "warn"}"><a class="pref" href="#prop-${id}" data-goto-prop="${id}">P${id}</a> ${esc(r.proposal[`title_${state.lang}`] || r.proposal.title_en)}
         · ${choice} · ${t("mv_level", { n: num(v.level) })} · <b>${t(v.status === "counted" ? "mv_counted" : "mv_not_counted")}</b>${v.weight_zat && v.status === "counted" ? ` ${zec(v.weight_zat)} ZEC` : ""}
         ${why ? `<span class="hint">${t("mv_why_" + why)}</span>` : ""}</li>`;

@@ -5,12 +5,16 @@ Spend:     ``AQ1|<campaign_slug>|OUT|<receipt text>``
            ``AQ1|<campaign_slug>|OUT|P<proposal_id>|<receipt text>`` (spend under an approved proposal)
            ``AQ1|<campaign_slug>|OUT|P<proposal_id>|M<n>|<receipt text>`` (milestone n of it; the
            ``M<n>|`` label stays in the text here, core/governance.py reads it)
-Vote:      ``AQ1|<campaign_slug>|VOTE|P<proposal_id>|<donor_code>|<yes|no>|<level>.<vote_key>``
+Vote:      ``AQ1|<campaign_slug>|VOTE|P<proposal_id>|<donor_code>|<yes|no|abstain>|<level>.<vote_key>``
 Anchor:    ``AQ1|<campaign_slug>|PROP|P<proposal_id>|<sha256 hex of the proposal>`` (sent by the fund)
 Veto:      ``AQ1|<campaign_slug>|VETO|P<proposal_id>|<sha256 hex of the reason>`` (sent by the fund)
 Report:    ``AQ1|<campaign_slug>|RPT|P<proposal_id>|M<n>|<sha256 hex of the milestone report>`` (sent by the fund)
+Delegate:  ``AQ1|<campaign_slug>|DELEG|<donor_code>|<delegate_code or none>|<level>.<vote_key>`` (``none`` revokes;
+           it reveals a vote key like a vote does, so only the code's owner can send it; core/governance.py)
 
-A vote's choice may also be ``abstain``; it counts only under the ``zip1016`` rule (core/governance.py).
+A vote's choice may also be ``abstain``; it counts under the ``zip1016`` rule or a ``VoteRule(abstain=True)``
+(core/governance.py). Readers also take ``for`` and ``against`` (as ZCG votes are worded) and read them as
+``yes`` and ``no``; senders write ``yes`` / ``no`` so that older readers still understand every vote.
 
 The memo is UTF-8 and at most 512 bytes (a Zcash memo field). Donor codes are
 8 random Crockford base32 characters, generated per payment request and never
@@ -40,11 +44,14 @@ VOTE_MARK = "VOTE"
 ANCHOR_MARK = "PROP"
 VETO_MARK = "VETO"
 REPORT_MARK = "RPT"
+DELEG_MARK = "DELEG"
+REVOKE = "none"  # the delegate field of a DELEG memo that revokes the code's delegation
 SEP = "|"
 _ASCII_WS = " \t"
 _DIGEST_RE = re.compile(r"^[0-9a-f]{64}$")
 _MILESTONE_REF_RE = re.compile(r"^[Mm]([1-9][0-9]?)$")
-CHOICES = ("yes", "no", "abstain")  # abstain counts only under the zip1016 rule (core/governance.py)
+CHOICES = ("yes", "no", "abstain")  # abstain counts only under a rule that says so (core/governance.py)
+CHOICE_ALIASES = {"for": "yes", "against": "no"}  # read (and accepted by vote_memo) as yes / no; never written
 VOTE_KEY_LEN = 16
 
 CROCKFORD = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
@@ -58,7 +65,7 @@ _SPEND_REF_RE = re.compile(r"^[Pp]([1-9][0-9]{0,8})[ \t]*\|[ \t]*(.*)$", re.S)
 _VOTE_KEY_RE = re.compile(rf"^([0-9]{{1,3}})\.([{CROCKFORD}]{{{VOTE_KEY_LEN}}})$")
 _NORMALIZE = str.maketrans({"I": "1", "L": "1", "O": "0", "-": None, " ": None})
 
-MemoKind = Literal["donation", "spend", "vote", "anchor", "veto", "report", "foreign", "empty"]
+MemoKind = Literal["donation", "spend", "vote", "anchor", "veto", "report", "deleg", "foreign", "empty"]
 
 
 class MemoError(ValueError):
@@ -73,10 +80,11 @@ class ParsedMemo:
     text: str
     raw: str
     proposal_id: int | None = None  # spend under a proposal, or the proposal a vote is for
-    choice: str | None = None  # vote: "yes" | "no"
+    choice: str | None = None  # vote: "yes" (for) | "no" (against) | "abstain"
     vote_level: int | None = None  # vote: position of the revealed key in the donor's key chain
     vote_key: str | None = None  # vote: the revealed key (16 Crockford chars)
     milestone: int | None = None  # report: the milestone M<n> it reports on
+    delegate_code: str | None = None  # deleg: the code that votes with this code's weight (None: revoked)
 
 
 # --- donor codes -----------------------------------------------------------
@@ -196,12 +204,29 @@ def vote_memo(campaign_slug: str, proposal_id: int, donor_code: str, choice: str
     pid = parse_proposal_id(proposal_id)
     code = normalize_donor_code(donor_code)
     choice = str(choice).strip().lower()
+    choice = CHOICE_ALIASES.get(choice, choice)
     if choice not in CHOICES:
-        raise MemoError("vote choice must be 'yes', 'no' or 'abstain'")
+        raise MemoError("vote choice must be 'yes' (for), 'no' (against) or 'abstain'")
     if isinstance(level, bool) or not isinstance(level, int) or not 0 <= level <= 999:
         raise MemoError("vote key level must be 0..999")
     key = normalize_vote_key(vote_key)
     return SEP.join((PREFIX, campaign_slug, VOTE_MARK, f"P{pid}", code, choice, f"{level}.{key}"))
+
+
+def deleg_memo(campaign_slug: str, donor_code: str, delegate_code: str | None, level: int, vote_key: str) -> str:
+    """``AQ1|<slug>|DELEG|<donor_code>|<delegate_code or none>|<level>.<vote_key>``.
+
+    Hands the code's weight in this campaign to ``delegate_code`` (``None`` revokes). Like a vote it reveals
+    the key at ``level`` of the donor's chain, so nobody else can delegate the code's weight.
+    """
+    validate_slug(campaign_slug)
+    code = normalize_donor_code(donor_code)
+    to = REVOKE if delegate_code is None else normalize_donor_code(delegate_code)
+    if to == code:
+        raise MemoError("a code cannot delegate to itself")
+    if isinstance(level, bool) or not isinstance(level, int) or not 0 <= level <= 999:
+        raise MemoError("vote key level must be 0..999")
+    return SEP.join((PREFIX, campaign_slug, DELEG_MARK, code, to, f"{level}.{normalize_vote_key(vote_key)}"))
 
 
 def anchor_memo(campaign_slug: str, proposal_id: int, digest: str) -> str:
@@ -331,6 +356,8 @@ def parse_memo(memo: str | bytes | None) -> ParsedMemo:
         return _parse_vote(slug, text, stripped, raw)
     if marker.upper() == ANCHOR_MARK:
         return _parse_anchor(slug, text, stripped, raw)
+    if marker.upper() == DELEG_MARK:
+        return _parse_deleg(slug, text, stripped, raw)
     if marker.upper() in (VETO_MARK, REPORT_MARK):
         return _parse_fund_note(marker.upper(), slug, text, stripped, raw)
     try:
@@ -373,8 +400,26 @@ def _parse_fund_note(marker: str, slug: str, rest: str, stripped: str, raw: str)
     return ParsedMemo("report", slug, None, f[-1], raw, proposal_id=pid, milestone=ms)
 
 
+def _parse_deleg(slug: str, rest: str, stripped: str, raw: str) -> ParsedMemo:
+    """``<code>|<delegate code or none>|<level>.<key>``; malformed, or a code naming itself, is 'foreign'."""
+    f = [x.strip(_ASCII_WS) for x in rest.split(SEP)]
+    try:
+        if not rest.isascii() or len(f) != 3:
+            raise MemoError("deleg memo needs 3 fields after DELEG")
+        code = normalize_donor_code(f[0])
+        to = None if f[1].lower() == REVOKE else normalize_donor_code(f[1])
+        if to == code:
+            raise MemoError("self delegation")
+        m = _VOTE_KEY_RE.match(f[2].upper())
+        if not m:
+            raise MemoError("bad vote key")
+    except MemoError:
+        return ParsedMemo("foreign", slug, None, stripped, raw)
+    return ParsedMemo("deleg", slug, code, "", raw, vote_level=int(m.group(1)), vote_key=m.group(2), delegate_code=to)
+
+
 def _parse_vote(slug: str, rest: str, stripped: str, raw: str) -> ParsedMemo:
-    """``P<id>|<code>|<yes|no>|<level>.<key>``; anything malformed is 'foreign' for this campaign."""
+    """``P<id>|<code>|<yes|no|abstain|for|against>|<level>.<key>``; anything malformed is 'foreign' for this campaign."""
     f = [x.strip(_ASCII_WS) for x in rest.split(SEP)]
     try:
         if not rest.isascii():
@@ -384,6 +429,7 @@ def _parse_vote(slug: str, rest: str, stripped: str, raw: str) -> ParsedMemo:
         pid = parse_proposal_id(f[0])
         code = normalize_donor_code(f[1])
         choice = f[2].lower()
+        choice = CHOICE_ALIASES.get(choice, choice)
         if choice not in CHOICES:
             raise MemoError("bad choice")
         m = _VOTE_KEY_RE.match(f[3].upper())
