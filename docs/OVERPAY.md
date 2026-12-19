@@ -16,9 +16,25 @@ Unknown campaign: kept, no call. Refunds are out of scope: nothing is sent back.
 it never counts as a donation or a vote; on the fund2 wallet it shows in the audit as an incoming payment
 with a foreign memo and no campaign.
 
-**Credits.** Overpay's docs give the address to load credits in ZEC (`GET /api/v1/merchant_credits/allowance_address`,
-or `POST /api/v1/merchant_credits/load/zcash` for one load, mainnet only). Sending earned ZEC there from a
-spending wallet is a manual step; this service does not move money, and testnet TAZ cannot buy credits.
+**Credits.** Overpay gives an address to load credits in ZEC (`GET /api/v1/merchant_credits/allowance_address`,
+mainnet only). Sending earned ZEC there is a manual step: this service moves no money; TAZ buys no credits.
+
+## On the page, hands-off: one `python -m api`
+
+    export PAID_REPORTS=1 PAID_REPORTS_DAILY_CAP_CENTS=50 INFERENCE_USD_PER_ZEC=40   # plus the chain and model env below
+    python -m api          # the site, the quotes, and a background watcher that delivers paid reports
+
+The "AI report" page (`#/ai`, `api/paidreports.py`): pick a campaign and kk/ru/en, get the price, a ZIP 321
+QR and link (`zcash:ADDR?amount=0.001&memo=...`) and the plain memo; the page polls the status (waiting
+for payment, seen N/1 confirmations, paid, delivered) and shows the report, the "checked against the audit"
+line and the AI cost. A report is visible only to whoever holds its 10-character code (sent in POST bodies,
+never in a URL); the Books panel shows totals only (reports, ZEC received, AI cost, self-funding), no codes.
+Limits: at most `PAID_REPORTS_MAX_PENDING` (3) unpaid quotes per address, kept in memory only; quotes expire
+after `PAID_REPORTS_QUOTE_TTL` (3600 s), which only frees the slot (a late payment with the memo is still
+delivered); once Overpay charged `PAID_REPORTS_DAILY_CAP_CENTS` on a UTC day, new quotes are refused and
+paid reports wait ("held") until the next day; `python -m tools paidreport serve --daily-cap-cents` does the same.
+On `CHAIN=mock` everything is DEMO DATA in a separate book file, and only there a "Simulate payment" button
+stands in for the wallet. Off in the public demo (read-only).
 
 ## Live run (needs the wallets running)
 
@@ -43,11 +59,11 @@ testnet TAZ has no price, the rate values it as if it were ZEC.
 | Report path with real inference | `python -m tools paidreport demo --backend overpay`: MockChain payment (DEMO DATA), real Overpay order | delivered, guard passed, 0.3986 cents |
 | Overpay charge reading | 3 earlier live orders read back (GET only) | captured 0.4761, 0.3458, 0.46 cents of 5 authorized |
 | Live testnet payment into watch2 | the commands above, 19 Dec 2026 | 2 paid, 2 delivered, guard passed; 0.332 and 0.5622 cents ([record](runs/paid-report-live.reports.txt), [books](runs/paid-report-live.books.txt)) |
+| Page and hands-off watcher | `tests/test_paid_report_web.py`: MockChain, fake zecd watch-only wallet, stubbed Overpay, the page in Node | passes, no network; not yet run live through the page |
 
 Measured: one report costs about 0.35 to 0.48 US cents of inference (gpt-5-mini, about 2,000 tokens,
-most of them reasoning). At 0.001 ZEC per report the service pays for its own inference at any ZEC price
-above about $5. Before 2026-12-19 `explain --cost` showed "charged 0": the charge is a fraction of a cent
-and was truncated to an integer. It is now read from `captured_cents` as a decimal;
+most of them reasoning): at 0.001 ZEC per report the service pays for its own inference at any ZEC price
+above about $5. The charge is read from `captured_cents` as a decimal (it used to be truncated to 0);
 `python -m tools explain --cost --from-overpay` shows the account's own figures next to the local counter.
 
 ## Live record, 19 Dec 2026 (public testnet)
