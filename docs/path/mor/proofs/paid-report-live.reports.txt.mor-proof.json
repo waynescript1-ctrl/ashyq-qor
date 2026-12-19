@@ -1,0 +1,22 @@
+{
+  "format": "mor-proof/1",
+  "file": "paid-report-live.reports.txt",
+  "commitment": "ea43c68719c105c483012b1bb815ed38f077ab5721a2f2c1f54bab37986321c2",
+  "salt": "0243556a245aa4839c668c7d474d0d4427f6170b6cb88e9f6827f0afb7d34029",
+  "index": 2,
+  "size": 5,
+  "path": [
+    "c0f997f48462b125f088938fa7cdc6be2dcf70cfbdf9865881a524fbfa006e1f",
+    "ce90f7ca948a88e6b449ed452a0229f7cdfe07f77a66973fc96a1b2280f17b4b",
+    "88fccfb74b38288b179e93d310fcf51b0d6c73eb340f32add61496290a3ada23"
+  ],
+  "root": "a18fde3559484d5bfd7c31fab8ecf8b073c3b7120d560d55d3ae0638e5ae9f84",
+  "memo": "MOR1|a18fde3559484d5bfd7c31fab8ecf8b073c3b7120d560d55d3ae0638e5ae9f84|B5",
+  "txid": "975cd7e78cebe229555c619bd58ead0fc3c041286228846aee5b51a67562c080",
+  "sealed": {
+    "txid": "975cd7e78cebe229555c619bd58ead0fc3c041286228846aee5b51a67562c080",
+    "height": 4762217,
+    "time": "2026-12-19T11:24:25+00:00",
+    "network": "test"
+  }
+}
