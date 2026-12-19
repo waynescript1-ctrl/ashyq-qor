@@ -132,7 +132,8 @@ def test_rejected_and_failed_answers_fall_back_and_are_counted(tmp_path):
     r = inf.rephrase_result(EN, "en", b, usage_file=usage)
     assert r["text"] == GOOD and r["source"] == "model"
     m = next(iter(inf.load_usage(usage)["months"].values()))["fake"]
-    assert (m["calls"], m["accepted"], m["rejected"], m["failed"]) == (3, 1, 1, 1)
+    # the refused answer was asked once more with the guard's reasons (core/inference.py MAX_ATTEMPTS): 2 calls
+    assert (m["calls"], m["accepted"], m["rejected"], m["failed"]) == (4, 1, 2, 1)
     assert "Shelter" not in usage.read_text(encoding="utf-8")  # counts only, never text
 
 

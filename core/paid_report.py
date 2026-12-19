@@ -330,7 +330,8 @@ def _now() -> str:
 
 # --- processing ---------------------------------------------------------------------------
 
-# make_report(slug, lang) -> {"text", "source", "note", "as_of_height", "charge": {charged_cents, ...}}
+# make_report(slug, lang) -> {"text", "source": model|model_retry|template, "note", "as_of_height",
+#                             "charge": {charged_cents, ...} (all calls), "attempts": [...], "guard_reasons": [...]}
 MakeReport = Callable[[str, str], "dict[str, Any]"]
 # make_brief(slug, proposal_id, lang) -> the same shape, for one proposal
 MakeBrief = Callable[[str, int, str], "dict[str, Any]"]
@@ -455,10 +456,16 @@ def _deliver(r: dict[str, Any], make_report: MakeReport, now: Callable[[], str],
               "as_of_height": out.get("as_of_height"), "delivered_at": now(),
               "charged_cents": cents(charge.get("charged_cents")) or 0.0,
               "authorized_cents": cents(charge.get("authorized_cents")) or 0.0,
-              "order_id": str(charge.get("order_id") or "")})
+              "order_id": str(charge.get("order_id") or ""),
+              # each model call of this report (a refused answer and its retry are both paid for)
+              "attempts": [{k: a[k] for k in ("guard", "charged_cents", "order_id", "reasons") if k in a}
+                           for a in out.get("attempts") or []],
+              "guard_reasons": list(out.get("guard_reasons") or [])})
     r.pop("last_error", None)
+    calls = len(r["attempts"])
     return Event("delivered", r["nonce"], "", f"{r['source']} via {r['backend'] or 'none'}, "
-                                              f"AI cost {r['charged_cents']} cents")
+                                              f"AI cost {r['charged_cents']} cents"
+                                              + (f" for {calls} calls" if calls > 1 else ""))
 
 
 # --- what the buyer sees, and the books ------------------------------------------------------
@@ -504,7 +511,9 @@ def books(book: dict[str, Any], usd_per_zec: float | None = None) -> dict[str, A
         margin = None if not usd_per_zec else round(got / ZAT_PER_ZEC * usd_per_zec * 100 - cost, 4)
         rows.append({"nonce": r["nonce"], "campaign": r["campaign"], "lang": r["lang"], "status": r["status"],
                      "received_zat": got, "charged_cents": cost, "source": r.get("source", ""),
-                     "margin_cents": margin, "kind": r.get("kind") or "report", "proposal": r.get("proposal")})
+                     "margin_cents": margin, "kind": r.get("kind") or "report", "proposal": r.get("proposal"),
+                     "calls": len(r.get("attempts") or []) or (1 if cost else 0),
+                     "guard_reasons": list(r.get("guard_reasons") or [])})
     revenue = sum(x["received_zat"] for x in rows)
     from .inference import add_cents
 
@@ -516,6 +525,7 @@ def books(book: dict[str, Any], usd_per_zec: float | None = None) -> dict[str, A
                            "revenue_zat": revenue, "ai_cost_cents": cost, "rows": rows,
                            "usd_per_zec": usd_per_zec, "revenue_cents": None, "margin_cents": None,
                            "self_funding": "unknown", "network": book_network(book)}
+    out |= source_stats(rows)
     if usd_per_zec:
         out["revenue_cents"] = round(revenue / ZAT_PER_ZEC * usd_per_zec * 100, 4)
         out["margin_cents"] = round(out["revenue_cents"] - cost, 4)
@@ -524,13 +534,33 @@ def books(book: dict[str, Any], usd_per_zec: float | None = None) -> dict[str, A
     return out
 
 
+SOURCES = ("model", "model_retry", "template")
+
+
+def source_stats(rows: list[dict[str, Any]]) -> dict[str, Any]:
+    """Of the delivered reports: how many carry the model's text (first try, after the retry) and how many the
+    template; the share that is the model's; the average AI cost and model calls per delivered report."""
+    done = [x for x in rows if x["status"] == "delivered"]
+    by = {s: sum((x.get("source") or "template") == s for x in done) for s in SOURCES}
+    from .inference import add_cents
+
+    cost = 0.0
+    for x in done:
+        cost = add_cents(cost, x["charged_cents"])
+    n = len(done)
+    return {"by_source": by, "model_share": None if not n else round((by["model"] + by["model_retry"]) / n, 4),
+            "avg_cost_cents": None if not n else round(cost / n, 4),
+            "avg_calls": None if not n else round(sum(x.get("calls", 0) for x in done) / n, 4)}
+
+
 # --- running it by itself: who rewords, how much was spent today --------------------------------
 
 
 def report_maker(explain: Callable[[str, str], "dict[str, Any] | None"], ai: Any,
-                 env: dict[str, str] | None = None) -> MakeReport:
+                 env: dict[str, str] | None = None, may_retry: Callable[[float], bool] | None = None) -> MakeReport:
     """(slug, lang) -> report: the template from the recomputed audit (``explain``, e.g. api.backend.Backend.explain),
-    reworded by ``ai`` (core.inference backend) behind the strict fact guard."""
+    reworded by ``ai`` (core.inference backend) behind the strict fact guard, with one retry if the guard refuses
+    the first answer (``may_retry(cents spent so far)``, e.g. a daily cap, may refuse it)."""
     from . import inference as inf
 
     def make(slug: str, lang: str) -> dict[str, Any]:
@@ -538,7 +568,7 @@ def report_maker(explain: Callable[[str, str], "dict[str, Any] | None"], ai: Any
         if data is None:
             raise KeyError(slug)
         text = " ".join(data["sentences"])  # the template, never a reworded text
-        res = inf.rephrase_result(text, lang, ai, env=env)
+        res = inf.rephrase_result(text, lang, ai, env=env, may_retry=may_retry)
         return res | {"as_of_height": data["as_of_height"]}
     return make
 
@@ -713,14 +743,14 @@ def brief_source(backend: Any, api: str = "URL") -> Callable[[str, int, str], "d
 
 
 def brief_maker(source: Callable[[str, int, str], "dict[str, Any]"], ai: Any,
-                env: dict[str, str] | None = None) -> MakeBrief:
+                env: dict[str, str] | None = None, may_retry: Callable[[float], bool] | None = None) -> MakeBrief:
     """(slug, proposal id, lang) -> brief: the summary sentences reworded by ``ai`` behind the strict fact guard
     (else the template sentences), then the verbatim tail. Only the summary leaves the machine."""
     from . import inference as inf
 
     def make(slug: str, pid: int, lang: str) -> dict[str, Any]:
         data = source(slug, pid, lang)
-        res = inf.rephrase_result(" ".join(data["sentences"]), lang, ai, env=env)
+        res = inf.rephrase_result(" ".join(data["sentences"]), lang, ai, env=env, may_retry=may_retry)
         return res | {"text": res["text"] + "\n\n" + "\n".join(data["tail"]), "summary": res["text"],
                       "as_of_height": data["as_of_height"]}
     return make
@@ -732,7 +762,8 @@ def utc_day(stamp: str | None = None) -> str:
 
 
 def spent_on(book: dict[str, Any], day: str) -> float:
-    """US cents charged by the model for reports delivered on ``day`` (UTC, YYYY-MM-DD)."""
+    """US cents charged by the model for reports delivered on ``day`` (UTC, YYYY-MM-DD), every call of a report
+    (a refused first answer and its retry) included."""
     from .inference import add_cents
 
     total = 0.0

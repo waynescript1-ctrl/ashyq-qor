@@ -82,9 +82,9 @@ def start_guard(backend, network: str, path: Path) -> list[str]:
             "receive-only: the wallet RPC refuses every send method"]
 
 
-def report_maker(backend, ai: inf.Backend, env: dict[str, str] | None = None):
+def report_maker(backend, ai: inf.Backend, env: dict[str, str] | None = None, may_retry=None):
     """(slug, lang) -> report: the template from the recomputed audit, reworded by ``ai`` behind the guard."""
-    return pr.report_maker(backend.explain, ai, env)
+    return pr.report_maker(backend.explain, ai, env, may_retry)
 
 
 def daily_cap(value: float | None = None) -> float | None:
@@ -97,9 +97,9 @@ def daily_cap(value: float | None = None) -> float | None:
     return value if value > 0 else None
 
 
-def brief_maker(backend, ai: inf.Backend, env: dict[str, str] | None = None):
+def brief_maker(backend, ai: inf.Backend, env: dict[str, str] | None = None, may_retry=None):
     """(slug, proposal id, lang) -> brief: the facts from the recomputed tally, the summary reworded behind the guard."""
-    return pr.brief_maker(pr.brief_source(backend), ai, env)
+    return pr.brief_maker(pr.brief_source(backend), ai, env, may_retry)
 
 
 def proposal_map(backend) -> dict[int, str]:
@@ -114,9 +114,11 @@ def serve_once(backend, ai: inf.Backend, path: Path, *, min_conf: int, env: dict
     campaigns = {c.slug for c in backend.store.list_campaigns()}
     book = pr.load_book(path)
     can = None if cap_cents is None else (lambda: pr.spent_on(book, pr.utc_day()) < cap_cents)
-    events = pr.process(book, txs, campaigns=campaigns, make_report=report_maker(backend, ai, env), min_conf=min_conf,
-                        can_order=can, network=network, proposals=proposal_map(backend),
-                        make_brief=brief_maker(backend, ai, env))
+    # the retry of a refused answer counts against the same cap: what was spent today plus this report's first call
+    retry = None if cap_cents is None else (lambda c: pr.spent_on(book, pr.utc_day()) + c < cap_cents)
+    events = pr.process(book, txs, campaigns=campaigns, make_report=report_maker(backend, ai, env, retry),
+                        min_conf=min_conf, can_order=can, network=network, proposals=proposal_map(backend),
+                        make_brief=brief_maker(backend, ai, env, retry))
     pr.save_book(path, book)
     return events
 
@@ -236,10 +238,17 @@ def cmd_books(a: argparse.Namespace) -> int:
     for r in b["rows"]:
         m = "" if r["margin_cents"] is None else f", margin {fmt_cents(abs(r['margin_cents']))} cents" + (
             "" if r["margin_cents"] >= 0 else " LOSS")
+        calls = f", {r['calls']} calls" if r["calls"] > 1 else ""
+        why = f"; guard: {'; '.join(r['guard_reasons'])}" if r["guard_reasons"] else ""
         print(f"  {r['nonce']} {r['campaign']} {r['lang']} {r['status']:<16} received {zec(r['received_zat'])} ZEC, "
-              f"AI cost {fmt_cents(r['charged_cents'])} cents ({r['source'] or '-'}){m}")
+              f"AI cost {fmt_cents(r['charged_cents'])} cents ({r['source'] or '-'}{calls}){m}{why}")
     print(f"revenue: {zec(b['revenue_zat'])} ZEC; AI cost: {fmt_cents(b['ai_cost_cents'])} US cents "
           f"(= ${b['ai_cost_cents'] / 100:.6f})")
+    if b["delivered"]:
+        by = b["by_source"]
+        print(f"delivered text: model {by['model']}, model after one retry {by['model_retry']}, template "
+              f"{by['template']}; model share {b['model_share']:.0%}; average AI cost "
+              f"{fmt_cents(b['avg_cost_cents'])} cents and {b['avg_calls']:g} model calls per delivered report")
     if rate:
         print(f"at {rate:g} USD per ZEC: revenue {fmt_cents(b['revenue_cents'])} cents, margin "
               f"{fmt_cents(b['margin_cents'])} cents; self-funding: {b['self_funding']}")

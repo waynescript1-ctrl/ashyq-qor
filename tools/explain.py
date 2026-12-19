@@ -171,7 +171,7 @@ def main(argv: list[str] | None = None) -> int:
         backend = inf.get_backend(name)
         res = inf.rephrase_result(text, a.lang, backend)
         note = res["note"].removesuffix(": template text")
-        tail = "" if res["source"] == "model" else ". Using the template text."
+        tail = "" if res["source"] != "template" else ". Using the template text."
         print(f"--backend {backend.name}: {note}{tail}", file=sys.stderr)
         print(res["text"])
     else:

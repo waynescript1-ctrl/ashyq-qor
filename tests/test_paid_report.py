@@ -162,7 +162,7 @@ def test_end_to_end_paid_report(world, capsys):
     assert tpr.make_backend(chain, ":memory:").summary(SLUG)["raised_zat"] == raised_before
 
     b = pr.books(pr.load_book(book), usd_per_zec=40.0)
-    assert b["reports"] == 4 and b["delivered"] == 3 and b["ai_cost_cents"] == round(3 * 0.3986, 4)
+    assert b["reports"] == 4 and b["delivered"] == 3 and b["ai_cost_cents"] == round(4 * 0.3986, 4)  # the lie was retried once
     assert b["revenue_zat"] == 6 * pr.PRICE_ZAT  # every ZEC received, duplicates and the stray one included
     assert b["revenue_cents"] == 24.0 and b["self_funding"] == "yes"
     assert pr.books(pr.load_book(book), usd_per_zec=0.001)["self_funding"] == "no"
@@ -170,11 +170,12 @@ def test_end_to_end_paid_report(world, capsys):
 
     assert tpr.main(["books", "--usd-per-zec", "40"]) == 0
     out = capsys.readouterr().out
-    assert "self-funding: yes" in out and "AI cost: 1.1958 US cents" in out and "credits" in out
+    assert "self-funding: yes" in out and "AI cost: 1.5944 US cents" in out and "credits" in out
+    assert "model 2, model after one retry 0, template 1; model share 67%" in out
     assert tpr.main(["show", n]) == 0 and "In plain words" in capsys.readouterr().out
     assert tpr.main(["show", "ZZZZZZZZZZ"]) == 1
     usage = json.loads((book.parent / inf.USAGE_FILE).read_text(encoding="utf-8"))["months"]
-    assert next(iter(usage.values()))["overpay"]["charged_cents"] == round(3 * 0.3986, 4)
+    assert next(iter(usage.values()))["overpay"]["charged_cents"] == round(4 * 0.3986, 4)
     for text in (book.read_text(encoding="utf-8"), out):
         assert KEY not in text
 
