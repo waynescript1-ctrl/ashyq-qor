@@ -230,6 +230,7 @@ T: dict[str, dict[str, str]] = {
     "btn_proposals": {"kk": "Ұсыныстар", "ru": "Предложения", "en": "Proposals"},
     "btn_yes": {"kk": "Иә", "ru": "Да", "en": "Yes"},
     "btn_no": {"kk": "Жоқ", "ru": "Нет", "en": "No"},
+    "btn_abstain": {"kk": "Қалыс", "ru": "Воздерживаюсь", "en": "Abstain"},
     "vote_key_issued": {
         "kk": "Дауыс беру кілті: <code>{key}</code>\n"
         "Оны құпия сақтаңыз. Код бәріне көрінеді, ал кілт тек сізде: қор шығындары туралы "
@@ -298,6 +299,24 @@ T: dict[str, dict[str, str]] = {
         "kk": "иә {yes} ZEC ({yn}) / жоқ {no} ZEC ({nn})",
         "ru": "да {yes} ZEC ({yn}) / нет {no} ZEC ({nn})",
         "en": "yes {yes} ZEC ({yn}) / no {no} ZEC ({nn})",
+    },
+    "prop_abstain": {
+        "kk": "қалыс {v} ZEC ({n}): көпшілікке қосылмайды",
+        "ru": "воздержались {v} ZEC ({n}): в большинство не входит",
+        "en": "abstain {v} ZEC ({n}): never part of the majority",
+    },
+    "prop_conflicts": {
+        "kk": "Мүдделер қақтығысы жарияланған кодтар: {c}; олардың дауыстары {how}",
+        "ru": "Кодов с объявленным конфликтом интересов: {c}; их голоса {how}",
+        "en": "Codes with a declared conflict of interest: {c}; their votes {how}",
+    },
+    "prop_conflicts_out": {"kk": "есептелмейді", "ru": "не учитываются", "en": "do not count"},
+    "prop_conflicts_in": {"kk": "есептеледі, бөлек көрсетіледі", "ru": "учитываются, показаны отдельно",
+                          "en": "count and are shown apart"},
+    "prop_delegated": {
+        "kk": "Сенім білдірілгендер арқылы берілген салмақ: {v} ZEC",
+        "ru": "Вес, переданный через доверенных: {v} ZEC",
+        "en": "Weight handed over through delegates: {v} ZEC",
     },
     "prop_spent": {
         "kk": "Осы ұсыныс бойынша жұмсалды: {amount} ZEC",
@@ -379,6 +398,11 @@ T: dict[str, dict[str, str]] = {
         "kk": "Мұндай ұсыныс табылмады.",
         "ru": "Такое предложение не найдено.",
         "en": "Proposal not found.",
+    },
+    "vote_err_abstain_off": {
+        "kk": "Бұл жинақта «қалыс» есептелмейді. «Иә» не «жоқ» таңдаңыз.",
+        "ru": "В этом сборе «воздерживаюсь» не учитывается. Выберите «да» или «нет».",
+        "en": "This campaign does not count abstain votes. Choose yes or no.",
     },
     "vote_err_other": {
         "kk": "Қор бұл дауысты қабылдамады.",

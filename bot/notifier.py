@@ -37,7 +37,7 @@ class Notifier:
 
     async def on_tx(self, tx: LedgerTx) -> bool:
         """Handle one ledger row. Returns True if a message was sent."""
-        if tx.direction != "in" or not tx.donor_code or tx.kind == "vote":
+        if tx.direction != "in" or not tx.donor_code or tx.kind in ("vote", "deleg"):  # not donations
             return False
         watch = self.store.get_watch(tx.donor_code)
         if watch is None:
