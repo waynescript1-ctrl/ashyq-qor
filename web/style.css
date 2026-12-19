@@ -849,3 +849,15 @@ th[aria-sort="ascending"] .zcg-sort, th[aria-sort="descending"] .zcg-sort { colo
 .zcg-fl { display: block; font-size: 13px; font-weight: 600; color: var(--pulse-out, #8A2A24); }
 .zcg-fl .hint { font-weight: 400; font-size: 12.5px; }
 .zcg-fl-early_decision, .zcg-fl-model_fit { color: var(--ink-2); }
+
+/* #/books: the paid AI service's own accounts */
+.bk-honest { margin-top: 22px; max-width: 80ch; }
+.bk-honest ul { margin: 0; padding-left: 20px; display: grid; gap: 6px; }
+.bk-table { min-width: 760px; font-size: 14.5px; }
+.bk-table td.num, .bk-table th.num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.bk-table th { vertical-align: bottom; }
+.bk-table td.bk-tx { white-space: nowrap; }
+.ai-recorded { margin-top: 18px; }
+.ai-rec-list { list-style: none; padding: 0; margin: 12px 0; display: grid; gap: 18px; }
+.ai-rec h3 { font: 600 17px/1.35 var(--sans); margin-bottom: 4px; }
+.ai-rec .hint { margin: 2px 0; overflow-wrap: anywhere; }

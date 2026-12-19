@@ -28,6 +28,7 @@ from __future__ import annotations
 import argparse
 import dataclasses
 import os
+import re
 import sys
 import time
 from decimal import Decimal
@@ -322,11 +323,145 @@ PRODUCT = {"report": "campaign report (AQ1 RPT)", "brief": "pre-vote brief (AQ1 
            "zcg": "ZCG grants review (AQ1 ZCG)"}
 
 
+# --- the public accounts (#/books): what anyone may see of the book --------------------------------------
+
+PUBLIC_FORMAT = "ashyq-qor-books-public/1"
+PUBLIC_RECORD = ROOT / "docs" / "runs" / "paid-report-books.public.json"  # the committed testnet record
+PUBLIC_STATUSES = ("delivered", "held", "paid", "waiting", "duplicate", "conflict", "unknown_campaign",
+                   "unknown_proposal", "repeat_order")
+_TXID = re.compile(r"^[0-9a-f]{64}$")
+_DAY = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+_STAMP = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$")
+
+
+def _pub_cents(v: Any) -> float:
+    try:
+        f = float(v or 0)
+    except (TypeError, ValueError):
+        return 0.0
+    return round(f, 4) if f == f and 0 <= f < 1e9 else 0.0
+
+
+def public_row(r: dict[str, Any]) -> dict[str, Any]:
+    """One order as the public may see it: product, network, txids, ZEC received, payment time, UTC day,
+    AI cost, model calls, text source, status. Everything else (nonce, campaign, language, text, order id,
+    notes) is left out; values outside their known shapes are replaced, never passed through."""
+    net = r.get("network") if r.get("network") in ("test", "main") else "test"
+    txids = [x for x in (r.get("txids") or []) if isinstance(x, str) and _TXID.match(x)]
+    paid_at = r.get("paid_at") if isinstance(r.get("paid_at"), str) and _STAMP.match(r["paid_at"]) else None
+    day = r.get("day") if isinstance(r.get("day"), str) and _DAY.match(r["day"]) else (paid_at or "")[:10] or None
+    got = r.get("received_zat")
+    return {"product": r.get("product") if r.get("product") in pr.PRODUCTS else "report", "network": net,
+            "txids": txids, "received_zat": got if isinstance(got, int) and 0 <= got < 21 * 10**14 else 0,
+            "paid_at": paid_at, "day": day, "ai_cost_cents": _pub_cents(r.get("ai_cost_cents")),
+            "calls": r.get("calls") if isinstance(r.get("calls"), int) and 0 <= r["calls"] < 100 else 0,
+            "source": r.get("source") if r.get("source") in pr.SOURCES else "",
+            "status": r.get("status") if r.get("status") in PUBLIC_STATUSES else "other"}
+
+
+def public_orders(book: dict[str, Any]) -> list[dict[str, Any]]:
+    """The book's orders as :func:`public_row` rows, in payment order."""
+    pays, net = book.get("payments") or {}, pr.book_network(book) or "test"
+    out = []
+    for r in sorted((book.get("reports") or {}).values(), key=lambda x: str(x.get("created_at", ""))):
+        txids = [t for t in (r.get("txids") or []) if isinstance(t, str)]
+        seen = sorted(str(pays.get(t, {}).get("seen_at") or "") for t in txids if pays.get(t, {}).get("seen_at"))
+        cost = float(r.get("charged_cents") or 0.0)
+        out.append(public_row({
+            "product": r.get("kind") or "report", "network": net, "txids": txids,
+            "received_zat": int(r.get("paid_zat", 0)) + int(r.get("extra_zat", 0)),
+            "paid_at": seen[0] if seen else None,
+            "day": str(r.get("delivered_at") or (seen[0] if seen else ""))[:10] or None,
+            "ai_cost_cents": cost, "calls": len(r.get("attempts") or []) or (1 if cost else 0),
+            "source": r.get("source", ""), "status": r.get("status", "")}))
+    return out
+
+
+def _sum_cents(rows: list[dict[str, Any]]) -> float:
+    total = 0.0
+    for x in rows:
+        total = inf.add_cents(total, x["ai_cost_cents"])
+    return total
+
+
+def _stats(rows: list[dict[str, Any]], usd_per_zec: float | None) -> dict[str, Any]:
+    got, cost = sum(x["received_zat"] for x in rows), _sum_cents(rows)
+    zec_in = Decimal(got) / ZAT_PER_ZEC
+    main_in = sum(x["received_zat"] for x in rows if x["network"] == "main")
+    return {"orders": sum(bool(x["txids"]) for x in rows), "model_orders": sum(x["calls"] > 0 for x in rows),
+            "delivered": sum(x["status"] == "delivered" for x in rows),
+            "template": sum(x["status"] == "delivered" and x["source"] == "template" for x in rows),
+            "received_zat": got, "ai_cost_cents": cost,
+            # testnet coins have no value: the net in money is the mainnet revenue (at the given rate) minus the cost
+            "net_cents": round(float(Decimal(main_in) / ZAT_PER_ZEC) * (usd_per_zec or 0) * 100 - cost, 4)
+            if (usd_per_zec or not main_in) else None,
+            "breakeven_usd_per_zec": round(cost / 100 / float(zec_in), 2) if got and cost else None}
+
+
+def public_books(book: dict[str, Any], *, cap_cents: float | None = None, usd_per_zec: float | None = None,
+                 also: list[dict[str, Any]] | None = None) -> dict[str, Any]:
+    """The public accounts: per order, per product, per UTC day and in total; no nonce, no buyer data beyond
+    txid, amount and time, no key. ``also``: rows recorded elsewhere (already in the public shape)."""
+    rows = public_orders(book) + [public_row(x) for x in (also or [])]
+    rows.sort(key=lambda x: (x["day"] or "", x["paid_at"] or "~"))
+    days = sorted({x["day"] for x in rows if x["day"]})
+    from core.explorer import DEFAULT_TX
+
+    return {"format": PUBLIC_FORMAT, "price_zat": int(book.get("price_zat") or pr.PRICE_ZAT),
+            # where a txid can be looked up (core/explorer.py): a public explorer, per network
+            "explorer_tx": {"test": DEFAULT_TX["testnet"], "main": DEFAULT_TX["mainnet"]},
+            "daily_cap_cents": cap_cents, "usd_per_zec": usd_per_zec,
+            "networks": sorted({x["network"] for x in rows}) or [pr.book_network(book) or "test"],
+            "mainnet_orders": sum(x["network"] == "main" and bool(x["txids"]) for x in rows),
+            "orders": rows,
+            "products": {k: _stats([x for x in rows if x["product"] == k], usd_per_zec) for k in pr.PRODUCTS},
+            "days": [dict(day=d, **_stats([x for x in rows if x["day"] == d], usd_per_zec)) for d in days],
+            # testnet coins and mainnet ZEC never add up to one amount: each network on its own as well
+            "by_network": {n: _stats([x for x in rows if x["network"] == n], usd_per_zec)
+                           for n in ("test", "main") if any(x["network"] == n for x in rows)},
+            "totals": _stats(rows, usd_per_zec)}
+
+
+def load_public(path: Path = PUBLIC_RECORD) -> dict[str, Any] | None:
+    """A public export read back and cleaned again (the snapshot freezes this); None if missing or not one."""
+    import json
+
+    try:
+        d = json.loads(Path(path).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    if not isinstance(d, dict) or d.get("format") != PUBLIC_FORMAT or not isinstance(d.get("orders"), list):
+        return None
+    cap = d.get("daily_cap_cents")
+    rate = d.get("usd_per_zec")
+    out = public_books({"price_zat": d.get("price_zat") if isinstance(d.get("price_zat"), int) else None},
+                       cap_cents=_pub_cents(cap) or None if isinstance(cap, (int, float)) else None,
+                       usd_per_zec=float(rate) if isinstance(rate, (int, float)) and rate > 0 else None,
+                       also=[x for x in d["orders"] if isinstance(x, dict)])
+    for k in ("record", "note"):  # where the rows come from, a plain sentence
+        if isinstance(d.get(k), str):
+            out[k] = d[k][:500]
+    return out
+
+
 def cmd_books(a: argparse.Namespace) -> int:
     from .explain import fmt_cents, overpay_lines
 
-    book = pr.load_book(pr.book_path())
+    book = pr.load_book(Path(a.book) if getattr(a, "book", None) else pr.book_path())
     rate = _usd_per_zec(a.usd_per_zec)
+    if getattr(a, "json", False):
+        import json
+
+        if not a.public:
+            print("--json needs --public: the export leaves out nonces, campaigns, texts and order ids",
+                  file=sys.stderr)
+            return 2
+        also = json.loads(Path(a.also).read_text(encoding="utf-8")) if a.also else []
+        out = public_books(book, cap_cents=daily_cap(a.daily_cap_cents), usd_per_zec=rate, also=also)
+        if a.record:
+            out["record"] = a.record[:500]
+        print(json.dumps(out, ensure_ascii=False, indent=1))
+        return 0
     b = pr.books(book, rate)
     net = b["network"] or pr.payment_network()
     print(f"paid AI reports on {pr.network_label(net)}: {b['reports']} ({b['delivered']} delivered), "
@@ -666,6 +801,13 @@ def main(argv: list[str] | None = None) -> int:
     b = sub.add_parser("books", help="revenue vs AI cost, self-funding yes/no")
     b.add_argument("--usd-per-zec", type=float)
     b.add_argument("--from-overpay", action="store_true", help="also read the Overpay account (GET only)")
+    b.add_argument("--book", help="the book file (default PAID_REPORTS_FILE or data/paid_reports.json)")
+    b.add_argument("--json", action="store_true", help="print JSON (needs --public)")
+    b.add_argument("--public", action="store_true", help="the public accounts of #/books: per order, product and "
+                                                         "day; no nonce, campaign, text or order id")
+    b.add_argument("--daily-cap-cents", type=float, help="the daily AI cap to state (default PAID_REPORTS_DAILY_CAP_CENTS)")
+    b.add_argument("--also", help="a JSON list of public rows recorded elsewhere, added to the export")
+    b.add_argument("--record", help="one sentence: where these rows come from")
     p = sub.add_parser("pay", help="send the price from a spending zecd wallet (live run)")
     p.add_argument("--wallet-url", required=True, help="the buyer's zecd RPC, e.g. http://127.0.0.1:18242/")
     p.add_argument("--to", required=True)
