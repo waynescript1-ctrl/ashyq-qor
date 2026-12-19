@@ -25,7 +25,8 @@
    "ai_cost_cents": 0.332,
    "calls": 1,
    "source": "model",
-   "status": "delivered"
+   "status": "delivered",
+   "held_cents": 5.0
   },
   {
    "product": "report",
@@ -39,7 +40,8 @@
    "ai_cost_cents": 0.5622,
    "calls": 1,
    "source": "model",
-   "status": "delivered"
+   "status": "delivered",
+   "held_cents": 5.0
   },
   {
    "product": "report",
@@ -53,7 +55,8 @@
    "ai_cost_cents": 0.2793,
    "calls": 1,
    "source": "model",
-   "status": "delivered"
+   "status": "delivered",
+   "held_cents": 5.0
   },
   {
    "product": "brief",
@@ -67,7 +70,8 @@
    "ai_cost_cents": 0.1912,
    "calls": 1,
    "source": "template",
-   "status": "delivered"
+   "status": "delivered",
+   "held_cents": 5.0
   },
   {
    "product": "report",
@@ -81,7 +85,8 @@
    "ai_cost_cents": 0.4466,
    "calls": 1,
    "source": "model",
-   "status": "delivered"
+   "status": "delivered",
+   "held_cents": 5.0
   },
   {
    "product": "zcg",
@@ -187,5 +192,5 @@
   "net_cents": null,
   "breakeven_usd_per_zec": 5.8
  },
- "record": "19 Dec 2026: the testnet book of the service (4 paid orders); two testnet orders recorded in docs/OVERPAY.md whose book file was not kept (the ZCG review, and one report ordered again by mistake with no new payment); the first mainnet sale (block 3693463), recorded by hand from the mainnet service."
+ "record": "19 Dec 2026: the testnet book of the service (4 paid orders); two testnet orders recorded in docs/OVERPAY.md whose book file was not kept (the ZCG review, and one report ordered again by mistake with no new payment); the first mainnet sale (block 3693463), recorded by hand from the mainnet service. The Overpay hold of each order (held_cents) is copied from the same two books; the two testnet orders without a kept book have none recorded."
 }
