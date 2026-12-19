@@ -52,15 +52,16 @@ milestone, flags ``over_milestone`` when one tranche is paid past its amount,
 and flags a spend naming a milestone the proposal does not have
 (``unknown_milestone``, not counted).
 
-Optional, after Zcash's Coinholder-Controlled Fund (ZIP 1016); nothing below changes a
-tally that uses none of it:
+Optional, after Zcash's Coinholder-Controlled Fund (ZIP 1016): the rule ``zip1016`` per campaign
+(:class:`Zip1016Rule`, passed to :func:`tally_all` as ``rules={slug: rule}``). A campaign without
+it is tallied exactly as before: VETO and RPT memos and milestone due heights change nothing, and
+an abstain vote is not a vote. With it:
 
-* Rule ``zip1016`` per campaign (:class:`Zip1016Rule`, passed to :func:`tally_all` as
-  ``rules={slug: rule}``): an absolute quorum in zatoshi (yes + no + abstain weight must reach
-  it, replacing ``quorum_bps``), simple majority of yes over no, and a public review window:
-  votes mined at or below ``review_until`` are ``voted_before_review_end`` and do not count
-  (the proposal gets the same flag). ``abstain`` votes count toward the quorum only; without
-  the rule an abstain vote is ``abstain_ignored``.
+* An absolute quorum in zatoshi (yes + no + abstain weight must reach it, replacing
+  ``quorum_bps``), simple majority of yes over no, and a public review window: votes mined at or
+  below ``review_until`` are ``voted_before_review_end`` and do not count (the proposal gets the
+  same flag). ``abstain`` votes count toward the quorum only (``abstain_ignored`` when the rule
+  says ``abstain=False``).
 * Veto: the fund sends ``AQ1|slug|VETO|P<id>|<sha256 of the reason>`` (outgoing, so only the
   spending key can). The proposal's status becomes ``vetoed``; a spend mined after the veto is
   flagged ``vetoed`` and not counted (spends before it keep their own checks).
@@ -92,6 +93,13 @@ MAX_MILESTONES = 12
 DISCLOSURE_MAX_CHARS = 600
 _MILESTONE_RE = re.compile(r"^[Mm]([1-9][0-9]?)[ \t]*\|[ \t]*(.*)$", re.S)
 ZIP1016_MAINNET_QUORUM_ZAT = 420_000 * 100_000_000  # ZIP 1016: 420,000 ZEC must take part on mainnet
+# Statuses and flags that only a zip1016 rule produces. The app, the page and the bot do not pass a rule yet,
+# so they never meet these values (the page's labels cover the default rules); once the app applies the rule,
+# web/i18n.js needs a label for each (docs/GOVERNANCE_FIT.md, "ZIP 1016 in small").
+VOTED_EARLY, ABSTAIN_IGNORED = "voted_before_review_end", "abstain_ignored"  # vote statuses
+VETOED = "vetoed"  # proposal status and spend flag
+PAID_WITHOUT_REPORT, MILESTONE_OVERDUE = "paid_without_report", "milestone_overdue"  # flags
+ZIP1016_ONLY = (VOTED_EARLY, ABSTAIN_IGNORED, VETOED, PAID_WITHOUT_REPORT, MILESTONE_OVERDUE)
 
 
 @dataclass(frozen=True)
@@ -390,7 +398,7 @@ def tally_all(
             rule=rules.get(p.campaign_slug),
         )
         r.milestones = [dict(m, n=i + 1, spent_zat=0) for i, m in enumerate(p.milestones)]
-        for m in r.milestones:
+        for m in r.milestones if r.rule is not None else ():
             found_r = reported.get((p.campaign_slug, p.id, m["n"]))
             if found_r:
                 m["report"] = found_r[0]
@@ -415,6 +423,9 @@ def tally_all(
     for t, pm, row in _vote_rows(_vote_txs(ledger), donors):
         pid, code = pm.proposal_id, pm.donor_code
         p = props.get(pid)
+        rule = results[pid].rule if p is not None else None
+        if pm.choice == "abstain" and rule is None:
+            continue  # without the zip1016 rule an abstain is no vote (as before the rule existed); its key still counts
         if not row.status:  # the one vote of its code that the key rules let through in its block
             if p is None:
                 row.status = "unknown_proposal"
@@ -422,12 +433,12 @@ def tally_all(
                 row.status = "wrong_campaign"
             elif t.block_height > p.deadline_height:
                 row.status = "late"
-            elif results[pid].rule is not None and t.block_height <= results[pid].rule.review_until:
-                row.status = "voted_before_review_end"  # cast during the public review window
-                if row.status not in results[pid].flags:
-                    results[pid].flags.append(row.status)
-            elif pm.choice == "abstain" and (results[pid].rule is None or not results[pid].rule.abstain):
-                row.status = "abstain_ignored"
+            elif rule is not None and t.block_height <= rule.review_until:
+                row.status = VOTED_EARLY  # cast during the public review window
+                if VOTED_EARLY not in results[pid].flags:
+                    results[pid].flags.append(VOTED_EARLY)
+            elif pm.choice == "abstain" and not rule.abstain:
+                row.status = ABSTAIN_IGNORED
             else:
                 row.weight_zat = weight_map(p).get(code, 0)
                 if row.weight_zat <= 0:
@@ -465,10 +476,10 @@ def tally_all(
                                                               or "anchored_late" in r.flags):
                 r.status = "not_anchored"
         voted[r.proposal.id] = r.status
-        found_v = vetoed.get((r.proposal.campaign_slug, r.proposal.id))
+        found_v = vetoed.get((r.proposal.campaign_slug, r.proposal.id)) if r.rule is not None else None
         if found_v:
             r.veto = found_v[0]
-            r.status = "vetoed"
+            r.status = VETOED
 
     # spends that reference proposals
     for t in sorted(ledger, key=_order):
@@ -494,15 +505,15 @@ def tally_all(
         elif ms and entry["milestone"] > len(r.milestones):
             entry["flag"] = "unknown_milestone"  # names a tranche the anchored text does not have
         elif r.veto is not None and h > r.veto["block_height"]:
-            entry["flag"] = "vetoed"  # paid after the fund vetoed the proposal
+            entry["flag"] = VETOED  # paid after the fund vetoed the proposal
         elif voted[r.proposal.id] != "approved":
             entry["flag"] = "not_approved" if voted[r.proposal.id] != "open" else "before_deadline"
         elif h <= dl:
             entry["flag"] = "before_deadline"  # paid while the vote was still open
         elif h <= dl + FINALITY_DEPTH:
             entry["flag"] = "before_finality"  # paid before the result was final (a reorg could still flip it)
-        elif ms and _missing_report(r.milestones, entry["milestone"], h):
-            entry["flag"] = "paid_without_report"  # the previous milestone's report was not pinned first
+        elif ms and r.rule is not None and _missing_report(r.milestones, entry["milestone"], h):
+            entry["flag"] = PAID_WITHOUT_REPORT  # the previous milestone's report was not pinned first
         r.spends.append(entry)
         if _confirmed(t) and "flag" not in entry:
             r.spent_zat += t.amount_zat
@@ -516,12 +527,12 @@ def tally_all(
             r.flags.append("over_amount")
         if any(m["spent_zat"] > m["amount_zat"] for m in r.milestones):
             r.flags.append("over_milestone")
-        for m in r.milestones:
+        for m in r.milestones if r.rule is not None else ():
             if "due_height" in m:
                 rep = m.get("report")
                 m["overdue"] = (rep["block_height"] > m["due_height"]) if rep else tip_height > m["due_height"]
         if r.status == "approved" and any(m.get("overdue") for m in r.milestones):
-            r.flags.append("milestone_overdue")  # ZIP 1016: a missed milestone can trigger a new vote
+            r.flags.append(MILESTONE_OVERDUE)  # ZIP 1016: a missed milestone can trigger a new vote
     return results
 
 

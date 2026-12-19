@@ -44,6 +44,13 @@ def prop(**kw):
     return Proposal(**base)
 
 
+RULE = Zip1016Rule(quorum_zat=0, review_until=0)  # veto and reports, no extra quorum or window
+
+
+def tz(p, rows, tip):
+    return tally_all([p], rows, tip, rules={SLUG: RULE})[p.id]
+
+
 def vote(i, choice, height, level=0, pid=1):
     return tx("in", 10_000, vote_memo(SLUG, pid, CODES[i], choice, level, votekey.key_at(SEEDS[i], level)), height)
 
@@ -92,9 +99,21 @@ def test_without_a_rule_abstain_is_ignored_and_output_keys_unchanged():
     ledger = base_ledger(p) + [vote(0, "yes", H0 + 5), vote(1, "abstain", H0 + 6)]
     t = tally(p, ledger, TIP)
     assert t.status == "approved" and (t.yes_zat, t.no_zat) == (3 * ZEC, 0)
-    assert [v.status for v in t.votes] == ["counted", "abstain_ignored"]
+    assert [v.status for v in t.votes] == ["counted"]  # an abstain is no vote without the rule (it was foreign)
     d = t.to_dict()
     assert not {"rule", "abstain_zat", "abstain_voters", "veto"} & set(d)
+
+
+def test_without_a_rule_veto_reports_and_due_heights_change_nothing():
+    p = prop(milestones=check_milestones(ms((ZEC // 2, DL + 30), (ZEC // 2, DL + 40)), ZEC))
+    rows = base_ledger(p) + [vote(0, "yes", H0 + 30), tx("out", 10_000, veto_memo(SLUG, 1, H), DL + 1),
+                             tx("out", 10_000, report_memo(SLUG, 1, 1, H), DL + 2)]
+    rows += [tx("out", ZEC // 2, spend_memo(SLUG, f"m{k}", proposal_id=1, milestone=k), DL + FINALITY_DEPTH + k)
+             for k in (1, 2)]
+    t = tally(p, rows, TIP)
+    assert (t.status, t.flags, t.spent_zat, t.veto) == ("approved", [], ZEC, None)
+    assert not {"report", "overdue"} & set(t.milestones[0])
+    assert tz(p, rows, TIP).status == "vetoed"  # the same rows under the rule
 
 
 def test_run2_audit_is_unchanged():
@@ -160,7 +179,7 @@ def test_veto_from_the_fund_blocks_the_proposal_and_later_spends():
     paid_early = tx("out", ZEC // 2, spend_memo(SLUG, "first half", proposal_id=1), DL + FINALITY_DEPTH + 1)
     veto = tx("out", 10_000, veto_memo(SLUG, 1, H), DL + FINALITY_DEPTH + 3)
     paid_late = tx("out", ZEC // 2, spend_memo(SLUG, "second half", proposal_id=1), DL + FINALITY_DEPTH + 5)
-    t = tally(p, ledger + [paid_early, veto, paid_late], TIP)
+    t = tz(p, ledger + [paid_early, veto, paid_late], TIP)
     assert t.status == "vetoed"
     assert t.veto == {"txid": veto.txid, "block_height": veto.block_height, "digest": H}
     assert [s.get("flag") for s in t.spends] == [None, "vetoed"]
@@ -173,7 +192,7 @@ def test_veto_only_counts_when_the_fund_sends_it():
     ledger = base_ledger(p) + [vote(0, "yes", H0 + 30),
                                tx("in", 10_000, veto_memo(SLUG, 1, H), H0 + 31),  # anyone can send "in"
                                tx("out", 10_000, veto_memo(SLUG, 1, H), None)]  # pending: not yet
-    t = tally(p, ledger, TIP)
+    t = tz(p, ledger, TIP)
     assert t.status == "approved" and t.veto is None
 
 
@@ -181,7 +200,7 @@ def test_veto_while_open_and_a_pending_spend_after_it():
     p = prop()
     ledger = base_ledger(p) + [vote(0, "yes", H0 + 30), tx("out", 10_000, veto_memo(SLUG, 1, H), H0 + 31),
                                tx("out", ZEC, spend_memo(SLUG, "x", proposal_id=1), None, tip=H0 + 40)]
-    t = tally(p, ledger, H0 + 40)
+    t = tz(p, ledger, H0 + 40)
     assert t.status == "vetoed" and t.spends[0]["flag"] == "vetoed"
 
 
@@ -197,7 +216,7 @@ def milestone_case(report_at, m2_at, tip=TIP, due=(DL + 30, DL + 80)):
         rows.append(tx("out", 10_000, report_memo(SLUG, 1, 1, H), report_at, tip))
     if m2_at:
         rows.append(tx("out", ZEC // 2, spend_memo(SLUG, "m2", proposal_id=1, milestone=2), m2_at, tip))
-    return p, tally(p, rows, tip)
+    return p, tz(p, rows, tip)
 
 
 def test_due_height_is_validated_and_pinned():
@@ -245,5 +264,5 @@ def test_milestones_without_due_height_need_no_report():
     rows = base_ledger(p) + [vote(0, "yes", H0 + 30)] + [
         tx("out", ZEC // 2, spend_memo(SLUG, f"m{k}", proposal_id=1, milestone=k), DL + FINALITY_DEPTH + k)
         for k in (1, 2)]
-    t = tally(p, rows, TIP)
+    t = tz(p, rows, TIP)
     assert t.flags == [] and t.spent_zat == ZEC and "overdue" not in t.milestones[0]
