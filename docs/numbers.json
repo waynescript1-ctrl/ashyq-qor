@@ -63,6 +63,30 @@
   "text": "17",
   "source": "python -m tools bench (page weight is deterministic)"
  },
+ "findings_fixed": {
+  "text": "19",
+  "source": "docs/findings.json (python -m tools findings --counts)"
+ },
+ "findings_funds": {
+  "text": "10",
+  "source": "docs/findings.json (python -m tools findings --counts)"
+ },
+ "findings_observed": {
+  "text": "2",
+  "source": "docs/findings.json (python -m tools findings --counts)"
+ },
+ "findings_projects": {
+  "text": "8",
+  "source": "docs/findings.json (python -m tools findings --counts)"
+ },
+ "findings_prs": {
+  "text": "2",
+  "source": "docs/findings.json (python -m tools findings --counts)"
+ },
+ "findings_total": {
+  "text": "37",
+  "source": "docs/findings.json (python -m tools findings --counts)"
+ },
  "live2_status": {
   "text": "AUDIT PASS 8/8 on a fresh fund (19 Dec 2026)",
   "source": "infra/live.py run --phase 2"
@@ -72,11 +96,11 @@
   "source": "python -m tools bench (page weight is deterministic)"
  },
  "page_gzip_kb": {
-  "text": "309",
+  "text": "320",
   "source": "python -m tools bench (page weight is deterministic)"
  },
  "page_kb": {
-  "text": "619",
+  "text": "664",
   "source": "python -m tools bench (page weight is deterministic)"
  },
  "page_third_party": {
@@ -92,7 +116,7 @@
   "source": "python -m tools redteam"
  },
  "tests_passed": {
-  "text": "2084",
+  "text": "2096",
   "source": "pytest --collect-only -q, minus tests that need optional extras"
  },
  "tests_skipped": {
@@ -100,7 +124,7 @@
   "source": "tools/project_numbers.py OPTIONAL_TESTS"
  },
  "tests_total": {
-  "text": "2085",
+  "text": "2097",
   "source": "pytest --collect-only -q"
  }
 }

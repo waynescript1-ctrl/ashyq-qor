@@ -21,10 +21,10 @@
   "repo": "waynescript1-ctrl/unstoppable-kazakhstan",
   "what": "scanned the link's QR code on an Android emulator and paid 0.002 TAZ with its memo",
   "record": {
-   "branch": "status",
-   "commit": "286738d738a5316c249e860eb4469a72b6901697",
-   "file": "STATUS.md",
-   "line": "22:10"
+   "branch": "kazakhstan-edition",
+   "commit": "82fcd5b390a5f3d2e628755ab41339ce3074ce46",
+   "file": "docs/HOW_WE_TESTED.md",
+   "line": "Path step 2"
   }
  },
  "name": {
@@ -76,8 +76,8 @@
    "memo": "AQ1|dukeni-almaty|BWFVC0VA|#7 1000 KZT",
    "record": {
     "repo": "waynescript1-ctrl/unstoppable-kazakhstan",
-    "branch": "status",
-    "commit": "286738d738a5316c249e860eb4469a72b6901697"
+    "branch": "kazakhstan-edition",
+    "commit": "82fcd5b390a5f3d2e628755ab41339ce3074ce46"
    }
   }
  ]

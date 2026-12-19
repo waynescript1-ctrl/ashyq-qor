@@ -1,0 +1,25 @@
+# Build
+# zcash-devtool commit 8bb1378341765f2f0c88499a0b35581f24c905c1, rustc 1.100.1 (20ddd0171 2026-11-25)
+# run at 2026-12-19T15:54:16Z, lightwalletd: zecrocks (zec.rocks:443 / testnet.zec.rocks:443)
+
+$ git -C ~/zcash-devtool log -1 --format=%H %cd %s
+8bb1378341765f2f0c88499a0b35581f24c905c1 Thu Dec 17 10:34:52 2026 +0100 Merge pull request #287 from zcash/nu8_testing
+[exit 0]
+
+$ grep -A1 -E ^name = "(zip321|zcash_address|zcash_protocol|zcash_primitives|orchard)"$ ~/zcash-devtool/Cargo.lock
+name = "orchard"
+version = "0.17.0"
+--
+name = "zcash_address"
+version = "0.15.1"
+--
+name = "zcash_primitives"
+version = "0.32.1"
+--
+name = "zcash_protocol"
+version = "0.12.1"
+--
+name = "zip321"
+version = "0.11.0"
+[exit 0]
+

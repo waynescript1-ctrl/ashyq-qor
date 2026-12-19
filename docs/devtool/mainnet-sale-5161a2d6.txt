@@ -1,0 +1,13 @@
+# Mainnet sale 5161a2d6...7a2a (Ashyq Qor / Overpay paid report)
+# zcash-devtool commit 8bb1378341765f2f0c88499a0b35581f24c905c1, rustc 1.100.1 (20ddd0171 2026-11-25)
+# run at 2026-12-19T15:54:16Z, lightwalletd: zecrocks (zec.rocks:443 / testnet.zec.rocks:443)
+
+$ ~/zcash-devtool/target/release/zcash-devtool inspect --lookup --network main 5161a2d699a5d9675fe9c0009a7040bcb2d60164bd5b2909ca93032aa58e7a2a
+INFO zcash_devtool::remote: Connecting to zec.rocks:443
+Zcash transaction
+ - ID: 5161a2d699a5d9675fe9c0009a7040bcb2d60164bd5b2909ca93032aa58e7a2a
+ - Mined in main block 3693463
+ - Version: V6
+ - Consensus branch ID: Nu8
+[exit 0]
+

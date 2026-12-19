@@ -1,0 +1,103 @@
+# Mor seals on testnet: lookup by txid, then memos through a view-only wallet of the published sealer UFVK
+# zcash-devtool commit 8bb1378341765f2f0c88499a0b35581f24c905c1, rustc 1.100.1 (20ddd0171 2026-11-25)
+# run at 2026-12-19T15:54:17Z, lightwalletd: zecrocks (zec.rocks:443 / testnet.zec.rocks:443)
+
+$ ~/zcash-devtool/target/release/zcash-devtool inspect --lookup --network test dacf40f5e30d0ce08d5f9e69baa09e75bdd70ccfcfd6cdc9946b7ba0bf2773b4
+INFO zcash_devtool::remote: Connecting to testnet.zec.rocks:443
+Zcash transaction
+ - ID: dacf40f5e30d0ce08d5f9e69baa09e75bdd70ccfcfd6cdc9946b7ba0bf2773b4
+ - Mined in test block 4762100
+ - Version: V6
+ - Consensus branch ID: Nu8
+[exit 0]
+
+$ ~/zcash-devtool/target/release/zcash-devtool inspect --lookup --network test 975cd7e78cebe229555c619bd58ead0fc3c041286228846aee5b51a67562c080
+INFO zcash_devtool::remote: Connecting to testnet.zec.rocks:443
+Zcash transaction
+ - ID: 975cd7e78cebe229555c619bd58ead0fc3c041286228846aee5b51a67562c080
+ - Mined in test block 4762217
+ - Version: V6
+ - Consensus branch ID: Nu8
+[exit 0]
+
+$ ~/zcash-devtool/target/release/zcash-devtool inspect --lookup --network test 85baacf915970db92a149750a0feb67757f2c200747417d6b3a4a8f0b369f89d
+INFO zcash_devtool::remote: Connecting to testnet.zec.rocks:443
+Zcash transaction
+ - ID: 85baacf915970db92a149750a0feb67757f2c200747417d6b3a4a8f0b369f89d
+ - Mined in test block 4762782
+ - Version: V6
+ - Consensus branch ID: Nu8
+[exit 0]
+
+# UFVK file: mor/proof/sealer.ufvk.txt (public), birthday: mor/proof/sealer.birthday.txt
+$ ~/zcash-devtool/target/release/zcash-devtool wallet -w ~/devtool-view/mor init-fvk --name mor-sealer --fvk uviewtest1ygtwp30q6shgq2vnqqah8jmsp0vkjh3ftnc9hvmzga64rfhhg84wugfvvgt9scaf45ect4laf6vlgpfl08dpwzc565h54vnc3lqjh9kuvt8caexkzla2ng22zmfn2alpe9ra04t06wmau058azj3adppd95w7dnr434wvvd39a7dwurjupd8gjtakkzg9un79lq268f7um69zkzjmd8h243jqx7da2sjr5n232ns59j9mjgac8mz9cnhwwlftjtyqy4pj6cj3sl46algvslk6mjfjy4ev4hvj49wjxrc632u5ztjzeznnee2e53erw6htxfdp0nhv9qpf9flysva53uskrnt9m6c3m3zxyjch5nsvqy23v7qgy9dts4hlfmfmxavp5kcpcttkc2f7fy4qtewzmfle94245sq4fh8su3cln6jx5tv5dq9504qd582yd0grsjpc7g3acrzddwffhy5380k9qm5n7u6fmcmz96pfry67uhkgatd --birthday 4761985 -s zecrocks
+INFO zcash_devtool::remote: Connecting to testnet.zec.rocks:443
+[exit 0]
+
+$ ~/zcash-devtool/target/release/zcash-devtool wallet -w ~/devtool-view/mor sync -s zecrocks  [exit 0, log in ~/devtool-view/mor.sync.log]
+
+$ ~/zcash-devtool/target/release/zcash-devtool wallet -w ~/devtool-view/mor enhance -s zecrocks  [exit 0, log in ~/devtool-view/mor.enhance.log]
+
+$ ~/zcash-devtool/target/release/zcash-devtool wallet -w ~/devtool-view/mor list-tx
+Transactions:
+5569b29de28f2c6a31a6a7ede07e2a2ab1e837daa679fce736d69703a28c647e
+     Mined: 4762086 (2026-12-19 10:28:54.0 +00:00:00)
+    Amount:   0.01000000 TAZ
+  Fee paid:   0.00010000 TAZ
+  Sent 0 notes, received 1 notes, 0 memos
+  Output 1 (Ironwood)
+    Value:   0.01000000 TAZ
+    Received by account: d06765db-0973-4e33-9bb7-55c81704b865 (mor-sealer)
+    To: utest17m0hlxp853rg40gke67gdsepqg5kqv5w8ufr9ws6pfggw4jghvaks0pppfa9drdcwzluz0p0kcf0ejvmrqhke5044rtd4dsh9uknr4g8
+    Memo: Memo::Empty
+dacf40f5e30d0ce08d5f9e69baa09e75bdd70ccfcfd6cdc9946b7ba0bf2773b4
+     Mined: 4762100 (2026-12-19 10:34:10.0 +00:00:00)
+    Amount:   0.00010000 TAZ
+  Fee paid:   0.00010000 TAZ
+  Sent 0 notes, received 0 notes, 1 memos
+  Output 0 (Ironwood)
+    Value:   0.00010000 TAZ (Change)
+    To: utest1a24alythf9u3wlzxhz5qf6xcph8zy29uu9q73tnmszqus6m752qddp8zdgmf62j7l2xxhr6s02yx4rle3992je4hy7n6agykks7xywxl
+    Memo: Memo::Text("MOR1|1ae63081a6af993b5c00de78206e36655cfdc60b7dd872c8cbcb59a6d36a0e4d")
+  Output 1 (Ironwood)
+    Value:   0.00980000 TAZ (Change)
+    Memo: Memo::Empty
+975cd7e78cebe229555c619bd58ead0fc3c041286228846aee5b51a67562c080
+     Mined: 4762217 (2026-12-19 11:24:25.0 +00:00:00)
+    Amount:   0.00010000 TAZ
+  Fee paid:   0.00010000 TAZ
+  Sent 0 notes, received 0 notes, 1 memos
+  Output 0 (Ironwood)
+    Value:   0.00010000 TAZ (Change)
+    To: utest1h3qk8aj5pmtw5zr9dyrg7dt6q3duytv8ma4ppqdyhah95224rypflapepk3x37wl32kal7nrun4dd38yca2nyvgtjfttqnzh7us3aeym
+    Memo: Memo::Text("MOR1|a18fde3559484d5bfd7c31fab8ecf8b073c3b7120d560d55d3ae0638e5ae9f84|B5")
+  Output 1 (Ironwood)
+    Value:   0.00970000 TAZ (Change)
+    Memo: Memo::Empty
+9f76e7ed02d46e7eb6901926d2b4aaf52960d4c2c45a2acec072cfa5bce23817
+     Mined: 4762687 (2026-12-19 14:30:28.0 +00:00:00)
+    Amount:   0.00110000 TAZ
+  Fee paid:   0.00010000 TAZ
+  Sent 1 notes, received 0 notes, 1 memos
+  Output 0 (Ironwood)
+    Value:   0.00100000 TAZ
+    Sent from account: d06765db-0973-4e33-9bb7-55c81704b865 (mor-sealer)
+    To: utest179hywkq2nhwwu5mjkx4gmvuy0sml3hx6uykmn4mzjn2p7tnmqpjdggc9h3k9qjyg29a3h2az9eu6ryf9nhpzkz3dxy3hx8y5jy4wvkfa
+    Memo: Memo::Text("zip321-kit live test 2026-12-19: this link was built by python -m zip321 make")
+  Output 1 (Ironwood)
+    Value:   0.00870000 TAZ (Change)
+    Memo: Memo::Empty
+85baacf915970db92a149750a0feb67757f2c200747417d6b3a4a8f0b369f89d
+     Mined: 4762782 (2026-12-19 15:10:11.0 +00:00:00)
+    Amount:   0.00010000 TAZ
+  Fee paid:   0.00010000 TAZ
+  Sent 0 notes, received 0 notes, 1 memos
+  Output 0 (Ironwood)
+    Value:   0.00850000 TAZ (Change)
+    Memo: Memo::Empty
+  Output 1 (Ironwood)
+    Value:   0.00010000 TAZ (Change)
+    To: utest1vmlqrfa3p2c8868taqty3nw0kxj383w7zls5fntnelt22muuu6ztrun0cpjgpwpk9mzgwq58dn9fr2a8tahqtwqtrgr3pfkwnvh7t979
+    Memo: Memo::Text("MOR1|48a672f3bfc8798e1b4ac874f34ef88670e4b81575c814324d3c9fe66a9ac662|B7")
+[exit 0]
+

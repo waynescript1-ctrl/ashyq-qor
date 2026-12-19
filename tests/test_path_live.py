@@ -66,7 +66,7 @@ def test_live_path_on_the_committed_record_offline():
     text = "\n".join(e for s in steps for e in s.evidence)
     for needle in (DONATION[:16], "block 4763020", "115X5DVS", "auyl-mektep raised 1640000 zat",
                    "AUDIT PASS 4/4", "recomputes byte for byte", "664ba365f4461601", "block 4763093",
-                   "7001c6198300ff77", "29e605fdb89f5eef", "286738d738a5", "e38f2f65851a"):
+                   "7001c6198300ff77", "29e605fdb89f5eef", "82fcd5b390a5", "e38f2f65851a"):
         assert needle in text, needle
 
 

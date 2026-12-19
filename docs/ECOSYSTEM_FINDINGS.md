@@ -5,12 +5,15 @@ meant using testnet infrastructure, wallets and ZIP-321 links the way a real don
 page lists what we ran into that affects other builders and real users, with the evidence, what
 we did in this repository, and what is still open.
 
+The ledger of everything our five tools found in wallets, libraries and specs, with before and after, is
+[FINDINGS.md](FINDINGS.md); this page keeps the notes from building the fund itself.
+
 Every claim below links to the source we read or the command we ran. Where we could not check
 something, we say so. Dates are December 2026.
 
 | # | Finding | Who it affects | Status |
 |---|---|---|---|
-| 1 | Unstoppable Wallet (Android) drops the `memo` of a ZIP-321 payment link, and ignores `req-` parameters | Anyone paying a memo-carrying link with Unstoppable | Fixed on our side (warnings, wallet list); patch for Unstoppable planned, not yet submitted |
+| 1 | Unstoppable Wallet (Android) drops the `memo` of a ZIP-321 payment link, and ignores `req-` parameters | Anyone paying a memo-carrying link with Unstoppable | Fixed on our side (warnings, wallet list); fix for Unstoppable in upstream PR [#10080](https://github.com/horizontalsystems/unstoppable-wallet-android/pull/10080), open (row U5 of [FINDINGS.md](FINDINGS.md)) |
 | 2 | Wallet ZIP-321 parsers disagree on edge cases (empty values, unknown parameters, new address prefixes) | Anyone generating payment links | Fixed in this repository (we emit only what every parser accepts); not reported upstream |
 | 3 | zecd's guidance treats a UFVK as a secret; a public fund has to publish one | Funds, charities, DAOs that want auditable books | Documented trade-off ("cost of transparency"); proposal in the draft ZIP |
 | 4 | No shared format for auditable fund memos (donation, vote, proposal anchor, spend) | Wallets, explorers, auditors | Proposal: [ZIP_DRAFT_PUBLIC_FUND_MEMOS.md](ZIP_DRAFT_PUBLIC_FUND_MEMOS.md) (draft, not submitted) |
@@ -79,7 +82,8 @@ padding (reject `+`, `/`, `=` and more than 512 bytes, as ZIP 321 requires), rej
 `req-` parameters, refuse `address.1=` style multi-recipient links explicitly rather than paying
 the first recipient, and pass the memo through the deep-link path in `MainViewModel.kt`. Unit
 tests in plain JUnit with the ZIP 321 examples and one of our `AQ1|...` memos (the same vector
-our `core/zip321.py` tests use). **Status: planned, not yet submitted.**
+our `core/zip321.py` tests use). **Status: submitted as upstream PR
+[#10080](https://github.com/horizontalsystems/unstoppable-wallet-android/pull/10080) on 19 Dec, open.**
 
 ## 2. Wallet ZIP-321 parsers disagree on edge cases
 

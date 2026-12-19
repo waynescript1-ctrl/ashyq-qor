@@ -98,6 +98,16 @@ def counts(root: Path = ROOT, ids: list[str] | None = None) -> dict[str, tuple[s
     out["page_gzip_kb"] = (_kb(p["gzip_bytes"]), src)
     out["page_third_party"] = (str(p["third_party_requests"]), src)
     out["campaign_json_kb"] = (_kb(p["campaign_json_bytes"]), src)
+
+    from tools import findings
+    f = findings.counts(findings.load(root))
+    src = "docs/findings.json (python -m tools findings --counts)"
+    out["findings_total"] = (str(f["total"]), src)
+    out["findings_projects"] = (str(f["projects"]), src)
+    out["findings_fixed"] = (str(f["fixed"]), src)
+    out["findings_prs"] = (str(f["upstream_prs"]), src)
+    out["findings_funds"] = (str(f["by_severity"]["funds"]), src)
+    out["findings_observed"] = (str(f["by_status"]["observed"]), src)
     return out
 
 

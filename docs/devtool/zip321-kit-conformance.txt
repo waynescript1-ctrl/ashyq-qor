@@ -1,0 +1,59 @@
+# zip321-kit: 147 ZIP 321 vectors through zcash-devtool inspect
+# zcash-devtool commit 8bb1378341765f2f0c88499a0b35581f24c905c1; zip321-kit branch devtool-check at 1f9be82
+# run at 2026-12-19T15:54:49Z on Windows 11, devtool in WSL
+
+$ python tools/devtool_compare.py --json tools/conformance/results/zcash-devtool-inspect.json
+zcash-devtool 8bb1378341765f2f0c88499a0b35581f24c905c1: 132/147 vectors agree with zip321-kit
+  zip-valid-assets-fixed: rejected (NOT_ZIP321), expected valid
+  amount-valid-0: rejected (NOT_ZIP321), expected valid
+  unknown-optional-valueless: rejected (NOT_ZIP321), expected valid
+  empty-request: accepted, expected rejection (EMPTY_REQUEST)
+  no-payments: accepted, expected rejection (NO_PAYMENTS)
+  label-bad-escape: accepted, expected rejection (INVALID_PERCENT_ENCODING)
+  label-truncated-escape: accepted, expected rejection (INVALID_PERCENT_ENCODING)
+  empty-params-between: rejected (NOT_ZIP321), expected valid
+  scheme-uppercase: rejected (NOT_ZIP321), expected valid
+  key-uppercase: payment 0: amount_zat = None, expected '100000000'
+  key-case-duplicate: accepted, expected rejection (DUPLICATE_PARAM)
+  addr-sapling-uppercase: payment 0: address = 'zs1mrhc9y7jdh5r9ece8u5khgvj9kg0zgkxzdduyv0whkg7lkcrkx5xqem3e48avjq9wn2rukydkwn', expected 'ZS1MRHC9Y7JDH5R9ECE8U5KHGVJ9KG0ZGKXZDDUYV0WHKG7LKCRKX5XQEM3E48AVJQ9WN2RUKYDKWN'
+  addr-mixed-networks: accepted, expected rejection (MIXED_NETWORKS)
+  network-context-mismatch: accepted, expected rejection (NETWORK_MISMATCH)
+  asset-ua-orchard: rejected (NOT_ZIP321), expected valid
+  memo-512: memo shown only as first byte 'f6' (same)
+  memo-dash-underscore: memo shown only as first byte 'fb' (same)
+[exit 0]
+
+# same 15 vectors failed by the zip321 crate 0.11.0 adapter (tools/conformance/results/zip321-crate-0-11-0-rust.json):
+identical failure sets: True | only crate: [] | only devtool: []
+
+# raw devtool output for three vectors
+# vector zip-valid-sapling-memo (valid=True)
+$ zcash-devtool inspect 'zcash:ztestsapling10yy2ex5dcqkclhc7z7yrnjq2z6feyjad56ptwlfgmy77dmaqqrl9gyhprdx59qgmsnyfska2kez?amount=1&memo=VGhpcyBpcyBhIHNpbXBsZSBtZW1vLg&message=Thank%20you%20for%20your%20purchase'
+ZIP 321 payment request
+ - Payment count: 1
+ - Total: 100000000 zatoshis (1 ZEC)
+
+ Payment #0:
+   - Address: ztestsapling10yy2ex5dcqkclhc7z7yrnjq2z6feyjad56ptwlfgmy77dmaqqrl9gyhprdx59qgmsnyfska2kez
+   - Amount: 100000000 zatoshis (  1.00000000 ZEC)
+   - Memo: 'This is a simple memo.'
+   - Message: Thank you for your purchase
+[exit 0]
+
+# vector label-bad-escape (valid=False)
+$ zcash-devtool inspect 'zcash:zs1mrhc9y7jdh5r9ece8u5khgvj9kg0zgkxzdduyv0whkg7lkcrkx5xqem3e48avjq9wn2rukydkwn?label=%ZZ'
+ZIP 321 payment request
+ - Payment count: 1
+One or more payments does not include a value; cannot compute total.
+
+ Payment #0:
+   - Address: zs1mrhc9y7jdh5r9ece8u5khgvj9kg0zgkxzdduyv0whkg7lkcrkx5xqem3e48avjq9wn2rukydkwn
+   - Amount: not specified
+   - Label: %ZZ
+[exit 0]
+
+# vector empty-params-between (valid=True)
+$ zcash-devtool inspect 'zcash:zs1mrhc9y7jdh5r9ece8u5khgvj9kg0zgkxzdduyv0whkg7lkcrkx5xqem3e48avjq9wn2rukydkwn?amount=1&&message=hi'
+String does not match known Zcash data formats.
+[exit 2]
+
