@@ -1,0 +1,43 @@
+# Student club voting
+
+The four starter steps of a club vote (create a proposal, check eligibility, collect votes, tally), as one command on demo data and as pages of the app. Members are donor codes that paid dues to the club's campaign; a member's weight is their dues, so equal dues give one member one vote.
+
+## One command (DEMO DATA)
+
+```bash
+python -m tools club demo --lang kk      # or ru, en; --members 3..40 (default 6, the last one has not paid)
+python -m tools club budget --lang ru    # participatory budgeting: three proposals, one budget
+```
+
+Both run on a fresh MockChain (no real coins, no network) and print every step in plain words. They drive the app's own code: dues and votes are chain rows, eligibility is `POST /api/voting`, each vote is built by `POST /api/proposals/<id>/vote`, the tally is `core.governance.tally_all`, and the last step is `core.audit` compared with the app's answers. The demo ends with `AUDIT PASS 16/16` and exit code 0. Code: `tools/club.py`; tests: `tests/test_club.py`.
+
+| Step | In `club demo` | On the page / live |
+|---|---|---|
+| 1. Create a proposal | P1 with a conflict-of-interest disclosure and milestones M1, M2, checked by the same validators as a fund file; its sha256 is pinned on chain (`AQ1\|slug\|PROP\|P1\|...`) | Draft in the fund file, then `python infra/live.py propose --draft 1` ([GOVERNANCE_FIT.md](GOVERNANCE_FIT.md#the-four-starter-steps-student-club-voting)) |
+| 2. Check eligibility | Each member's weight from `POST /api/voting`; the member without dues is refused with `no_weight` | Page `#/c/<slug>/vote/<id>`: the vote key stays in the browser, only the donor code is sent |
+| 3. Collect votes | One vote per member, one changes their mind (the last vote counts, the first becomes `replaced`) | The page shows a ZIP-321 QR for a 0.0001 ZEC vote payment |
+| 4. Tally | Read while open, then after the deadline; the spend waits until deadline + 10 blocks, then pays M1 and M2 with milestone memos | Proposal card on the campaign page; `#/c/<slug>/compare`; `python -m core.governance proposals.json` |
+
+## Participatory budgeting
+
+`club budget` publishes three proposals for one budget (70 % of the dues raised). Members vote on each. The rule is `allocate()` in `tools/club.py`:
+
+- only approved proposals can be funded (the tally's own rule: more yes than no weight, quorum if set);
+- they are ranked by yes weight; ties by yes minus no weight, then the smaller amount, then the lower id;
+- down the ranking, a proposal is funded if its whole amount fits what is left, otherwise it is skipped (`does_not_fit`) and the next one is tried.
+
+In the demo P1 is funded, P2 does not fit what is left, P3 is funded. The allocation is computed by the tool and printed; the chain enforces nothing about the budget, but each spend is still checked against its own proposal and the audit passes.
+
+## Compare page
+
+`#/compare` (header on wide screens, footer everywhere) opens `#/c/<slug>/compare` for the first campaign with proposals: proposals side by side (status, amount, yes and no weight with voters, turnout, deadline, disclosure, milestones spent against approved, counted and flagged payments) and the campaign's spending over time (a step chart and a table with running totals). It reads only `GET /api/campaigns/<slug>`, so it works on the demo (`python -m tools demo`) and in the static replay of live run 2 (`python -m tools snapshot --chain replay`, then open `dist/snapshot-live2/index.html#/compare`). Code: `web/compare.js`; tests: `tests/test_compare_page.py`.
+
+## What is demo and what is live
+
+- Demo: the club, its members, dues, votes and spends in `club demo` and `club budget` exist only in memory and are labelled DEMO DATA. No club exists on testnet.
+- Live: the same rules ran on public testnet in run 2 ([LIVE_RUN.md](LIVE_RUN.md)); its replay shows on the Compare page.
+- Not built: the budget split is not enforced on chain or in the API, and votes are weighted by money, not one person one vote; equal dues are the club's way to make them equal.
+
+## One thing we found
+
+A donor code has one vote-key chain shared by all proposals. Two votes by the same member mined in the same block are ordered by txid, so the higher key level can be read first and the other vote becomes `stale_key`. `club budget` therefore mines one vote per block; a member voting on several proposals from a wallet should wait for each vote to be mined.
