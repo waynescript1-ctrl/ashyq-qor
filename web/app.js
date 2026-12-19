@@ -105,7 +105,7 @@
   }
   async function api(path, opts) {
     const r = await fetch(path, { credentials: "same-origin", referrerPolicy: "no-referrer", ...opts });
-    if (!opts?.method || opts.method === "GET") noteOffline(r.headers.get("X-AQ-Offline"));
+    if (!opts?.method || opts.method === "GET") noteOffline(r.headers?.get?.("X-AQ-Offline") ?? null);
     let bad = false;
     const body = await r.json().catch(() => { bad = true; return {}; });
     if (r.ok && bad) { const e = new Error("bad_response"); e.status = r.status; throw e; }  // a 200 that is not JSON (proxy page, captive portal) is a failed load, not data
