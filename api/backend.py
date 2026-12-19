@@ -23,8 +23,8 @@ from core import explorer as explorer_mod
 from core import health as health_mod
 from core import votekey
 from core.chain_mock import MockChain, seed_demo
-from core.governance import (VOTE_AMOUNT_ZAT, VoteError, VoteRule, build_vote, check_disclosure, check_milestones,
-                             check_recipient_codes, key_levels, load_proposal, tally_all, weights)
+from core.governance import (VOTE_AMOUNT_ZAT, VoteError, VoteRule, build_vote, check_arguments, check_disclosure,
+                             check_milestones, check_recipient_codes, key_levels, load_proposal, tally_all, weights)
 from core.memo import (SLUG_RE, MemoError, deleg_memo, normalize_donor_code, normalize_vote_key, validate_slug,
                        vote_memo)
 from core.models import MAX_MONEY_ZAT, Campaign, Proposal, utc_now_iso
@@ -222,7 +222,8 @@ class Backend:
 
         ``{"campaigns": [{slug, title_kk, title_ru, title_en, address, goal_zat}],
            "proposals": [{id, campaign_slug, title_*, amount_zat, recipient, deadline_height, quorum_bps?,
-                          disclosure_*?, milestones?: [{title_*, amount_zat}]}]}``
+                          disclosure_*?, milestones?: [{title_*, amount_zat}],
+                          arguments?: {for|against|if_approved|if_rejected: {kk, ru, en}}}]}``
         ``address: "auto"`` asks the watch-only wallet for a fresh diversified address once.
 
         Every field is checked before anything is stored (ValueError otherwise): slugs follow
@@ -262,6 +263,7 @@ class Backend:
                 disclosure = {f"disclosure_{lang}": check_disclosure(p.get(f"disclosure_{lang}"))
                               for lang in ("kk", "ru", "en")}
                 milestones = check_milestones(p.get("milestones"), amount)
+                arguments = check_arguments(p.get("arguments"))
                 codes = {k: check_recipient_codes(p.get(k), k) for k in ("recipient_codes", "conflicted_codes")}
             except ValueError as e:
                 raise ValueError(f"fund file: proposal {p.get('id')!r}: {e}") from None
@@ -274,7 +276,7 @@ class Backend:
                 deadline_height=_int(p, "deadline_height", 0, 10**10),
                 created_at=_text(p, "created_at", required=False) or utc_now_iso(),
                 quorum_bps=_int(p, "quorum_bps", 0, 10_000, default=0),
-                milestones=milestones, **disclosure))
+                milestones=milestones, arguments=arguments, **disclosure))
         for c in camps:
             self.store.upsert_campaign(c)
         for pr in props:

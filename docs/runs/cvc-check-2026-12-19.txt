@@ -1,0 +1,14 @@
+Coinholder Voting Chain cross-check, 2026-12-19T21:18:42Z
+configuration: https://voting.valargroup.org/prod/dynamic-voting-config.json (14 vote servers)
+auditor guide: https://tally.valargroup.org/ -> OK (names the tally-results endpoint, the configuration and ea_pk)
+rounds listed by: valargroup
+
+PASS     round bb9698773f85ba43... ended 2026-12-17: 14/14 servers agree on 33 tally rows (digest f92def2585669009), ea_pk = attestation
+         (THIS IS A TEST VOTE, NOT THE REAL VOTE.) Part 2 of 2 of the Q4 2026 round of the Coinholder-Directed Retroact
+PASS     round 27166c0489bf35eb... ended 2026-12-17: 14/14 servers agree on 46 tally rows (digest dd27b56b78e44206), ea_pk = attestation
+         (THIS IS A TEST VOTE, NOT THE REAL VOTE.) Part 1 of 2 of the Q4 2026 round of the Coinholder-Directed Retroact
+PASS     round e3fd309ee92b3baf... ended 2026-12-11: 14/14 servers agree on 0 tally rows (digest 4f53cda18c2baa0c), ea_pk = attestation (every server publishes an empty tally)
+         (THIS IS A TEST VOTE, NOT THE REAL VOTE.) Part 2 of 2 of the Q4 2026 round of the Coinholder-Directed Retroact
+
+PASS: 3 of 3 rounds
+Not checked: the threshold decryption itself (svoted query vote verify-tally on a full node) and the attestation signatures.

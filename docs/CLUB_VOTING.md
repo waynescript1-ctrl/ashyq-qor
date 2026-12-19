@@ -28,6 +28,10 @@ Both run on a fresh MockChain (no real coins, no network) and print every step i
 
 In the demo P1 is funded, P2 does not fit what is left, P3 is funded. The allocation is computed by the tool and printed; the chain enforces nothing about the budget, but each spend is still checked against its own proposal and the audit passes.
 
+### The page `#/club`
+
+`python -m tools club page` runs the same budget round and writes [club/page.json](club/page.json) (`--check` compares only); the app serves it at `GET /api/club` and the static snapshot freezes it. The page (header link "Club vote", kk / ru / en, labelled DEMO DATA) shows the members with their dues, every ballot and whether it counted, each proposal counted two ways (by weight in ZEC, as the fund counts, and one member one vote over the same counted ballots), and the budget split under either count with a switch. In the demo they disagree on P3: by weight 0.03 against 0.02 ZEC (one member paid two months), by heads 2 against 2, a tie, so rejected; the weighted split funds P1 and P3, the head count only P1. Every number on the page comes from that file. Tests: `tests/test_club_page.py`.
+
 ## A quarterly round after ZIP 1016
 
 ```bash
@@ -39,7 +43,7 @@ python -m tools quarterly --from 3150001 --to 3150046 --out dist/quarterly
 
 ## Compare page
 
-`#/compare` (header on wide screens, footer everywhere) opens `#/c/<slug>/compare` for the first campaign with proposals: proposals side by side (status, amount, yes and no weight with voters, turnout, deadline, disclosure, milestones spent against approved, counted and flagged payments) and the campaign's spending over time (a step chart and a table with running totals). It reads only `GET /api/campaigns/<slug>`, so it works on the demo (`python -m tools demo`) and in the static replay of live run 2 (`python -m tools snapshot --chain replay`, then open `dist/snapshot-live2/index.html#/compare`). Code: `web/compare.js`; tests: `tests/test_compare_page.py`.
+`#/compare` (header on wide screens, footer everywhere) opens `#/c/<slug>/compare` for the first campaign with proposals: proposals side by side (status, amount, yes and no weight with voters, turnout, deadline, disclosure, arguments for and against and the consequence of approval or rejection when the proposal states them, milestones spent against approved, counted and flagged payments) and the campaign's spending over time (a step chart and a table with running totals). It reads only `GET /api/campaigns/<slug>`, so it works on the demo (`python -m tools demo`) and in the static replay of live run 2 (`python -m tools snapshot --chain replay`, then open `dist/snapshot-live2/index.html#/compare`). Code: `web/compare.js`; tests: `tests/test_compare_page.py`.
 
 ## What is demo and what is live
 

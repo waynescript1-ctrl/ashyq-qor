@@ -4,6 +4,7 @@
 (function (root) {
   "use strict";
 
+  var ARG_KINDS = ["for", "against", "if_approved", "if_rejected"];
   var ANCHOR = /^AQ1\|[^|]+\|PROP\|P(\d+)\|/;
   var SPEND = /^AQ1\|[^|]+\|OUT\|P(\d+)\|(?:[Mm]([1-9][0-9]?)\s*\|)?/;
   var confirmed = function (tx) { return tx.block_height != null && tx.confirmations > 0; };
@@ -107,6 +108,15 @@
           var d = p.r.proposal["disclosure_" + lang] || p.r.proposal.disclosure_en || p.r.proposal.disclosure_ru || p.r.proposal.disclosure_kk || "";
           return d ? h.esc(d) : '<span class="hint">' + h.t("p_disclosure_none") + "</span>";
         }) +
+        // arguments and consequences: optional proposal field (core.governance.check_arguments), rows only when one has them
+        (ps.some(function (p) { return p.r.proposal.arguments && Object.keys(p.r.proposal.arguments).length; }) ?
+          ARG_KINDS.map(function (k) {
+            return row(h.t("cmp_arg_" + k), function (p) {
+              var a = (p.r.proposal.arguments || {})[k] || {};
+              var s = a[lang] || a.en || a.ru || a.kk || "";
+              return s ? h.esc(s) : '<span class="hint">' + h.t("cmp_arg_none") + "</span>";
+            });
+          }).join("") : "") +
         row(h.t("p_milestones"), function (p) {
           if (!(p.r.milestones || []).length) return '<span class="hint">' + h.t("cmp_no_ms") + "</span>";
           return '<ul class="cmp-ms">' + p.r.milestones.map(function (m) {

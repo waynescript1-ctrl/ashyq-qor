@@ -106,7 +106,10 @@ class Proposal:
     in the proposal's own words); empty means nothing was declared.
     ``milestones``: tranches of the amount, ``[{title_kk, title_ru, title_en,
     amount_zat}]``; a spend names one with ``M<n>|`` after ``P<id>|`` in its memo.
-    The last two enter the digest only when set (see governance.proposal_digest).
+    ``arguments``: optional reading aid, ``{"for"|"against"|"if_approved"|"if_rejected": {kk, ru, en}}``:
+    the case for and against and what follows either way, in the proposer's or the fund's words
+    (governance.check_arguments).
+    The last three enter the digest only when set (see governance.proposal_digest).
     """
 
     id: int
@@ -123,6 +126,7 @@ class Proposal:
     disclosure_ru: str = ""
     disclosure_en: str = ""
     milestones: list[dict[str, Any]] = field(default_factory=list)
+    arguments: dict[str, dict[str, str]] = field(default_factory=dict)
 
     def title(self, lang: str = "kk") -> str:
         return {"kk": self.title_kk, "ru": self.title_ru, "en": self.title_en}.get(lang) or self.title_en
@@ -131,8 +135,15 @@ class Proposal:
         d = {"kk": self.disclosure_kk, "ru": self.disclosure_ru, "en": self.disclosure_en}
         return d.get(lang) or self.disclosure_en or self.disclosure_ru or self.disclosure_kk
 
+    def argument(self, kind: str, lang: str = "kk") -> str:
+        d = self.arguments.get(kind) or {}
+        return d.get(lang) or d.get("en") or d.get("ru") or d.get("kk") or ""
+
     def to_dict(self) -> dict[str, Any]:
-        return asdict(self)
+        d = asdict(self)
+        if not d.get("arguments"):  # absent, not {}: tallies and packs of proposals without arguments keep their bytes
+            d.pop("arguments", None)
+        return d
 
 
 @dataclass

@@ -1,0 +1,3152 @@
+{
+ "tracker_commit": "54c45fd41e010ee81a404ccab887feb2a7179620",
+ "tracker_generated_at": "2026-12-15T06:29:10.084593+00:00",
+ "tracker_grants": [
+  {
+   "grant": "Developer Relations Engineer",
+   "grantee": "Pacu",
+   "category": "Dedicated Resource",
+   "program": "zcg_regular",
+   "status": "completed",
+   "milestones": 25,
+   "milestonesPaid": 22,
+   "usd": 247000,
+   "zec": 3470.17,
+   "firstPaid": "2024-10-04",
+   "lastPaid": "2026-06-01"
+  },
+  {
+   "grant": "User-Control for ZSAs",
+   "grantee": "QEDIT",
+   "category": "Infrastructure",
+   "program": "zcg_regular",
+   "status": "completed",
+   "milestones": 6,
+   "milestonesPaid": 6,
+   "usd": 649999.98,
+   "zec": 17929.25,
+   "firstPaid": "2024-07-01",
+   "lastPaid": "2026-05-07"
+  },
+  {
+   "grant": "Zcash (Both Transparent & Shielded Address) Support for Keystone Hardware Wallet",
+   "grantee": "Keystone Team",
+   "category": "Integration",
+   "program": "zcg_regular",
+   "status": "completed",
+   "milestones": 4,
+   "milestonesPaid": 4,
+   "usd": 180900,
+   "zec": 5120.29,
+   "firstPaid": "2025-04-29",
+   "lastPaid": "2025-04-29"
+  },
+  {
+   "grant": "Build Zaino To Deprecate Zcashd and Decentralize Zcash",
+   "grantee": "Zingo Labs",
+   "category": "Protocol Development",
+   "program": "zcg_regular",
+   "status": "completed",
+   "milestones": 5,
+   "milestonesPaid": 5,
+   "usd": 283800,
+   "zec": 9131.36,
+   "firstPaid": "2024-10-04",
+   "lastPaid": "2025-05-09"
+  },
+  {
+   "grant": "Upstream enhancements to librustzcash",
+   "grantee": "ChainSafe",
+   "category": "Integration",
+   "program": "zcg_regular",
+   "status": "open",
+   "milestones": 1,
+   "milestonesPaid": 0,
+   "usd": 16800,
+   "zec": 0,
+   "firstPaid": "",
+   "lastPaid": ""
+  },
+  {
+   "grant": "Coin Voting 2.0",
+   "grantee": "Hanh",
+   "category": "Non-Wallet Applications",
+   "program": "zcg_regular",
+   "status": "completed",
+   "milestones": 4,
+   "milestonesPaid": 4,
+   "usd": 200000,
+   "zec": 4839.61,
+   "firstPaid": "2025-05-19",
+   "lastPaid": "2025-07-11"
+  },
+  {
+   "grant": "Chainsafe Systems",
+   "grantee": "ChainSafe",
+   "category": "Wallets",
+   "program": "zcg_regular",
+   "status": "completed",
+   "milestones": 12,
+   "milestonesPaid": 12,
+   "usd": 168000,
+   "zec": 945.59,
+   "firstPaid": "2025-08-28",
+   "lastPaid": "2026-05-01"
+  },
+  {
+   "grant": "Zcash Brazil | 2025",
+   "grantee": "Zcash Brazil",
+   "category": "Community",
+   "program": "zcg_regular",
+   "status": "completed",
+   "milestones": 24,
+   "milestonesPaid": 21,
+   "usd": 206582.43,
+   "zec": 3878.74,
+   "firstPaid": "2025-01-31",
+   "lastPaid": "2025-12-29"
+  },
+  {
+   "grant": "ZecHub 2025: An Education Hub for Zcash",
+   "grantee": "ZecHub",
+   "category": "Education",
+   "program": "zcg_regular",
+   "status": "completed",
+   "milestones": 13,
+   "milestonesPaid": 13,
+   "usd": 238303,
+   "zec": 4529.07,
+   "firstPaid": "2025-01-22",
+   "lastPaid": "2026-01-02"
+  },
+  {
+   "grant": "ZSAs in NU7/ Zebra ZSA Integration",
+   "grantee": "QEDIT",
+   "category": "Integration",
+   "program": "zcg_regular",
+   "status": "completed",
+   "milestones": 7,
+   "milestonesPaid": 7,
+   "usd": 840000,
+   "zec": 22313.27,
+   "firstPaid": "2025-01-28",
+   "lastPaid": "2025-07-01"
+  },
+  {
+   "grant": "Zaino Completion",
+   "grantee": "Zingo Labs",
+   "category": "Protocol Development",
+   "program": "zcg_regular",
+   "status": "open",
+   "milestones": 3,
+   "milestonesPaid": 2,
+   "usd": 151240,
+   "zec": 550.77,
+   "firstPaid": "2025-05-27",
+   "lastPaid": "2026-05-20"
+  },
+  {
+   "grant": "ZSAs in NU7, H2 2025 extension",
+   "grantee": "QEDIT",
+   "category": "Integration",
+   "program": "zcg_regular",
+   "status": "completed",
+   "milestones": 6,
+   "milestonesPaid": 6,
+   "usd": 612119,
+   "zec": 6746.63,
+   "firstPaid": "2025-08-13",
+   "lastPaid": "2026-01-20"
+  },
+  {
+   "grant": "Maintenance and Improvements to Coin Voting",
+   "grantee": "Hanh",
+   "category": "Non-Wallet Applications",
+   "program": "zcg_regular",
+   "status": "open",
+   "milestones": 13,
+   "milestonesPaid": 12,
+   "usd": 314000,
+   "zec": 648.89954,
+   "firstPaid": "2025-12-22",
+   "lastPaid": "2026-12-07"
+  },
+  {
+   "grant": "Zcash Shielded support in Ledger Wallet and Ledger devices",
+   "grantee": "Ledger",
+   "category": "Wallets",
+   "program": "zcg_regular",
+   "status": "completed",
+   "milestones": 1,
+   "milestonesPaid": 1,
+   "usd": 300000,
+   "zec": 0,
+   "firstPaid": "2026-11-17",
+   "lastPaid": "2026-11-17"
+  },
+  {
+   "grant": "ZecHub 2026",
+   "grantee": "ZecHub",
+   "category": "Education",
+   "program": "zcg_regular",
+   "status": "open",
+   "milestones": 14,
+   "milestonesPaid": 13,
+   "usd": 433079.25,
+   "zec": 885.0142,
+   "firstPaid": "2026-01-02",
+   "lastPaid": "2026-12-02"
+  },
+  {
+   "grant": "OrchardZSA finalization",
+   "grantee": "QEDIT",
+   "category": "Integration",
+   "program": "zcg_regular",
+   "status": "completed",
+   "milestones": 3,
+   "milestonesPaid": 3,
+   "usd": 276558,
+   "zec": 1155.99,
+   "firstPaid": "2026-02-03",
+   "lastPaid": "2026-04-03"
+  },
+  {
+   "grant": "Zcash Brazil 2026",
+   "grantee": "Zcash Brazil",
+   "category": "Community",
+   "program": "zcg_regular",
+   "status": "open",
+   "milestones": 25,
+   "milestonesPaid": 23,
+   "usd": 344985,
+   "zec": 778.5809,
+   "firstPaid": "2025-12-29",
+   "lastPaid": "2026-11-30"
+  },
+  {
+   "grant": "Zcash Nigeria 2026",
+   "grantee": "Zcash Nigeria",
+   "category": "Community",
+   "program": "zcg_regular",
+   "status": "open",
+   "milestones": 24,
+   "milestonesPaid": 14,
+   "usd": 68600,
+   "zec": 139.1566,
+   "firstPaid": "2023-11-30",
+   "lastPaid": "2026-11-02"
+  },
+  {
+   "grant": "Zcash Community Media Infrastructure & Support | Zk Av Club 2026",
+   "grantee": "ZK AV Club",
+   "category": "Community",
+   "program": "zcg_regular",
+   "status": "open",
+   "milestones": 13,
+   "milestonesPaid": 12,
+   "usd": 228545,
+   "zec": 488.2376,
+   "firstPaid": "2026-01-29",
+   "lastPaid": "2026-12-01"
+  },
+  {
+   "grant": "Zcash Global en Español 2026",
+   "grantee": "Zcash Español",
+   "category": "Community",
+   "program": "zcg_regular",
+   "status": "open",
+   "milestones": 12,
+   "milestonesPaid": 11,
+   "usd": 111100,
+   "zec": 226.802,
+   "firstPaid": "2026-02-05",
+   "lastPaid": "2026-12-03"
+  },
+  {
+   "grant": "OneKey Zcash Hardware Support with Unified Wallet Architecture (Transparent + Shielded)",
+   "grantee": "OneKey",
+   "category": "Infrastructure",
+   "program": "zcg_regular",
+   "status": "open",
+   "milestones": 4,
+   "milestonesPaid": 1,
+   "usd": 45000,
+   "zec": 18.67,
+   "firstPaid": "2026-05-28",
+   "lastPaid": "2026-05-28"
+  },
+  {
+   "grant": "Feature Branch Testnet and Compatible Developer Tooling",
+   "grantee": "QEDIT",
+   "category": "Infrastructure",
+   "program": "zcg_regular",
+   "status": "open",
+   "milestones": 10,
+   "milestonesPaid": 2,
+   "usd": 455000,
+   "zec": 588.87,
+   "firstPaid": "2026-06-22",
+   "lastPaid": "2026-12-07"
+  },
+  {
+   "grant": "Zaino Release Stabilization",
+   "grantee": "Zingo Labs",
+   "category": "Infrastructure",
+   "program": "zcg_regular",
+   "status": "completed",
+   "milestones": 4,
+   "milestonesPaid": 4,
+   "usd": 200000,
+   "zec": 339.53,
+   "firstPaid": "2026-06-24",
+   "lastPaid": "2026-09-10"
+  },
+  {
+   "grant": "Zcash Türkiye 2026 Q3-4 - 2027 Q1-2-3-4",
+   "grantee": "Batuhan",
+   "category": "Community",
+   "program": "zcg_regular",
+   "status": "open",
+   "milestones": 19,
+   "milestonesPaid": 6,
+   "usd": 26400,
+   "zec": 38.4662,
+   "firstPaid": "2026-06-26",
+   "lastPaid": "2026-11-19"
+  },
+  {
+   "grant": "Offensive Security",
+   "grantee": "Phillip Williams",
+   "category": "Infrastructure",
+   "program": "zcg_regular",
+   "status": "open",
+   "milestones": 3,
+   "milestonesPaid": 2,
+   "usd": 88000,
+   "zec": 56.62,
+   "firstPaid": "2026-08-28",
+   "lastPaid": "2026-09-27"
+  },
+  {
+   "grant": "ELLIPAL Zcash Ironwood Shielded Transaction Support",
+   "grantee": "ELLIPAL",
+   "category": "Wallets",
+   "program": "zcg_regular",
+   "status": "open",
+   "milestones": 5,
+   "milestonesPaid": 2,
+   "usd": 95000,
+   "zec": 54.58,
+   "firstPaid": "2026-08-20",
+   "lastPaid": "2026-09-18"
+  },
+  {
+   "grant": "Constant-Time Hardening and Explicit Timing Semantics for Zcash Rust Cryptography",
+   "grantee": "Eryx",
+   "category": "Infrastructure",
+   "program": "zcg_regular",
+   "status": "open",
+   "milestones": 2,
+   "milestonesPaid": 0,
+   "usd": 10000,
+   "zec": 0,
+   "firstPaid": "",
+   "lastPaid": ""
+  },
+  {
+   "grant": "Pretty Good Policy for Zcash",
+   "grantee": "Pretty Good Policy for Zcash",
+   "category": "Dedicated Resource",
+   "program": "zcg_regular",
+   "status": "open",
+   "milestones": 5,
+   "milestonesPaid": 2,
+   "usd": 750000,
+   "zec": 352.04999,
+   "firstPaid": "2026-09-17",
+   "lastPaid": "2026-12-01"
+  },
+  {
+   "grant": "ZECsy Community Building: 12 Months of Zcash on the Ground [Revised]",
+   "grantee": "readymouse",
+   "category": "Community",
+   "program": "zcg_regular",
+   "status": "cancelled",
+   "milestones": 10,
+   "milestonesPaid": 4,
+   "usd": 461497,
+   "zec": 174.123,
+   "firstPaid": "2026-09-01",
+   "lastPaid": "2026-12-03"
+  },
+  {
+   "grant": "Zcash Arabia (August to December 2026)",
+   "grantee": "ZcashArabia",
+   "category": "Education",
+   "program": "zcg_regular",
+   "status": "open",
+   "milestones": 6,
+   "milestonesPaid": 5,
+   "usd": 27000,
+   "zec": 23.8995,
+   "firstPaid": "2026-08-31",
+   "lastPaid": "2026-11-30"
+  },
+  {
+   "grant": "Zcash WalletConnect Integration",
+   "grantee": "Noir Wallet",
+   "category": "Infrastructure",
+   "program": "zcg_regular",
+   "status": "open",
+   "milestones": 8,
+   "milestonesPaid": 2,
+   "usd": 50000,
+   "zec": 10.2653,
+   "firstPaid": "2026-09-02",
+   "lastPaid": "2026-10-01"
+  },
+  {
+   "grant": "24 Videos @zkMarketer",
+   "grantee": "Connaugh",
+   "category": "Education",
+   "program": "zcg_regular",
+   "status": "open",
+   "milestones": 3,
+   "milestonesPaid": 1,
+   "usd": 60000,
+   "zec": 29.0394,
+   "firstPaid": "2026-11-26",
+   "lastPaid": "2026-11-26"
+  },
+  {
+   "grant": "Colosseum | Crypto World's Fair | Zcash Track",
+   "grantee": "Colosseum",
+   "category": "Event Sponsorship",
+   "program": "zcg_regular",
+   "status": "open",
+   "milestones": 1,
+   "milestonesPaid": 0,
+   "usd": 150000,
+   "zec": 0,
+   "firstPaid": "",
+   "lastPaid": ""
+  },
+  {
+   "grant": "Zcash Network School Kazakhstan",
+   "grantee": "ZcashMe, Inc.",
+   "category": "Security",
+   "program": "zcg_regular",
+   "status": "open",
+   "milestones": 4,
+   "milestonesPaid": 3,
+   "usd": 21425,
+   "zec": 14.9484,
+   "firstPaid": "2026-09-28",
+   "lastPaid": "2026-12-07"
+  },
+  {
+   "grant": "Zcash Türkiye University Tour 2026 — ZCG",
+   "grantee": "Batuhan",
+   "category": "Event Sponsorship",
+   "program": "zcg_regular",
+   "status": "open",
+   "milestones": 2,
+   "milestonesPaid": 1,
+   "usd": 27000,
+   "zec": 22.162,
+   "firstPaid": "2026-10-09",
+   "lastPaid": "2026-10-09"
+  },
+  {
+   "grant": "Konclave: taking the viewing key off the coordinator",
+   "grantee": "DeegaLabs",
+   "category": "Wallets",
+   "program": "zcg_regular",
+   "status": "open",
+   "milestones": 3,
+   "milestonesPaid": 1,
+   "usd": 15000,
+   "zec": 5.697,
+   "firstPaid": "2026-12-11",
+   "lastPaid": "2026-12-11"
+  },
+  {
+   "grant": "Zcash Privacy & Adoption in Two Bolivian Universities by BlockivIA",
+   "grantee": "BlockivIA",
+   "category": "Education",
+   "program": "zcg_regular",
+   "status": "open",
+   "milestones": 3,
+   "milestonesPaid": 1,
+   "usd": 1500,
+   "zec": 0.6026,
+   "firstPaid": "2026-10-23",
+   "lastPaid": "2026-10-23"
+  },
+  {
+   "grant": "Block explorer + Testnet infrastructure 2026-27",
+   "grantee": "Cacho",
+   "category": "Infrastructure",
+   "program": "zcg_regular",
+   "status": "open",
+   "milestones": 1,
+   "milestonesPaid": 0,
+   "usd": 5000,
+   "zec": 0,
+   "firstPaid": "",
+   "lastPaid": ""
+  },
+  {
+   "grant": "Interoperable FROST co-signing for shielded ZEC: open specs and a reference implementation",
+   "grantee": "OpenPGP Wallet",
+   "category": "Infrastructure",
+   "program": "zcg_regular",
+   "status": "open",
+   "milestones": 3,
+   "milestonesPaid": 2,
+   "usd": 16500,
+   "zec": 14.453,
+   "firstPaid": "2026-11-12",
+   "lastPaid": "2026-11-16"
+  },
+  {
+   "grant": "Bitcoin Takeover Podcast",
+   "grantee": "Vlad Costea",
+   "category": "Media",
+   "program": "zcg_regular",
+   "status": "open",
+   "milestones": 2,
+   "milestonesPaid": 0,
+   "usd": 11000,
+   "zec": 0,
+   "firstPaid": "",
+   "lastPaid": ""
+  }
+ ],
+ "tracker_stalled": [
+  {
+   "grant": "Block explorer + Testnet infrastructure 2026-27",
+   "grantee": "Cacho",
+   "usd": 5000,
+   "milestones": 1,
+   "milestones_paid": 0,
+   "last_paid": null,
+   "days_since_payment": null,
+   "completion_pct": 0,
+   "note": "approved but never paid"
+  },
+  {
+   "grant": "Bitcoin Takeover Podcast",
+   "grantee": "Vlad Costea",
+   "usd": 11000,
+   "milestones": 2,
+   "milestones_paid": 0,
+   "last_paid": null,
+   "days_since_payment": null,
+   "completion_pct": 0,
+   "note": "approved but never paid"
+  },
+  {
+   "grant": "Upstream enhancements to librustzcash",
+   "grantee": "ChainSafe",
+   "usd": 16800,
+   "milestones": 1,
+   "milestones_paid": 0,
+   "last_paid": null,
+   "days_since_payment": null,
+   "completion_pct": 0,
+   "note": "approved but never paid"
+  },
+  {
+   "grant": "Colosseum | Crypto World's Fair | Zcash Track",
+   "grantee": "Colosseum",
+   "usd": 150000,
+   "milestones": 1,
+   "milestones_paid": 0,
+   "last_paid": null,
+   "days_since_payment": null,
+   "completion_pct": 0,
+   "note": "approved but never paid"
+  },
+  {
+   "grant": "Constant-Time Hardening and Explicit Timing Semantics for Zcash Rust Cryptography",
+   "grantee": "Eryx",
+   "usd": 10000,
+   "milestones": 2,
+   "milestones_paid": 0,
+   "last_paid": null,
+   "days_since_payment": null,
+   "completion_pct": 0,
+   "note": "approved but never paid"
+  },
+  {
+   "grant": "Zcash-Avalanche Elastic Subnet Bridge",
+   "grantee": "RedDev",
+   "usd": 210433,
+   "milestones": 7,
+   "milestones_paid": 5,
+   "last_paid": "2026-04-08",
+   "days_since_payment": 251,
+   "completion_pct": 71.4
+  },
+  {
+   "grant": "Zaino Completion",
+   "grantee": "Zingo Labs",
+   "usd": 151240,
+   "milestones": 3,
+   "milestones_paid": 2,
+   "last_paid": "2026-05-20",
+   "days_since_payment": 209,
+   "completion_pct": 66.7
+  },
+  {
+   "grant": "OneKey Zcash Hardware Support with Unified Wallet Architecture (Transparent + Shielded)",
+   "grantee": "OneKey",
+   "usd": 45000,
+   "milestones": 4,
+   "milestones_paid": 1,
+   "last_paid": "2026-05-28",
+   "days_since_payment": 201,
+   "completion_pct": 25.0
+  },
+  {
+   "grant": "ELLIPAL Zcash Ironwood Shielded Transaction Support",
+   "grantee": "ELLIPAL",
+   "usd": 95000,
+   "milestones": 5,
+   "milestones_paid": 2,
+   "last_paid": "2026-09-18",
+   "days_since_payment": 88,
+   "completion_pct": 40.0
+  },
+  {
+   "grant": "Offensive Security",
+   "grantee": "Phillip Williams",
+   "usd": 88000,
+   "milestones": 3,
+   "milestones_paid": 2,
+   "last_paid": "2026-09-27",
+   "days_since_payment": 79,
+   "completion_pct": 66.7
+  },
+  {
+   "grant": "Zcash WalletConnect Integration",
+   "grantee": "Noir Wallet",
+   "usd": 50000,
+   "milestones": 8,
+   "milestones_paid": 2,
+   "last_paid": "2026-10-01",
+   "days_since_payment": 75,
+   "completion_pct": 25.0
+  },
+  {
+   "grant": "Zcash Türkiye University Tour 2026 — ZCG",
+   "grantee": "Batuhan",
+   "usd": 27000,
+   "milestones": 2,
+   "milestones_paid": 1,
+   "last_paid": "2026-10-09",
+   "days_since_payment": 67,
+   "completion_pct": 50.0
+  }
+ ],
+ "tracker_stalled_threshold_days": 60,
+ "zcg_issues": [
+  {
+   "n": 1,
+   "t": "Grant Application - Driving Zcash adoption and education in Western Kenya "
+  },
+  {
+   "n": 2,
+   "t": "Grant Application - ChainSafe Systems"
+  },
+  {
+   "n": 3,
+   "t": "Grant Application - Zcash Extensible Wallet Interchange Format (ZeWiF)"
+  },
+  {
+   "n": 4,
+   "t": "Zcash Infra - 1 year"
+  },
+  {
+   "n": 5,
+   "t": "Zcash Infra - 1 year - hanh"
+  },
+  {
+   "n": 6,
+   "t": "Grant Application - Zebra ZSA Integration"
+  },
+  {
+   "n": 7,
+   "t": "Zcash Global Turkish 2025 "
+  },
+  {
+   "n": 8,
+   "t": "Zcash Brazil | 2025"
+  },
+  {
+   "n": 9,
+   "t": "ZecHub 2025: An Education Hub for Zcash"
+  },
+  {
+   "n": 10,
+   "t": "Zcash Global en Español 2025"
+  },
+  {
+   "n": 11,
+   "t": "Grant Proposal for Zk Av Club Community Support 2025"
+  },
+  {
+   "n": 12,
+   "t": "Revolutionizing Zcash Engagement: Proposal for Zcash AI Assistant"
+  },
+  {
+   "n": 13,
+   "t": "Revolutionizing Zcash Engagement: Proposal for Zcash AI Assistant"
+  },
+  {
+   "n": 14,
+   "t": "Zcash Nigeria 2025"
+  },
+  {
+   "n": 16,
+   "t": "Build Zaino To Deprecate Zcashd and Decentralize Zcash"
+  },
+  {
+   "n": 17,
+   "t": "Grant Application - Fix BTCPay Zcash plugin - WITHDRAWN"
+  },
+  {
+   "n": 18,
+   "t": "Zcash Developer Relations Engineer"
+  },
+  {
+   "n": 19,
+   "t": "Grant Application - ZCash RPC Request Builder"
+  },
+  {
+   "n": 20,
+   "t": "Grant Application: Development of the “Zcash Privacy Academy” Course"
+  },
+  {
+   "n": 21,
+   "t": "Grant Application - {Zcash Arabia}"
+  },
+  {
+   "n": 22,
+   "t": "INCOMPLETE DRAFT: Complete All Non-ZF and Non-ECC ZcashD Deprecation"
+  },
+  {
+   "n": 23,
+   "t": "Grant Application - Zcash Governance Model Design & Selection Process"
+  },
+  {
+   "n": 24,
+   "t": "Grant Application - Zenith Full Node Wallet 2025"
+  },
+  {
+   "n": 25,
+   "t": "Support In Person Collaboration at ZEC-DEV/RWC in Sofia"
+  },
+  {
+   "n": 26,
+   "t": "Grant Application - ElizaOS Zcash Plugin"
+  },
+  {
+   "n": 27,
+   "t": "Grant Application - DexGo"
+  },
+  {
+   "n": 28,
+   "t": "Grant Application - AI Knowledge-Base System for Zcash Network"
+  },
+  {
+   "n": 30,
+   "t": "Zaino Completion"
+  },
+  {
+   "n": 31,
+   "t": "Zcash Open Learning Lab Space"
+  },
+  {
+   "n": 32,
+   "t": "Grant Application - Zcash Lightwalletd Network Monitoring Service"
+  },
+  {
+   "n": 33,
+   "t": "."
+  },
+  {
+   "n": 34,
+   "t": "Grant Application -  Zcash Ledger Live Support"
+  },
+  {
+   "n": 35,
+   "t": "Grant Application - Upgrade BTCPayServer Zcash Plugin for 2.1"
+  },
+  {
+   "n": 36,
+   "t": "Grant Application - {PIXX}"
+  },
+  {
+   "n": 37,
+   "t": "Z-Property: Tokenized Real Estate with AI-Managed Revenue Sharing"
+  },
+  {
+   "n": 38,
+   "t": "Zcash Global Turkiye Q2"
+  },
+  {
+   "n": 39,
+   "t": "Grant Application - AirGap cold wallet solution x Zcash"
+  },
+  {
+   "n": 40,
+   "t": "Zcash Nigeria 2025 v.2.0 ( May-july)"
+  },
+  {
+   "n": 41,
+   "t": "Grant Application - {ZcashArabia}"
+  },
+  {
+   "n": 42,
+   "t": "Grant Application - The Implied Impermanent Loss and Implied LVR"
+  },
+  {
+   "n": 43,
+   "t": "Taking Zcash To Schools 2.0"
+  },
+  {
+   "n": 44,
+   "t": "Grant Application - ZSAs in NU7, H2 2025 extension"
+  },
+  {
+   "n": 45,
+   "t": "Zaino Respecification, No Delay"
+  },
+  {
+   "n": 46,
+   "t": "Grant Application - {STEPHAN MARAIS GRANT}"
+  },
+  {
+   "n": 47,
+   "t": "Grant Application - Ongoing ZeWIF & Interop Support"
+  },
+  {
+   "n": 48,
+   "t": "Research Grant: Detection of Algebraic Anomalies in Zcash ECDSA Signatures"
+  },
+  {
+   "n": 50,
+   "t": "Support In Person Collaboration at Z|ECC Summit in Prague"
+  },
+  {
+   "n": 53,
+   "t": "Block explorer + Testnet infrastructure 2025"
+  },
+  {
+   "n": 54,
+   "t": "Grant Application - Co-creation project: Centi and Zcash Shielded Assets"
+  },
+  {
+   "n": 55,
+   "t": "Grant Application - Theoretical Vulnerability in SHA-256 Hash Function: A Trigonometric Approach and Cryptographic Hardening Framework"
+  },
+  {
+   "n": 56,
+   "t": "Grant Application - “Privacy-X Executive Roundtable”"
+  },
+  {
+   "n": 57,
+   "t": "Grant Application - {Application Name}"
+  },
+  {
+   "n": 58,
+   "t": "Grant Application - Myaza"
+  },
+  {
+   "n": 59,
+   "t": "Grant Application - Assistance for Legal Compliance Activities"
+  },
+  {
+   "n": 60,
+   "t": "Zcash Community Grants Proposal: Sponsorship for Muay Thai Fight in Daytona Beach, August 2025"
+  },
+  {
+   "n": 61,
+   "t": "Grant Application - MFKDF2"
+  },
+  {
+   "n": 62,
+   "t": "Grant Application - Espy Sovereignty"
+  },
+  {
+   "n": 63,
+   "t": "Grant Application – SolanaBlender & StealthXMR"
+  },
+  {
+   "n": 64,
+   "t": "Grant Application - Jays"
+  },
+  {
+   "n": 65,
+   "t": "Grant Application - PGP* (Pretty Good Policy) for Crypto Events"
+  },
+  {
+   "n": 66,
+   "t": "Grant Application - BTCPayServer - Orchard and UA"
+  },
+  {
+   "n": 67,
+   "t": "Empire Podcast Sponsorship"
+  },
+  {
+   "n": 70,
+   "t": "Zcash Nigeria 2025 (August - October)"
+  },
+  {
+   "n": 71,
+   "t": "Privacy-First AI Ad Platform Grant Proposal Overview"
+  },
+  {
+   "n": 72,
+   "t": "Grant Application - Zcash integration into the Chainspect analytics platform"
+  },
+  {
+   "n": 73,
+   "t": "Zcash Global Türkish 2025 Q3-4"
+  },
+  {
+   "n": 74,
+   "t": "Zcash Community Grant Proposal: Twitter Ambassador Program by @_tm3k"
+  },
+  {
+   "n": 75,
+   "t": "Grant Application - Cycles AI: A Shielded DeFi Gateway for Zcash"
+  },
+  {
+   "n": 76,
+   "t": "Adoption and awarenessof zcash in Akwaibom state Nigeria"
+  },
+  {
+   "n": 77,
+   "t": "Governance: Define a process for non-grant topics to be considered"
+  },
+  {
+   "n": 78,
+   "t": "Zcash Umoja: Privacy for the People"
+  },
+  {
+   "n": 79,
+   "t": "Grant Application - {Zcash East Africa Kampala Meetup}"
+  },
+  {
+   "n": 80,
+   "t": "Apk"
+  },
+  {
+   "n": 81,
+   "t": "Grant Application - ShapeShift to Integrate Zcash"
+  },
+  {
+   "n": 82,
+   "t": "Grant Application - "
+  },
+  {
+   "n": 83,
+   "t": "Grant Application - Comprehensive Web3 Outreach Initiative with Proof-of-Concept Development for Zcash Network"
+  },
+  {
+   "n": 84,
+   "t": "Grant Application - Zcash Arabia Q4"
+  },
+  {
+   "n": 85,
+   "t": "ZecSplit"
+  },
+  {
+   "n": 86,
+   "t": "Grant Application - {Application Name}"
+  },
+  {
+   "n": 87,
+   "t": "Zaino, The Zallet Release"
+  },
+  {
+   "n": 88,
+   "t": "Zcash Youtube Promotional Videos- {CryptoCurrencyTheory}"
+  },
+  {
+   "n": 89,
+   "t": "Grant Application - fanmuse"
+  },
+  {
+   "n": 90,
+   "t": "Grant Application - Zcash Adoption Through Targeted Reddit Marketing"
+  },
+  {
+   "n": 91,
+   "t": "Zcash ⓩ Youtube Promotional Videos - Cryptocurrency Theory "
+  },
+  {
+   "n": 92,
+   "t": "Grant Application - ZeWIF Errors Handling Update"
+  },
+  {
+   "n": 93,
+   "t": "Grant Application - ICert"
+  },
+  {
+   "n": 95,
+   "t": "Grant Application - ZCashRN"
+  },
+  {
+   "n": 96,
+   "t": "Grant Application - hanh - Maintenance and Improvements to Coin Voting"
+  },
+  {
+   "n": 97,
+   "t": "Grant Application - Cordial Sysyems"
+  },
+  {
+   "n": 98,
+   "t": "Fastnode - Zcash publick nodes"
+  },
+  {
+   "n": 99,
+   "t": "Grant Application - {Application Name}"
+  },
+  {
+   "n": 100,
+   "t": "Zingo Labs Represents Zcash at Edge City Patagonia"
+  },
+  {
+   "n": 101,
+   "t": "Invest in Zcash Community Coordinator Skills "
+  },
+  {
+   "n": 102,
+   "t": "Invest in Core Zcash Community Contributor Skills"
+  },
+  {
+   "n": 103,
+   "t": "Grant Application - Zcash India Ambassador Initiative"
+  },
+  {
+   "n": 104,
+   "t": "Grant Application - {Global Ambassador Nigeria-Elzz}"
+  },
+  {
+   "n": 105,
+   "t": "Zebra Regtest CI Kit (ZRK)"
+  },
+  {
+   "n": 106,
+   "t": "ZD Models"
+  },
+  {
+   "n": 107,
+   "t": "Grant Application - Bytebell.ai"
+  },
+  {
+   "n": 108,
+   "t": "Grant Application -Zcash East Africa meetup"
+  },
+  {
+   "n": 109,
+   "t": "Zcash Ukraine Regional Community Initiative"
+  },
+  {
+   "n": 110,
+   "t": "Grant Application - {The Social Mask}"
+  },
+  {
+   "n": 111,
+   "t": "\nSeeking $175K to build a confidential bridge enabling private ZEC transfers on Ethereum via ZK-proof-powered wZEC token. Core: Circom circuit w/Merkle tree for shielded balances/transfers. 22wks: circuit, contracts, relayer, audit, release."
+  },
+  {
+   "n": 112,
+   "t": "Zcash extension to ethereum"
+  },
+  {
+   "n": 113,
+   "t": "ZCatch - Zcash explorer & services"
+  },
+  {
+   "n": 114,
+   "t": "Grant Application - Liquid"
+  },
+  {
+   "n": 115,
+   "t": "Private Zcash payments—tips, PayLinks, invoices. Rotating z-addr. No custody."
+  },
+  {
+   "n": 116,
+   "t": "Grant Application - ZEC-NAM shielded airdrop protocol"
+  },
+  {
+   "n": 117,
+   "t": "Auto-Failover SDK for Zcash lightwalletd — Multi-endpoint resilience for wallets & apps"
+  },
+  {
+   "n": 118,
+   "t": "Zcash Nigeria 2025 (November - December)"
+  },
+  {
+   "n": 119,
+   "t": "Zcash Ghana (Dec 2025 - Dec 2026)"
+  },
+  {
+   "n": 120,
+   "t": "Grant Application - ZEC Quest"
+  },
+  {
+   "n": 121,
+   "t": "Grant Application - ZonChain"
+  },
+  {
+   "n": 122,
+   "t": "Houdiniswap <> Zcash Integration proposal"
+  },
+  {
+   "n": 123,
+   "t": "Threshold Shielded Signing Kit (TSSK) - FROST-powered multisig for Zcash"
+  },
+  {
+   "n": 124,
+   "t": "Zcash Balkan Hub - The First Multilingual Webflow-Powered Community Portal & Real-Time Shielded Dashboard for 9 Balkan Countries"
+  },
+  {
+   "n": 125,
+   "t": "Sentinel Grid: AI-Powered Resilience Infrastructure Layer for the Zcash Ecosystem"
+  },
+  {
+   "n": 126,
+   "t": "Grant Application - Zcash 90-Day Global Privacy Campaign via Brave — Dec 2025 through Feb 2026"
+  },
+  {
+   "n": 127,
+   "t": "Zcash EduLATAM: university learning and hackathon platform"
+  },
+  {
+   "n": 128,
+   "t": "Bootstrapped and deterministic builds a la StageX"
+  },
+  {
+   "n": 129,
+   "t": "Grant Application - {Application Name}"
+  },
+  {
+   "n": 130,
+   "t": "Grant Application - {ShieldHash}"
+  },
+  {
+   "n": 131,
+   "t": "Grant Application - {Application Name}"
+  },
+  {
+   "n": 132,
+   "t": "Never-Down Zcash — Auto-Failover v2 for lightwalletd (p95 failover < 3 seconds)"
+  },
+  {
+   "n": 133,
+   "t": "Grant Application - zec-go: Independent, alternative Zcash Full Node Client in Go"
+  },
+  {
+   "n": 134,
+   "t": "Grant Application - Qubit Wallet"
+  },
+  {
+   "n": 135,
+   "t": "Monitoring and Observability Platform for Zcash Nodes"
+  },
+  {
+   "n": 136,
+   "t": "Grant Application - MODERN LIBERTARIAN MANIFESTO"
+  },
+  {
+   "n": 137,
+   "t": "Grant Application - ZGo 2025 (Retroactive)"
+  },
+  {
+   "n": 138,
+   "t": "ZecDev Mini: One-Command Zebra Regtest + PR Smoke Action (solo)"
+  },
+  {
+   "n": 139,
+   "t": "Grant Application - Myaza"
+  },
+  {
+   "n": 140,
+   "t": "Zcash native Pop-Up City"
+  },
+  {
+   "n": 141,
+   "t": "Grant Application - Nesthub for Zcash Developers"
+  },
+  {
+   "n": 142,
+   "t": "Grant Application - Zchat"
+  },
+  {
+   "n": 143,
+   "t": "Grant Application - CompZ"
+  },
+  {
+   "n": 144,
+   "t": "Grant Application - Digjy.com"
+  },
+  {
+   "n": 145,
+   "t": "Grant Application - {RYthaGOD-@Moneybag_fin}"
+  },
+  {
+   "n": 146,
+   "t": "Zcash Ghana (January 2026 - March 2026)"
+  },
+  {
+   "n": 147,
+   "t": "Grant Application - {David Gichenga Gichamba}"
+  },
+  {
+   "n": 148,
+   "t": "Grant Application - Point - Confidential AI"
+  },
+  {
+   "n": 149,
+   "t": "ZNodes Explorer - Real Time Network Map For Zebra & Zcashd"
+  },
+  {
+   "n": 150,
+   "t": "Zcash Nigeria 2026"
+  },
+  {
+   "n": 151,
+   "t": "ZIG : Zcash Integration Guardrail - A compatibility linter for Zcash configs & RPC usage"
+  },
+  {
+   "n": 152,
+   "t": "Grant Application - Zcash Shielded support in Ledger Wallet and Ledger devices"
+  },
+  {
+   "n": 153,
+   "t": "Grant Application - ZecHub 2026"
+  },
+  {
+   "n": 154,
+   "t": "Grant Application - OrchardZSA finalization"
+  },
+  {
+   "n": 155,
+   "t": "Grant Application - Zcash Brazil 2026"
+  },
+  {
+   "n": 156,
+   "t": "Grant Application - BTCPayServer ZCash Plugin Review"
+  },
+  {
+   "n": 157,
+   "t": "Grant Application - Zcash Global en Español 2026"
+  },
+  {
+   "n": 158,
+   "t": "Grant Application - V ERA POWER: Bringing Shielded ZEC Payments to 90,000 VPN Users on Telegram"
+  },
+  {
+   "n": 159,
+   "t": "Grant Application - ZProof"
+  },
+  {
+   "n": 160,
+   "t": "Grant Application - ZcashArabia Q1 2026"
+  },
+  {
+   "n": 161,
+   "t": "Grant Application - Restore The Fourth"
+  },
+  {
+   "n": 162,
+   "t": "Grant Application - Zcash Community Media Infrastructure & Support | Zk Av Club 2026"
+  },
+  {
+   "n": 163,
+   "t": "Grant Application - Zcash Türkiye 2026 Q1-2"
+  },
+  {
+   "n": 164,
+   "t": "Grant Application - Bao-Verified Streaming for Zcash Light Clients"
+  },
+  {
+   "n": 165,
+   "t": "Grant Application for Intelligrip - Ride to Earn Zcash - Prioritizing Cycling incentives and Bike Data Privacy Control"
+  },
+  {
+   "n": 166,
+   "t": "Grant Application - ZAPS- A contactless payment app"
+  },
+  {
+   "n": 167,
+   "t": "Grant Application ZKFIED"
+  },
+  {
+   "n": 168,
+   "t": "ZecPay: Native Zcash Payment Infrastructure for E-commerce"
+  },
+  {
+   "n": 169,
+   "t": "Grant Application - {Privacy Bridge}"
+  },
+  {
+   "n": 170,
+   "t": "Grant Application "
+  },
+  {
+   "n": 171,
+   "t": "Zcash Network Health API: Production Monitoring Infrastructure"
+  },
+  {
+   "n": 172,
+   "t": "Grant Application - Soko Tabiri"
+  },
+  {
+   "n": 173,
+   "t": "Grant Application -  WAP3: AI Agent Payment Bridge for Zcash"
+  },
+  {
+   "n": 174,
+   "t": "OneKey x Zcash (Long-Term, Recoverable, and Maintainable Zcash Hardware Wallet Support)"
+  },
+  {
+   "n": 175,
+   "t": "Zcash Activity Scanner (Read-Only) + Semantics Layer for Viewing Keys"
+  },
+  {
+   "n": 176,
+   "t": "TxGuard: Zcash v5 Consensus Branch‑ID Preflight (CLI + GitHub Action)"
+  },
+  {
+   "n": 177,
+   "t": "Z3G: Zcash Z3 RPC Compatibility Gateway for zcashd Deprecation"
+  },
+  {
+   "n": 178,
+   "t": "Protecting Zcash Brand and Ecosystem"
+  },
+  {
+   "n": 179,
+   "t": "Grant Application - CipherScan"
+  },
+  {
+   "n": 180,
+   "t": "Grant Application - {Application Name}Aa123456 "
+  },
+  {
+   "n": 181,
+   "t": "Grant Application - Marketing + Workshops at Global Conferences"
+  },
+  {
+   "n": 182,
+   "t": "Grant Application - Zk-Cosmwasm: A Programmable Selective Disclosure WebAssembly Smart Contract Virtual Machine"
+  },
+  {
+   "n": 183,
+   "t": "Grant Application - {Application Name}jhon haris ricauerta"
+  },
+  {
+   "n": 184,
+   "t": "Grant Application - {Application Name}jhon haris ricauerta"
+  },
+  {
+   "n": 185,
+   "t": "Add to read me"
+  },
+  {
+   "n": 186,
+   "t": "Secret Key of Main"
+  },
+  {
+   "n": 187,
+   "t": "Grant Application – Zebra State Snapshot & Fast Sync Infrastructure"
+  },
+  {
+   "n": 189,
+   "t": "Grant Application - Wizverse"
+  },
+  {
+   "n": 191,
+   "t": "Grant Application - [Revised] zec-go: Independent, Alternative Zcash Full Node Client"
+  },
+  {
+   "n": 192,
+   "t": "Grant Application - Professional Zcash Block Explorer by Routescan"
+  },
+  {
+   "n": 193,
+   "t": "Grant Application - Grassroots Marketing at ETHDenver 2026"
+  },
+  {
+   "n": 194,
+   "t": "Grant Application - Chain.Love - ecosystem marketplace"
+  },
+  {
+   "n": 195,
+   "t": "Grant Application - Web4: Deterministic Testing Infrastructure for QUIC-based P2P Systems"
+  },
+  {
+   "n": 196,
+   "t": "<!-- linear-linkback -->"
+  },
+  {
+   "n": 197,
+   "t": "Grant Application - Unified Address Policy Engine (UAPE)"
+  },
+  {
+   "n": 198,
+   "t": "Grant Application - Zecfi Capital"
+  },
+  {
+   "n": 199,
+   "t": "Grant Application - Zcash Analytics Platform powered by LLM"
+  },
+  {
+   "n": 200,
+   "t": "Axiom geo ai"
+  },
+  {
+   "n": 201,
+   "t": "Grant Application -  Zcash Sapling Parameters Availability Hardening"
+  },
+  {
+   "n": 202,
+   "t": "Zcash Türkiye – Sustainability and the ZBase Vision"
+  },
+  {
+   "n": 203,
+   "t": "Gessellericauerta145-star"
+  },
+  {
+   "n": 204,
+   "t": "Gessellericauerta145-star"
+  },
+  {
+   "n": 205,
+   "t": "Grant Application - Mnemosyne: A Rust-Native, Privacy-Preserving AI Compute Layer with ZEC Integration"
+  },
+  {
+   "n": 206,
+   "t": "OneKey x Zcash (Long-Term, Recoverable, and Maintainable Zcash Hardware Wallet Support)"
+  },
+  {
+   "n": 207,
+   "t": "Zcash India 2026"
+  },
+  {
+   "n": 208,
+   "t": "Grant Application - {ZEX for Zcash: CEX Speed, DEX Security, Simple and Global Access to ZEC.}"
+  },
+  {
+   "n": 209,
+   "t": "Wrapped Zcash (WZEC)"
+  },
+  {
+   "n": 210,
+   "t": "Zingo Labs Hackfest"
+  },
+  {
+   "n": 211,
+   "t": "Grant Application - Zcash Web Gateway"
+  },
+  {
+   "n": 212,
+   "t": "Grant Application - x402-Compatible Payment Bridge for Private ZEC Settlement"
+  },
+  {
+   "n": 213,
+   "t": "SA-SMS: A FROST-Powered Gateway for Shielded Humanitarian Aid"
+  },
+  {
+   "n": 214,
+   "t": "Zcash Support in NUFI Multi-Chain Wallet"
+  },
+  {
+   "n": 215,
+   "t": "Grant Application - MotoDEX"
+  },
+  {
+   "n": 216,
+   "t": "Grant Application - Zebra Fork and Reorg Observability: Add Missing Prometheus Metrics for Fork Heights and Fork Lengths (Issue #5297)**"
+  },
+  {
+   "n": 217,
+   "t": "Grant Application - {Zcash Developer Testing & Automation Toolkit - ILE Labs}"
+  },
+  {
+   "n": 218,
+   "t": "Grant Application - Secure-by-Default Zebra ↔ lightwalletd: Add RPC Cookie-File Authentication Support"
+  },
+  {
+   "n": 219,
+   "t": "Grant Application - Zallet ↔ zcashd Wallet RPC Equivalence Harness (Normalized Diff Reports)"
+  },
+  {
+   "n": 220,
+   "t": "Grant Application - Laminar — The Tactical Spike: Batch Payment Infrastructure for the Zcash Shielded Economy"
+  },
+  {
+   "n": 221,
+   "t": "Grant Application - Incremental Contributions to the ZCash ecosystem"
+  },
+  {
+   "n": 222,
+   "t": "Grant Application - Incrypted Media Support in the CIS region"
+  },
+  {
+   "n": 223,
+   "t": "Grant Application - Veridex: Passkey Shielded Wallets & AI Agent Payments"
+  },
+  {
+   "n": 224,
+   "t": "Grant Application - Zcash Unified Browser Wallet (Chrome, Edge & Firefox) AND EVM CHAIN "
+  },
+  {
+   "n": 225,
+   "t": "Strategic Lobbying and Community Building for the Proliferation and Understanding of Zcash in Japan"
+  },
+  {
+   "n": 226,
+   "t": "Open Grant Proposal - Project Sentinel: Automated Dust Quarantine for Zodl"
+  },
+  {
+   "n": 227,
+   "t": "Strategic Lobbying and Community Building for the Proliferation and Understanding of Zcash in Japan"
+  },
+  {
+   "n": 228,
+   "t": "OneKey Zcash Hardware Support with Unified Wallet Architecture (Transparent + Shielded)"
+  },
+  {
+   "n": 229,
+   "t": "Marketing at ETHCC + Exxxotica, Chicago"
+  },
+  {
+   "n": 230,
+   "t": "Grant Application - Video content for ZCash by Blockwee"
+  },
+  {
+   "n": 232,
+   "t": "Zero-History Privacy Communication Network (LAC)"
+  },
+  {
+   "n": 233,
+   "t": "Grant Application - weave-zec: Non-Custodial Shielded Merchant Payments for Zcash"
+  },
+  {
+   "n": 234,
+   "t": "Zebra Coverage-Guided Fuzzing Infrastructure"
+  },
+  {
+   "n": 235,
+   "t": "Grant Application — QSTN V2: Private Zcash Rewards for Digital Activity"
+  },
+  {
+   "n": 236,
+   "t": "Grant Application – Shielded Micropayments SDK for Privacy-Preserving Rewards"
+  },
+  {
+   "n": 237,
+   "t": "Grant Application -Zcash Web Gateway (Revised)"
+  },
+  {
+   "n": 238,
+   "t": "Grant Application - Hera's Ledger"
+  },
+  {
+   "n": 239,
+   "t": "Grant Application - Zcash Gateway"
+  },
+  {
+   "n": 240,
+   "t": "Grant Application - Zecret Ballots by Gnosis Guild"
+  },
+  {
+   "n": 241,
+   "t": "Grant Application - ACCUM Fair Proof-of-Contribution Blockchain Protocol"
+  },
+  {
+   "n": 242,
+   "t": "Grant Application - PEER28 PEERPORTAL"
+  },
+  {
+   "n": 243,
+   "t": "Grant Application - ACCUM Fair Proof-of-Contribution Blockchain Protocol (replaces #241)"
+  },
+  {
+   "n": 244,
+   "t": "Grant Application - Formal Verification of Halo 2 in Lean 4"
+  },
+  {
+   "n": 246,
+   "t": "Grant Application - ACCUM Fair Proof-of-Contribution Blockchain Protocol"
+  },
+  {
+   "n": 247,
+   "t": "Grant Application - Zcash Ecosystem Onboarding At Women in DeFi Summit 2026"
+  },
+  {
+   "n": 248,
+   "t": "Grant Application - ACCUM Fair Proof-of-Contribution Blockchain Protocol"
+  },
+  {
+   "n": 249,
+   "t": "Launching the First Zcash Privacy and Developer Education Initiative Across Kenyan Universities and Tech Communities 2026"
+  },
+  {
+   "n": 251,
+   "t": "Grant Application - Zallet ↔ zcashd Wallet RPC Parity Harness: Reproducible Diff Reports for Migration Testing"
+  },
+  {
+   "n": 252,
+   "t": "Zcash Ghana (April 2026 - June 2026)"
+  },
+  {
+   "n": 253,
+   "t": "Grant Application - Marketing at Berlin Blockchain Week & 2-Day Event with WebZero"
+  },
+  {
+   "n": 254,
+   "t": "Grant Application - Reputrans"
+  },
+  {
+   "n": 255,
+   "t": "Grant Application - Zcash Integration for the Open Wallet Standard (OWS)"
+  },
+  {
+   "n": 256,
+   "t": "Grant Application - Feature Branch Development, Integration and Testing"
+  },
+  {
+   "n": 257,
+   "t": "Uracil Chain"
+  },
+  {
+   "n": 258,
+   "t": "ZAP1 Protocol Hardening and Zaino Integration"
+  },
+  {
+   "n": 259,
+   "t": "Grant Application - Blackbox: Resilient Off-Grid Communication and Value Transfer Infrastructure"
+  },
+  {
+   "n": 260,
+   "t": "Grant Application - F-PoC: Fair Proof-of-Contribution for Zcash"
+  },
+  {
+   "n": 262,
+   "t": "Zecboat Bridge: FROST-Secured Wrapped Asset (wSOL)"
+  },
+  {
+   "n": 263,
+   "t": "Grant Application - Mastering Zcash Video Series"
+  },
+  {
+   "n": 264,
+   "t": "Grant Application - ZecShield: Universal Privacy Bridge between Solana and Zcash"
+  },
+  {
+   "n": 265,
+   "t": "Grant Application - Zcash CIS Educational Media Initiative 2026"
+  },
+  {
+   "n": 266,
+   "t": "Grant Application - Zcash Network School"
+  },
+  {
+   "n": 267,
+   "t": "Grant Application - Zecret Ballots_2"
+  },
+  {
+   "n": 268,
+   "t": "ZPrivDEX — Fully Shielded Automated Market Maker on Zcash"
+  },
+  {
+   "n": 269,
+   "t": "Grant Application - BTCPayServer Multi-Account and 0conf Mempool Support"
+  },
+  {
+   "n": 270,
+   "t": "Zcash Marketing at Istanbul Blockchain Week & Community Activation"
+  },
+  {
+   "n": 271,
+   "t": "Grant Application - BTCPayServer Zcash Plugin: Per-Store Zcash Configuration for Multi-Store BTCPay Instances"
+  },
+  {
+   "n": 272,
+   "t": "Grant Application - ChainSafe #3 - Zcash Metamask Snap and Webzjs maintenance renewal"
+  },
+  {
+   "n": 273,
+   "t": "Grant Application - Castle Labs Research"
+  },
+  {
+   "n": 274,
+   "t": "Zonp: Wallet-Native Commerce Layer for Zcash"
+  },
+  {
+   "n": 275,
+   "t": "Zcash CIS Educational Initiative"
+  },
+  {
+   "n": 276,
+   "t": "Teenagers in Blockchain Africa (TIBA) — Zcash Teenage and Youth Privacy & Developer Education Initiative"
+  },
+  {
+   "n": 277,
+   "t": "ZEC BUILDERS HUB - UNIABUJA"
+  },
+  {
+   "n": 278,
+   "t": "Grant Application - Formal Verification of CompactSize Encoding in zebra-chain"
+  },
+  {
+   "n": 279,
+   "t": "Grant Application - VOTERAX"
+  },
+  {
+   "n": 280,
+   "t": "Grant Application - Hito "
+  },
+  {
+   "n": 281,
+   "t": "[Grant Application] Zush - shielded ZEC spend path for cohort 0"
+  },
+  {
+   "n": 282,
+   "t": "Grant Application - Revocable Private Delegation in Token Holder Voting"
+  },
+  {
+   "n": 283,
+   "t": "Grant Application - Grassroots Marketing Team at DWeb Camp"
+  },
+  {
+   "n": 284,
+   "t": "Grant Application - Zcash University Outreach Initiative – Mexico 2026"
+  },
+  {
+   "n": 286,
+   "t": "Zcash Sponsorship & Adoption Activation at KBCC 2026"
+  },
+  {
+   "n": 287,
+   "t": "Grant Application - Using Zcash in an internet freedom crowdfunding campaign"
+  },
+  {
+   "n": 288,
+   "t": "Grant Application - Quantir Privacy-Safe Risk Intelligence for Zcash Infrastructure"
+  },
+  {
+   "n": 289,
+   "t": "Grant Application - Zcash Arabia (May to September 2026)"
+  },
+  {
+   "n": 290,
+   "t": "Grant Application - Pesa ya Siri Tanzania 2026"
+  },
+  {
+   "n": 291,
+   "t": "Cypherpunk Policy Dinner (“CPD”) ZCG Anchor Sponsorship"
+  },
+  {
+   "n": 292,
+   "t": "Grant Application - Rore UI engine in rust"
+  },
+  {
+   "n": 293,
+   "t": "Grant Application - Building Zcash's Web3 Gateway: WalletConnect v2 Integration with BazaarSwap as Flagship dApp"
+  },
+  {
+   "n": 294,
+   "t": "Grant Application — BLINK: Bluetooth-Powered, Privacy-Preserving Payment Infrastructure for Emerging Markets"
+  },
+  {
+   "n": 295,
+   "t": "Grant Application - {Tachyon-Lite}"
+  },
+  {
+   "n": 296,
+   "t": "Grant Application - Zcash CIS Educational Media Initiative 2026 (3 month)"
+  },
+  {
+   "n": 297,
+   "t": "Grant Application - Incrypted Educational content in CIS region"
+  },
+  {
+   "n": 298,
+   "t": "Grant Application - Zcash Name Service"
+  },
+  {
+   "n": 300,
+   "t": "Grant Application - Zcash MCP Server for AI Agent Integration"
+  },
+  {
+   "n": 301,
+   "t": "Grant Application - Zcash Arabia (May to September 2026)"
+  },
+  {
+   "n": 302,
+   "t": "Grant Application - Khalani: Reducing ZEC Cross-Chain Dependency with a Second Intent-Based Rail"
+  },
+  {
+   "n": 303,
+   "t": "Grant Application - Chain-Agnostic Cross-Chain Atomic Swaps"
+  },
+  {
+   "n": 304,
+   "t": "Grant Application - Zcash Privacy Capsule (ZPC)"
+  },
+  {
+   "n": 305,
+   "t": "Zaino June 2026 - June 2027 Maintenance and Upgrade Budget"
+  },
+  {
+   "n": 306,
+   "t": "SAIHM-Zcash Shielded-Identity Adapter"
+  },
+  {
+   "n": 307,
+   "t": "Grant Application - Cross-Implementation ZIP Conformance Test Suite"
+  },
+  {
+   "n": 308,
+   "t": "Grant Application - Aweb Zcash Private Agent Receipts"
+  },
+  {
+   "n": 310,
+   "t": "Grant Application - {Great Minds In Tech Tech Foundation and Zcash} The Zcash Privacy & Digital Freedom Education Initiative"
+  },
+  {
+   "n": 311,
+   "t": "Grant Application - ZCG Application: PCZT Interoperability Test Suite"
+  },
+  {
+   "n": 312,
+   "t": "Grant Application - Zpath a Zcash  Whatsapp Onboarding bot  "
+  },
+  {
+   "n": 313,
+   "t": "I amGrant Application - {Application Name"
+  },
+  {
+   "n": 314,
+   "t": "Grant Application - Zcash studio"
+  },
+  {
+   "n": 315,
+   "t": "This is not a coordinated effort; it is simply intended to cause your company to suffer significant financial and reputational damage."
+  },
+  {
+   "n": 316,
+   "t": "Grant Application - Zallet Operability Features (Z3 stack)"
+  },
+  {
+   "n": 317,
+   "t": "Grant Application - Z-Vault"
+  },
+  {
+   "n": 318,
+   "t": "Grant Application - ZecPad: Open ZPAD-20 Indexer & Shielded Settlement for Zcash"
+  },
+  {
+   "n": 319,
+   "t": "Grant Application - ZPAD-20 — Open Asset Indexing & Discovery Infrastructure for Zcash"
+  },
+  {
+   "n": 320,
+   "t": "Grant Application -  Zcash Hostile-Companion Clear-Signing Fixture Pack"
+  },
+  {
+   "n": 321,
+   "t": "[Grant Application] VPP - Virtual Protest Protocol"
+  },
+  {
+   "n": 323,
+   "t": "Zcash Ghana (July 2026 - September 2026)"
+  },
+  {
+   "n": 324,
+   "t": "Grant Application - Formal Verification of Consensus Arithmetic and Parsing in zebra-chain"
+  },
+  {
+   "n": 325,
+   "t": "Grant Application - Zcash Arabia (June  to September 2026"
+  },
+  {
+   "n": 327,
+   "t": "Zaino Release Stabilization"
+  },
+  {
+   "n": 328,
+   "t": "Grant Application - zaino - Stability, Performance & Testing"
+  },
+  {
+   "n": 329,
+   "t": "Zcash Türkiye 2026 Q3-4 - 2027 Q1-2-3-4"
+  },
+  {
+   "n": 330,
+   "t": "Grant Application - University of Ibadan Zcash Bootcamp: Privacy, Shielded Finance, and Real Adoption"
+  },
+  {
+   "n": 331,
+   "t": "ZCG Application Draft — ZKPay Campus"
+  },
+  {
+   "n": 332,
+   "t": "Grant Application - Batch-vs-Single Verification Equivalence: Continuous Soundness Fuzzing for Zcash Shielded Verification (incl. Ironwood)"
+  },
+  {
+   "n": 333,
+   "t": "Grant Application - Zcash Reference Flow Kit v1: Android SDK Smoke Paths"
+  },
+  {
+   "n": 334,
+   "t": "Grant Application - Zenith Full-node Wallet 2026"
+  },
+  {
+   "n": 335,
+   "t": "red·bridge Launch"
+  },
+  {
+   "n": 336,
+   "t": "Grant Application - Rozo Merchant POS: Fast Zcash Payments for Merchants IRL"
+  },
+  {
+   "n": 337,
+   "t": "Grant Application - ZK-LoRa: Shielded Micropayments & Privacy Layer"
+  },
+  {
+   "n": 338,
+   "t": "Grant Application - Growing the Turkish Zcash Community"
+  },
+  {
+   "n": 339,
+   "t": "Grant Application - Zcash in the privacy stack"
+  },
+  {
+   "n": 340,
+   "t": "Grant Application - Offensive Security"
+  },
+  {
+   "n": 341,
+   "t": "Grant Application - KeepKey: Orchard Shielded Zcash Signing on Hardware + Zingo & ZODL Integrations"
+  },
+  {
+   "n": 342,
+   "t": "Grant Application - Constant-Time Hardening and Explicit Timing Semantics for Zcash Rust Cryptography"
+  },
+  {
+   "n": 343,
+   "t": "Grant Application - Zcash Indexer Observatory"
+  },
+  {
+   "n": 344,
+   "t": "Grant Application - ZECsy Team in Amsterdam"
+  },
+  {
+   "n": 345,
+   "t": "Zcash Explained Educational Media Series"
+  },
+  {
+   "n": 346,
+   "t": "Zcash Turkiye RLAY HUB Event"
+  },
+  {
+   "n": 347,
+   "t": "Grant Application - Zcash Arabia (June to September 2026"
+  },
+  {
+   "n": 348,
+   "t": "Grant Application - {Zcash Light Client Privacy Transport Library}"
+  },
+  {
+   "n": 349,
+   "t": "Zcash Onboarding @ Web3Lagos Conference 2026"
+  },
+  {
+   "n": 351,
+   "t": "Grant Application - FROST Shielded Multi-Sig SDK: Easy Threshold Custody for Zcash Wallets"
+  },
+  {
+   "n": 352,
+   "t": "Grant Application - Pure Go Zero-Dependency Zcash Transaction Blob Parser"
+  },
+  {
+   "n": 353,
+   "t": "Grant Application - Chadwick Bailey"
+  },
+  {
+   "n": 354,
+   "t": "Grant Application - Ursa Chat: Post-Quantum Anonymous Messenger"
+  },
+  {
+   "n": 355,
+   "t": "Grant Application - TensorZKP-based Orchard Prover to speed up zCash shielded transactions"
+  },
+  {
+   "n": 356,
+   "t": "Grant Application - Educating Communities by Educating Their Leaders"
+  },
+  {
+   "n": 357,
+   "t": "Grant Application - Turnstile Migration Integration Kit"
+  },
+  {
+   "n": 358,
+   "t": "Grant Application - Threshold (FROST) custody for shielded ZEC"
+  },
+  {
+   "n": 359,
+   "t": "Grant Application - Apple Silicon Zero-Knowledge Proving: Mobile Halo2 and Tachyon Acceleration on M-Series and A-Series Chips"
+  },
+  {
+   "n": 360,
+   "t": "Grant Application - Legitimacy Beyond Transparency: Zcash, Privacy, and Trust in Islamic Digital Finance"
+  },
+  {
+   "n": 361,
+   "t": "Grant Application - PHANES Privacy Communications Evidence Receipts"
+  },
+  {
+   "n": 362,
+   "t": "Grant Application - Zebra Mempool Adversarial Resilience Suite"
+  },
+  {
+   "n": 368,
+   "t": "Grant Application - Veil Labs"
+  },
+  {
+   "n": 369,
+   "t": "Grant Application - Zk-ComsmwasmVm + Community-Led Audit & Design Space Hackathon"
+  },
+  {
+   "n": 371,
+   "t": "Grant Application - Zcash DeFi Settlement Rail (open-source native-ZEC collateral toolkit)"
+  },
+  {
+   "n": 372,
+   "t": "Grant Application - ZIP-229 Conformance Suite: Cleanroom Testing for the Ironwood v6 Transaction Format"
+  },
+  {
+   "n": 373,
+   "t": "Grant Application - VibeQuest: Learn, Build, Prove"
+  },
+  {
+   "n": 374,
+   "t": "Grant Application - {Zcash UK & Ireland Community Initiative}"
+  },
+  {
+   "n": 375,
+   "t": "Grant Application - ELLIPAL Zcash Ironwood Shielded Transaction Support"
+  },
+  {
+   "n": 376,
+   "t": "Grant Application - Ironwood Sentinel"
+  },
+  {
+   "n": 377,
+   "t": "Grant Application - Open Light Nodes"
+  },
+  {
+   "n": 378,
+   "t": "Build Buddies x Zcash: Privacy Education and Community Adoption in Latin America and Asia"
+  },
+  {
+   "n": 379,
+   "t": "Grant Application - Shielded Compliance Bridge"
+  },
+  {
+   "n": 380,
+   "t": "Grant Application - Zcash Arabia (August to December 2026"
+  },
+  {
+   "n": 381,
+   "t": "Grant Application - Shielded ZEC Privacy and Trust Architecture Framework"
+  },
+  {
+   "n": 382,
+   "t": "Grant Application - Light client servers / infrastructure"
+  },
+  {
+   "n": 383,
+   "t": "Grant Application - ZECsy Community Building: 12 Months of Zcash on the Ground"
+  },
+  {
+   "n": 384,
+   "t": "Grant Application - Zcash Belgium Chapter"
+  },
+  {
+   "n": 385,
+   "t": "Grant Application: zeclight — independent Zcash light-client infrastructure from South Asia (Zebra + Zaino, Singapore) — starter grant"
+  },
+  {
+   "n": 386,
+   "t": "Grant Application - {ZKP-cryptography course}"
+  },
+  {
+   "n": 388,
+   "t": "Grant Application - DotZK"
+  },
+  {
+   "n": 389,
+   "t": "Grant Application -Test-Effectiveness Audit for Zebra: an independent regression witness for consensus-critical code"
+  },
+  {
+   "n": 390,
+   "t": "Grant Application - Rvess Pay ZEC to Mobile Money Integration"
+  },
+  {
+   "n": 391,
+   "t": "Grant Application - Zcash WalletConnect Integration"
+  },
+  {
+   "n": 392,
+   "t": "Grant Application - Reusable Halo2 Verifier Security Testing Infrastructure (ZKCG Reference Implementation)"
+  },
+  {
+   "n": 393,
+   "t": "Zcash Research Stack"
+  },
+  {
+   "n": 394,
+   "t": "Grant Application - SHPH (Post-Quantum Censorship-Resistant Network Layer)"
+  },
+  {
+   "n": 395,
+   "t": "Grant Application - BTCPayServer Multi-Store GraphQL Client"
+  },
+  {
+   "n": 396,
+   "t": "Grant Application - Pretty Good Policy for Zcash"
+  },
+  {
+   "n": 397,
+   "t": "Zcash East Africa @ ETHSafari 2026"
+  },
+  {
+   "n": 398,
+   "t": "Grant Application - Zcash Hack-to-Dark At Devcon 8, Mumbai"
+  },
+  {
+   "n": 399,
+   "t": "Grant Application -  Proof of Audits: Living Audit Passport for Zcash Ecosystem"
+  },
+  {
+   "n": 400,
+   "t": "Grant Application - Zcash Arabia (August to December 2026"
+  },
+  {
+   "n": 401,
+   "t": "Taking Zcash to the Streets: Education & Real-World Feedback in Türkiye"
+  },
+  {
+   "n": 402,
+   "t": "Grant Application - ZECsy Community Building: 12 Months of Zcash on the Ground [Revised]"
+  },
+  {
+   "n": 403,
+   "t": "Grant Application - Recoverify: Pre-Loss Backup Recovery Verification for Zcash Wallets"
+  },
+  {
+   "n": 404,
+   "t": "Grant Application - Zcash Privacy Literacy Lab Canada"
+  },
+  {
+   "n": 405,
+   "t": "Grant Application — Zcash World, Mumbai (Devcon 8 week)"
+  },
+  {
+   "n": 406,
+   "t": "Grant Application - {jhon Haris Villamero Ricauerta}"
+  },
+  {
+   "n": 407,
+   "t": "Grant Application - Security Audit of Zaino"
+  },
+  {
+   "n": 408,
+   "t": "Grant Application - 0xramp: Non-custodial ZEC ⇿ local-fiat ramp for emerging markets"
+  },
+  {
+   "n": 409,
+   "t": "Grant Application - ZecBit: NFT infrastructure for Zcash Shielded Assets"
+  },
+  {
+   "n": 410,
+   "t": "Grant Application - ZEC Invoice Preflight: ZIP-321 Validation for Zcash Merchants"
+  },
+  {
+   "n": 411,
+   "t": "Grant Application - Zcash SeedSigner: DIY open source air gapped signer for shielded ZEC"
+  },
+  {
+   "n": 412,
+   "t": "Grant Application - Zcash Integration in Coin Wallet (WebZjs + lightwalletd)"
+  },
+  {
+   "n": 413,
+   "t": "Grant Application - `zcashlib`: A Pure-JavaScript Zcash Library"
+  },
+  {
+   "n": 414,
+   "t": "Colosseum | Crypto World's Fair | Zcash Track"
+  },
+  {
+   "n": 415,
+   "t": "Zcash East Africa @ Africa Blockchain Festival 2026"
+  },
+  {
+   "n": 416,
+   "t": "Sybil Wedge: Zero-Knowledge Proof-of-Personhood and Sybil Defense Without Central Registries"
+  },
+  {
+   "n": 417,
+   "t": "Grant Application - Zcash Awareness, Education & Community Growth Campaign"
+  },
+  {
+   "n": 418,
+   "t": "Grant Application - ZecScope (Zcash network upgrade / ZIP tracker)"
+  },
+  {
+   "n": 419,
+   "t": "Grant Application - Zcash Flutter Wallet SDK"
+  },
+  {
+   "n": 420,
+   "t": "Grant Application - 24 Videos @zkMarketer"
+  },
+  {
+   "n": 421,
+   "t": "Grant Application - Kestrel + ZecAuth: Open Zcash Wallet Connectivity with African Fiat On/Off-Ramps."
+  },
+  {
+   "n": 422,
+   "t": "Grant Application - Zcash Wallet State Integrity: Self-Healing Transaction History"
+  },
+  {
+   "n": 423,
+   "t": "Grant Application - Research on a fully CT proving pipeline for open-source hardware wallet architectures, reusable for standard computers"
+  },
+  {
+   "n": 424,
+   "t": "Grant Application - GraphSense Zcash Shielded Accounting Repair"
+  },
+  {
+   "n": 425,
+   "t": "Grant Application - Rill shielded ZIP-321 Accept"
+  },
+  {
+   "n": 426,
+   "t": "[Grant Application] 1CAD Protocol - ZK-TLS Proof-of-Solvency Infrastructure"
+  },
+  {
+   "n": 427,
+   "t": "Grant Application - Argos: zcashd Emergency Recovery Phrase Support"
+  },
+  {
+   "n": 428,
+   "t": "Zcash Ghana (October 2026 - December 2026)"
+  },
+  {
+   "n": 429,
+   "t": "Grant Application - Zcash SeedSigner: DIY open source air gapped signer for shielded ZEC"
+  },
+  {
+   "n": 430,
+   "t": "Grant Application - Zebra: auditing and closing the peer-supplied-count allocation class"
+  },
+  {
+   "n": 431,
+   "t": "Zcash Network School Kazakhstan"
+  },
+  {
+   "n": 432,
+   "t": "Grant Application - {Application Name}"
+  },
+  {
+   "n": 434,
+   "t": "Grant Application - ZIPs For Nerds"
+  },
+  {
+   "n": 435,
+   "t": "Grant Application - P2P Cash-to-ZEC Onboarding via Bank CDMs"
+  },
+  {
+   "n": 436,
+   "t": "Grant Application - Verified Pasta Curve Operations, Poseidon R1CS Constraints, and Folding-Based Recursive Proof Architecture"
+  },
+  {
+   "n": 437,
+   "t": "Grant Application - Zcash Selected-Payment Receipts SDK"
+  },
+  {
+   "n": 438,
+   "t": "Grant Application - Human readable version of Ironwood formal verification, first steps - bulletproofs in the AGM"
+  },
+  {
+   "n": 439,
+   "t": "Grant Application - Zebra-Native Non-Custodial Mining Stack (RobotBase)"
+  },
+  {
+   "n": 441,
+   "t": "Grant Application - Bitcointalk Signature Campaign & ZEC Community Engagement — 3 Months"
+  },
+  {
+   "n": 442,
+   "t": "Grant Application - ZCASH AFRICA PRIVACY ENGINEERING RESIDENCY"
+  },
+  {
+   "n": 443,
+   "t": "Grant Application - zswap by stallion labs"
+  },
+  {
+   "n": 444,
+   "t": "Grant Application - Independent Recomputation of the Zcash Supply Ledger, including the NU7 NSM Reserve"
+  },
+  {
+   "n": 445,
+   "t": "Grant Application - Shielded x402: private machine payments for Zcash"
+  },
+  {
+   "n": 447,
+   "t": "Grant Application - Mexico Tech Week October 2026 - Zcash México"
+  },
+  {
+   "n": 448,
+   "t": "Grant Application - Zcash Privacy Ecosystem Mapping & Adoption Data"
+  },
+  {
+   "n": 449,
+   "t": "Zcash Türkiye University Tour 2026 — ZCG Grant Proposal"
+  },
+  {
+   "n": 450,
+   "t": "Grant Application - Zcash Global Community & Marketing Operations"
+  },
+  {
+   "n": 451,
+   "t": "Grant Application - OW Terminal — decentralized open-weight inference, uncensored choice, shielded ZEC metering"
+  },
+  {
+   "n": 452,
+   "t": "Grant Application - zealz.fun: Bringing Real, Redeemable Zcash to the Masses"
+  },
+  {
+   "n": 453,
+   "t": "Grant Application - zswap by stalllion labs"
+  },
+  {
+   "n": 454,
+   "t": "Grant Application - 0xramp: ZEC payments and wallet integrations (revision of #408)"
+  },
+  {
+   "n": 455,
+   "t": "ZCG GitHub form fill - Nozy Sync Engine public ($45k)"
+  },
+  {
+   "n": 456,
+   "t": "Grant Application - Zcash Privacy Payment Rail & NFC Programmable Cards"
+  },
+  {
+   "n": 457,
+   "t": "Build Buddies x Zcash: Privacy Education and Community Adoption in Latin America and Asia"
+  },
+  {
+   "n": 458,
+   "t": "Grant Application - VaihtoFX: Shielded ZEC On/Off-Ramp via M-Pesa & Airtel Money in Kenya"
+  },
+  {
+   "n": 459,
+   "t": "Grant Application - {Zcash Education Laboratory at Polytechnic University}"
+  },
+  {
+   "n": 460,
+   "t": "Grant Application - Fixing, Updating & Streamlining of Zcash Documentation (https://zcash.readthedocs.io/en/master/index.html)"
+  },
+  {
+   "n": 462,
+   "t": "Grant Application - Tells: a privacy checkup for Zcash wallets"
+  },
+  {
+   "n": 464,
+   "t": "Grant Application - Solana StealthShield"
+  },
+  {
+   "n": 465,
+   "t": "Grant Application - Zcash BuildPath India: Four-City Developer Onboarding Pilot"
+  },
+  {
+   "n": 466,
+   "t": "ZAgentPay: shielded Zcash payments for AI agents under human-defined mandates (MCP server)"
+  },
+  {
+   "n": 467,
+   "t": "Grant Application - Zcash Shielded Payments: An English/Korean Research Report"
+  },
+  {
+   "n": 468,
+   "t": "Grant Application - Hito Zcash: Stable Firmware, Internal Security Review, and Maintenance"
+  },
+  {
+   "n": 471,
+   "t": "V12 Credits Application - zkool"
+  },
+  {
+   "n": 472,
+   "t": "V12 Credits Application - {Nozy Wallet}"
+  },
+  {
+   "n": 473,
+   "t": "V12 Credits Application - Zorg"
+  },
+  {
+   "n": 474,
+   "t": "Zcash Kenya — Privacy, Community & Economic Adoption Initiative"
+  },
+  {
+   "n": 475,
+   "t": "V12 Credits Application - Konclave"
+  },
+  {
+   "n": 476,
+   "t": "V12 Credits Application - Konclave"
+  },
+  {
+   "n": 477,
+   "t": "Grant Application - VKX Wallet: Native Shielded Zcash Integration & Open-Source React Native Module"
+  },
+  {
+   "n": 478,
+   "t": "Grant Application - Travel Support for Devcon 8 Mumbai — Speaker, Curator, Performer (ZK-Music) "
+  },
+  {
+   "n": 479,
+   "t": "Grant Application - Zcash Private Receive Bridge"
+  },
+  {
+   "n": 480,
+   "t": "Grant Application - Skyhook and ESMASTe: Cross-chain Bridging, Messaging and Execution Layer"
+  },
+  {
+   "n": 481,
+   "t": "Grant Application - ZEC Order Pay: shielded ZEC checkout, refunds and creator payouts for service marketplaces"
+  },
+  {
+   "n": 482,
+   "t": "V12 Credits Application - zshield-mcp"
+  },
+  {
+   "n": 483,
+   "t": "Grant Application - CENTIREINGS Zcash Market Segmentation & Comparative Intelligence"
+  },
+  {
+   "n": 484,
+   "t": "V12 Credits Application - VKX Wallet"
+  },
+  {
+   "n": 485,
+   "t": "V12 Credits Application - zshield-mcp"
+  },
+  {
+   "n": 486,
+   "t": "Grant Application - Konclave: taking the viewing key off the coordinator"
+  },
+  {
+   "n": 487,
+   "t": "Zecboat: Wake v1, a custom Halo 2 circuit for note lineage"
+  },
+  {
+   "n": 488,
+   "t": "V12 Credits Application - Vizor"
+  },
+  {
+   "n": 489,
+   "t": "Grant Application - ZEC Order Pay: shielded ZEC checkout, refunds and creator payouts for service marketplaces"
+  },
+  {
+   "n": 490,
+   "t": "Grant Application - Interoperable FROST co-signing for shielded ZEC: open specs and a reference implementation"
+  },
+  {
+   "n": 491,
+   "t": "Grant Application - Zocial World — Privacy-First Social, Learning and Collaboration Platform for Zcash"
+  },
+  {
+   "n": 492,
+   "t": "Grant Application - Canadian Zcash Community and red·bridge public testnet launch"
+  },
+  {
+   "n": 493,
+   "t": "Grant Application - Zcash Early Builders Lab (ZEBL) Cape Town"
+  },
+  {
+   "n": 494,
+   "t": "Zcash Privacy & Adoption in Two Bolivian Universities by BlockivIA"
+  },
+  {
+   "n": 495,
+   "t": "[Withdrawn] Grant Application - Zcash Wallet Finder: Needs-Based Selection and Verifiable Capability Data"
+  },
+  {
+   "n": 497,
+   "t": "Grant Application - Zcash RPC Streaming Redaction Audit"
+  },
+  {
+   "n": 498,
+   "t": "Grant Application - Zcash 中文入门包 / Zcash Chinese Onboarding Pack"
+  },
+  {
+   "n": 499,
+   "t": "Grant Application - KeyAI: reproducible ECDLP evaluation for Zcash"
+  },
+  {
+   "n": 500,
+   "t": "[Withdrawn] Grant Application"
+  },
+  {
+   "n": 501,
+   "t": "Develop a Go interface to state-of-the-art Zcash light-wallet tech"
+  },
+  {
+   "n": 502,
+   "t": "Grant Application - zreceipt: payment disclosures for shielded Zcash (ZIP 311)"
+  },
+  {
+   "n": 503,
+   "t": "Grant Application - Zcash @BlockchainLife 2026"
+  },
+  {
+   "n": 504,
+   "t": "Grant Application - {Pasta GLV Scalar Split Assurance: Source-Linked Proofs for Pallas and Vesta}"
+  },
+  {
+   "n": 505,
+   "t": "Grant Application - Zblind (formerly Zash): free, open-source Zcash education bot and channel in Spanish"
+  },
+  {
+   "n": 506,
+   "t": "Grant Application - {Zcash Durable Payment Outbox}"
+  },
+  {
+   "n": 507,
+   "t": "Grant Application - Lean proof of the GLV recoding and ladder in pasta_curves (part 3 of pasta_curves#174)"
+  },
+  {
+   "n": 508,
+   "t": "CryptoMondays Community Events"
+  },
+  {
+   "n": 509,
+   "t": "Grant Application – Rypto: Zcash Privacy Content & Amplification Campaign"
+  },
+  {
+   "n": 510,
+   "t": "Grant Application - Zcash Localization Hub RU/UA"
+  },
+  {
+   "n": 511,
+   "t": "Grant Application - {Zcash NU7 Compatibility for Wallet Core}"
+  },
+  {
+   "n": 512,
+   "t": "ZecLink — Making Zcash Payments Simple and Accessible"
+  },
+  {
+   "n": 513,
+   "t": "Grant Application - NU7-Compatible ZEC Swaps for Vultisig/SwapKit"
+  },
+  {
+   "n": 514,
+   "t": "V12 Credits Application - Zafe"
+  },
+  {
+   "n": 515,
+   "t": "Grant Application - Post-quantum readiness inventory for the Zcash stack"
+  },
+  {
+   "n": 516,
+   "t": "Grant Application - CryptoMondays With Minds by Animoca Brands"
+  },
+  {
+   "n": 517,
+   "t": "Grant Application - Zbeam: A Trustless gRPC Network for Zcash"
+  },
+  {
+   "n": 518,
+   "t": "Grant Application - {Zcash Durable Payment Outbox}"
+  },
+  {
+   "n": 519,
+   "t": "Grant Application - Unpair"
+  },
+  {
+   "n": 520,
+   "t": "Grant Application - Authenticated Shielded Sync Gateway"
+  },
+  {
+   "n": 521,
+   "t": "Grant Application - {Zarcade}"
+  },
+  {
+   "n": 522,
+   "t": "Grant Application - Zynova: Online Zcash Privacy Education and Adoption Programme"
+  },
+  {
+   "n": 523,
+   "t": "Grant Application - {Pasta Assembly Verification Bridge}"
+  },
+  {
+   "n": 524,
+   "t": "Grant Application - Counzil DAO Manager"
+  },
+  {
+   "n": 525,
+   "t": "Grant Application - Block explorer + Testnet infrastructure 2026-27"
+  },
+  {
+   "n": 526,
+   "t": "Zecmap   The Global Map Of Businesses Accepting Zcash"
+  },
+  {
+   "n": 527,
+   "t": "Grant Application - Canadian Zcash Community and red·bridge public testnet launch"
+  },
+  {
+   "n": 528,
+   "t": "Grant Proposal: Shielded Quest 2026"
+  },
+  {
+   "n": 529,
+   "t": "Grant Application - Shielded 2-of-3 FROST escrow for P2P commerce"
+  },
+  {
+   "n": 530,
+   "t": "Grant Application - ZecOne"
+  },
+  {
+   "n": 531,
+   "t": "Zcash Privacy Developers Residency - December 2026"
+  },
+  {
+   "n": 532,
+   "t": "Grant Application - Kestrel: Native Mobile WalletConnect for Zcash"
+  },
+  {
+   "n": 533,
+   "t": "Grant Application - Forg3t Shield for Zcash"
+  },
+  {
+   "n": 534,
+   "t": "Zethora - Orchard Integration Audit & ZEC Bridging"
+  },
+  {
+   "n": 535,
+   "t": "create-zcash-app"
+  },
+  {
+   "n": 536,
+   "t": "Zcash East Africa Developer Workshop Session"
+  },
+  {
+   "n": 537,
+   "t": "Grant Application - Axelar Integration, Common Prefix Research"
+  },
+  {
+   "n": 538,
+   "t": "Grant Application - Automated FROST co-signer: spending limits an agent cannot get around"
+  },
+  {
+   "n": 539,
+   "t": "Grant Application - Celari: independent security audit and hardening of an open-source browser wallet"
+  },
+  {
+   "n": 540,
+   "t": "Grant Application - IronLimb: Private DeFi for ZEC on Zeko"
+  },
+  {
+   "n": 541,
+   "t": "Grant Application - ZCASH MALAWI UNIVERSITY GAME NIGHTS"
+  },
+  {
+   "n": 542,
+   "t": "Grant Application -Tranfr — Programmable Asset Continuity for Zcash"
+  },
+  {
+   "n": 543,
+   "t": "Grant Application — PodZcash: an open-source audio platform for the Zcash ecosystem"
+  },
+  {
+   "n": 544,
+   "t": "Grant Application - Mock lightwalletd for Zcash wallet testing"
+  },
+  {
+   "n": 545,
+   "t": "Closed"
+  },
+  {
+   "n": 546,
+   "t": "Grant Application -Tranfr — Programmable Asset Continuity for Zcash"
+  },
+  {
+   "n": 547,
+   "t": "Grant Application - zecpy & pyzcash Platform and Multi-Account Hardening"
+  },
+  {
+   "n": 548,
+   "t": "Grant Application - Zcash on the Road: 81 Provinces, 12 Months, Bringing Privacy to the People"
+  },
+  {
+   "n": 549,
+   "t": "Grant Application - PrivateSync: Privacy-Preserving Light Client Sync Infrastructure for Zcash"
+  },
+  {
+   "n": 550,
+   "t": "Grant Application - ZecVerify"
+  },
+  {
+   "n": 551,
+   "t": "Zcash Wallet Devtools - Privacy-Aware Debugging Toolkit for Web Developers"
+  },
+  {
+   "n": 552,
+   "t": "Grant Application - Bitcoin Takeover Podcast"
+  },
+  {
+   "n": 553,
+   "t": "Grant Application - Zcash for Python Developers: ZecHub Tutorial Series"
+  },
+  {
+   "n": 554,
+   "t": "Grant Application - Zcash Wallet Accessibility Audit"
+  },
+  {
+   "n": 555,
+   "t": "Grant Application - Zecpy: Making Private Payments Accessible to the Python Ecosystem"
+  },
+  {
+   "n": 556,
+   "t": "Grant Application - Shielded Zcash Payments in KOKOPAI"
+  },
+  {
+   "n": 557,
+   "t": "Grant Application - (Paeyme: Integrating Privacy-Preserving Zcash Payments for Consumers and Merchants Across Africa)"
+  },
+  {
+   "n": 558,
+   "t": "Grant Application - {Roova}"
+  },
+  {
+   "n": 559,
+   "t": "Grant Application - PEPL: Privacy Event Pilot - Speak-ez Sessions"
+  },
+  {
+   "n": 560,
+   "t": "Grant Application - CryptoStrapon: Open Zcash Scam-Safety Learning Kit in English and Spanish"
+  },
+  {
+   "n": 561,
+   "t": "Grant Application - Retroactive: Seven Security Findings in zero-indexer, Fixed by Shielded Labs"
+  },
+  {
+   "n": 562,
+   "t": "Grant Application - ZYRO: Privacy-First Prediction Markets on Zcash"
+  },
+  {
+   "n": 564,
+   "t": "Grant Application - Formal Verification of Zcash's Consensus Libraries in Lean 4 (Zebra and Zakura)"
+  },
+  {
+   "n": 574,
+   "t": "Grant Application - MORE-ZEC: Shielded Settlement Rails for the Agent Economy"
+  },
+  {
+   "n": 575,
+   "t": "Grant Application - Blockread: Open-Source Zcash Indexer & High-Availability Explorer"
+  },
+  {
+   "n": 576,
+   "t": "Grant Application - {Application Roova}"
+  },
+  {
+   "n": 579,
+   "t": "Grant Application - {Oblivious HTTP for WebZjs Wallet Sync and Payments}"
+  },
+  {
+   "n": 580,
+   "t": "Grant Application - Zebra Checkpoint Sync Halt DoS Security Disclosure (GHSA-m44m-9r8r-r64j)"
+  },
+  {
+   "n": 581,
+   "t": "Grant Application - Seeing Clearly"
+  },
+  {
+   "n": 582,
+   "t": "Grant Application - Shielded ZEC (Ironwood) for React Native wallets — Any Wallet Kit"
+  },
+  {
+   "n": 583,
+   "t": "V12 Credits Application - ZecSwap"
+  },
+  {
+   "n": 584,
+   "t": "Grant Application - Konclave Recovery CLI: From Member Backups to a Verified Testnet Payment"
+  },
+  {
+   "n": 585,
+   "t": "Grant Application - Correct Zcash Fees in Blockbook Wallet Receipts"
+  },
+  {
+   "n": 586,
+   "t": "Grant Application - 8thGuard Voluntary Evidence Handoff Kit for Zcash"
+  },
+  {
+   "n": 587,
+   "t": "Grant Application -Zcash Ecosystem Continuous Fuzzing Campaign in cloud servers."
+  },
+  {
+   "n": 588,
+   "t": "Grant Application - Keep ZecHub AI Search Current When Wallet Guidance Changes"
+  },
+  {
+   "n": 589,
+   "t": "Grant Application - Zcash Mining Job Delivery Benchmark"
+  },
+  {
+   "n": 590,
+   "t": "Grant Application - halo2-bilinear-opt: Certified Pairing & Pasta Wrong-Field Gadgets for Zcash Halo2 and Tachyon"
+  },
+  {
+   "n": 591,
+   "t": "Grant Application - Zcash wallet restore benchmarks on Android and iPhone"
+  },
+  {
+   "n": 592,
+   "t": "Grant Application - Private Ironwood Memo Retrieval for iOS Wallets"
+  },
+  {
+   "n": 593,
+   "t": "V12 Credits Application - zec-agent-wallet"
+  },
+  {
+   "n": 594,
+   "t": "Grant Application - Shared shielded ZEC for groups: approve anytime, vote together, quantum-safe setup"
+  },
+  {
+   "n": 595,
+   "t": "Grant Application - ZecFlow: Privacy-Preserving Shielded Distribution & Affiliate Protocol for Zcash"
+  },
+  {
+   "n": 596,
+   "t": "V12 Credits Application - Zigs"
+  },
+  {
+   "n": 597,
+   "t": "Grant Application - Zigs Zcash Wallet Security"
+  },
+  {
+   "n": 598,
+   "t": "Grant Application - Gloam: private ZEC on Solana and the round trip to Zcash"
+  },
+  {
+   "n": 599,
+   "t": "Grant Application - Intake Triage and Milestone Checks for ZCG (8 week pilot)"
+  },
+  {
+   "n": 600,
+   "t": "Grant Application - Zcash Transparent UTXO Coin Control CLI"
+  },
+  {
+   "n": 601,
+   "t": "Grant Application - Speak-EZ Sessions"
+  },
+  {
+   "n": 602,
+   "t": "Grant Application - Qibly: Zcash Community Commerce & Adoption Pilot"
+  },
+  {
+   "n": 603,
+   "t": "Grant Application -  BlaBlaWatt: Open-Source R&D Lab for Off-Grid Solar-to-Zcash (ZEC) Mining"
+  },
+  {
+   "n": 604,
+   "t": "Create-zcash-app + Builders Portal( An Onramp for Zcash Devs)"
+  },
+  {
+   "n": 605,
+   "t": "Grant Application - CertCheck-Zcash: certificates for Sapling spend-authorization verification"
+  },
+  {
+   "n": 606,
+   "t": "Grant Application - ShieldGive: Private Donations via Shielded Zcash + Proof-of-Donation NFTs"
+  },
+  {
+   "n": 607,
+   "t": "V12 Credits Application - zpop"
+  },
+  {
+   "n": 608,
+   "t": "Grant Application - ZecGuard: spend-policy firewall and viewing-key audit trail for AI agents paying in shielded ZEC"
+  },
+  {
+   "n": 609,
+   "t": "Grant Application - Zaino Maintenance and Development (Umbriel Systems)"
+  },
+  {
+   "n": 613,
+   "t": "Grant Application - Zcash Matching Fund Payout Check"
+  },
+  {
+   "n": 614,
+   "t": "Grant Application - Shielded Zcash in Coin Wallet"
+  },
+  {
+   "n": 616,
+   "t": "Grant Application - Speeding up and Formally Verifiying the Nym Mixnet: Harder, Better, Faster, Stronger"
+  },
+  {
+   "n": 617,
+   "t": "Grant Application - {Zcash Wallet Spendability Test Kit}"
+  },
+  {
+   "n": 618,
+   "t": "Zecmap The Global Map Of Businesses Accepting Zcash"
+  },
+  {
+   "n": 619,
+   "t": "Grant Application - Small-Pool Block Propagation & Notification Toolkit"
+  },
+  {
+   "n": 620,
+   "t": "V12 Credits Application - ZChat"
+  },
+  {
+   "n": 621,
+   "t": "Grant Application - Deterministic AST Mutation & Regression Harness for librustzcash and Zebra"
+  },
+  {
+   "n": 622,
+   "t": "Shielded Evidence Attestations for Zcash: verifiable evidence bundles with privacy-preserving on-chain anchoring"
+  },
+  {
+   "n": 623,
+   "t": "zip321-kit: ZIP-321 payment URI library and web tool (EN + Bahasa Indonesia)"
+  },
+  {
+   "n": 625,
+   "t": "Grant Application - zecwear: watch-only Zcash companion for Wear OS"
+  },
+  {
+   "n": 626,
+   "t": "Grant Application - Mosaec: borrow against ZEC without liquidation"
+  },
+  {
+   "n": 627,
+   "t": "Grant Application - Mitsu 3D PUF: Zero-Power Tamper-Responsive Hardware Cold Storage Core (<$2 BOM)"
+  },
+  {
+   "n": 628,
+   "t": "Changerella — Expanding Shielded Zcash Adoption Through Cross-Chain Swaps"
+  },
+  {
+   "n": 629,
+   "t": "Grant Application - ZecHub 2027"
+  },
+  {
+   "n": 630,
+   "t": "Grant Application - Zcash Brazil 2027"
+  },
+  {
+   "n": 631,
+   "t": "Grant Application - PHFD Shielded Payments Lab"
+  },
+  {
+   "n": 632,
+   "t": "Zcash Nigeria 2027: Accelerating Real-World Adoption & Ecosystem Growth"
+  },
+  {
+   "n": 633,
+   "t": "Grant Application: Aster ZEC Deposits, Withdrawals and Collateral Integration"
+  },
+  {
+   "n": 634,
+   "t": "Grant Application - Build Halo Lab: Hands-on Halo 2 and Orchard Exercises"
+  },
+  {
+   "n": 635,
+   "t": "Grant Application - Zallet Reliability Engineering and Zebra Release Verification"
+  },
+  {
+   "n": 636,
+   "t": "Grant application: Shielded Zcash on Trezor Safe 7, with post-quantum Bonsai addresses"
+  },
+  {
+   "n": 637,
+   "t": "Grant Application - ZecForge: Building the Creator Development and Distribution Layer for Zcash"
+  },
+  {
+   "n": 638,
+   "t": "Shielded ZEC Checkout for Indonesia: ZIP-321 JS/TS Library, Merchant QR Point-of-Sale, and Bahasa Indonesia Onboarding"
+  },
+  {
+   "n": 639,
+   "t": "Zcash Peshawar: privacy workshop and Pashto/Urdu translation sprint (5 Feb 2027)"
+  },
+  {
+   "n": 641,
+   "t": "Grant Application - Compact-block retry tests for Zcash light wallets"
+  },
+  {
+   "n": 642,
+   "t": "zip321-kit: ZIP-321 payment URI library and web tool (EN + Bahasa Indonesia) — Resubmission of #623"
+  },
+  {
+   "n": 643,
+   "t": "XZprv: a Python-first self-custody wallet for native Monero and shielded Zcash"
+  },
+  {
+   "n": 644,
+   "t": "Grant Application - Differential Fuzzing and Edge-Case Test Vectors for Zcash Cryptography"
+  },
+  {
+   "n": 645,
+   "t": "Grant Application - PlayLearn: Bahasa Indonesia Zcash Privacy & Wallet-Safety Education"
+  },
+  {
+   "n": 646,
+   "t": "Grant Application - ZecGuard-402: Strict ZIP-321 Parser, Transparent-Downgrade Firewall, 10K Differential Fuzzer & Shielded x402 Agent Payment SDK"
+  },
+  {
+   "n": 647,
+   "t": "Grant Application - ZecPass: Private Sealed-Bid Auctions on Zcash"
+  },
+  {
+   "n": 648,
+   "t": "Grant Application - Zecky & Zectastic: calm self-custody, your own node and Zcash for everyone (retroactive + Q1 2027 pilot)"
+  },
+  {
+   "n": 649,
+   "t": "Grant Application - GatherGO: Privacy-Preserving Group Expense and Outing Coordination with Zcash"
+  },
+  {
+   "n": 650,
+   "t": "Grant Application - Testing post-quantum note encryption for Zcash NU9"
+  },
+  {
+   "n": 651,
+   "t": "Grant Application - zec-link-check: offline checker for links and messages impersonating Zcash"
+  },
+  {
+   "n": 652,
+   "t": "Grant Application - ZcashArabia 2027"
+  },
+  {
+   "n": 653,
+   "t": "Fortress Wallet"
+  },
+  {
+   "n": 654,
+   "t": "Grant Application - Zcash Explained (Resubmission): 3 Videos + 3 Articles by BlockDesk News"
+  },
+  {
+   "n": 655,
+   "t": "Grant Application - ZEC Merchant QR and Hindi/English Education Toolkit by CT Arena"
+  },
+  {
+   "n": 656,
+   "t": "Grant Application - Independent conformance and differential testing of Bonsai post-quantum signatures"
+  },
+  {
+   "n": 657,
+   "t": "Grant Application - FROST Formal Models for Zcash"
+  },
+  {
+   "n": 658,
+   "t": "Grant Application - Quantum Shield Shielded Zcash Wallet and Swap Integration"
+  },
+  {
+   "n": 659,
+   "t": "Grant Application - Zcash Indonesia Pilot"
+  },
+  {
+   "n": 660,
+   "t": "Grant Application - Indonesian Shielded Zcash Education Video Series (12 Videos)"
+  },
+  {
+   "n": 661,
+   "t": "Grant Application - Zcash Privacy Course in Cryptonia City Academy"
+  },
+  {
+   "n": 662,
+   "t": "Grant Application - Amanah Shielded"
+  },
+  {
+   "n": 663,
+   "t": "Grant Application - StableWallet Shielded Zcash Wallet"
+  },
+  {
+   "n": 664,
+   "t": "Grant Application - Zcash India 2027"
+  },
+  {
+   "n": 665,
+   "t": "Grant Application - Bonsai on Wedgie: Post-Quantum Hardware Signing for Zcash NU8"
+  },
+  {
+   "n": 666,
+   "t": "Grant Application - Sivan: Developer API for Customer-Authorized ZEC Utility Payments"
+  },
+  {
+   "n": 667,
+   "t": "Grant Application - ZecPOS: open-source point of sale for shielded ZEC"
+  },
+  {
+   "n": 668,
+   "t": "Zcash Migration Check — a public post-quantum migration checker for ZEC holders"
+  },
+  {
+   "n": 669,
+   "t": "Grant Application - Zebra and Zakura Consensus Agreement: Differential Testing of Transaction Parsing and Validation"
+  },
+  {
+   "n": 670,
+   "t": "Grant Application - PharosWatch: light-wallet server health and conformance"
+  },
+  {
+   "n": 671,
+   "t": "Grant Application - Norelix: Shielded ZEC Payments in a Multi-Asset Merchant API"
+  },
+  {
+   "n": 672,
+   "t": "Grant Application - SaringDana: Privacy-Preserving Scam Shield for Zcash Users"
+  },
+  {
+   "n": 673,
+   "t": "Grant Application - Zcash Shielded Starter"
+  },
+  {
+   "n": 674,
+   "t": "Grant Application - sealForge: private sealed-bid sales on Zcash for crypto-native sales and the art market, launched with genesisForge"
+  },
+  {
+   "n": 675,
+   "t": "Grant Application - AuditAgent"
+  },
+  {
+   "n": 676,
+   "t": "Grant Application - What Not to Paste Into AI: a Zcash developer lesson"
+  },
+  {
+   "n": 677,
+   "t": "Zcash Global en Español 2027"
+  }
+ ]
+}

@@ -612,12 +612,12 @@ class Tally:
 def proposal_digest(p: Proposal) -> str:
     """sha256 of the proposal's canonical JSON, so copies of the text can be compared.
 
-    ``quorum_bps``, ``disclosure_*``, ``milestones``, ``recipient_codes`` and ``conflicted_codes`` enter the digest only
-    when set, so digests of proposals published before they existed do not change.
+    ``quorum_bps``, ``disclosure_*``, ``milestones``, ``recipient_codes``, ``conflicted_codes`` and ``arguments`` enter the
+    digest only when set, so digests of proposals published before they existed do not change.
     """
     doc = {k: v for k, v in p.to_dict().items() if k != "created_at"}
     for k in ("quorum_bps", "disclosure_kk", "disclosure_ru", "disclosure_en", "milestones", "recipient_codes",
-              "conflicted_codes"):
+              "conflicted_codes", "arguments"):
         if not doc.get(k):
             doc.pop(k, None)
     return hashlib.sha256(json.dumps(doc, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
@@ -1256,6 +1256,37 @@ def check_disclosure(raw: Any) -> str:
     return raw.strip()
 
 
+ARGUMENT_KINDS = ("for", "against", "if_approved", "if_rejected")
+
+
+def check_arguments(raw: Any) -> dict[str, dict[str, str]]:
+    """Arguments for and against a proposal and the consequence of either result (optional): ``{kind: {kk, ru, en}}``
+    with kinds from ARGUMENT_KINDS, each text a string of at most DISCLOSURE_MAX_CHARS; empty texts and kinds drop out."""
+    if raw is None or raw == {}:
+        return {}
+    if not isinstance(raw, dict) or set(raw) - set(ARGUMENT_KINDS):
+        raise ValueError(f"arguments must be an object with keys among {', '.join(ARGUMENT_KINDS)}")
+    out: dict[str, dict[str, str]] = {}
+    for kind in ARGUMENT_KINDS:
+        v = raw.get(kind)
+        if v is None:
+            continue
+        if not isinstance(v, dict) or set(v) - {"kk", "ru", "en"}:
+            raise ValueError(f"arguments.{kind} must be an object with keys kk, ru, en")
+        texts = {}
+        for lang in ("kk", "ru", "en"):
+            s = v.get(lang)
+            if s is None:
+                continue
+            if not isinstance(s, str) or len(s) > DISCLOSURE_MAX_CHARS:
+                raise ValueError(f"arguments.{kind}.{lang} must be a string of at most {DISCLOSURE_MAX_CHARS} characters")
+            if s.strip():
+                texts[lang] = s.strip()
+        if texts:
+            out[kind] = texts
+    return out
+
+
 def tally(proposal: Proposal, ledger: Iterable[LedgerTx], tip_height: int) -> Tally:
     return tally_all([proposal], ledger, tip_height)[proposal.id]
 
@@ -1472,6 +1503,8 @@ def _main(argv: list[str] | None = None) -> int:
 def load_proposal(d: dict[str, Any]) -> Proposal:
     fields = Proposal.__dataclass_fields__
     base = {k: d[k] for k in fields if k in d} | ({"created_at": d.get("created_at", "")})
+    if "arguments" in base:
+        base["arguments"] = check_arguments(base["arguments"])
     codes = check_recipient_codes(d.get("recipient_codes"))
     conflicted = check_recipient_codes(d.get("conflicted_codes"), "conflicted_codes")
     if codes or conflicted:

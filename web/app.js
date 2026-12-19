@@ -2151,6 +2151,109 @@ python infra/live.py status</code></pre>
     }));
   }
 
+  // ------------------------------------------------------------ #/club: membership voting and participatory budgeting
+  // Data: /api/club (python -m tools club page -> docs/club/page.json, DEMO DATA on a MockChain; frozen in the static
+  // snapshot). Every number comes from that file; every string from it is escaped.
+  const CL_ST = ["approved", "rejected", "open", "no_votes", "no_quorum"];
+  const CL_RES = ["funded", "does_not_fit", "not_approved", "open"];
+  const CL_VS = ["counted", "replaced"];
+  const clSt = (s) => (CL_ST.includes(s) ? t(`cl_st_${s}`) : esc(s));
+  const clRes = (s) => (CL_RES.includes(s) ? t(`cl_r_${s}`) : esc(s));
+  const clZec = (z) => (isNum(z) ? zec(z) : t("zcg_unknown"));
+
+  function clAlloc() {
+    const d = state.club, heads = state.clubView === "heads";
+    const a = (heads ? d.allocation_heads : d.allocation) || { rows: [] };
+    const props = Object.fromEntries((d.proposals || []).map((p) => [p.id, p]));
+    const rows = (a.rows || []).map((r) => {
+      const p = props[r.id] || {};
+      const support = heads ? t("cl_heads_v", { y: nOr(r.yes_heads), n: nOr(r.no_heads) }) : t("cl_weight_v", { y: clZec(r.yes_zat), n: clZec(r.no_zat) });
+      return `<tr><th scope="row">P${esc(r.id)} ${esc(title(p))}</th><td class="num">${clZec(r.amount_zat)}</td><td>${support}</td>
+        <td><span class="cl-res cl-res-${CL_RES.includes(r.result) ? r.result : "x"}">${clRes(r.result)}</span></td><td class="num">${clZec(r.left_zat)}</td></tr>`;
+    }).join("");
+    const body = document.getElementById("cl-alloc-body");
+    if (body) body.innerHTML = rows || `<tr><td colspan="5" class="empty">${t("zcg_none")}</td></tr>`;
+    const left = document.getElementById("cl-left");
+    if (left) left.innerHTML = t("cl_left", { v: clZec(a.left_zat), f: esc((a.funded || []).map((x) => `P${x}`).join(", ") || "-") });
+    main.querySelectorAll("[data-cl-view]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.clView === state.clubView)));
+  }
+
+  async function renderClub() {
+    setTitle(t("cl_title"));
+    if (!state.club) {
+      main.innerHTML = `<p class="loading">…</p>`;
+      try { state.club = await api("/api/club"); } catch (e) {
+        if (e.status !== 404) return renderError();
+        main.innerHTML = `<div class="void"><h1>${t("cl_title")}</h1><p>${t("cl_missing")}</p><p class="hint">${t("cl_repro")}</p></div>`;
+        return;
+      }
+    }
+    state.clubView = state.clubView || "weight";
+    const d = state.club;
+    const names = Object.fromEntries((d.members || []).map((m) => [m.code, m.name]));
+    const members = (d.members || []).map((m) => `<tr><th scope="row">${esc(m.name)}</th><td><code>${esc(m.code)}</code></td>
+      <td class="num">${m.dues_zat ? clZec(m.dues_zat) : `<span class="hint">${t("cl_unpaid")}</span>`}</td>
+      <td class="num">${m.dues_zat ? clZec(m.dues_zat) : "0"}</td><td class="num">${m.dues_zat ? "1" : "0"}</td></tr>`).join("");
+    const props = (d.proposals || []).map((p) => {
+      const differ = p.status !== p.heads_status;
+      return `<tr${differ ? ' class="cl-differ"' : ""}><th scope="row">P${esc(p.id)} ${esc(title(p))}</th><td class="num">${clZec(p.amount_zat)}</td>
+        <td>${t("cl_weight_v", { y: clZec(p.yes_zat), n: clZec(p.no_zat) })}<br><b>${clSt(p.status)}</b></td>
+        <td>${t("cl_heads_v", { y: nOr(p.yes_heads), n: nOr(p.no_heads) })}<br><b>${clSt(p.heads_status)}</b>${differ ? ` <span class="cl-flag">${t("cl_differ")}</span>` : ""}</td></tr>`;
+    }).join("");
+    const ballots = (d.ballots || []).map((b) => `<tr><td>P${esc(b.proposal)}</td><th scope="row">${esc(names[b.code] || b.name)}</th><td><code>${esc(b.code)}</code></td>
+      <td>${choiceWord(b.choice)}</td><td class="num">${clZec(b.weight_zat)}</td><td>${CL_VS.includes(b.status) ? t(`cl_vs_${b.status}`) : esc(b.status)}</td></tr>`).join("");
+    const a = d.audit || {};
+    main.innerHTML = `
+      <h1 class="camp-title">${t("cl_title")}</h1>
+      ${d.demo !== false ? `<p class="cl-demo" role="note"><strong>${t("cl_demo_label")}</strong> ${t("cl_demo")}</p>` : ""}
+      <p class="audit-lead">${t("cl_lead", { c: esc(title(d.club || {})) })}</p>
+      <section class="cmp-sec" aria-labelledby="cl-mem-h">
+        <h2 id="cl-mem-h">${t("cl_members_h")}</h2>
+        <p class="hint">${t("cl_members_note")}</p>
+        <div class="cmp-wrap" role="region" aria-labelledby="cl-mem-h" tabindex="0">
+          <table class="cl-table"><caption class="sr-only">${t("cl_members_h")}</caption>
+            <thead><tr><th scope="col">${t("cl_c_member")}</th><th scope="col">${t("cl_c_code")}</th><th scope="col" class="num">${t("cl_c_dues")}</th><th scope="col" class="num">${t("cl_c_weight")}</th><th scope="col" class="num">${t("cl_c_head")}</th></tr></thead>
+            <tbody>${members}</tbody></table>
+        </div>
+      </section>
+      <section class="cmp-sec" aria-labelledby="cl-vote-h">
+        <h2 id="cl-vote-h">${t("cl_vote_h")}</h2>
+        <p class="hint">${t("cl_vote_note")}</p>
+        <div class="cmp-wrap" role="region" aria-labelledby="cl-vote-h" tabindex="0">
+          <table class="cl-table"><caption class="sr-only">${t("cl_vote_h")}</caption>
+            <thead><tr><th scope="col">${t("cl_c_prop")}</th><th scope="col" class="num">${t("cl_c_amount")}</th><th scope="col">${t("cl_c_weighted")}</th><th scope="col">${t("cl_c_heads")}</th></tr></thead>
+            <tbody>${props}</tbody></table>
+        </div>
+      </section>
+      <section class="cmp-sec" aria-labelledby="cl-bud-h">
+        <h2 id="cl-bud-h">${t("cl_budget_h")}</h2>
+        <p>${t("cl_budget", { b: clZec(d.budget_zat), r: clZec(d.raised_zat) })}</p>
+        <p class="hint">${t("cl_rule")}</p>
+        <div class="cl-views" role="group" aria-label="${t("cl_view_label")}">
+          <button type="button" class="btn ghost" data-cl-view="weight" aria-pressed="${state.clubView === "weight"}">${t("cl_view_weight")}</button>
+          <button type="button" class="btn ghost" data-cl-view="heads" aria-pressed="${state.clubView === "heads"}">${t("cl_view_heads")}</button>
+        </div>
+        <div class="cmp-wrap" role="region" aria-labelledby="cl-bud-h" tabindex="0">
+          <table class="cl-table"><caption class="sr-only">${t("cl_budget_h")}</caption>
+            <thead><tr><th scope="col">${t("cl_c_prop")}</th><th scope="col" class="num">${t("cl_c_amount")}</th><th scope="col">${t("cl_c_support")}</th><th scope="col">${t("cl_c_result")}</th><th scope="col" class="num">${t("cl_c_left")}</th></tr></thead>
+            <tbody id="cl-alloc-body"></tbody></table>
+        </div>
+        <p id="cl-left" role="status" aria-live="polite"></p>
+      </section>
+      <section class="cmp-sec" aria-labelledby="cl-bal-h">
+        <h2 id="cl-bal-h">${t("cl_ballots_h")}</h2>
+        <div class="cmp-wrap" role="region" aria-labelledby="cl-bal-h" tabindex="0">
+          <table class="cl-table"><caption class="sr-only">${t("cl_ballots_h")}</caption>
+            <thead><tr><th scope="col">${t("cl_c_prop")}</th><th scope="col">${t("cl_c_member")}</th><th scope="col">${t("cl_c_code")}</th><th scope="col">${t("cl_c_choice")}</th><th scope="col" class="num">${t("cl_c_weight")}</th><th scope="col">${t("cl_c_status")}</th></tr></thead>
+            <tbody>${ballots}</tbody></table>
+        </div>
+      </section>
+      <p>${t("cl_audit", { k: nOr(a.passed), n: nOr(a.checks) })}</p>
+      <p class="hint">${t("cl_repro")}</p>`;
+    clAlloc();
+    main.querySelectorAll("[data-cl-view]").forEach((b) => b.addEventListener("click", () => { state.clubView = b.dataset.clView; clAlloc(); }));
+  }
+
   // ------------------------------------------------------------ #/books: the paid AI service's own accounts
   // Data: /api/paid-reports/ledger (python -m tools paidreport books --json --public; frozen in the static
   // snapshot from docs/runs/paid-report-books.public.json). No nonce, campaign or text is in it; every string
@@ -2707,6 +2810,7 @@ python infra/live.py status</code></pre>
     if (location.hash === "#/path") { stopPoll(); return renderPath(); }
     if (location.hash === "#/books") { stopPoll(); return renderBooks(); }
     if (location.hash === "#/zcg") { stopPoll(); return renderZcg(); }
+    if (location.hash === "#/club") { stopPoll(); return renderClub(); }
     if (location.hash === "#/ai") { stopPoll(); return renderAi(); }
     if (location.hash === "#/audit") { stopPoll(); return renderAudit().then(autoReceipt); }
     if (location.hash === "#/start") { stopPoll(); return renderFund(); }

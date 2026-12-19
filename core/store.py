@@ -71,7 +71,8 @@ CREATE TABLE IF NOT EXISTS proposals (
     disclosure_kk   TEXT NOT NULL DEFAULT '',
     disclosure_ru   TEXT NOT NULL DEFAULT '',
     disclosure_en   TEXT NOT NULL DEFAULT '',
-    milestones      TEXT NOT NULL DEFAULT ''
+    milestones      TEXT NOT NULL DEFAULT '',
+    arguments       TEXT NOT NULL DEFAULT ''
 );
 CREATE TABLE IF NOT EXISTS meta (
     key   TEXT PRIMARY KEY,
@@ -107,6 +108,7 @@ def _row_to_tx(r: sqlite3.Row) -> LedgerTx:
 def _row_to_proposal(r: sqlite3.Row) -> Proposal:
     d = {k: r[k] for k in r.keys()}
     d["milestones"] = json.loads(d["milestones"]) if d.get("milestones") else []
+    d["arguments"] = json.loads(d["arguments"]) if d.get("arguments") else {}
     return Proposal(**d)
 
 
@@ -134,7 +136,7 @@ class Store:
         pcols = {r[1] for r in self.conn.execute("PRAGMA table_info(proposals)")}
         if "quorum_bps" not in pcols:  # databases created before quorums existed
             self.conn.execute("ALTER TABLE proposals ADD COLUMN quorum_bps INTEGER NOT NULL DEFAULT 0")
-        for col in ("disclosure_kk", "disclosure_ru", "disclosure_en", "milestones"):
+        for col in ("disclosure_kk", "disclosure_ru", "disclosure_en", "milestones", "arguments"):
             if col not in pcols:  # databases created before disclosures and milestones existed
                 self.conn.execute(f"ALTER TABLE proposals ADD COLUMN {col} TEXT NOT NULL DEFAULT ''")
 
@@ -377,17 +379,18 @@ class Store:
             self.conn.execute(
                 """INSERT INTO proposals (id, campaign_slug, title_kk, title_ru, title_en, amount_zat, recipient,
                                           deadline_height, created_at, quorum_bps, disclosure_kk, disclosure_ru,
-                                          disclosure_en, milestones)
-                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                                          disclosure_en, milestones, arguments)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                    ON CONFLICT(id) DO UPDATE SET campaign_slug=excluded.campaign_slug, title_kk=excluded.title_kk,
                      title_ru=excluded.title_ru, title_en=excluded.title_en, amount_zat=excluded.amount_zat,
                      recipient=excluded.recipient, deadline_height=excluded.deadline_height,
                      quorum_bps=excluded.quorum_bps, disclosure_kk=excluded.disclosure_kk,
                      disclosure_ru=excluded.disclosure_ru, disclosure_en=excluded.disclosure_en,
-                     milestones=excluded.milestones""",
+                     milestones=excluded.milestones, arguments=excluded.arguments""",
                 (p.id, p.campaign_slug, p.title_kk, p.title_ru, p.title_en, p.amount_zat, p.recipient,
                  p.deadline_height, p.created_at, p.quorum_bps, p.disclosure_kk, p.disclosure_ru, p.disclosure_en,
-                 json.dumps(p.milestones, ensure_ascii=False) if p.milestones else ""),
+                 json.dumps(p.milestones, ensure_ascii=False) if p.milestones else "",
+                 json.dumps(p.arguments, ensure_ascii=False, sort_keys=True) if p.arguments else ""),
             )
 
     def get_proposal(self, proposal_id: int) -> Proposal | None:

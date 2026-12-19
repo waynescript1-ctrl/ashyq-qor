@@ -9,6 +9,7 @@
   frost     2-of-3 FROST authorization of payouts: frost build | frost demo [--lang kk|ru|en] (docs/FROST.md)
   quarterly  quarterly transparency report (incoming, decisions, payouts, flags) as md + csv: quarterly --from H --to H
   seal      the fund seals its public outputs with Mör (one batch per period, docs/seals/); --verify: offline check
+  cvc-check  Zcash coinholder votes: published tallies cross-checked across >= 3 vote servers and the ratified key (--snapshot: offline)
   zcg-replay  public Zcash Community Grants data read by our milestone rules (no chain): docs/zcg_replay/REPORT.md; fetch: refresh the data
   bench     sync speed, tally of 10,000 vote memos, page weight
   redteam   adversarial chain rows through sync, tally and audit: "0 of N attacks accepted"
@@ -91,6 +92,8 @@ def main(argv: list[str] | None = None) -> int:
         from .quarterly import main as run
     elif cmd == "seal":
         from .seal import main as run
+    elif cmd == "cvc-check":
+        from .cvc_check import main as run
     elif cmd == "zcg-replay":
         from .zcg_replay import main as run
     elif cmd == "bench":
