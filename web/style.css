@@ -812,3 +812,8 @@ td a.txid { display: block; }
 .ai-text { font-size: 17px; line-height: 1.6; margin-bottom: 14px; white-space: pre-line; }
 .ai-check { font-size: 14.5px; padding: 10px 12px; border-left: 3px solid var(--pulse); background: var(--wash); color: var(--night-ink); margin-bottom: 8px; }
 .ai-demo-tag { font: 600 13px/1 var(--sans); color: var(--night-ink-2); margin-left: 6px; }
+
+/* "Check my vote" (side panel): one line per vote, the reason under it */
+.mv-list { list-style: none; padding: 0; margin: 10px 0 0; display: grid; gap: 8px; font-size: 14px; }
+.mv-list li { line-height: 1.45; }
+.mv-list .hint { display: block; margin-top: 2px; }

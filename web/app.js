@@ -447,6 +447,17 @@
               <p class="msg" id="find-msg" role="status"></p>
             </form>
           </section>
+          <section class="panel find myvote" aria-labelledby="mv-h">
+            <h2 id="mv-h">${t("mv_title")}</h2>
+            <form id="mv-form" class="find-row" autocomplete="off">
+              <label for="mv-code" class="hint">${t("mv_hint")}</label>
+              <div class="inline">
+                <input id="mv-code" name="code" maxlength="24" spellcheck="false" autocapitalize="characters" placeholder="A1B2C3D4">
+                <button class="btn">${t("mv_btn")}</button>
+              </div>
+              <div id="mv-out" role="status" aria-live="polite"></div>
+            </form>
+          </section>
         </aside>
         <div class="ledgers">
           ${ledgerIn(d.in)}
@@ -610,12 +621,16 @@ zecd run</code></pre>
       ? `<p class="p-anchor">${t("p_anchor", { h: num(r.anchor.block_height) })} <a class="txid" href="#tx-${esc(r.anchor.txid)}" data-goto-tx="${esc(r.anchor.txid)}">${t("tx")} ${shortTx(r.anchor.txid)}</a>${exLink(r.anchor.txid)}</p>`
       : "";
     const quorum = r.quorum_zat ? `<p class="elig">${t("p_quorum", { v: zec(r.quorum_zat) })}</p>` : "";
+    // optional rules (core/governance.py VoteRule) and the recipient's declared codes: absent from older answers
+    const sv = r.self_votes;
+    const selfLine = sv ? `<p class="elig">${t(sv.excluded ? "p_self_excluded" : "p_self_votes", { y: zec(sv.yes_zat), n: zec(sv.no_zat), c: num(sv.recipient_codes) })}</p>` : "";
+    const capLine = r.vote_rule && r.vote_rule.weight_cap_zat ? `<p class="elig">${t("p_weight_cap", { v: zec(r.vote_rule.weight_cap_zat) })}</p>` : "";
     const votes = r.votes.map((v) => `
       <li class="vs-${esc(v.status)}">
         <code>${mask(v.donor_code)}</code>
         <span class="vc">${t(v.choice === "yes" ? "yes" : "no")}</span>
         <span class="vw">${v.weight_zat ? `${zec(v.weight_zat)} ZEC` : ""}</span>
-        <span class="vst">${t("vs_" + v.status)}</span>
+        <span class="vst">${t("vs_" + v.status)}${v.self_vote && v.status !== "self_vote" ? ` · ${t("vs_self_vote_flag")}` : ""}</span>
       </li>`).join("");
     const voteUi = r.status === "open"
       ? (state.vote && state.vote.pid === id ? voteFlow(r) : `<button class="btn vote-btn" data-vote="${id}">${t("vote_btn")}</button>`)
@@ -634,7 +649,7 @@ zecd run</code></pre>
         ${bar("yes", r.yes_zat, scale, t("yes"), r.yes_voters)}
         ${bar("no", r.no_zat, scale, t("no"), r.no_voters)}
         <p class="elig">${t("eligible", { v: zec(r.eligible_zat) })}</p>
-        ${quorum}
+        ${quorum}${selfLine}${capLine}
       </div>
       ${anchor}${anchorFlags ? `<p class="p-flags">${anchorFlags}</p>` : ""}
       ${spends || over ? `<div class="p-spends"><h4>${t("p_paid")}</h4><ul>${spends}</ul>${over}</div>` : ""}
@@ -922,6 +937,38 @@ zecd run</code></pre>
   const looksLikeKey = (raw) => /^[0-9A-HJKMNP-TV-Z]{16}$/.test(normCode(raw));
   const codeError = (raw) => (looksLikeKey(raw) ? t("code_is_key") : t("bad_code"));
 
+  // "Check my vote": the answer comes from the public ledger and tallies already on this page, so the
+  // donor code never leaves the browser; the vote-key seed is never asked for and is refused if pasted
+  function myVoteHtml(code) {
+    const d = state.camp;
+    const gifts = (d.in || []).filter((tx) => tx.kind === "donation" && tx.donor_code === code);
+    const okZat = gifts.filter((tx) => tx.confirmations > 0).reduce((a, tx) => a + tx.amount_zat, 0);
+    const votes = [];
+    for (const r of d.proposals || []) for (const v of r.votes || []) if (v.donor_code === code) votes.push([r, v]);
+    if (!gifts.length && !votes.length) return `<p class="msg">${t("mv_none")}</p>`;
+    const items = votes.map(([r, v]) => {
+      const id = Number(r.proposal.id);
+      const why = v.status !== "counted" ? v.status : (v.capped_from_zat ? "capped" : "");
+      const choice = v.choice === "yes" ? t("yes") : v.choice === "no" ? t("no") : esc(v.choice);
+      return `<li class="${v.status === "counted" ? "" : "warn"}"><a class="pref" href="#prop-${id}" data-goto-prop="${id}">P${id}</a> ${esc(r.proposal[`title_${state.lang}`] || r.proposal.title_en)}
+        · ${choice} · ${t("mv_level", { n: num(v.level) })} · <b>${t(v.status === "counted" ? "mv_counted" : "mv_not_counted")}</b>${v.weight_zat && v.status === "counted" ? ` ${zec(v.weight_zat)} ZEC` : ""}
+        ${why ? `<span class="hint">${t("mv_why_" + why)}</span>` : ""}</li>`;
+    }).join("");
+    return `<p class="msg ok">${t("mv_gifts", { n: num(gifts.length), v: zec(okZat) })}</p>
+      ${items ? `<ul class="mv-list">${items}</ul>` : `<p class="hint">${t("mv_no_votes")}</p>`}
+      <p class="hint">${t("mv_local")}</p>`;
+  }
+
+  function submitMyVote(ev) {
+    ev.preventDefault();
+    const input = document.getElementById("mv-code");
+    const out = document.getElementById("mv-out");
+    if (looksLikeKey(input.value)) { input.value = ""; out.innerHTML = `<p class="msg" role="alert">${t("mv_is_key")}</p>`; return; }
+    const code = normCode(input.value);
+    if (!looksLikeCode(code)) { out.innerHTML = `<p class="msg">${esc(codeError(input.value))}</p>`; return; }
+    out.innerHTML = myVoteHtml(code);
+  }
+
   async function submitFind(ev) {
     ev.preventDefault();
     const raw = document.getElementById("code-in").value;
@@ -1124,6 +1171,7 @@ zecd run</code></pre>
     if (ev.target.id === "don-form") submitDonate(ev);
     else if (ev.target.id === "vote-key-form") submitVoteKey(ev);
     else if (ev.target.id === "rc-form") submitReceipt(ev);
+    else if (ev.target.id === "mv-form") submitMyVote(ev);
     else if (ev.target.id === "ai-form") submitAi(ev);
     else if (ev.target.id === "ai-find-form") submitAiFind(ev);
   });
