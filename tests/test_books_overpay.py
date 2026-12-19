@@ -85,9 +85,9 @@ def test_every_order_shows_held_charged_released_and_margin(tmp_path):
         assert f'<th scope="col" class="num">{col}</th>' in page, col
     # the first testnet report: held 5, charged 0.332, released 4.668, margin −0.332 (TAZ has no value)
     assert '<td class="num">5</td><td class="num">0.332</td>' in page
-    assert '<td class="num">4.668</td><td class="num">−0.332</td>' in page
+    assert '<td class="num">4.668</td><td class="num bk-m">−0.332</td>' in page
     # the mainnet sale: no ZEC price on record, so the margin is the price above which it covers its AI
-    assert '<td class="num">4.5534</td><td class="num">covers its AI above $4.47 per ZEC</td>' in page
+    assert '<td class="num">4.5534</td><td class="num bk-m">covers its AI above $4.47 per ZEC</td>' in page
     # the ZCG review and the repeat order have no kept book: hold and release are "not recorded", twice each
     assert page.count('<span class="bk-nr">not recorded</span>') == 4
     assert "4.1861" not in page  # never 5 − 0.8139: a hold that was not recorded is not assumed
@@ -107,7 +107,7 @@ def test_margin_with_a_recorded_rate(tmp_path):
     d = P.load_public()
     d["usd_per_zec"] = 40
     page = _render(tmp_path, d)
-    assert '<td class="num">3.5534</td>' in page  # 0.001 ZEC × $40 = 4 cents − 0.4466
+    assert '<td class="num bk-m">3.5534</td>' in page  # 0.001 ZEC × $40 = 4 cents − 0.4466
 
 
 @needs_node

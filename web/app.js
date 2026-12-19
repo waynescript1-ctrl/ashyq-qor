@@ -2196,7 +2196,7 @@ python infra/live.py status</code></pre>
       const at = r.paid_at && !isNaN(toDate(r.paid_at)) ? `${esc(r.day)} ${esc(String(r.paid_at).slice(11, 16))} UTC` : esc(r.day ?? t("zcg_unknown"));
       return `<tr><td>${at}</td><th scope="row">${bkProduct(r.product)}</th><td>${bkNet(r.network)}</td><td class="bk-tx">${txs}</td>
         <td class="num">${bkZec(r.received_zat, r.network)}</td><td class="num">${bkRec(r.held_cents)}</td><td class="num">${bkCents(r.ai_cost_cents)}</td>
-        <td class="num">${bkReleased(r)}</td><td class="num">${bkMargin([r])}</td><td>${bkSource(r.source)}${bkCalls(r)}</td><td>${bkStatus(r.status)}</td></tr>`;
+        <td class="num">${bkReleased(r)}</td><td class="num bk-m">${bkMargin([r])}</td><td>${bkSource(r.source)}${bkCalls(r)}</td><td>${bkStatus(r.status)}</td></tr>`;
     };
     // each UTC day's orders, then that day's total: orders, coins received, AI spend, margin, template fallbacks
     const dayKeys = [...new Set(orders.map((r) => String(r.day ?? "")))];
@@ -2206,7 +2206,7 @@ python infra/live.py status</code></pre>
       const fall = isNum(s.template) ? s.template : mine.filter((r) => r.status === "delivered" && r.source === "template").length;
       return mine.map(orderRow).join("") + `<tr class="bk-sum"><th scope="row" colspan="4">${t("bk_sum_day", { d: esc(k || t("zcg_unknown")), n: nOr(n) })}</th>
         <td class="num">${bkRecv(mine)}</td><td class="num">—</td><td class="num">${bkCents(isNum(s.ai_cost_cents) ? s.ai_cost_cents : null)}</td><td class="num">—</td>
-        <td class="num">${bkMargin(mine)}</td><td colspan="2">${t("bk_sum_fallback", { n: nOr(fall) })}</td></tr>`;
+        <td class="num bk-m">${bkMargin(mine)}</td><td colspan="2">${t("bk_sum_fallback", { n: nOr(fall) })}</td></tr>`;
     }).join("") || `<tr><td colspan="11" class="empty">${t("bk_none")}</td></tr>`;
     const table = (id, cols, body) => `
         <div class="cmp-wrap" role="region" aria-labelledby="${id}" tabindex="0">

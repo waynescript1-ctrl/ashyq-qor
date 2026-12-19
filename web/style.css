@@ -971,6 +971,9 @@ th[aria-sort="ascending"] .zcg-sort, th[aria-sort="descending"] .zcg-sort { colo
 .bk-nr { color: var(--ink-3); font-style: italic; white-space: nowrap; }
 .bk-table tr.bk-sum th, .bk-table tr.bk-sum td { border-top: 2px solid var(--line); font-weight: 600; }
 .bk-table tr.bk-sum th { text-align: left; }
+.bk-table tbody th { vertical-align: top; padding: 12px 10px 12px 0; text-align: left; border-bottom: 1px solid var(--line); }
+.bk-table thead th.num { white-space: normal; min-width: 6.5em; }
+.bk-table td.bk-m { white-space: normal; min-width: 9em; }
 .bk-calls { margin-top: 4px; font-size: 13.5px; }
 .bk-calls ol { margin: 4px 0 0; padding-left: 18px; }
 /* #/ai "What is sent to the AI" */
@@ -979,5 +982,6 @@ th[aria-sort="ascending"] .zcg-sort, th[aria-sort="descending"] .zcg-sort { colo
 .ai-sent-none { font-weight: 600; border-left: 3px solid var(--ink-3); padding-left: 10px; }
 .ai-pre { margin: 0; padding: 12px; border: 1px solid var(--line); border-radius: 6px; max-height: 22em; overflow: auto;
   white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13.5px; line-height: 1.5; }
-.ai-sent-facts { margin: 0; padding-left: 20px; display: grid; gap: 2px; }
+.ai-sent-facts { margin: 0; padding-left: 0; list-style: none; display: grid; gap: 2px; }
 .ai-sent .hint code { overflow-wrap: anywhere; }
+.ai-sent .ai-price .hint { font-weight: 400; }
