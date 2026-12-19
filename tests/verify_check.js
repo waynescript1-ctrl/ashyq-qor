@@ -1,6 +1,8 @@
 // Runs web/verify.js against tests/verify_vectors.json (the same vectors tests/test_verify_in_browser.py checks in Python).
 // usage: node tests/verify_check.js [packs.zip]   (the zip is the exporter's own, built by the Python test)
 const fs = require("fs"), path = require("path");
+// Node 18 (Ubuntu 24.04's apt package) has WebCrypto only under require("crypto"); browsers and Node 19+ have it global
+if (!globalThis.crypto) globalThis.crypto = require("crypto").webcrypto;
 const V = require("../web/verify.js");
 const vec = JSON.parse(fs.readFileSync(path.join(__dirname, "verify_vectors.json"), "utf8"));
 const sample = JSON.parse(fs.readFileSync(path.join(__dirname, "../web/sample-pack.json"), "utf8"));
