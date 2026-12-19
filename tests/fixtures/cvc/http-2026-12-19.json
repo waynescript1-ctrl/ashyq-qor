@@ -1,0 +1,700 @@
+{
+ "recorded": "2026-12-19T21:25Z",
+ "responses": {
+  "https://voting.valargroup.org/prod/dynamic-voting-config.json": {
+   "config_version": 1,
+   "vote_servers": [
+    {
+     "url": "https://prod.vote-chain-primary.valargroup.org",
+     "label": "valargroup"
+    },
+    {
+     "url": "https://svote.zcashlabs.com",
+     "label": "Zcash Labs"
+    },
+    {
+     "url": "https://zvote.zfnd.org",
+     "label": "ZF"
+    }
+   ],
+   "pir_endpoints": [
+    {
+     "url": "https://lb-pir-primary.valargroup.org",
+     "label": "PIR primary"
+    },
+    {
+     "url": "https://lb-pir-backup.valargroup.org/",
+     "label": "PIR backup"
+    },
+    {
+     "url": "https://zpir-1.stardust.rest",
+     "label": "stardust-staking"
+    }
+   ],
+   "pir_layout": {
+    "pir_depth": 20,
+    "tier0_layers": 12,
+    "tier1_layers": 8,
+    "poly_len": 4096
+   },
+   "supported_versions": {
+    "pir": [
+     "v0"
+    ],
+    "vote_protocol": "v0",
+    "tally": "v0",
+    "vote_server": "v1"
+   },
+   "rounds": {
+    "bb9698773f85ba43efdfe6e39e0a52573a323cb50006f5f67ad72b2b3961c61d": {
+     "auth_version": 2,
+     "ea_pk": "fqZUp44XyjCMi0JXIU58zTduOUpwl6JEW+nqZbqtGoA=",
+     "signatures": [
+      {
+       "key_id": "valargroup",
+       "alg": "ed25519",
+       "sig": "+zIhvbSVL+SPVW5woaHrTeVEYW1fT3KikkRKuZQhenJI/beQMputIMHO0lH4wfET4C8aR39PXb5LVUMwK4bFAg=="
+      }
+     ]
+    }
+   }
+  },
+  "https://tally.valargroup.org/": "curl .../shielded-vote/v1/tally-results/${ROUND_ID} ... dynamic-voting-config.json ... .round.ea_pk  (excerpt of the recorded guide page)",
+  "https://prod.vote-chain-primary.valargroup.org/shielded-vote/v1/rounds": {
+   "rounds": [
+    {
+     "vote_round_id": "u5aYdz+FukPv3+bjngpSVzoyPLUABvX2etcrKzlhxh0=",
+     "snapshot_height": 3685010,
+     "vote_end_time": 1797530400,
+     "status": 3,
+     "ea_pk": "fqZUp44XyjCMi0JXIU58zTduOUpwl6JEW+nqZbqtGoA=",
+     "description": "(THIS IS A TEST VOTE, NOT THE REAL VOTE.) Part 2 of 2 of the Q4 2026 round of the Coinholder-Directed Retroactive Grant Program (CDRGP). This part has 32 of the round's 55 grant requests, totaling $2,"
+    }
+   ]
+  },
+  "https://prod.vote-chain-primary.valargroup.org/shielded-vote/v1/tally-results/bb9698773f85ba43efdfe6e39e0a52573a323cb50006f5f67ad72b2b3961c61d": {
+   "results": [
+    {
+     "vote_round_id": "u5aYdz+FukPv3+bjngpSVzoyPLUABvX2etcrKzlhxh0=",
+     "proposal_id": 1,
+     "vote_decision": 3,
+     "total_value": 37
+    },
+    {
+     "vote_round_id": "u5aYdz+FukPv3+bjngpSVzoyPLUABvX2etcrKzlhxh0=",
+     "proposal_id": 2,
+     "vote_decision": 3,
+     "total_value": 37
+    },
+    {
+     "vote_round_id": "u5aYdz+FukPv3+bjngpSVzoyPLUABvX2etcrKzlhxh0=",
+     "proposal_id": 3,
+     "vote_decision": 3,
+     "total_value": 37
+    },
+    {
+     "vote_round_id": "u5aYdz+FukPv3+bjngpSVzoyPLUABvX2etcrKzlhxh0=",
+     "proposal_id": 4,
+     "vote_decision": 3,
+     "total_value": 37
+    },
+    {
+     "vote_round_id": "u5aYdz+FukPv3+bjngpSVzoyPLUABvX2etcrKzlhxh0=",
+     "proposal_id": 5,
+     "vote_decision": 3,
+     "total_value": 37
+    },
+    {
+     "vote_round_id": "u5aYdz+FukPv3+bjngpSVzoyPLUABvX2etcrKzlhxh0=",
+     "proposal_id": 6,
+     "vote_decision": 3,
+     "total_value": 37
+    },
+    {
+     "vote_round_id": "u5aYdz+FukPv3+bjngpSVzoyPLUABvX2etcrKzlhxh0=",
+     "proposal_id": 7,
+     "vote_decision": 3,
+     "total_value": 37
+    },
+    {
+     "vote_round_id": "u5aYdz+FukPv3+bjngpSVzoyPLUABvX2etcrKzlhxh0=",
+     "proposal_id": 8,
+     "vote_decision": 3,
+     "total_value": 37
+    },
+    {
+     "vote_round_id": "u5aYdz+FukPv3+bjngpSVzoyPLUABvX2etcrKzlhxh0=",
+     "proposal_id": 9,
+     "vote_decision": 3,
+     "total_value": 37
+    },
+    {
+     "vote_round_id": "u5aYdz+FukPv3+bjngpSVzoyPLUABvX2etcrKzlhxh0=",
+     "proposal_id": 10,
+     "vote_decision": 3,
+     "total_value": 37
+    },
+    {
+     "vote_round_id": "u5aYdz+FukPv3+bjngpSVzoyPLUABvX2etcrKzlhxh0=",
+     "proposal_id": 11,
+     "vote_decision": 3,
+     "total_value": 37
+    },
+    {
+     "vote_round_id": "u5aYdz+FukPv3+bjngpSVzoyPLUABvX2etcrKzlhxh0=",
+     "proposal_id": 12,
+     "vote_decision": 3,
+     "total_value": 37
+    },
+    {
+     "vote_round_id": "u5aYdz+FukPv3+bjngpSVzoyPLUABvX2etcrKzlhxh0=",
+     "proposal_id": 13,
+     "vote_decision": 3,
+     "total_value": 37
+    },
+    {
+     "vote_round_id": "u5aYdz+FukPv3+bjngpSVzoyPLUABvX2etcrKzlhxh0=",
+     "proposal_id": 14,
+     "vote_decision": 3,
+     "total_value": 37
+    },
+    {
+     "vote_round_id": "u5aYdz+FukPv3+bjngpSVzoyPLUABvX2etcrKzlhxh0=",
+     "proposal_id": 15,
+     "vote_decision": 3,
+     "total_value": 37
+    },
+    {
+     "vote_round_id": "u5aYdz+FukPv3+bjngpSVzoyPLUABvX2etcrKzlhxh0=",
+     "proposal_id": 16,
+     "vote_decision": 3,
+     "total_value": 37
+    },
+    {
+     "vote_round_id": "u5aYdz+FukPv3+bjngpSVzoyPLUABvX2etcrKzlhxh0=",
+     "proposal_id": 17,
+     "vote_decision": 3,
+     "total_value": 37
+    },
+    {
+     "vote_round_id": "u5aYdz+FukPv3+bjngpSVzoyPLUABvX2etcrKzlhxh0=",
+     "proposal_id": 18,
+     "vote_decision": 3,
+     "total_value": 37
+    },
+    {
+     "vote_round_id": "u5aYdz+FukPv3+bjngpSVzoyPLUABvX2etcrKzlhxh0=",
+     "proposal_id": 19,
+     "vote_decision": 3,
+     "total_value": 37
+    },
+    {
+     "vote_round_id": "u5aYdz+FukPv3+bjngpSVzoyPLUABvX2etcrKzlhxh0=",
+     "proposal_id": 20,
+     "vote_decision": 3,
+     "total_value": 37
+    },
+    {
+     "vote_round_id": "u5aYdz+FukPv3+bjngpSVzoyPLUABvX2etcrKzlhxh0=",
+     "proposal_id": 21,
+     "vote_decision": 3,
+     "total_value": 37
+    },
+    {
+     "vote_round_id": "u5aYdz+FukPv3+bjngpSVzoyPLUABvX2etcrKzlhxh0=",
+     "proposal_id": 22,
+     "vote_decision": 3,
+     "total_value": 37
+    },
+    {
+     "vote_round_id": "u5aYdz+FukPv3+bjngpSVzoyPLUABvX2etcrKzlhxh0=",
+     "proposal_id": 23,
+     "vote_decision": 3,
+     "total_value": 37
+    },
+    {
+     "vote_round_id": "u5aYdz+FukPv3+bjngpSVzoyPLUABvX2etcrKzlhxh0=",
+     "proposal_id": 24,
+     "vote_decision": 3,
+     "total_value": 37
+    },
+    {
+     "vote_round_id": "u5aYdz+FukPv3+bjngpSVzoyPLUABvX2etcrKzlhxh0=",
+     "proposal_id": 25,
+     "vote_decision": 3,
+     "total_value": 37
+    },
+    {
+     "vote_round_id": "u5aYdz+FukPv3+bjngpSVzoyPLUABvX2etcrKzlhxh0=",
+     "proposal_id": 26,
+     "vote_decision": 3,
+     "total_value": 37
+    },
+    {
+     "vote_round_id": "u5aYdz+FukPv3+bjngpSVzoyPLUABvX2etcrKzlhxh0=",
+     "proposal_id": 27,
+     "vote_decision": 3,
+     "total_value": 37
+    },
+    {
+     "vote_round_id": "u5aYdz+FukPv3+bjngpSVzoyPLUABvX2etcrKzlhxh0=",
+     "proposal_id": 28,
+     "vote_decision": 3,
+     "total_value": 37
+    },
+    {
+     "vote_round_id": "u5aYdz+FukPv3+bjngpSVzoyPLUABvX2etcrKzlhxh0=",
+     "proposal_id": 29,
+     "vote_decision": 3,
+     "total_value": 37
+    },
+    {
+     "vote_round_id": "u5aYdz+FukPv3+bjngpSVzoyPLUABvX2etcrKzlhxh0=",
+     "proposal_id": 30,
+     "vote_decision": 3,
+     "total_value": 37
+    },
+    {
+     "vote_round_id": "u5aYdz+FukPv3+bjngpSVzoyPLUABvX2etcrKzlhxh0=",
+     "proposal_id": 31,
+     "vote_decision": 3,
+     "total_value": 37
+    },
+    {
+     "vote_round_id": "u5aYdz+FukPv3+bjngpSVzoyPLUABvX2etcrKzlhxh0=",
+     "proposal_id": 32,
+     "total_value": 2
+    },
+    {
+     "vote_round_id": "u5aYdz+FukPv3+bjngpSVzoyPLUABvX2etcrKzlhxh0=",
+     "proposal_id": 32,
+     "vote_decision": 1,
+     "total_value": 1
+    }
+   ]
+  },
+  "https://prod.vote-chain-primary.valargroup.org/shielded-vote/v1/round/bb9698773f85ba43efdfe6e39e0a52573a323cb50006f5f67ad72b2b3961c61d": {
+   "round": {
+    "vote_round_id": "u5aYdz+FukPv3+bjngpSVzoyPLUABvX2etcrKzlhxh0=",
+    "status": 3,
+    "ea_pk": "fqZUp44XyjCMi0JXIU58zTduOUpwl6JEW+nqZbqtGoA="
+   }
+  },
+  "https://zvote.zfnd.org/shielded-vote/v1/tally-results/bb9698773f85ba43efdfe6e39e0a52573a323cb50006f5f67ad72b2b3961c61d": {
+   "results": [
+    {
+     "vote_round_id": "u5aYdz+FukPv3+bjngpSVzoyPLUABvX2etcrKzlhxh0=",
+     "proposal_id": 1,
+     "vote_decision": 3,
+     "total_value": 37
+    },
+    {
+     "vote_round_id": "u5aYdz+FukPv3+bjngpSVzoyPLUABvX2etcrKzlhxh0=",
+     "proposal_id": 2,
+     "vote_decision": 3,
+     "total_value": 37
+    },
+    {
+     "vote_round_id": "u5aYdz+FukPv3+bjngpSVzoyPLUABvX2etcrKzlhxh0=",
+     "proposal_id": 3,
+     "vote_decision": 3,
+     "total_value": 37
+    },
+    {
+     "vote_round_id": "u5aYdz+FukPv3+bjngpSVzoyPLUABvX2etcrKzlhxh0=",
+     "proposal_id": 4,
+     "vote_decision": 3,
+     "total_value": 37
+    },
+    {
+     "vote_round_id": "u5aYdz+FukPv3+bjngpSVzoyPLUABvX2etcrKzlhxh0=",
+     "proposal_id": 5,
+     "vote_decision": 3,
+     "total_value": 37
+    },
+    {
+     "vote_round_id": "u5aYdz+FukPv3+bjngpSVzoyPLUABvX2etcrKzlhxh0=",
+     "proposal_id": 6,
+     "vote_decision": 3,
+     "total_value": 37
+    },
+    {
+     "vote_round_id": "u5aYdz+FukPv3+bjngpSVzoyPLUABvX2etcrKzlhxh0=",
+     "proposal_id": 7,
+     "vote_decision": 3,
+     "total_value": 37
+    },
+    {
+     "vote_round_id": "u5aYdz+FukPv3+bjngpSVzoyPLUABvX2etcrKzlhxh0=",
+     "proposal_id": 8,
+     "vote_decision": 3,
+     "total_value": 37
+    },
+    {
+     "vote_round_id": "u5aYdz+FukPv3+bjngpSVzoyPLUABvX2etcrKzlhxh0=",
+     "proposal_id": 9,
+     "vote_decision": 3,
+     "total_value": 37
+    },
+    {
+     "vote_round_id": "u5aYdz+FukPv3+bjngpSVzoyPLUABvX2etcrKzlhxh0=",
+     "proposal_id": 10,
+     "vote_decision": 3,
+     "total_value": 37
+    },
+    {
+     "vote_round_id": "u5aYdz+FukPv3+bjngpSVzoyPLUABvX2etcrKzlhxh0=",
+     "proposal_id": 11,
+     "vote_decision": 3,
+     "total_value": 37
+    },
+    {
+     "vote_round_id": "u5aYdz+FukPv3+bjngpSVzoyPLUABvX2etcrKzlhxh0=",
+     "proposal_id": 12,
+     "vote_decision": 3,
+     "total_value": 37
+    },
+    {
+     "vote_round_id": "u5aYdz+FukPv3+bjngpSVzoyPLUABvX2etcrKzlhxh0=",
+     "proposal_id": 13,
+     "vote_decision": 3,
+     "total_value": 37
+    },
+    {
+     "vote_round_id": "u5aYdz+FukPv3+bjngpSVzoyPLUABvX2etcrKzlhxh0=",
+     "proposal_id": 14,
+     "vote_decision": 3,
+     "total_value": 37
+    },
+    {
+     "vote_round_id": "u5aYdz+FukPv3+bjngpSVzoyPLUABvX2etcrKzlhxh0=",
+     "proposal_id": 15,
+     "vote_decision": 3,
+     "total_value": 37
+    },
+    {
+     "vote_round_id": "u5aYdz+FukPv3+bjngpSVzoyPLUABvX2etcrKzlhxh0=",
+     "proposal_id": 16,
+     "vote_decision": 3,
+     "total_value": 37
+    },
+    {
+     "vote_round_id": "u5aYdz+FukPv3+bjngpSVzoyPLUABvX2etcrKzlhxh0=",
+     "proposal_id": 17,
+     "vote_decision": 3,
+     "total_value": 37
+    },
+    {
+     "vote_round_id": "u5aYdz+FukPv3+bjngpSVzoyPLUABvX2etcrKzlhxh0=",
+     "proposal_id": 18,
+     "vote_decision": 3,
+     "total_value": 37
+    },
+    {
+     "vote_round_id": "u5aYdz+FukPv3+bjngpSVzoyPLUABvX2etcrKzlhxh0=",
+     "proposal_id": 19,
+     "vote_decision": 3,
+     "total_value": 37
+    },
+    {
+     "vote_round_id": "u5aYdz+FukPv3+bjngpSVzoyPLUABvX2etcrKzlhxh0=",
+     "proposal_id": 20,
+     "vote_decision": 3,
+     "total_value": 37
+    },
+    {
+     "vote_round_id": "u5aYdz+FukPv3+bjngpSVzoyPLUABvX2etcrKzlhxh0=",
+     "proposal_id": 21,
+     "vote_decision": 3,
+     "total_value": 37
+    },
+    {
+     "vote_round_id": "u5aYdz+FukPv3+bjngpSVzoyPLUABvX2etcrKzlhxh0=",
+     "proposal_id": 22,
+     "vote_decision": 3,
+     "total_value": 37
+    },
+    {
+     "vote_round_id": "u5aYdz+FukPv3+bjngpSVzoyPLUABvX2etcrKzlhxh0=",
+     "proposal_id": 23,
+     "vote_decision": 3,
+     "total_value": 37
+    },
+    {
+     "vote_round_id": "u5aYdz+FukPv3+bjngpSVzoyPLUABvX2etcrKzlhxh0=",
+     "proposal_id": 24,
+     "vote_decision": 3,
+     "total_value": 37
+    },
+    {
+     "vote_round_id": "u5aYdz+FukPv3+bjngpSVzoyPLUABvX2etcrKzlhxh0=",
+     "proposal_id": 25,
+     "vote_decision": 3,
+     "total_value": 37
+    },
+    {
+     "vote_round_id": "u5aYdz+FukPv3+bjngpSVzoyPLUABvX2etcrKzlhxh0=",
+     "proposal_id": 26,
+     "vote_decision": 3,
+     "total_value": 37
+    },
+    {
+     "vote_round_id": "u5aYdz+FukPv3+bjngpSVzoyPLUABvX2etcrKzlhxh0=",
+     "proposal_id": 27,
+     "vote_decision": 3,
+     "total_value": 37
+    },
+    {
+     "vote_round_id": "u5aYdz+FukPv3+bjngpSVzoyPLUABvX2etcrKzlhxh0=",
+     "proposal_id": 28,
+     "vote_decision": 3,
+     "total_value": 37
+    },
+    {
+     "vote_round_id": "u5aYdz+FukPv3+bjngpSVzoyPLUABvX2etcrKzlhxh0=",
+     "proposal_id": 29,
+     "vote_decision": 3,
+     "total_value": 37
+    },
+    {
+     "vote_round_id": "u5aYdz+FukPv3+bjngpSVzoyPLUABvX2etcrKzlhxh0=",
+     "proposal_id": 30,
+     "vote_decision": 3,
+     "total_value": 37
+    },
+    {
+     "vote_round_id": "u5aYdz+FukPv3+bjngpSVzoyPLUABvX2etcrKzlhxh0=",
+     "proposal_id": 31,
+     "vote_decision": 3,
+     "total_value": 37
+    },
+    {
+     "vote_round_id": "u5aYdz+FukPv3+bjngpSVzoyPLUABvX2etcrKzlhxh0=",
+     "proposal_id": 32,
+     "total_value": 2
+    },
+    {
+     "vote_round_id": "u5aYdz+FukPv3+bjngpSVzoyPLUABvX2etcrKzlhxh0=",
+     "proposal_id": 32,
+     "vote_decision": 1,
+     "total_value": 1
+    }
+   ]
+  },
+  "https://zvote.zfnd.org/shielded-vote/v1/round/bb9698773f85ba43efdfe6e39e0a52573a323cb50006f5f67ad72b2b3961c61d": {
+   "round": {
+    "vote_round_id": "u5aYdz+FukPv3+bjngpSVzoyPLUABvX2etcrKzlhxh0=",
+    "status": 3,
+    "ea_pk": "fqZUp44XyjCMi0JXIU58zTduOUpwl6JEW+nqZbqtGoA="
+   }
+  },
+  "https://svote.zcashlabs.com/shielded-vote/v1/tally-results/bb9698773f85ba43efdfe6e39e0a52573a323cb50006f5f67ad72b2b3961c61d": {
+   "results": [
+    {
+     "vote_round_id": "u5aYdz+FukPv3+bjngpSVzoyPLUABvX2etcrKzlhxh0=",
+     "proposal_id": 1,
+     "vote_decision": 3,
+     "total_value": 37
+    },
+    {
+     "vote_round_id": "u5aYdz+FukPv3+bjngpSVzoyPLUABvX2etcrKzlhxh0=",
+     "proposal_id": 2,
+     "vote_decision": 3,
+     "total_value": 37
+    },
+    {
+     "vote_round_id": "u5aYdz+FukPv3+bjngpSVzoyPLUABvX2etcrKzlhxh0=",
+     "proposal_id": 3,
+     "vote_decision": 3,
+     "total_value": 37
+    },
+    {
+     "vote_round_id": "u5aYdz+FukPv3+bjngpSVzoyPLUABvX2etcrKzlhxh0=",
+     "proposal_id": 4,
+     "vote_decision": 3,
+     "total_value": 37
+    },
+    {
+     "vote_round_id": "u5aYdz+FukPv3+bjngpSVzoyPLUABvX2etcrKzlhxh0=",
+     "proposal_id": 5,
+     "vote_decision": 3,
+     "total_value": 37
+    },
+    {
+     "vote_round_id": "u5aYdz+FukPv3+bjngpSVzoyPLUABvX2etcrKzlhxh0=",
+     "proposal_id": 6,
+     "vote_decision": 3,
+     "total_value": 37
+    },
+    {
+     "vote_round_id": "u5aYdz+FukPv3+bjngpSVzoyPLUABvX2etcrKzlhxh0=",
+     "proposal_id": 7,
+     "vote_decision": 3,
+     "total_value": 37
+    },
+    {
+     "vote_round_id": "u5aYdz+FukPv3+bjngpSVzoyPLUABvX2etcrKzlhxh0=",
+     "proposal_id": 8,
+     "vote_decision": 3,
+     "total_value": 37
+    },
+    {
+     "vote_round_id": "u5aYdz+FukPv3+bjngpSVzoyPLUABvX2etcrKzlhxh0=",
+     "proposal_id": 9,
+     "vote_decision": 3,
+     "total_value": 37
+    },
+    {
+     "vote_round_id": "u5aYdz+FukPv3+bjngpSVzoyPLUABvX2etcrKzlhxh0=",
+     "proposal_id": 10,
+     "vote_decision": 3,
+     "total_value": 37
+    },
+    {
+     "vote_round_id": "u5aYdz+FukPv3+bjngpSVzoyPLUABvX2etcrKzlhxh0=",
+     "proposal_id": 11,
+     "vote_decision": 3,
+     "total_value": 37
+    },
+    {
+     "vote_round_id": "u5aYdz+FukPv3+bjngpSVzoyPLUABvX2etcrKzlhxh0=",
+     "proposal_id": 12,
+     "vote_decision": 3,
+     "total_value": 37
+    },
+    {
+     "vote_round_id": "u5aYdz+FukPv3+bjngpSVzoyPLUABvX2etcrKzlhxh0=",
+     "proposal_id": 13,
+     "vote_decision": 3,
+     "total_value": 37
+    },
+    {
+     "vote_round_id": "u5aYdz+FukPv3+bjngpSVzoyPLUABvX2etcrKzlhxh0=",
+     "proposal_id": 14,
+     "vote_decision": 3,
+     "total_value": 37
+    },
+    {
+     "vote_round_id": "u5aYdz+FukPv3+bjngpSVzoyPLUABvX2etcrKzlhxh0=",
+     "proposal_id": 15,
+     "vote_decision": 3,
+     "total_value": 37
+    },
+    {
+     "vote_round_id": "u5aYdz+FukPv3+bjngpSVzoyPLUABvX2etcrKzlhxh0=",
+     "proposal_id": 16,
+     "vote_decision": 3,
+     "total_value": 37
+    },
+    {
+     "vote_round_id": "u5aYdz+FukPv3+bjngpSVzoyPLUABvX2etcrKzlhxh0=",
+     "proposal_id": 17,
+     "vote_decision": 3,
+     "total_value": 37
+    },
+    {
+     "vote_round_id": "u5aYdz+FukPv3+bjngpSVzoyPLUABvX2etcrKzlhxh0=",
+     "proposal_id": 18,
+     "vote_decision": 3,
+     "total_value": 37
+    },
+    {
+     "vote_round_id": "u5aYdz+FukPv3+bjngpSVzoyPLUABvX2etcrKzlhxh0=",
+     "proposal_id": 19,
+     "vote_decision": 3,
+     "total_value": 37
+    },
+    {
+     "vote_round_id": "u5aYdz+FukPv3+bjngpSVzoyPLUABvX2etcrKzlhxh0=",
+     "proposal_id": 20,
+     "vote_decision": 3,
+     "total_value": 37
+    },
+    {
+     "vote_round_id": "u5aYdz+FukPv3+bjngpSVzoyPLUABvX2etcrKzlhxh0=",
+     "proposal_id": 21,
+     "vote_decision": 3,
+     "total_value": 37
+    },
+    {
+     "vote_round_id": "u5aYdz+FukPv3+bjngpSVzoyPLUABvX2etcrKzlhxh0=",
+     "proposal_id": 22,
+     "vote_decision": 3,
+     "total_value": 37
+    },
+    {
+     "vote_round_id": "u5aYdz+FukPv3+bjngpSVzoyPLUABvX2etcrKzlhxh0=",
+     "proposal_id": 23,
+     "vote_decision": 3,
+     "total_value": 37
+    },
+    {
+     "vote_round_id": "u5aYdz+FukPv3+bjngpSVzoyPLUABvX2etcrKzlhxh0=",
+     "proposal_id": 24,
+     "vote_decision": 3,
+     "total_value": 37
+    },
+    {
+     "vote_round_id": "u5aYdz+FukPv3+bjngpSVzoyPLUABvX2etcrKzlhxh0=",
+     "proposal_id": 25,
+     "vote_decision": 3,
+     "total_value": 37
+    },
+    {
+     "vote_round_id": "u5aYdz+FukPv3+bjngpSVzoyPLUABvX2etcrKzlhxh0=",
+     "proposal_id": 26,
+     "vote_decision": 3,
+     "total_value": 37
+    },
+    {
+     "vote_round_id": "u5aYdz+FukPv3+bjngpSVzoyPLUABvX2etcrKzlhxh0=",
+     "proposal_id": 27,
+     "vote_decision": 3,
+     "total_value": 37
+    },
+    {
+     "vote_round_id": "u5aYdz+FukPv3+bjngpSVzoyPLUABvX2etcrKzlhxh0=",
+     "proposal_id": 28,
+     "vote_decision": 3,
+     "total_value": 37
+    },
+    {
+     "vote_round_id": "u5aYdz+FukPv3+bjngpSVzoyPLUABvX2etcrKzlhxh0=",
+     "proposal_id": 29,
+     "vote_decision": 3,
+     "total_value": 37
+    },
+    {
+     "vote_round_id": "u5aYdz+FukPv3+bjngpSVzoyPLUABvX2etcrKzlhxh0=",
+     "proposal_id": 30,
+     "vote_decision": 3,
+     "total_value": 37
+    },
+    {
+     "vote_round_id": "u5aYdz+FukPv3+bjngpSVzoyPLUABvX2etcrKzlhxh0=",
+     "proposal_id": 31,
+     "vote_decision": 3,
+     "total_value": 37
+    },
+    {
+     "vote_round_id": "u5aYdz+FukPv3+bjngpSVzoyPLUABvX2etcrKzlhxh0=",
+     "proposal_id": 32,
+     "total_value": 2
+    },
+    {
+     "vote_round_id": "u5aYdz+FukPv3+bjngpSVzoyPLUABvX2etcrKzlhxh0=",
+     "proposal_id": 32,
+     "vote_decision": 1,
+     "total_value": 1
+    }
+   ]
+  },
+  "https://svote.zcashlabs.com/shielded-vote/v1/round/bb9698773f85ba43efdfe6e39e0a52573a323cb50006f5f67ad72b2b3961c61d": {
+   "round": {
+    "vote_round_id": "u5aYdz+FukPv3+bjngpSVzoyPLUABvX2etcrKzlhxh0=",
+    "status": 3,
+    "ea_pk": "fqZUp44XyjCMi0JXIU58zTduOUpwl6JEW+nqZbqtGoA="
+   }
+  }
+ }
+}
