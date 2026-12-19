@@ -11,6 +11,7 @@ Sources (all read only what a viewing key shows):
   --zip1016 QUORUM_ZAT:REVIEW_UNTIL[:CAMPAIGN]   the zip1016 rule on every campaign of the source, or on one
   --abstain, --abstain-in-quorum   a VoteRule on every campaign: abstain is a vote (and counts for the quorum)
   --exclude-conflicted    a VoteRule on every campaign: votes of a proposal's declared conflicted_codes do not count
+  --delegation            a VoteRule on every campaign: DELEG memos hand a code's weight to its delegate
 
 Same chain data and heights give byte-identical files. Docs: docs/GOVERNANCE_FIT.md ("ZIP 1016 in small").
 """
@@ -117,7 +118,7 @@ def quarterly(txs: Iterable[LedgerTx], slugs: Iterable[str], proposals: Iterable
         k = "votes" if r.kind == "vote" else "donations"
         c[k] += 1
         c[k + "_zat"] += r.amount_zat
-    decisions, payouts, flags, notes, conflicts = [], [], [], [], []
+    decisions, payouts, flags, notes, conflicts, delegations = [], [], [], [], [], []
     for pid, t in tallies.items():
         p = t["proposal"]
         dl = p["deadline_height"]
@@ -139,6 +140,8 @@ def quarterly(txs: Iterable[LedgerTx], slugs: Iterable[str], proposals: Iterable
                 conflicts.append({"proposal": pid, "campaign": p["campaign_slug"], "block_height": v["block_height"],
                                   "txid": v["txid"], "donor_code": v["donor_code"], "choice": v["choice"],
                                   "weight_zat": v["weight_zat"], "status": v["status"]})
+        for e in (t.get("delegation") or {}).get("entries", []):
+            delegations.append(dict(e, proposal=pid, campaign=p["campaign_slug"]))
         for f in t["flags"]:
             flags.append({"proposal": pid, "campaign": p["campaign_slug"], "flag": f})
         for m in t["milestones"]:
@@ -164,6 +167,7 @@ def quarterly(txs: Iterable[LedgerTx], slugs: Iterable[str], proposals: Iterable
             **({"vote_rules": {s: r.to_dict() for s, r in sorted(vote_rules.items())}} if vote_rules else {}),
             "incoming": incoming, "decisions": decisions, "payouts": payouts, "flags": flags, "milestones": notes,
             **({"conflicts": conflicts} if conflicts else {}),
+            **({"delegations": delegations} if delegations else {}),
             "closing": {"raised_zat": a.fund.raised_zat, "spent_zat": a.fund.spent_zat,
                         "balance_zat": a.fund.balance_zat},
             "checks": checks, "ok": all(ok for _, ok, _ in checks)}
@@ -182,7 +186,8 @@ def to_markdown(q: dict[str, Any]) -> str:
                      f"{'yes' if r['abstain'] else 'no'}.")
         L.append("")
     for s, r in q.get("vote_rules", {}).items():
-        on = [k for k in ("abstain", "abstain_in_quorum", "exclude_self_votes", "exclude_conflicted") if r.get(k)]
+        on = [k for k in ("abstain", "abstain_in_quorum", "exclude_self_votes", "exclude_conflicted",
+                               "delegation") if r.get(k)]
         L.append(f"Vote rule on `{s}`: " + (", ".join(on) if on else "none")
                  + (f", weight cap {_zec(r['weight_cap_zat'])} ZEC per code" if r.get("weight_cap_zat") else "") + ".")
     if q.get("vote_rules"):
@@ -216,6 +221,12 @@ def to_markdown(q: dict[str, Any]) -> str:
         for c in q["conflicts"]:
             L.append(f"| {c['block_height']} | P{c['proposal']} | {c['donor_code']} | {_CHOICE[c['choice']]} "
                      f"| {_zec(c['weight_zat'])} | {c['status']} |")
+    if q.get("delegations"):
+        L += ["", "## Delegations", "",
+              "State at each proposal's deadline; `used`: the weight counted with the delegate's own vote.", "",
+              "| Proposal | From | To | ZEC | What happened |", "|---|---|---|---|---|"]
+        for e in q["delegations"]:
+            L.append(f"| P{e['proposal']} | {e['from']} | {e['to']} | {_zec(e['weight_zat'])} | {e['status']} |")
     L += ["", "## Flags", ""]
     L += [f"- P{f['proposal']}: `{f['flag']}`" for f in q["flags"]] or ["- none"]
     c = q["closing"]
@@ -250,6 +261,9 @@ def to_csv(q: dict[str, Any]) -> str:
     for c in q.get("conflicts", []):
         w.writerow(["conflict", c["block_height"], c["txid"], c["campaign"], f"P{c['proposal']}", "", c["weight_zat"],
                     c["status"], "conflict", f"{c['donor_code']} {_CHOICE[c['choice']]}"])
+    for e in q.get("delegations", []):
+        w.writerow(["delegation", "", "", e["campaign"], f"P{e['proposal']}", "", e["weight_zat"], e["status"], "",
+                    f"{e['from']} to {e['to']}"])
     for f in q["flags"]:
         w.writerow(["flag", "", "", f["campaign"], f"P{f['proposal']}", "", "", "", f["flag"], ""])
     return buf.getvalue()
@@ -310,10 +324,10 @@ def _source(a: argparse.Namespace) -> tuple[list[LedgerTx], list[str], list[Prop
 
 
 def _vote_rules(a: argparse.Namespace, slugs: list[str]) -> dict[str, VoteRule] | None:
-    if not (a.abstain or a.abstain_in_quorum or a.exclude_conflicted):
+    if not (a.abstain or a.abstain_in_quorum or a.exclude_conflicted or a.delegation):
         return None
     rule = VoteRule(abstain=a.abstain or a.abstain_in_quorum, abstain_in_quorum=a.abstain_in_quorum,
-                    exclude_conflicted=a.exclude_conflicted)
+                    exclude_conflicted=a.exclude_conflicted, delegation=a.delegation)
     return {s: rule for s in slugs}
 
 
@@ -330,6 +344,7 @@ def main(argv: list[str] | None = None) -> int:
                     help="apply the zip1016 rule to every campaign, or only to CAMPAIGN")
     ap.add_argument("--abstain", action="store_true", help="abstain is a vote (shown, never the majority)")
     ap.add_argument("--abstain-in-quorum", action="store_true", help="abstain weight counts toward the quorum")
+    ap.add_argument("--delegation", action="store_true", help="DELEG memos hand a code's weight to its delegate")
     ap.add_argument("--exclude-conflicted", action="store_true",
                     help="votes of a proposal's declared conflicted_codes do not count")
     a = ap.parse_args(argv)

@@ -108,12 +108,14 @@ ABNF per RFC 5234, with `%s"..."` for case-sensitive strings (RFC 7405). Senders
 exactly this form.
 
 ```abnf
-aq1-memo     = donation / spend / vote / anchor
+aq1-memo     = donation / spend / vote / anchor / deleg
 
 donation     = prefix SEP slug SEP donor-code SEP [ text ]
 spend        = prefix SEP slug SEP %s"OUT" SEP [ proposal-ref SEP [ milestone-ref SEP ] ] text
 vote         = prefix SEP slug SEP %s"VOTE" SEP proposal-ref SEP donor-code SEP choice SEP level "." vote-key
 anchor       = prefix SEP slug SEP %s"PROP" SEP proposal-ref SEP digest
+deleg        = prefix SEP slug SEP %s"DELEG" SEP donor-code SEP ( donor-code / %s"none" ) SEP level "." vote-key
+                                                     ; the two codes differ; "none" revokes
 
 prefix       = %s"AQ1"
 SEP          = %x7C                                  ; "|"
@@ -159,7 +161,7 @@ Additional rules for senders:
   vote key, digest) are plain ASCII.
 
 Size bounds that follow from the grammar, with a 48-character slug and a 9-digit proposal id:
-a vote memo is at most 102 bytes (106 with `abstain`), an anchor 133 bytes; a donation leaves at least 450 bytes for
+a vote memo is at most 102 bytes (106 with `abstain`), a delegation 97 bytes, an anchor 133 bytes; a donation leaves at least 450 bytes for
 the note and a spend under a proposal at least 444 bytes for the receipt.
 
 ### Reading a memo (normative, more tolerant than the grammar)
@@ -197,6 +199,10 @@ U+0020 and U+0009 only; "Unicode trim" means removing leading and trailing chara
 10. **Anchor.** If the marker upper-cased is `PROP`: the rest MUST be ASCII and split at every
     `|` into exactly two trimmed fields: a proposal id with an optional `P`/`p`, and exactly 64
     lower-case hex digits (upper-case hex is `foreign`). Otherwise `foreign`.
+10a. **Delegation.** If the marker upper-cased is `DELEG`: the rest MUST be ASCII and split at every
+    `|` into exactly three trimmed fields: a donor code (normalised as in step 11); either `none` in
+    any case (a revocation) or a second donor code, normalised, different from the first; and the
+    level and key as for a vote. Otherwise `foreign`.
 11. **Donation.** Otherwise the marker is read as a donor code: upper-case it, map `I` and `L`
     to `1` and `O` to `0`, remove `-` and spaces. The result MUST be 8 Crockford characters, or
     9 where the 9th is the Crockford check symbol of the first 8 (below) and matches. Otherwise
@@ -274,7 +280,7 @@ anchors for a (slug, id), in chain order, the first one is **the anchor**. Flags
 
 A reader MUST classify memos by direction:
 
-- `donation` and `vote` memos count only on `in` rows.
+- `donation`, `vote` and `deleg` memos count only on `in` rows.
 - `spend` and `anchor` memos count only on `out` rows.
 - Any other combination, a `foreign` or `empty` memo, or a slug the fund did not publish is
   `other`: the amount still counts in the totals, but the row gives no vote weight and no
@@ -297,7 +303,9 @@ Inputs: the published proposals, all rows of the fund's account, and the tip hei
 `<= P.deadline_height`. Votes, spends and donations to other campaigns give no weight.
 
 **Order.** Vote rows are processed in order of (block height, txid), where txid is the
-lower-case hex string as the wallet reports it; unmined rows come last.
+lower-case hex string as the wallet reports it; unmined rows come last. A `deleg` row reveals a key
+in the same way, so for steps 1 to 5 below it is a vote row too (its content is the delegate
+instead of a proposal and a choice); it never gets a status from step 6 on.
 
 **Vote status.** For each vote row in order, the first matching status applies:
 
@@ -332,6 +340,15 @@ lower-case hex string as the wallet reports it; unmined rows come last.
   says so (`yes_zat + no_zat + abstain_zat < quorum_zat` is then `no_quorum`). The words `for`
   and `against` are accepted from hand-typed memos; senders write `yes` and `no` so that readers
   of the earlier text of this draft read the same votes.
+- **Delegation (optional campaign rule).** Without the rule a `deleg` row hands nothing over; its
+  key still raises the code's level (step 5), so a revealed key cannot be reused in a vote. With it,
+  for a proposal P: among the `deleg` rows of P's campaign that passed steps 1 to 5 and were mined
+  at or below `P.deadline_height`, the last one of each code decides (`none` removes it; rows above
+  the deadline change nothing for P). The delegator's weight (capped like its own vote would be) is
+  added to the delegate's own `counted` vote on P, if there is one; a `counted` vote of the
+  delegator on P overrides its delegation; weight handed to a delegate never moves on to the
+  delegate's own delegate (one level, no chains). A delegate that has no weight of its own counts
+  only with delegated weight.
 - A reader MAY require an anchor: then an `approved` proposal without an anchor, or with
   `anchor_mismatch` or `anchored_late`, becomes `not_anchored`.
 - **Finality.** The result is `finalized` once `tip >= deadline_height + 10`. Before that a
@@ -450,6 +467,12 @@ auditor who wants to avoid that runs their own node.
   threshold custody (for example FROST) outside this format.
 - **Fund votes for itself.** Self-transfers never become `in` rows, so the fund cannot create
   weight by paying itself. It can still donate from another wallet like anyone else.
+- **Delegation.** A `deleg` memo needs the delegator's key, like a vote, so a public code cannot be
+  delegated by someone else, and a copy of it in the same block cancels it (the donor recovers at the
+  next level). A delegate that votes twice counts once (one vote per code); a delegation mined after
+  the deadline does not change that proposal. A delegate is trusted with the weight: delegation makes
+  vote buying cheaper to check, because a delegate's vote is public. A delegate's total weight is not
+  capped by a per-code cap.
 - **Spam.** Votes are memos anyone can send. Codes without any confirmed donation are rejected
   before the PBKDF2 check; key checks SHOULD be cached.
 - **Confusables.** Structural fields are ASCII only, so a full-width `Ａ`, a Kelvin sign or a
@@ -470,6 +493,7 @@ In this repository (MIT):
 | Part | File |
 |---|---|
 | Memo grammar, reading, donor codes, check symbol | `core/memo.py` |
+| Abstain, conflicts of interest, delegation (optional campaign rules) | `core/governance.py` (`VoteRule`, `conflicted_codes`, `_apply_delegations`) |
 | Vote-key hash chain and PBKDF2 donor codes | `core/votekey.py` (Python), `web/votekey.js` (browser, same vectors) |
 | Proposal digest, tally, anchors, spends under proposals | `core/governance.py` |
 | Row classification by direction | `core/sync.py` (`classify_tx`), `core/chain_zecd.py` (self-transfers) |
@@ -515,6 +539,9 @@ Checked by `tests/test_memo_vectors.py`.
 `memo-vote-choice-encode` and `memo-vote-choice`: three-way votes (for / against / abstain): what a
 sender writes for each word, and what a reader gets (`choice` is always `yes`, `no` or `abstain`).
 Checked by `tests/test_memo_vectors.py`.
+
+`memo-deleg-encode` and `memo-deleg`: delegation memos as the sender writes them (`null`: revoke)
+and what a reader gets (`delegate` null: a revocation). Checked by `tests/test_memo_vectors.py`.
 
 `memo-service-encode` and `memo-service`: service memos as the sender writes them, and what a
 service reader gets (`result` null: not a service memo; `aq1_kind`: what an AQ1 fund reader gets for
@@ -612,6 +639,20 @@ the same text). Checked by `tests/test_memo_vectors.py`.
 {"memo": "AQ1|baspana-almaty|VOTE|P1|05VA0QHP|AGAINST|1.N287TZHAERKN66K9", "kind": "vote", "slug": "baspana-almaty", "code": "05VA0QHP", "proposal": 1, "choice": "no", "level": 1, "key": "N287TZHAERKN66K9"}
 {"memo": "AQ1|baspana-almaty|VOTE|P1|05VA0QHP|Abstain|0.7NS9NANXQWWV3HWA", "kind": "vote", "slug": "baspana-almaty", "code": "05VA0QHP", "proposal": 1, "choice": "abstain", "level": 0, "key": "7NS9NANXQWWV3HWA"}
 {"memo": "AQ1|baspana-almaty|VOTE|P1|05VA0QHP|pass|0.7NS9NANXQWWV3HWA", "kind": "foreign", "slug": "baspana-almaty"}
+```
+
+```json memo-deleg-encode
+{"fn": "deleg_memo", "args": ["baspana-almaty", "05VA0QHP", "7KQ2M9XD", 3, "FYR0W4W7TF23B8NG"], "memo": "AQ1|baspana-almaty|DELEG|05VA0QHP|7KQ2M9XD|3.FYR0W4W7TF23B8NG"}
+{"fn": "deleg_memo", "args": ["baspana-almaty", "05VA0QHP", null, 4, "B176PB4F5M1AT07H"], "memo": "AQ1|baspana-almaty|DELEG|05VA0QHP|none|4.B176PB4F5M1AT07H"}
+```
+
+```json memo-deleg
+{"memo": "AQ1|baspana-almaty|DELEG|05VA0QHP|7KQ2M9XD|3.FYR0W4W7TF23B8NG", "kind": "deleg", "slug": "baspana-almaty", "code": "05VA0QHP", "delegate": "7KQ2M9XD", "level": 3, "key": "FYR0W4W7TF23B8NG"}
+{"memo": "AQ1|baspana-almaty|DELEG|05VA0QHP|none|4.B176PB4F5M1AT07H", "kind": "deleg", "slug": "baspana-almaty", "code": "05VA0QHP", "delegate": null, "level": 4, "key": "B176PB4F5M1AT07H"}
+{"memo": "aq1|baspana-almaty|deleg|05va-0qhp|NONE|4.b176pb4f5m1at07h", "kind": "deleg", "slug": "baspana-almaty", "code": "05VA0QHP", "delegate": null, "level": 4, "key": "B176PB4F5M1AT07H"}
+{"memo": "AQ1|baspana-almaty|DELEG|05VA0QHP|05VA0QHP|3.FYR0W4W7TF23B8NG", "kind": "foreign", "slug": "baspana-almaty"}
+{"memo": "AQ1|baspana-almaty|DELEG|05VA0QHP|7KQ2M9XD", "kind": "foreign", "slug": "baspana-almaty"}
+{"memo": "AQ1|baspana-almaty|DELEG|05VA0QHP|7KQ2M9XD|3.FYR0W4W7TF23B8NG|x", "kind": "foreign", "slug": "baspana-almaty"}
 ```
 
 ```json memo-service-encode
