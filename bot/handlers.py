@@ -594,6 +594,16 @@ def proposal_text(p: dict, lang: str) -> str:
         + t("prop_tally", lang, yes=zat_to_zec_str(p["yes_zat"]), yn=p["yes_voters"],
             no=zat_to_zec_str(p["no_zat"]), nn=p["no_voters"]),
     ]
+    # the campaign's optional vote rule (core.governance.VoteRule): these keys exist only when it is on
+    if "abstain_zat" in p:
+        lines.append(t("prop_abstain", lang, v=zat_to_zec_str(p["abstain_zat"]), n=int(p["abstain_voters"])))
+    cf = p.get("conflicts")
+    if cf:
+        lines.append(t("prop_conflicts", lang, c=int(cf["conflicted_codes"]),
+                       how=t("prop_conflicts_out" if cf.get("excluded") else "prop_conflicts_in", lang)))
+    dg = p.get("delegation")
+    if dg and dg.get("delegated_zat"):
+        lines.append(t("prop_delegated", lang, v=zat_to_zec_str(dg["delegated_zat"])))
     if p.get("spent_zat"):
         lines.append(t("prop_spent", lang, amount=zat_to_zec_str(p["spent_zat"])))
     return "\n".join(lines)
@@ -616,8 +626,11 @@ async def proposals_view(slug: str, lang: str, backend: FundBackend,
             if web:
                 rows.append([url_btn(t("btn_vote_page", lang, pid=int(pid)), page_url(web, slug, "vote", int(pid)))])
                 continue
-            rows.append([btn(f"P{pid}: {t('btn_yes', lang)}", f"vote:{pid}:yes"),
-                         btn(f"P{pid}: {t('btn_no', lang)}", f"vote:{pid}:no")])
+            row = [btn(f"P{pid}: {t('btn_yes', lang)}", f"vote:{pid}:yes"),
+                   btn(f"P{pid}: {t('btn_no', lang)}", f"vote:{pid}:no")]
+            if (p.get("vote_rule") or {}).get("abstain"):  # only where the campaign counts abstain
+                row.append(btn(f"P{pid}: {t('btn_abstain', lang)}", f"vote:{pid}:abstain"))
+            rows.append(row)
     if reminding is not None:
         rows.append([btn(t("btn_remind_off", lang), f"remoff:{slug}") if reminding
                      else btn(t("btn_remind_on", lang), f"remon:{slug}")])
@@ -694,7 +707,7 @@ async def cb_vote(cb: CallbackQuery, state: FSMContext, store: BotStore, backend
                   public_url: str | None = None, keys_mode: str | None = None) -> None:
     _, pid, choice = (cb.data.split(":", 2) + ["", ""])[:3]
     lang = lang_of(store, cb.message.chat.id, cb.from_user.language_code)
-    if choice not in ("yes", "no") or not pid.isdigit() or len(pid) > 9:
+    if choice not in ("yes", "no", "abstain") or not pid.isdigit() or len(pid) > 9:
         await cb.answer()
         return
     if web_keys(keys_mode, public_url):  # an old button: never ask for the key here, point to the page
@@ -715,7 +728,8 @@ async def cb_vote(cb: CallbackQuery, state: FSMContext, store: BotStore, backend
     await show(cb, t("vote_ask_key", lang, pid=pid, choice=t("btn_" + choice, lang)), back_kb(lang, "menu"))
 
 
-VOTE_ERRORS = {"voting_closed", "stale_level", "no_weight", "bad_key", "vote_keys_used_up", "proposal_not_found"}
+VOTE_ERRORS = {"voting_closed", "stale_level", "no_weight", "bad_key", "vote_keys_used_up", "proposal_not_found",
+               "abstain_off"}
 
 
 @router.message(Flow.vote_key, PLAIN_TEXT)

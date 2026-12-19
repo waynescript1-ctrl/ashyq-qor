@@ -15,7 +15,9 @@ from core import votekey
 from core.events import Feed, feed_from_export, feed_from_files
 from core.chain_mock import DEMO_VIEWING_KEY, MockChain, seed_demo
 from core.memo import SLUG_RE, MemoError
-from core.governance import VoteError, VoteRequest, build_vote_from_seed, tally_all
+from core.governance import VoteError, VoteRequest, VoteRule, build_vote_from_seed, tally_all
+from core.memo import vote_memo
+from core.zip321 import payment_uri
 from core.models import Campaign, LedgerTx, PaymentRequest
 from core.requests import RequestError, create_payment_request
 from core.store import Store
@@ -221,6 +223,7 @@ class DemoBackend:
         seed_demo(self.store, self.chain)
         sync(self.chain, self.store)
         self.issued: dict[str, str] = {}  # donor_code -> slug, for dry-run "!pay last"
+        self.vote_rules: dict[str, VoteRule] = {}  # optional campaign rules, as the API's fund file gives them
         self._txids: dict[str, str] = {}
 
     async def campaigns(self) -> list[Campaign]:
@@ -246,13 +249,13 @@ class DemoBackend:
         return req
 
     async def lookup(self, donor_code: str) -> LedgerTx | None:
-        found = self.store.lookup_donor(donor_code)
+        found = [x for x in self.store.lookup_donor(donor_code) if x.kind != "deleg"]  # a delegation is no gift
         return found[0] if found else None
 
     def _tallies(self, props) -> list[dict[str, Any]]:
         if not props:
             return []
-        res = tally_all(props, self.store.list_ledger(), self.store.get_tip() or 0)
+        res = tally_all(props, self.store.list_ledger(), self.store.get_tip() or 0, vote_rules=self.vote_rules or None)
         return [res[p.id].to_dict() for p in props]
 
     async def proposals(self, slug: str) -> list[dict[str, Any]]:
@@ -267,11 +270,20 @@ class DemoBackend:
         if p is None:
             raise VoteRejected("proposal_not_found")
         c = self.store.get_campaign(p.campaign_slug)
+        rule = self.vote_rules.get(p.campaign_slug)
+        abstain = choice == "abstain"
+        if abstain and not (rule and rule.abstain):
+            raise VoteRejected("abstain_off")
         try:
-            return build_vote_from_seed(p, c, self.store.list_ledger(), self.store.get_tip() or 0,
-                                        choice, seed, lang=lang)
+            v = build_vote_from_seed(p, c, self.store.list_ledger(), self.store.get_tip() or 0,
+                                     "yes" if abstain else choice, seed, lang=lang)
         except VoteError as e:
             raise VoteRejected(str(e)) from None
+        if abstain:  # the same checks; only the choice field of the memo differs (as api/backend.py does it)
+            key = votekey.key_at(seed, v.level)
+            v.choice, v.memo = "abstain", vote_memo(p.campaign_slug, p.id, v.donor_code, "abstain", v.level, key)
+            v.uri = payment_uri(c.address, v.amount_zat, v.memo, label=f"P{p.id}: {p.title(lang)}")
+        return v
 
     async def explain(self, slug: str, lang: str = "kk") -> dict[str, Any] | None:
         from core import audit as audit_mod
