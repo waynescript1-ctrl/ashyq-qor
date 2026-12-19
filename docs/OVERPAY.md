@@ -117,6 +117,25 @@ paid reports wait ("held") until the next day; `python -m tools paidreport serve
 On `CHAIN=mock` everything is DEMO DATA in a separate book file, and only there a "Simulate payment" button
 stands in for the wallet. Off in the public demo (read-only).
 
+## Public books (`#/books`)
+
+The page `#/books` shows the service's own accounts so anyone can check whether it pays for its AI: per
+product (campaign report RPT, pre-vote brief BRF, ZCG review), per UTC day and per order: paid orders, coins
+received, AI cost in US cents as charged by Overpay, template fallbacks, net, the daily AI spending cap, and
+each payment txid linked to the public explorer, with the network on every row. It says first that testnet
+coins have no value (net in money = minus the AI cost) and that the mainnet service has 0 buyers so far.
+
+    python -m tools paidreport books --json --public --daily-cap-cents 50   # the same data from any book
+
+The export keeps only product, network, txids, amount, payment time, day, AI cost, model calls, text source
+and status: no nonce, campaign, language, text, order id or key. The committed record is
+[runs/paid-report-books.public.json](runs/paid-report-books.public.json): the live testnet book of 19 Dec 2026
+(4 paid orders) plus the two orders above whose book file was not kept (the ZCG review, and the report ordered
+again by mistake with no new payment; added with `--also`). Totals: 5 paid orders, 0.005 TAZ, 6 model orders,
+3.0319 cents of AI, 1 template fallback; at the same price the orders cover their AI above about $6.06 per
+ZEC. `python -m tools snapshot` freezes it into the static page; `tests/test_books_page.py` checks the
+export, the record against this file, the page in kk/ru/en and hostile strings.
+
 ## Live run (needs the wallets running)
 
     python infra/wsl_wallets.py --set run2 up
