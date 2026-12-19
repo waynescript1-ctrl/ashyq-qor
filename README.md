@@ -241,7 +241,7 @@ On testnet the watch-only wallet is created on first start from the public UFVK 
 - Steps to test the project:
 
 ```bash
-python -m pytest -q                      # offline, about 30 s
+python -m pytest -q                      # offline, 1.5 to 2.5 min (ends with "N passed, 1 skipped")
 python -m tools check                    # doctor, i18n, a11y, secret scan, independent audit, red team, tests: one PASS/FAIL
 python -m tools pipeline                 # all of that plus coverage, bench, history scan, pip-audit, screenshots: docs/pipeline/REPORT.html
 python infra/regtest/run_regtest.py      # private regtest chain in Docker, about 3 min
