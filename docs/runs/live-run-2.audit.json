@@ -1,0 +1,78 @@
+{
+ "format": "ashyq-qor-export/1",
+ "network": "testnet",
+ "proposals": [
+  {
+   "amount_zat": 20000000,
+   "campaign_slug": "baspana-almaty",
+   "created_at": "2026-12-19T02:15:57+00:00",
+   "deadline_height": 4761171,
+   "id": 1,
+   "quorum_bps": 0,
+   "recipient": "«Зоомир» ЖШС, Алматы",
+   "title_en": "120 kg of dry food from the supplier",
+   "title_kk": "Жеткізушіден 120 кг құрғақ азық",
+   "title_ru": "120 кг сухого корма у поставщика"
+  }
+ ],
+ "rows": [
+  {
+   "amount_zat": 3000000,
+   "block_height": 4760892,
+   "direction": "in",
+   "memo_raw": "AQ1|baspana-almaty|80BZDDPG|for the shelter",
+   "pool": "ironwood",
+   "seen_at": "2026-12-19T02:09:01+00:00",
+   "txid": "8ddf71a246737af74581a2527fc017c0ecf022a9c3dc479fb1dfc65c8646a991"
+  },
+  {
+   "amount_zat": 2000000,
+   "block_height": 4760894,
+   "direction": "in",
+   "memo_raw": "AQ1|baspana-almaty|39T5HNA3|",
+   "pool": "ironwood",
+   "seen_at": "2026-12-19T02:09:18+00:00",
+   "txid": "3b228a1bb30487a80db58395d675ee4b8f98165ae94efe1e841b2004def80ce1"
+  },
+  {
+   "amount_zat": 10000,
+   "block_height": 4760906,
+   "direction": "out",
+   "memo_raw": "AQ1|baspana-almaty|PROP|P1|370c33877b7f62777300ee09e8cbba4d15b22a2ad1824f36e6da8203034ce4e2",
+   "seen_at": "2026-12-19T02:16:03+00:00",
+   "txid": "1c397ef9f40e202eb242600bbe1e325dc4ed31e0c6a3bd990b36f2ae076d766d"
+  },
+  {
+   "amount_zat": 10000,
+   "block_height": 4760907,
+   "direction": "in",
+   "memo_raw": "AQ1|baspana-almaty|VOTE|P1|80BZDDPG|yes|0.FKJDMDTAYDTNG2PQ",
+   "pool": "ironwood",
+   "seen_at": "2026-12-19T02:16:34+00:00",
+   "txid": "105bdc835cc499525a60f5601733447e5a1c66d266ce871008ce804e729f615e"
+  },
+  {
+   "amount_zat": 10000,
+   "block_height": 4760908,
+   "direction": "in",
+   "memo_raw": "AQ1|baspana-almaty|VOTE|P1|39T5HNA3|no|0.W7TBBGCNK6XTE6Z1",
+   "pool": "ironwood",
+   "seen_at": "2026-12-19T02:17:19+00:00",
+   "txid": "1056017de2bd397f17ca6eda6d01cc6b1edc1dd805e531a2ebeac22f667e0693"
+  },
+  {
+   "amount_zat": 3010000,
+   "block_height": 4761184,
+   "direction": "out",
+   "memo_raw": "AQ1|baspana-almaty|OUT|P1|run 2: 30 kg dry food, invoice 12",
+   "seen_at": "2026-12-19T04:19:01+00:00",
+   "txid": "f9a88a82f5b941848f844fbb0e7063976889e974ea8494a018d5613a142b7c48"
+  }
+ ],
+ "rows_sha256": "c5dddfed70dbee9e5fe16c5f9563a1680c5f47bc48472c19fe57ce3e1d91686f",
+ "slugs": [
+  "auyl-mektep",
+  "baspana-almaty"
+ ],
+ "tip_height": 4761185
+}
