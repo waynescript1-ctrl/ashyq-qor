@@ -178,7 +178,9 @@ def readme_placeholders(readme: str) -> list[str]:
 
     The comments the tools generate themselves (numbers, timeline) are not leftovers."""
     left = set(re.findall(r"<(?:repository URL|owner)>", readme))
-    stripped = GENERATED_COMMENT.sub("", readme)
+    # the generated timeline quotes commit subjects, which may mention these slots by name
+    stripped = re.sub(r"<!--timeline:begin-->.*?<!--timeline:end-->", "", readme, flags=re.S)
+    stripped = GENERATED_COMMENT.sub("", stripped)
     left |= {f"HTML comment {c.strip()[:40]!r}" for c in re.findall(r"<!--(.*?)-->", stripped, re.S)}
     left |= {m.group(0) for m in re.finditer(r"\([^()\n]*\bif any\)", stripped, re.I)}
     return sorted(left)
