@@ -3,6 +3,7 @@
   quickstart  from a fresh clone: .venv, the main feature end to end, run-2 evidence, quick tests, demo on a free port
   doctor    is this machine ready (Python, deps, Docker, zecd, ports, keys, secrets)
   demo      offline demo with seeded DEMO DATA on the MockChain
+  trylive   the paid AI report service on this computer in about 2 minutes: simulated chain (DEMO DATA), or --testnet with a watch-only wallet
   verify    independent audit: recompute totals and tally from chain rows, compare with the app
   newfund   set up your own open fund (charity, club, grant round): a config folder, no keys, no network (docs/ADOPT.md)
   club      student club voting on DEMO DATA: club demo|budget|ccf [--members N] [--lang kk|ru|en] (docs/CLUB_VOTING.md)
@@ -20,6 +21,7 @@
   explain   a campaign's audit in 4-6 plain sentences (kk/ru/en): explain <slug> --lang ru [--llm | --backend overpay]; --cost: AI helper cost vs the fund
   paidreport  paid AI report: pay a little ZEC with a memo, get a campaign's audit in plain words (docs/OVERPAY.md): quote, serve, show, books, demo
   treasury  Overpay credits from earned ZEC: a reload request (ZIP 321 link) within caps, never more than earned; --confirm TXID
+  autoreload  the reload by itself: watch earnings and credits, create the Overpay ZEC load order, ZIP 321 link, pluggable signer (dry run by default; --testnet: fake Overpay)
   myvote    check my vote: a donor code's donations, votes, and why a vote did not count: myvote CODE --campaign SLUG
   crosscheck  audit rows vs a transaction list from your own wallet (zecd JSON or the fork's journal CSV): MATCH/MISMATCH per txid
   export    auditor pack of a campaign (ledger.csv, proposals.csv, balance_check.json, manifest.json): export <slug> --format zip; --verify <zip>
@@ -84,6 +86,8 @@ def main(argv: list[str] | None = None) -> int:
         from .doctor import main as run
     elif cmd == "demo":
         from .demo import main as run
+    elif cmd == "trylive":
+        from .trylive import main as run
     elif cmd == "newfund":
         from .newfund import main as run
     elif cmd == "club":
@@ -116,6 +120,8 @@ def main(argv: list[str] | None = None) -> int:
         from .frost_cmd import main as run
     elif cmd == "treasury":
         from .treasury import main as run
+    elif cmd == "autoreload":
+        from .autoreload import main as run
     elif cmd == "export":
         from .export import main as run
     elif cmd == "myvote":

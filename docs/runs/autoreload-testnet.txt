@@ -1,0 +1,44 @@
+# python -m tools autoreload --testnet --usd-per-zec 500 --reload-cents 100 --ticks 7 --every 60
+# 19 Dec 2026 23:20 UTC; book: the testnet paid-report book (0.004 TAZ, 4 reports); signer and deposit: our donor testnet wallet
+*** FAKE OVERPAY (local test double on 127.0.0.1, not overpay.com; its credits are not real) at http://127.0.0.1:56282 ***
+autoreload on testnet via FAKE OVERPAY (local test double on 127.0.0.1, not overpay.com; its credits are not real)
+  earned 0.004 TAZ, sent or held by an order 0.002, free 0.002
+  credits 150 cents, threshold 200, load $1, price 500.0 USD/ZEC
+  decision: paid
+  - credits 150 cents below 200; $1 load, about 0.002 ZEC of the 0.004 earned and not reloaded
+  - paid by zecd testnet wallet at 127.0.0.1:18242: txid 5a8b8518a74697050a15cd8f7de9eb99947d1d3d9494e5c1cc39310bf2cd32a9
+  order fake-0001: 0.002 TAZ to utest1mz3wcwwrn2q0w5fnf5atzfpqaqs4rdv678lzep57zem96jzxl86f046adju8mznhxpj82jdyn54mjsty36pw6sj5zcxxn7dkzsa6cj9k, expires 2026-12-20T00:20:31.111673+00:00
+  ZIP 321 (zip321-kit (checked against core.zip321)):
+  zcash:utest1mz3wcwwrn2q0w5fnf5atzfpqaqs4rdv678lzep57zem96jzxl86f046adju8mznhxpj82jdyn54mjsty36pw6sj5zcxxn7dkzsa6cj9k?amount=0.002&memo=QVExIFJFTE9BRCBmYWtlLTAwMDE
+  ledger: order_created, order_paid
+autoreload on testnet via FAKE OVERPAY (local test double on 127.0.0.1, not overpay.com; its credits are not real)
+  earned 0.004 TAZ, sent or held by an order 0.002, free 0.002
+  credits 250 cents, threshold 200, load $1, price 500.0 USD/ZEC
+  decision: none
+  - credits 250 cents, not below the threshold 200: nothing to do
+  ledger: order_credited
+autoreload on testnet via FAKE OVERPAY (local test double on 127.0.0.1, not overpay.com; its credits are not real)
+  earned 0.004 TAZ, sent or held by an order 0.002, free 0.002
+  credits 250 cents, threshold 200, load $1, price 500.0 USD/ZEC
+  decision: none
+  - credits 250 cents, not below the threshold 200: nothing to do
+autoreload on testnet via FAKE OVERPAY (local test double on 127.0.0.1, not overpay.com; its credits are not real)
+  earned 0.004 TAZ, sent or held by an order 0.002, free 0.002
+  credits 250 cents, threshold 200, load $1, price 500.0 USD/ZEC
+  decision: none
+  - credits 250 cents, not below the threshold 200: nothing to do
+autoreload on testnet via FAKE OVERPAY (local test double on 127.0.0.1, not overpay.com; its credits are not real)
+  earned 0.004 TAZ, sent or held by an order 0.002, free 0.002
+  credits 250 cents, threshold 200, load $1, price 500.0 USD/ZEC
+  decision: none
+  - credits 250 cents, not below the threshold 200: nothing to do
+autoreload on testnet via FAKE OVERPAY (local test double on 127.0.0.1, not overpay.com; its credits are not real)
+  earned 0.004 TAZ, sent or held by an order 0.002, free 0.002
+  credits 250 cents, threshold 200, load $1, price 500.0 USD/ZEC
+  decision: none
+  - credits 250 cents, not below the threshold 200: nothing to do
+autoreload on testnet via FAKE OVERPAY (local test double on 127.0.0.1, not overpay.com; its credits are not real)
+  earned 0.004 TAZ, sent or held by an order 0.002, free 0.002
+  credits 250 cents, threshold 200, load $1, price 500.0 USD/ZEC
+  decision: none
+  - credits 250 cents, not below the threshold 200: nothing to do
