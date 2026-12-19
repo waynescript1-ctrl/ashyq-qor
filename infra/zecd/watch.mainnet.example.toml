@@ -1,0 +1,40 @@
+# EXAMPLE zecd config for a MAINNET watch-only wallet (docs/MAINNET.md). Not used by docker-compose or
+# infra/wsl_wallets.py, which run testnet only. Create the wallet from the UFVK only, never from a seed:
+#   zecd init --conf=<this file> --ufvk="$VIEWING_KEY" --birthday="$VIEWING_KEY_BIRTHDAY"
+# The RPC password is NOT here: it comes from ZECD_RPC_PASSWORD.
+network = "main"
+datadir = "/var/lib/zecd-main"
+default_wallet = "default"
+
+[wallets.default]
+dir = "/var/lib/zecd-main/default"
+
+[backend]
+# A mainnet lightwalletd over TLS, e.g. the public zec.rocks server. Check the server name your zecd
+# version expects for mainnet (the testnet config uses the "zecrocks" preset).
+server = "https://zec.rocks:443"
+connect_timeout_secs = 10
+reconnect_base_secs = 1
+reconnect_max_secs = 60
+
+[rpc]
+bind = "127.0.0.1"   # local only: the RPC can issue addresses and read every memo
+port = 18282
+user = "zec"
+
+[pools]
+enabled = ["sapling", "orchard"]
+default_receivers = ["orchard"]
+
+[sync]
+interval_secs = 15
+fetch_memos = true
+
+[health]
+bind = "127.0.0.1"
+port = 9283
+readiness = "connected"
+
+[log]
+level = "info"
+format = "text"

@@ -1,0 +1,110 @@
+# Paid reports on Zcash mainnet, receive-only
+
+**Status.** The code, the checks and the example configuration are ready; **nothing has run on mainnet
+yet**. Every paid report so far was paid in testnet TAZ ([OVERPAY.md](OVERPAY.md)). This page is the
+operator's step list for the first real sale: one buyer pays 0.001 ZEC with a memo and gets a campaign's
+audit in plain words.
+
+**What "receive-only" means here.** The server holds a viewing key, never a spending key. Its wallet is a
+zecd watch-only wallet made from the UFVK. On top of that, `core/paid_report.py` puts the wallet RPC behind
+an allow list (`READ_RPCS`: block height, transaction list, fresh address, wallet info, balance); every other
+method, `z_sendmany` and `sendtoaddress` included, is refused before it reaches the wallet
+(`tests/test_mainnet_guard.py` runs a whole mainnet pass against a fake wallet that fails on any send).
+On mainnet `python -m tools paidreport pay` is refused: the buyer pays from their own wallet.
+
+## The one setting: `ZCASH_NETWORK`
+
+`test` (the default) or `main` (`testnet` / `mainnet` are accepted too; `mainnet` also gives the page
+its CipherScan transaction links). The paid report service refuses to start, or to quote, when anything
+disagrees with it:
+
+| Piece | Checked by | On disagreement |
+|---|---|---|
+| the UFVK (`VIEWING_KEY`) | `serve` at start, `preflight` | refuses to start |
+| campaign addresses in `FUND_FILE` | the API's fund loader, `serve`, `preflight` | refuses the fund file / to start |
+| the address in a quote | `core.paid_report.quote` (CLI and the page) | no quote |
+| the wallet's own network (`getblockchaininfo`) | `serve` and `quote` at start | refuses |
+| the wallet holds spending keys (`getwalletinfo`) | `serve` at start, mainnet only | refuses |
+| the book (`PAID_REPORTS_FILE`) | every pass of `serve`; a book is marked with its network | refuses: a testnet book is never read on mainnet |
+| a daily AI spend cap | `serve` on mainnet | refuses to start without one |
+
+## Steps for the operator
+
+1. **Make a fresh mainnet wallet** for the service, on your own machine, not on the server: a new
+   seed, never the testnet seed, never a wallet with your savings. With zecd this is `zecd init` on
+   network `main`, the same as `infra/setup_wallets.py` does on testnet. Write the seed down offline;
+   it never goes into git, a chat, a log or the server. Note the mainnet block height at that moment:
+   it is the wallet's birthday.
+2. **Export the UFVK only** (`zecd export-ufvk`, a `uview1...` string). The UFVK lets anyone holding it
+   see every payment and memo of this wallet, so publish it only if you want the books public (as the
+   fund does); it can never spend.
+3. **Start a watch-only wallet on the server** from the UFVK and the birthday:
+   `infra/zecd/watch.mainnet.example.toml` is an example config (RPC bound to 127.0.0.1, port 18282).
+   `zecd init --ufvk=... --birthday=...` creates it; it holds no seed. Let it sync to the tip.
+4. **Fill in the environment.** `infra/mainnet.env.example` lists every variable; copy it outside the
+   repository, fill the blanks, load it. In short: `ZCASH_NETWORK=mainnet`, `CHAIN=zecd`, `ZECD_URL`
+   of the watch-only wallet, `ZECD_RPC_PASSWORD`, `VIEWING_KEY` (the UFVK), `VIEWING_KEY_BIRTHDAY`,
+   `FUND_FILE` (start from `infra/fund.mainnet.example.json`), separate `ASHYQ_DB`, `PAID_REPORT_DB` and
+   `PAID_REPORTS_FILE` (never the testnet ones), `INFERENCE_BACKEND=overpay` with `OVERPAY_API_KEY`,
+   `PAID_REPORTS_DAILY_CAP_CENTS`.
+5. **Check it without touching the network:**
+
+        python -m tools paidreport preflight --network main
+
+   It reads the environment and local files only, prints `ok`, `MISSING`, `WRONG` or `note` per setting,
+   never prints a secret, and exits 1 while anything is missing.
+6. **Start the watcher and make the quote:**
+
+        python -m tools paidreport serve
+        python -m tools paidreport quote example-campaign --lang ru
+
+   `serve` prints the network and "receive-only" first, or "refused to start: ..." with the reason.
+   The quote gives a fresh address of the watch-only wallet, the price, the memo
+   `AQ1 RPT <campaign> <lang> <nonce>` and a ZIP 321 link for a QR. Send those to the buyer.
+7. **The buyer pays** 0.001 ZEC with that memo from any shielded wallet. After one confirmation
+   (`PAID_REPORTS_MIN_CONF`, about 75 seconds a block) `serve` orders the report and prints `delivered`;
+   `python -m tools paidreport show <nonce>` prints it.
+
+## What stays private
+
+| Private (never in git, a chat, a log, or on the server unless said) | Public or harmless |
+|---|---|
+| the wallet seed: only offline, never on the server | the UFVK, if you choose to publish the books |
+| `ZECD_RPC_PASSWORD` (server only) | the price, the memo format, the campaign list |
+| `OVERPAY_API_KEY` (server only) | the books' totals (`GET /api/paid-reports/books`) |
+| each buyer's nonce: whoever holds it can read that report | txids (the explorer shows they exist, not amount or memo) |
+
+`python -m tools secrets` fails on a committed seed, spending key or env file; `preflight` fails when a
+spending key sits in the server's environment.
+
+## Price and the daily AI cap
+
+The price is 0.001 ZEC (`PRICE_ZAT` = 100,000 zatoshi). One report cost 0.33 to 0.56 US cents of
+inference on testnet ([OVERPAY.md](OVERPAY.md#live-record-19-dec-2026-public-testnet)), so it pays for its
+own AI at any ZEC price above about $6. The Overpay key spends Overpay credits, which you load yourself
+(mainnet ZEC, a separate wallet: the service never sends). Set `PAID_REPORTS_DAILY_CAP_CENTS` (50 = 50 US
+cents a UTC day, about 100 reports): above it new quotes are refused and paid reports wait until the next
+UTC day. On mainnet `serve` will not start without a cap.
+
+## Checking a payment yourself, in any wallet
+
+* **The buyer**: their wallet shows the outgoing transaction, its txid, the amount and the memo they wrote.
+* **You**: import the UFVK into any wallet that accepts a viewing key (a second zecd with
+  `zecd init --ufvk`, or a light wallet that imports UFVKs). The incoming 0.001 ZEC and its memo show
+  there, independent of this service. `python -m tools crosscheck` compares the service's rows with a
+  transaction list exported from your own wallet.
+* **Anyone**: `https://cipherscan.app/tx/<txid>` shows the transaction exists at a height; it cannot show
+  the amount or the memo of a shielded payment.
+
+## What is not done yet
+
+* No mainnet run: no real ZEC has been received by this code. The first sale is the first test.
+* The network start check and the receive-only wrapper run in `python -m tools paidreport serve` and
+  `quote`. `python -m api` with `PAID_REPORTS=1` refuses addresses of the other network (fund file and
+  quotes) but does not yet ask the wallet for its network or for spending keys, and does not mark its book.
+  For the first sale use the CLI (`serve` and `quote`), and do not run both watchers on one book.
+* The page still says "testnet" in its header and banners (`web/i18n.js`, `web/index.html`): it is not
+  ready to face a mainnet buyer. Send the quote from the CLI instead.
+* A mainnet fund starts empty: the report describes the mainnet campaign's own ledger, so a new campaign's
+  report says that nothing was raised yet. Pick a campaign with real activity, or say so to the buyer.
+* No refunds: an overpayment or a duplicate payment is kept and shown in the books, nothing is sent back.

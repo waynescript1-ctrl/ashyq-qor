@@ -1,0 +1,7 @@
+{
+ "_comment": "An EXAMPLE fund file for mainnet (docs/MAINNET.md): copy it, put your real campaign in, keep address 'auto' (a fresh diversified address of the mainnet watch-only wallet) or a mainnet Unified Address (u1...). A testnet address (utest1...) is refused on mainnet. No proposals: a receive-only service never spends.",
+ "campaigns": [
+  {"slug": "example-campaign", "title_kk": "Мысал жиын (ауыстырыңыз)", "title_ru": "Пример сбора (замените)", "title_en": "Example campaign (replace me)", "address": "auto", "goal_zat": 100000000}
+ ],
+ "proposals": []
+}
