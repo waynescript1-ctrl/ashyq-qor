@@ -419,7 +419,7 @@
         ${kzt(zat) ? `<p class="kzt">${kzt(zat)}</p>` : ""}
       </div>`;
     main.innerHTML = `
-      <nav class="crumbs"><a href="#/">${t("all")}</a> · <a href="#/c/${esc(c.slug)}/timeline">${t("tl_link")}</a></nav>
+      <nav class="crumbs"><a href="#/">${t("all")}</a> · <a href="#/c/${esc(c.slug)}/timeline">${t("tl_link")}</a>${(d.proposals || []).length ? ` · <a href="#/c/${esc(c.slug)}/compare">${t("cmp_title")}</a>` : ""}</nav>
       <h1 class="camp-title">${esc(title(c))}</h1>
       <p class="cta-row"><a class="btn big cta" href="#donate" data-goto-donate>${t("cta_donate")}</a> <a class="btn ghost" href="#ver-h" data-goto-verify>${t("cta_check")}</a></p>
       <div class="figs">
@@ -1281,6 +1281,26 @@ zecd run</code></pre>
       <ol class="timeline">${ev.map(timelineItem).join("") || `<li class="empty">${t("empty_in")}</li>`}</ol>`;
   }
 
+  // proposals side by side and spending over time (web/compare.js); same data as the campaign page
+  async function renderCompare(slug) {
+    if (!state.camp || state.camp.campaign.slug !== slug) {
+      main.innerHTML = `<p class="loading">…</p>`;
+      stopPoll(); state.request = null;
+      try { await loadCampaign(slug); } catch (e) { return e.status === 404 ? renderMissing() : renderError(); }
+    }
+    if (!state.list) { try { state.list = await api("/api/campaigns"); } catch { /* the switch to other campaigns is optional */ } }
+    setTitle(`${t("cmp_title")}: ${title(state.camp.campaign)}`);
+    const h = { t, tn, zec, esc, num, kzt, title, lang: state.lang };
+    main.innerHTML = window.AqCompare ? AqCompare.render(state.camp, h, state.list) : `<p class="flag" role="alert">${t("load_error")}</p>`;
+  }
+  // #/compare: the first campaign that has proposals
+  async function renderCompareIndex() {
+    try { state.list = await api("/api/campaigns"); } catch { return renderError(); }
+    const first = state.list.find((x) => x.proposals) || state.list[0];
+    if (!first) { main.innerHTML = `<div class="void"><h1>${t("cmp_title")}</h1><p>${t("cmp_empty")}</p></div>`; return; }
+    location.replace(`#/c/${encodeURIComponent(first.campaign.slug)}/compare`);
+  }
+
   function renderMissing() { main.innerHTML = `<div class="void"><h1>${t("no_campaign")}</h1><p><a class="btn" href="#/">${t("all")}</a></p></div>`; }
   function renderNotFound() { main.innerHTML = `<div class="void"><h1>${t("route_missing")}</h1><p><a class="btn" href="#/">${t("all")}</a></p></div>`; }
   function renderError() {
@@ -1498,6 +1518,9 @@ python infra/live.py status</code></pre>
     if (location.hash === "#/verify") { stopPoll(); return renderVerify(); }
     const tl = location.hash.match(/^#\/c\/([\w-]+)\/timeline$/);
     if (tl) { stopPoll(); return renderTimeline(tl[1]); }
+    if (location.hash === "#/compare") { stopPoll(); return renderCompareIndex(); }
+    const cmp = location.hash.match(/^#\/c\/([\w-]+)\/compare$/);
+    if (cmp) { stopPoll(); return renderCompare(cmp[1]); }
     const m = location.hash.match(/^#\/c\/([\w-]+)(?:\/(donate|vote)(?:\/(\d{1,9}))?)?$/);
     if (m) {
       if (state.camp?.campaign.slug !== m[1]) state.vote = null;
