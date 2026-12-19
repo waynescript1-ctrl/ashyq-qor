@@ -18,9 +18,9 @@ Backends (``INFERENCE_BACKEND`` or ``--backend``):
   (default 5). Called against the live service on 2026-12-19 (3 orders, all delivered); the charge
   is read from the order's ``captured_cents``, a fractional number of cents (see :func:`charge_of`).
 
-What leaves the machine with a remote backend: one fixed instruction plus the public
-template text (campaign title, totals, proposal numbers and titles, verdicts,
-the verify command). Text that holds a donor code, a vote key or a viewing key
+What leaves the machine with a remote backend: one fixed instruction, the template's own
+facts listed with their labels, the guard's reasons on a retry, and the public template text
+(campaign title, totals, proposal numbers and titles, verdicts, the verify command). Text that holds a donor code, a vote key or a viewing key
 is not sent at all. The key goes only into the Authorization header: it is never
 logged, printed, stored or put into an error message.
 

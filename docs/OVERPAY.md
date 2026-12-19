@@ -102,6 +102,14 @@ most of them reasoning): at 0.001 ZEC per report the service pays for its own in
 above about $5. The charge is read from `captured_cents` as a decimal (it used to be truncated to 0);
 `python -m tools explain --cost --from-overpay` shows the account's own figures next to the local counter.
 
+## Retry
+
+Since the live brief below went out as the template (the model dropped the block height), the prompt lists
+each required number with its label, and a refused answer is asked for once more with the guard's reasons;
+if that fails too, the template still goes out. Both calls are paid, counted against the daily cap and kept
+in the book (`attempts`, `source`: `model`, `model_retry` or `template`, `guard_reasons`); `paidreport books`
+shows the share of model text and the average cost. Offline numbers and limits: [AI_HELPER.md](AI_HELPER.md#retry-after-a-refusal).
+
 ## Live record, 19 Dec 2026 (public testnet)
 
 Two payments of 0.001 TAZ from the donor wallet to fresh addresses of the fund2 watch-only wallet, one

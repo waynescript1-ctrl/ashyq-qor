@@ -48,6 +48,49 @@ for, not a rate on unseen answers. What still slips (each kept as a passing test
 The other way round, an honest answer is still rejected when it spells a decimal amount in words or
 rounds a number: the guard keeps the template then, which is safe but loses the rewording.
 
+## Retry after a refusal
+
+On testnet on 19 Dec 2026 a paid brief went out as the template because the model's text dropped the block
+height 4762020 ([OVERPAY.md](OVERPAY.md)). Since then (`core/inference.py`):
+
+- the prompt lists every fact the guard will look for, in the order of the text, with the unit as written and
+  the label the guard ties it to (`- 4762020 (block height)`, `- 0.05 ZEC (balance)`, `- «approved»`), and asks
+  to keep each one exactly; the instruction stays two sentences, the template text comes last;
+- if the guard refuses the answer, the model is asked once more with the guard's reasons in plain words
+  ("you dropped 4762020"; "you changed: swapped number 0.2 next to 'balance'"). The second answer goes
+  through the same guard; if it fails too, or the second call fails, the template is published as before.
+  Reasons that hold a donor code, vote key or viewing key are never sent back;
+- both calls are paid for and counted: the usage counter has one line per call, the paid report's book keeps
+  `attempts` (guard verdict, reasons, charged cents and order of each call), `charged_cents` is their sum, and
+  that sum counts against the daily AI spend cap (`paidreport serve` does not order the retry if the first
+  call already reached the cap);
+- each report records `source`: `model` (first answer passed), `model_retry` (the second did) or `template`,
+  and `guard_reasons`. `python -m tools paidreport books` and `GET /api/paid-reports/books` show how many
+  delivered reports carry each source, the share that is the model's, and the average AI cost and calls
+  per delivered report.
+
+Offline evaluation (`python tests/test_guard_retry_eval.py`; no network, nothing paid): a fake model rewords
+12 templates (every demo campaign report and the live brief, kk / ru / en), 100 trials each, and drops each
+number with the first rate and swaps it with another number of the text with the second, independently on
+every call, from a fixed seed. Before and after see the same first answers; after adds the retry.
+
+| Drop / swap per number, per call | Model text: before (1 call) | after (1 retry) | Calls per report: before | after | Changed fact let through: before | after |
+|---|---|---|---|---|---|---|
+| 1% / 0% | 91.3% | 99.0% | 1.00 | 1.09 | 5.6% | 5.8% |
+| 2% / 1% | 77.2% | 94.4% | 1.00 | 1.23 | 10.2% | 13.2% |
+| 5% / 2% | 52.1% | 76.6% | 1.00 | 1.48 | 15.3% | 22.9% |
+
+How to read it:
+
+- the gain is an upper bound: the fake model's mistakes are independent from call to call, a real model may
+  repeat the same one. The listed facts in the prompt cannot be measured offline at all (the fake model does
+  not read the prompt); the live check will show whether gpt-5-mini drops fewer numbers;
+- the cost rises with the refusals: at a 2% drop rate an average report costs 1.23 calls instead of 1;
+- "changed fact let through" is a number dropped where the same number appears elsewhere in the text, or
+  swapped where neither place has a label of its own: the limits listed above. More model text delivered
+  means more of these, so the retry raises that column too. The template and the audit stay published
+  with every report.
+
 ## Backends (`INFERENCE_BACKEND` or `--backend`)
 
 | Backend | Where the text goes | Settings (environment only) |
@@ -64,7 +107,8 @@ Plain `http://` is refused except for localhost; redirects are not followed; `IN
 
 ## What leaves the machine (`http` and `overpay` only)
 
-One fixed instruction ("reword for a donor, keep every number") plus the public template text:
+One fixed instruction ("reword for a donor, keep every number"), the list of the template's own numbers,
+verdict words and labels, on a retry the guard's reasons, plus the public template text:
 campaign title, totals, block height, proposal numbers and titles, receipt notes, verdicts, the verify
 command, all already on the campaign page. Text with a donor code, vote key or viewing key is never sent.
 
