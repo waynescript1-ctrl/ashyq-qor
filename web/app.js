@@ -1646,6 +1646,25 @@ python infra/live.py status</code></pre>
       </section>`;
   }
 
+  // the static snapshot: reports that were really paid for (tools/snapshot.py recorded_reports), read-only,
+  // with no buyer code; every string escaped, a txid linked only if it is 64 hex characters
+  function aiRecordedHtml(d) {
+    const list = Array.isArray(d?.reports) ? d.reports : [];
+    if (!list.length) return "";
+    const items = list.map((r) => {
+      const lang = LANGS.includes(r.lang) ? r.lang : "";
+      const what = [bkProduct(r.product), r.campaign ? esc(campTitle(r.campaign)) : "", lang ? t("ai_lang_" + lang) : "", bkNet(r.network)].filter(Boolean).join(" · ");
+      const w = r.paid_at && !isNaN(toDate(r.paid_at)) ? `${esc(String(r.paid_at).slice(0, 10))} ${esc(String(r.paid_at).slice(11, 16))} UTC` : t("zcg_unknown");
+      return `<li class="ai-rec"><h3>${what}</h3>
+        <p class="hint">${bkTx(r.txid, r.network, d)}</p>
+        <p class="hint">${t("ai_rec_meta", { w, c: bkCents(r.charged_cents), s: bkSource(r.source) })}</p>
+        ${typeof r.text === "string" && r.text ? `<p class="ai-text"${lang ? ` lang="${lang}"` : ""}>${esc(r.text)}</p>` : `<p class="hint">${t("ai_rec_notext")}</p>`}</li>`;
+    }).join("");
+    return `<section class="panel ai-recorded" aria-labelledby="ai-rec-h"><h2 id="ai-rec-h">${t("ai_rec_h")}</h2>
+      <p class="hint">${t("ai_rec_lead")}</p><ul class="ai-rec-list">${items}</ul>
+      <p><a href="#/books">${t("bk_link")}</a></p></section>`;
+  }
+
   function aiBuyHtml(o) {
     const q = state.aiQuote;
     if (!q) {
@@ -1696,8 +1715,10 @@ python infra/live.py status</code></pre>
   function drawAi() {
     const o = state.aiOffer || { enabled: false };
     const demo = o.demo ? `<p class="memo-warn" role="note">${t("ai_demo")}</p>` : "";
+    const off = { public_demo: "ai_off_demo", snapshot: "ai_off_snapshot" }[o.why_off] || "ai_off";
     const body = !o.enabled
-      ? `<section class="panel" aria-labelledby="ai-off-h"><h2 id="ai-off-h">${t("ai_off_h")}</h2><p>${t(o.why_off === "public_demo" ? "ai_off_demo" : "ai_off")}</p></section>`
+      ? `<section class="panel" aria-labelledby="ai-off-h"><h2 id="ai-off-h">${t("ai_off_h")}</h2><p>${t(off)}</p></section>
+         ${o.recorded ? `${aiRecordedHtml(state.aiRecorded)}<div id="ai-books">${aiBooksHtml(state.aiBooks)}</div>` : ""}`
       : `<section class="panel ai-buy" aria-labelledby="ai-buy-h"><h2 id="ai-buy-h">${t("ai_buy_h")}</h2>${aiBuyHtml(o)}</section>
          <div id="ai-report">${aiReportHtml(state.aiView)}</div>
          <section class="panel find" aria-labelledby="ai-find-h">
@@ -1730,6 +1751,9 @@ python infra/live.py status</code></pre>
       if (!state.list) { try { state.list = await api("/api/campaigns"); } catch { state.list = []; } }
       try { state.aiProps = await api("/api/proposals"); } catch { state.aiProps = []; }
       if (!Array.isArray(state.aiProps)) state.aiProps = [];
+      await loadAiBooks();
+    } else if (state.aiOffer.recorded) {
+      try { state.aiRecorded = await api("/api/paid-reports/recorded"); } catch { state.aiRecorded = null; }
       await loadAiBooks();
     }
     drawAi();
@@ -2041,21 +2065,27 @@ python infra/live.py status</code></pre>
   const BK_PRODUCTS = ["report", "brief", "zcg"];
   const BK_NETS = { test: "testnet", main: "mainnet" };
   // the explorer per network comes with the data (core/explorer.py); used only as a plain https URL with one {txid}
-  const bkExplorer = (net) => { const u = state.books?.explorer_tx?.[net]; return typeof u === "string" && /^https:\/\/[a-z0-9.-]+\/[^"'<>\s\\{}]*\{txid\}$/.test(u) ? u : ""; };
+  const bkExplorer = (net, src) => { const u = (src || state.books)?.explorer_tx?.[net]; return typeof u === "string" && /^https:\/\/[a-z0-9.-]+\/[^"'<>\s\\{}]*\{txid\}$/.test(u) ? u : ""; };
   const bkNet = (n) => (BK_NETS[n] ? t(`bk_net_${n}`) : esc(n ?? t("zcg_unknown")));
   const bkProduct = (p) => (BK_PRODUCTS.includes(p) ? t(`bk_p_${p}`) : esc(p ?? t("zcg_unknown")));
   const bkCents = (c) => (isNum(c) ? num(c, 4) : t("zcg_unknown"));
   const bkZec = (z, net) => (isNum(z) ? `${zec(z, 8)} ${net === "main" ? "ZEC" : net === "test" ? "TAZ" : ""}`.trim() : t("zcg_unknown"));
-  function bkTx(txid, net) {
+  function bkTx(txid, net, src) {
     const s = String(txid ?? "");
-    const tpl = bkExplorer(net);
+    const tpl = bkExplorer(net, src);
     if (!/^[0-9a-f]{64}$/.test(s) || !tpl) return `<code>${esc(s.slice(0, 80))}</code>`;
     return `<a class="ext" href="${esc(tpl.replace("{txid}", s))}" target="_blank" rel="noopener noreferrer" title="${t("explorer_hint")}"><code>${shortTx(s)}</code><span class="sr-only"> ${t("bk_tx_sr", { n: bkNet(net) })}</span><span aria-hidden="true"> ↗</span></a>`;
   }
   const bkStatus = (s) => (["delivered", "repeat_order"].includes(s) ? t(`bk_st_${s}`) : esc(s ?? t("zcg_unknown")));
   const bkSource = (s) => (["model", "model_retry", "template"].includes(s) ? t(`bk_src_${s}`) : "—");
   const bkNets = (rows) => [...new Set(rows.map((r) => r.network))].map(bkNet).join(", ") || "—";
-  const bkNet0 = (s) => (isNum(s.net_cents) ? `${s.net_cents < 0 ? "−" : ""}${num(Math.abs(s.net_cents), 4)}` : t("zcg_unknown"));
+  const bkNet0 = (s) => (isNum(s.net_cents) ? `${s.net_cents < 0 ? "−" : ""}${num(Math.abs(s.net_cents), 4)}` : t("bk_net_price"));
+  // coins received, each network apart (testnet TAZ and mainnet ZEC never add up): "0.003 TAZ + 0.001 ZEC"
+  function bkRecv(rows) {
+    const parts = ["test", "main"].map((n) => [n, rows.filter((r) => r.network === n && isNum(r.received_zat)).reduce((a, r) => a + r.received_zat, 0)])
+      .filter(([n, z]) => z > 0 || rows.some((r) => r.network === n));
+    return parts.map(([n, z]) => bkZec(z, n)).join(" + ") || bkZec(0, "test");
+  }
   const bkEven = (s) => (isNum(s.breakeven_usd_per_zec) ? t("bk_even_v", { p: num(s.breakeven_usd_per_zec, 2) }) : "—");
 
   async function renderBooks() {
@@ -2071,19 +2101,24 @@ python infra/live.py status</code></pre>
     const d = state.books, orders = Array.isArray(d.orders) ? d.orders : [], tot = d.totals || {};
     const prods = d.products || {}, days = Array.isArray(d.days) ? d.days : [];
     const cap = isNum(d.daily_cap_cents) ? d.daily_cap_cents : null;
-    const onlyTest = orders.length > 0 && orders.every((r) => r.network === "test");
     const mainN = isNum(d.mainnet_orders) ? d.mainnet_orders : 0;
+    const byNet = d.by_network || {}, mainS = byNet.main || {};
+    const netRows = ["test", "main"].filter((n) => byNet[n]).map((n) => {
+      const s = byNet[n] || {};
+      return `<tr><th scope="row">${bkNet(n)}</th><td class="num">${nOr(s.orders)}</td><td class="num">${bkZec(s.received_zat, n)}</td>
+        <td class="num">${bkCents(s.ai_cost_cents)}</td><td class="num">${nOr(s.template)}</td><td class="num">${bkNet0(s)}</td><td class="num">${bkEven(s)}</td></tr>`;
+    }).join("") || `<tr><td colspan="7" class="empty">${t("bk_none")}</td></tr>`;
     const prodRows = BK_PRODUCTS.map((p) => {
       const s = prods[p] || {}, mine = orders.filter((r) => r.product === p);
       return `<tr><th scope="row">${bkProduct(p)}</th><td>${bkNets(mine)}</td><td class="num">${nOr(s.orders)}</td>
-        <td class="num">${bkZec(s.received_zat, onlyTest ? "test" : "")}</td><td class="num">${bkCents(s.ai_cost_cents)}</td>
+        <td class="num">${bkRecv(mine)}</td><td class="num">${bkCents(s.ai_cost_cents)}</td>
         <td class="num">${nOr(s.template)}</td><td class="num">${bkNet0(s)}</td><td class="num">${bkEven(s)}</td></tr>`;
     }).join("");
     const dayRows = days.map((s) => {
       const mine = orders.filter((r) => r.day === s.day);
       const capCell = cap == null ? "—" : t(isNum(s.ai_cost_cents) && s.ai_cost_cents <= cap ? "bk_cap_under" : "bk_cap_over", { c: num(cap, 2) });
       return `<tr><th scope="row">${esc(s.day)}</th><td>${bkNets(mine)}</td><td class="num">${nOr(s.orders)}</td>
-        <td class="num">${bkZec(s.received_zat, onlyTest ? "test" : "")}</td><td class="num">${bkCents(s.ai_cost_cents)}</td><td>${capCell}</td></tr>`;
+        <td class="num">${bkRecv(mine)}</td><td class="num">${bkCents(s.ai_cost_cents)}</td><td>${capCell}</td></tr>`;
     }).join("") || `<tr><td colspan="6" class="empty">${t("bk_none")}</td></tr>`;
     const orderRows = orders.map((r) => {
       const txs = (Array.isArray(r.txids) ? r.txids : []).map((x) => bkTx(x, r.network)).join("<br>") || `<span class="hint">${t("bk_no_tx")}</span>`;
@@ -2105,20 +2140,15 @@ python infra/live.py status</code></pre>
         <h2 id="bk-honest-h">${t("bk_honest_h")}</h2>
         <ul>
           ${orders.some((r) => r.network === "test") ? `<li>${t("bk_testnet_worthless")}</li>` : ""}
-          <li>${mainN === 0 ? t("bk_main_zero") : t("bk_main_n", { n: num(mainN) })}</li>
+          <li>${mainN === 0 ? t("bk_main_zero") : t("bk_main_n", { n: num(mainN), z: bkZec(mainS.received_zat, "main"), c: bkCents(mainS.ai_cost_cents) })}</li>
           <li>${isNum(tot.breakeven_usd_per_zec) ? t("bk_even_line", { p: num(tot.breakeven_usd_per_zec, 2) }) : t("bk_even_none")}</li>
           <li>${cap == null ? t("bk_cap_none") : t("bk_cap_line", { c: num(cap, 2) })}</li>
         </ul>
       </section>
       <section class="cmp-sec" aria-labelledby="bk-tot-h">
         <h2 id="bk-tot-h">${t("bk_tot_h")}</h2>
-        <dl class="zcg-tot">
-          <div><dt>${t("bk_c_orders")}</dt><dd>${nOr(tot.orders)} <span class="hint">${t("bk_t_model", { n: nOr(tot.model_orders) })}</span></dd></div>
-          <div><dt>${t("bk_c_received")}</dt><dd>${bkZec(tot.received_zat, onlyTest ? "test" : "")}</dd></div>
-          <div><dt>${t("bk_c_cost")}</dt><dd>${bkCents(tot.ai_cost_cents)}</dd></div>
-          <div><dt>${t("bk_c_template")}</dt><dd>${nOr(tot.template)}</dd></div>
-          <div><dt>${t("bk_c_net")}</dt><dd>${bkNet0(tot)}</dd></div>
-        </dl>
+        ${table("bk-tot-h", [["bk_c_net_label"], ["bk_c_orders", 1], ["bk_c_received", 1], ["bk_c_cost", 1], ["bk_c_template", 1], ["bk_c_net", 1], ["bk_c_even", 1]], netRows)}
+        <p class="hint">${t("bk_t_model", { n: nOr(tot.model_orders) })}</p>
       </section>
       <section class="cmp-sec" aria-labelledby="bk-prod-h">
         <h2 id="bk-prod-h">${t("bk_prod_h")}</h2>
