@@ -108,7 +108,8 @@ def test_rate_limit_per_address_and_forwarded_header_is_not_believed():
         assert codes[:20] == [404] * 20 and 429 in codes[20:]  # a spoofed header does not buy a fresh bucket
     with make() as c:
         codes = [c.get("/api/campaigns").status_code for _ in range(260)]
-        assert 429 in codes and 240 <= codes.index(429) <= 245  # the overall budget
+        # the overall budget; the limiter's clock is frozen in conftest.py, so no token refills mid-loop
+        assert 429 in codes and codes.index(429) == 240
         assert c.get("/api/campaigns").headers["retry-after"]
 
 
