@@ -1426,7 +1426,8 @@ python infra/live.py status</code></pre>
   // ------------------------------------------------------------ paid AI report (#/ai, api/paidreports.py)
   // Pay a little ZEC with a memo, get a campaign's audit in plain words. The report is visible only to whoever
   // holds its code (the nonce, sent in POST bodies, never in a URL); the books below are totals only.
-  const AI_DONE = ["delivered", "expired", "unknown_campaign", "conflict", "duplicate"];
+  // A quote may also be for a pre-vote brief of one proposal (memo AQ1 BRF <slug>:P<id>): same price and flow.
+  const AI_DONE = ["delivered", "expired", "unknown_campaign", "unknown_proposal", "conflict", "duplicate"];
   let aiTimer = null;
   function stopAiPoll() { if (aiTimer) clearInterval(aiTimer); aiTimer = null; }
   const cents = (c) => num(Number(c) || 0, 4);
@@ -1442,17 +1443,37 @@ python infra/live.py status</code></pre>
       case "paid": return { ok: false, text: t(v.held ? "ai_st_held" : "ai_st_paid", { c: num(v.confirmations || 1) }) };
       case "delivered": return { ok: true, text: t("ai_st_delivered") };
       case "unknown_campaign": return { ok: false, text: t("ai_st_unknown") };
+      case "unknown_proposal": return { ok: false, text: t("ai_st_unknown_p") };
       default: return { ok: false, text: t("ai_st_other") };
     }
+  }
+
+  function aiProp(pid) {
+    const r = (state.aiProps || []).find((x) => Number(x.proposal.id) === Number(pid));
+    return r ? r.proposal : null;
+  }
+
+  // a brief: the (possibly reworded) summary, then the facts exactly as computed, one per line
+  function aiBriefBody(v, lang) {
+    const [summary, ...rest] = String(v.text || "").split("\n\n");
+    const lines = rest.join("\n\n").split("\n").filter((x) => x.trim());
+    return `
+        <p class="ai-text" lang="${lang}">${esc(summary)}</p>
+        ${lines.length ? `<h3>${t("ai_brief_facts")}</h3>
+        <ul class="ai-facts" lang="${lang}">${lines.map((x) => `<li>${/^\s/.test(x) ? `<code>${esc(x.trim())}</code>` : esc(x)}</li>`).join("")}</ul>` : ""}`;
   }
 
   function aiReportHtml(v) {
     if (!v || v.status !== "delivered") return "";
     const lang = LANGS.includes(v.lang) ? v.lang : state.lang;
+    const brief = v.kind === "brief";
+    const p = brief ? aiProp(v.proposal) : null;
+    const head = brief ? t("ai_brief_h", { p: `P${num(v.proposal)}`, t: esc(p ? title(p) : campTitle(v.campaign)) })
+      : t("ai_rep_h", { c: esc(campTitle(v.campaign)) });
     return `
       <article class="panel ai-report" aria-labelledby="ai-rep-h">
-        <h2 id="ai-rep-h" tabindex="-1">${t("ai_rep_h", { c: esc(campTitle(v.campaign)) })}</h2>
-        <p class="ai-text" lang="${lang}">${esc(v.text)}</p>
+        <h2 id="ai-rep-h" tabindex="-1">${head}</h2>
+        ${brief ? aiBriefBody(v, lang) : `<p class="ai-text" lang="${lang}">${esc(v.text)}</p>`}
         <p class="ai-check" role="note">${t("ai_checked", { h: num(v.as_of_height || 0) })}</p>
         <p class="hint">${t(v.source === "model" ? "ai_src_model" : "ai_src_template", { b: esc(v.backend || "none") })} ${t("ai_cost", { c: cents(v.charged_cents) })}</p>
         ${v.demo ? `<p class="memo-warn" role="note">${t("ai_demo_report")}</p>` : ""}
@@ -1481,12 +1502,14 @@ python infra/live.py status</code></pre>
     const q = state.aiQuote;
     if (!q) {
       const camps = (state.list || []).map((x) => `<option value="${esc(x.campaign.slug)}">${esc(title(x.campaign))}</option>`).join("");
+      const props = (state.aiProps || []).map((r) => `<option value="${esc(r.proposal.campaign_slug)}:P${Number(r.proposal.id)}">${t("ai_brief_opt", { p: `P${num(r.proposal.id)}`, t: esc(title(r.proposal)) })}</option>`).join("");
       const langs = LANGS.map((l) => `<label class="chip"><input type="radio" name="ai-lang" value="${l}" ${l === state.lang ? "checked" : ""}><span>${t("ai_lang_" + l)}</span></label>`).join("");
       return `
         <form id="ai-form" novalidate>
           <label class="note-in"><span>${t("ai_pick")}</span>
-            <select id="ai-camp">${camps}</select>
+            <select id="ai-camp">${camps}${props ? `<optgroup label="${t("ai_brief_group")}">${props}</optgroup>` : ""}</select>
           </label>
+          ${props ? `<p class="hint">${t("ai_brief_lead")}</p>` : ""}
           <fieldset>
             <legend>${t("ai_lang")}</legend>
             <div class="presets">${langs}</div>
@@ -1499,7 +1522,9 @@ python infra/live.py status</code></pre>
     }
     const st = aiStatus(state.aiView);
     return `
-      <h3 id="ai-pay-h" tabindex="-1">${t("ai_pay_h", { c: esc(campTitle(q.campaign)), l: t("ai_lang_" + q.lang) })}</h3>
+      <h3 id="ai-pay-h" tabindex="-1">${q.kind === "brief"
+        ? t("ai_pay_brief_h", { p: `P${num(q.proposal)}`, c: esc(campTitle(q.campaign)), l: t("ai_lang_" + q.lang) })
+        : t("ai_pay_h", { c: esc(campTitle(q.campaign)), l: t("ai_lang_" + q.lang) })}</h3>
       <p class="ai-price">${t("ai_price", { p: zec(q.amount_zat, 8) })}</p>
       <div class="qr"><img data-qr="${esc(q.uri)}" alt="${t("ai_qr_alt")}" width="220" height="220"></div>
       <div class="uri-row">
@@ -1554,6 +1579,8 @@ python infra/live.py status</code></pre>
     try { state.aiOffer = await api("/api/paid-reports/offer"); } catch { state.aiOffer = { enabled: false, why_off: "off" }; }
     if (state.aiOffer.enabled) {
       if (!state.list) { try { state.list = await api("/api/campaigns"); } catch { state.list = []; } }
+      try { state.aiProps = await api("/api/proposals"); } catch { state.aiProps = []; }
+      if (!Array.isArray(state.aiProps)) state.aiProps = [];
       await loadAiBooks();
     }
     drawAi();
@@ -1592,12 +1619,14 @@ python infra/live.py status</code></pre>
   async function submitAi(ev) {
     ev.preventDefault();
     const f = ev.target, msg = f.querySelector("#ai-msg"), btn = f.querySelector("button.big");
-    const campaign = f.querySelector("#ai-camp")?.value;
+    const pick = String(f.querySelector("#ai-camp")?.value || "");
+    const m = /^([a-z0-9-]+):P([0-9]+)$/.exec(pick);  // "slug:P3": a brief of proposal 3
+    const campaign = m ? m[1] : pick;
     const lang = f.querySelector("input[name=ai-lang]:checked")?.value || state.lang;
     if (!campaign) { msg.textContent = t("ai_pick_err"); return; }
     btn.disabled = true; msg.textContent = "";
     try {
-      state.aiQuote = await postJson("/api/paid-reports/quote", { campaign, lang });
+      state.aiQuote = await postJson("/api/paid-reports/quote", m ? { campaign, lang, proposal: Number(m[2]) } : { campaign, lang });
       state.aiView = null;
     } catch (e) {
       const k = { too_many_pending: "ai_err_pending", daily_cap_reached: "ai_cap_reached", rate_limited: "too_many" }[e.detail];
