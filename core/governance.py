@@ -40,6 +40,14 @@ lists them and flags a spend that is not backed by an approved proposal
 was mined before the result was final, i.e. at or below deadline +
 FINALITY_DEPTH (``before_finality``), or goes over its amount
 (``over_amount``). Flagged spends do not count toward ``spent_zat``.
+
+A proposal may declare a conflict of interest (``disclosure_*``) and split its
+amount into milestones (tranches). Both enter the digest only when set, so the
+anchored hash pins them and they cannot be changed silently. A spend names a
+milestone with ``AQ1|slug|OUT|P<id>|M<n>|receipt``; the tally reports spent per
+milestone, flags ``over_milestone`` when one tranche is paid past its amount,
+and flags a spend naming a milestone the proposal does not have
+(``unknown_milestone``, not counted).
 """
 
 from __future__ import annotations
@@ -47,6 +55,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import re
 from dataclasses import dataclass, field
 from typing import Any, Iterable
 
@@ -57,6 +66,9 @@ from .zip321 import payment_uri
 
 VOTE_AMOUNT_ZAT = 10_000  # 0.0001 ZEC: the vote is a real (tiny) donation, so its coins are counted as raised
 FINALITY_DEPTH = 10  # same as core.sync.REORG_MARGIN: deeper reorgs are not expected
+MAX_MILESTONES = 12
+DISCLOSURE_MAX_CHARS = 600
+_MILESTONE_RE = re.compile(r"^[Mm]([1-9][0-9]?)[ \t]*\|[ \t]*(.*)$", re.S)
 
 
 @dataclass
@@ -92,6 +104,7 @@ class Tally:
     quorum_zat: int = 0  # weight that must take part (0: no quorum)
     anchor: dict[str, Any] | None = None  # first on-chain anchor of this proposal
     finalized: bool = False  # tip is FINALITY_DEPTH blocks past the deadline
+    milestones: list[dict[str, Any]] = field(default_factory=list)  # each with n and spent_zat
 
     def to_dict(self) -> dict[str, Any]:
         p = self.proposal.to_dict()
@@ -115,18 +128,20 @@ class Tally:
             # what the fund sends to its own address to pin this text on chain
             "anchor_memo": anchor_memo(self.proposal.campaign_slug, self.proposal.id, p["digest"]),
             "finalized": self.finalized,
+            "milestones": self.milestones,
         }
 
 
 def proposal_digest(p: Proposal) -> str:
     """sha256 of the proposal's canonical JSON, so copies of the text can be compared.
 
-    ``quorum_bps`` enters the digest only when set, so digests of proposals
-    published before quorums existed do not change.
+    ``quorum_bps``, ``disclosure_*`` and ``milestones`` enter the digest only
+    when set, so digests of proposals published before they existed do not change.
     """
     doc = {k: v for k, v in p.to_dict().items() if k != "created_at"}
-    if not doc.get("quorum_bps"):
-        doc.pop("quorum_bps", None)
+    for k in ("quorum_bps", "disclosure_kk", "disclosure_ru", "disclosure_en", "milestones"):
+        if not doc.get(k):
+            doc.pop(k, None)
     return hashlib.sha256(json.dumps(doc, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
 
 
@@ -234,6 +249,7 @@ def tally_all(
             eligible_zat=sum(eligible.values()),
             finalized=tip_height >= p.deadline_height + FINALITY_DEPTH,
         )
+        r.milestones = [dict(m, n=i + 1, spent_zat=0) for i, m in enumerate(p.milestones)]
         if p.quorum_bps:
             # quorum of the weight eligible at the deadline (so far, while voting is open); round up
             r.quorum_zat = -(-r.eligible_zat * p.quorum_bps // 10_000)
@@ -320,11 +336,17 @@ def tally_all(
             continue
         entry = {"txid": t.txid, "amount_zat": t.amount_zat, "block_height": t.block_height,
                  "confirmations": t.confirmations, "note": pm.text}
+        ms = _MILESTONE_RE.match(pm.text)
+        if ms:
+            entry["milestone"] = int(ms.group(1))
+            entry["note"] = ms.group(2).strip()
         # a pending spend can land no earlier than the next block
         h = t.block_height if _confirmed(t) else tip_height + 1
         dl = r.proposal.deadline_height
         if pm.campaign_slug != r.proposal.campaign_slug:
             entry["flag"] = "wrong_campaign"
+        elif ms and entry["milestone"] > len(r.milestones):
+            entry["flag"] = "unknown_milestone"  # names a tranche the anchored text does not have
         elif r.status != "approved":
             entry["flag"] = "not_approved" if r.status != "open" else "before_deadline"
         elif h <= dl:
@@ -334,13 +356,57 @@ def tally_all(
         r.spends.append(entry)
         if _confirmed(t) and "flag" not in entry:
             r.spent_zat += t.amount_zat
+            if ms:
+                r.milestones[entry["milestone"] - 1]["spent_zat"] += t.amount_zat
     for r in results.values():
         for s in r.spends:
             if "flag" in s and s["flag"] not in r.flags:
                 r.flags.append(s["flag"])
         if r.spent_zat > r.proposal.amount_zat:
             r.flags.append("over_amount")
+        if any(m["spent_zat"] > m["amount_zat"] for m in r.milestones):
+            r.flags.append("over_milestone")
     return results
+
+
+def check_milestones(raw: Any, amount_zat: int) -> list[dict[str, Any]]:
+    """Validate a proposal's milestones; ValueError names the first problem.
+
+    Each is ``{title_kk, title_ru, title_en, amount_zat}`` (titles 1..200 chars,
+    amount > 0); at most MAX_MILESTONES, and together they add up to the proposal's
+    amount exactly, so every zatoshi of it belongs to one tranche.
+    """
+    if raw in (None, []):
+        return []
+    if not isinstance(raw, list) or len(raw) > MAX_MILESTONES:
+        raise ValueError(f"milestones must be a list of at most {MAX_MILESTONES}")
+    out = []
+    for i, m in enumerate(raw, 1):
+        if not isinstance(m, dict):
+            raise ValueError(f"milestone M{i} must be an object")
+        item: dict[str, Any] = {}
+        for k in ("title_kk", "title_ru", "title_en"):
+            v = m.get(k)
+            if not isinstance(v, str) or not v.strip() or len(v) > 200:
+                raise ValueError(f"milestone M{i}: {k} must be a non-empty string of at most 200 characters")
+            item[k] = v
+        a = m.get("amount_zat")
+        if isinstance(a, bool) or not isinstance(a, int) or a <= 0:
+            raise ValueError(f"milestone M{i}: amount_zat must be a positive integer")
+        item["amount_zat"] = a
+        out.append(item)
+    if sum(m["amount_zat"] for m in out) != amount_zat:
+        raise ValueError("milestones must add up to the proposal's amount_zat")
+    return out
+
+
+def check_disclosure(raw: Any) -> str:
+    """A conflict-of-interest disclosure: a string of at most DISCLOSURE_MAX_CHARS (may be empty)."""
+    if raw is None:
+        return ""
+    if not isinstance(raw, str) or len(raw) > DISCLOSURE_MAX_CHARS:
+        raise ValueError(f"disclosure must be a string of at most {DISCLOSURE_MAX_CHARS} characters")
+    return raw.strip()
 
 
 def tally(proposal: Proposal, ledger: Iterable[LedgerTx], tip_height: int) -> Tally:
@@ -462,6 +528,8 @@ def _main(argv: list[str] | None = None) -> int:
         print(f"P{pid} {r.proposal.campaign_slug} [{r.status}] yes {r.yes_zat} zat ({r.yes_voters}) "
               f"no {r.no_zat} zat ({r.no_voters}) spent {r.spent_zat} zat"
               + (f" flags {','.join(r.flags)}" if r.flags else ""))
+        for m in r.milestones:
+            print(f"  M{m['n']} {m['title_en']}: spent {m['spent_zat']} of {m['amount_zat']} zat")
     return 0
 
 

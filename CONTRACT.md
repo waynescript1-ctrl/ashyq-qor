@@ -58,6 +58,11 @@ browser; the server only sees the revealed key when the vote is built.
   `not_anchored` (only with `REQUIRE_ANCHOR=1`) if it would be approved but has no valid anchor.
   `finalized` is true once tip >= deadline + 10 (`FINALITY_DEPTH`). `quorum_bps` enters the digest
   only when it is not 0, so digests of older proposals do not change.
+- Optional proposal fields, in the digest only when non-empty: `disclosure_kk|ru|en` (conflict of
+  interest, ≤600 chars) and `milestones` (`[{title_kk, title_ru, title_en, amount_zat}]`, ≤12, adding up
+  to `amount_zat`). A spend `AQ1|<slug>|OUT|P<id>|M<n>|<receipt>` is paid under milestone n; tally field
+  `milestones` (`{n, title_*, amount_zat, spent_zat}`), flags `over_milestone` and per spend
+  `unknown_milestone` (not counted).
 - Proposal anchor: the fund sends a memo `AQ1|<slug>|PROP|P<id>|<sha256 digest, 64 lowercase hex>`
   from its own account (a self-transfer; only the spending key can do it). Only confirmed outgoing
   rows count; the first one per proposal is the anchor. Tally fields: `anchor`

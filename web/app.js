@@ -594,11 +594,16 @@ zecd run</code></pre>
       : t("dl_closed", { h: num(p.deadline_height) });
     const spends = r.spends.map((sp) => `
       <li class="${sp.flag ? "warn" : ""}">
-        <b>${zec(sp.amount_zat)} ZEC</b> ${esc(sp.note)}
+        <b>${zec(sp.amount_zat)} ZEC</b> ${sp.milestone ? `<span class="pid">M${Number(sp.milestone)}</span> ` : ""}${esc(sp.note)}
         <a class="txid" href="#tx-${esc(sp.txid)}" data-goto-tx="${esc(sp.txid)}">${t("tx")} ${shortTx(sp.txid)}</a>${exLink(sp.txid)}
         ${sp.flag ? `<span class="flag">${t("flag_" + sp.flag)}</span>` : ""}
       </li>`).join("");
-    const over = r.flags.includes("over_amount") ? `<p class="flag">${t("flag_over_amount")}</p>` : "";
+    const over = ["over_amount", "over_milestone"].filter((f) => (r.flags || []).includes(f))
+      .map((f) => `<p class="flag">${t("flag_" + f)}</p>`).join("");
+    const coi = p[`disclosure_${state.lang}`] || p.disclosure_en || p.disclosure_ru || p.disclosure_kk || "";
+    const mss = (r.milestones || []).map((m) => `
+      <li><span class="pid">M${Number(m.n)}</span> ${esc(m[`title_${state.lang}`] || m.title_en)}
+        <span class="vw">${t("ms_spent", { s: zec(m.spent_zat), a: zec(m.amount_zat) })}</span></li>`).join("");
     const ANCHOR_FLAGS = ["not_anchored", "anchor_mismatch", "anchored_late"];
     const anchorFlags = r.flags.filter((f) => ANCHOR_FLAGS.includes(f)).map((f) => `<span class="flag">${t("flag_" + f)}</span>`).join(" ");
     const anchor = r.anchor && r.anchor.matches
@@ -622,7 +627,9 @@ zecd run</code></pre>
         <dt>${t("p_amount")}</dt><dd><b>${zec(p.amount_zat)} ZEC</b>${kzt(p.amount_zat) ? ` <span class="kzt">${kzt(p.amount_zat)}</span>` : ""}</dd>
         <dt>${t("p_recipient")}</dt><dd>${esc(p.recipient)}</dd>
         <dt>${t("p_deadline")}</dt><dd>${deadline}</dd>
+        <dt>${t("p_disclosure")}</dt><dd class="p-coi">${coi ? esc(coi) : `<span class="hint">${t("p_disclosure_none")}</span>`}</dd>
       </dl>
+      ${mss ? `<div class="p-milestones"><h4>${t("p_milestones")}</h4><ol>${mss}</ol></div>` : ""}
       <div class="tally">
         ${bar("yes", r.yes_zat, scale, t("yes"), r.yes_voters)}
         ${bar("no", r.no_zat, scale, t("no"), r.no_voters)}
