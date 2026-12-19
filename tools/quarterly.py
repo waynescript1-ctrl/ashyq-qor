@@ -8,7 +8,7 @@ Sources (all read only what a viewing key shows):
   (default)               the quarterly round of ``python -m tools club ccf`` (DEMO DATA, rule zip1016)
   --mock                  the app's demo chain (DEMO DATA, default rules)
   --from-export FILE      an export of ``python -m core.audit export`` (e.g. docs/runs/live-run-2.audit.json)
-  --zip1016 QUORUM_ZAT:REVIEW_UNTIL   apply the zip1016 rule to every campaign of the source
+  --zip1016 QUORUM_ZAT:REVIEW_UNTIL[:CAMPAIGN]   the zip1016 rule on every campaign of the source, or on one
 
 Same chain data and heights give byte-identical files. Docs: docs/GOVERNANCE_FIT.md ("ZIP 1016 in small").
 """
@@ -264,11 +264,17 @@ def _source(a: argparse.Namespace) -> tuple[list[LedgerTx], list[str], list[Prop
         src = "the quarterly round of `python -m tools club ccf` (DEMO DATA, MockChain)"
         txs, tip = r.chain.list_transactions(), r.tip
     if a.zip1016:
+        parts = a.zip1016.split(":")
         try:
-            q, rv = (int(x) for x in a.zip1016.split(":"))
-        except ValueError:
-            raise SystemExit("--zip1016 must be QUORUM_ZAT:REVIEW_UNTIL, e.g. 8000000:3150010") from None
-        rules = {s: Zip1016Rule(quorum_zat=q, review_until=rv) for s in slugs}
+            q, rv = int(parts[0]), int(parts[1])
+            if len(parts) > 3:
+                raise ValueError
+        except (ValueError, IndexError):
+            raise SystemExit("--zip1016 must be QUORUM_ZAT:REVIEW_UNTIL[:CAMPAIGN], e.g. 8000000:3150010") from None
+        on = [parts[2]] if len(parts) == 3 else slugs
+        if len(parts) == 3 and parts[2] not in slugs:
+            raise SystemExit(f"--zip1016: campaign {parts[2]!r} is not in the source ({', '.join(slugs)})")
+        rules = {s: Zip1016Rule(quorum_zat=q, review_until=rv) for s in on}
     return txs, slugs, props, tip, rules, src
 
 
@@ -281,7 +287,8 @@ def main(argv: list[str] | None = None) -> int:
     src.add_argument("--mock", action="store_true", help="the app's demo chain (DEMO DATA)")
     src.add_argument("--from-export", metavar="FILE", help="an export file of python -m core.audit export")
     ap.add_argument("--fund", help="published campaigns and proposals for --from-export (default: those in the export)")
-    ap.add_argument("--zip1016", metavar="QUORUM_ZAT:REVIEW_UNTIL", help="apply the zip1016 rule to every campaign")
+    ap.add_argument("--zip1016", metavar="QUORUM_ZAT:REVIEW_UNTIL[:CAMPAIGN]",
+                    help="apply the zip1016 rule to every campaign, or only to CAMPAIGN")
     a = ap.parse_args(argv)
     from .report import safe_stdout
 
