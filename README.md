@@ -26,30 +26,55 @@ Let not your left hand know what your right hand gives.
 
 </div>
 
-**Short on time?** [docs/FOR_REVIEWERS.md](docs/FOR_REVIEWERS.md): the project, a five-minute path, a map of the code and honest answers to the obvious questions.
+## The problem, and the answer
 
-**In numbers.** <!--n:tests_passed-->1017<!--/n--> tests pass; the authors' red team tries <!--n:redteam_total-->41<!--/n--> attacks and <!--n:redteam_accepted-->0<!--/n--> are accepted; the independent recount on the demo chain ends <!--n:audit_mock-->PASS: 40/40 checks<!--/n-->. On public testnet, one live run (17 Dec 2026): six transactions, `AUDIT PASS`, and its spend was paid before the result was final, which the current rules flag ([details](#live-testnet-run)).
+Most small charities ask donors to trust them. A transparent chain shows every donor's address and history; a bank statement shows nothing. Ashyq Qor is a donation fund on Zcash where the giver stays hidden and the fund's books are open: donors pay from their own wallet, the fund publishes one viewing key, and anyone can recount every donation, vote and spend from it. Donors vote on proposed spends, weighted by what they gave, and each spend carries a receipt in its memo. The server holds no spending key.
+
+## The proof
+
+Real run on public Zcash testnet, 19 Dec 2026, on a fresh fund ([record and txids](docs/LIVE_RUN.md)):
+
+- **Audit:** <!--n:live2_status-->AUDIT PASS 8/8 on a fresh fund (19 Dec 2026)<!--/n--> from a throwaway watch-only wallet, with zero flagged spends.
+- **Spend after finality:** the spend was mined at block 4,761,184, after the vote result became final (block 4,761,181). The rules would flag it otherwise.
+- **Second wallet agrees:** `python -m tools crosscheck` matched 6 of 6 transactions (direction, amount, height, memo start) against the transaction list of a separate wallet ([MATCH 6/6](docs/INDEPENDENT_VERIFICATION.md)).
+- **Run 1 (17 Dec 2026) found a mistake:** its spend was paid before the result was final and its audit still passed. The rules now flag such a spend and the script refuses to send it ([LIVE_RUN_1.md](docs/LIVE_RUN_1.md), [details below](#live-testnet-run)).
+
+Offline: <!--n:tests_passed-->1017<!--/n--> tests pass; the authors' red team tries <!--n:redteam_total-->41<!--/n--> attacks and <!--n:redteam_accepted-->0<!--/n--> are accepted; the recount on the demo chain ends <!--n:audit_mock-->PASS: 40/40 checks<!--/n-->. The red team and the audit script are written by the authors: this is self-review.
+
+## Three ways to see it
+
+1. **Open the replay (about a minute).** A static copy of run 2 that opens from a file, no server, no network:
+
+   ```bash
+   pip install -r requirements-dev.txt
+   python -m tools snapshot --chain replay      # writes dist/snapshot-live2/
+   ```
+
+   Open `dist/snapshot-live2/index.html`. The page shows run 2's books with a link to each transaction and the banner "replay, not live". Its `#/verify` page recomputes the auditor pack's hashes in your browser. Details: [docs/PUBLIC_DEMO.md](docs/PUBLIC_DEMO.md#replay-of-the-second-live-run).
+2. **Run the offline demo (five minutes).** `python -m tools demo`, then open http://127.0.0.1:8000: donate, vote and read the audit on a built-in demo chain ([Quick start](#quick-start), [two-minute walkthrough](docs/TRY_IT.md)).
+3. **Check it yourself.** Import the fund's public viewing key (`infra/fund2.ufvk.txt`, start block `infra/fund2.birthday.txt`) into your own watch-only wallet and compare. Steps: [docs/INDEPENDENT_VERIFICATION.md](docs/INDEPENDENT_VERIFICATION.md). For reviewers there is a five-minute path: [docs/FOR_REVIEWERS.md](docs/FOR_REVIEWERS.md).
+
+## Status
 
 | Works today | Not yet |
 |---|---|
-| Donation page, vote and audit page in kk / ru / en, light and dark | A new live run with a spend that waits for finality |
-| Offline demo on a built-in chain (`python -m tools demo`); a hardened public mode with a per-visitor sandbox ([docs/PUBLIC_DEMO.md](docs/PUBLIC_DEMO.md)) | A hosted demo link, and a video |
-| Detect, tally, flag and recount from the viewing key alone | Main net (testnet only) |
-| One full run on public testnet; the whole flow on a private regtest chain | Review by anyone outside the authors |
-| Telegram bot: follow, ask, donate | Threshold (multisig) custody: a spend against a vote is flagged, not blocked |
+| Donation page, vote and audit page in kk / ru / en, light and dark | A hosted demo link (the replay and the demo run from your machine) |
+| Two live runs on public testnet; run 2 passes the audit with a spend after finality and matches a second wallet | Review by anyone outside the authors |
+| Replay of run 2 as a static snapshot; `#/verify` page; offline demo on a built-in chain; a hardened public mode with a per-visitor sandbox ([docs/PUBLIC_DEMO.md](docs/PUBLIC_DEMO.md)) | Main net (testnet only) |
+| Detect, tally, flag and recount from the viewing key alone | Threshold (multisig) custody: a spend against a vote is flagged, not blocked |
+| Telegram bot: follow, ask, donate | A video |
 
-- **What it is.** A donation page and a Telegram bot for small funds (an animal shelter, a village school). Donors pay from their own Zcash wallet; the fund spends only on what donors voted for, with a receipt in every spend.
-- **What anyone can check.** The fund publishes its viewing key. Anyone can import it into a read-only wallet, see every donation and spend with its memo, and recompute the totals and votes; `python -m core.audit verify` does this from the key and a start block alone and prints PASS or FAIL per number. The chain proves that a payment with that memo happened, when, and for how much. It does not prove that a receipt text is true or that the goods were bought: receipts are the fund's own words. The server holds no spending key.
-- **Limits, in short** (full list: [7. Project Limitations](#7-project-limitations)).
-  - Testnet only; two live runs so far. Run 1 paid its spend too early (now flagged by the rules); run 2, on a fresh fund, passed the audit with zero flagged spends.
-  - A published viewing key is permanent: the fund uses a dedicated account and everyone sees its whole history.
-  - A vote is a public mandate, not a multisig: a spend that ignores it is flagged, not blocked.
-  - Self-reviewed, no third-party audit; the red team and the audit script are written by the authors.
-- **What is different.** The giver is never named (a donor code, not a person), yet the books are open and donors vote, weighted by what they gave. Each donation is a thread in a felt carpet (*текемет*): the threads are visible, the weavers are not, and you find your own thread by your code.
+**Limits, in short** (full list: [7. Project Limitations](#7-project-limitations)).
+
+- A published viewing key is permanent: the fund uses a dedicated account and everyone sees its whole history.
+- The chain proves that a payment with that memo happened, when, and for how much. It does not prove that a receipt text is true or that the goods were bought: receipts are the fund's own words.
+- A vote is a public mandate, not a multisig: a spend that ignores it is flagged, not blocked.
+
+**What is different.** The giver is never named (a donor code, not a person), yet the books are open and donors vote, weighted by what they gave. Each donation is a thread in a felt carpet (*текемет*): the threads are visible, the weavers are not, and you find your own thread by your code.
 
 ## Contents
 
-[30-second tour](#30-second-tour) · [Quick start](#quick-start) · [What Zcash gives](#what-zcash-gives-this-fund) · [Live testnet run](#live-testnet-run) · [Beyond the basics](#beyond-the-basics) · [1. Team](#1-team) · [2. Project Description](#2-project-description) · [3. Zcash Integration](#3-zcash-integration) · [4. Installation](#4-installation) · [5. Running the Project](#5-running-the-project) · [6. Testing](#6-testing) · [7. Project Limitations](#7-project-limitations) · [8. Demo](#8-demo) · [Built before the event vs during](#built-before-the-event-vs-during-the-event) · [AI tools](#use-of-ai-tools) · [Licenses](#third-party-code-and-licenses) · [What's next](#whats-next) · [All docs](docs/README.md)
+[Proof](#the-proof) · [Three ways to see it](#three-ways-to-see-it) · [Status](#status) · [30-second tour](#30-second-tour) · [Quick start](#quick-start) · [What Zcash gives](#what-zcash-gives-this-fund) · [Live testnet run](#live-testnet-run) · [Beyond the basics](#beyond-the-basics) · [1. Team](#1-team) · [2. Project Description](#2-project-description) · [3. Zcash Integration](#3-zcash-integration) · [4. Installation](#4-installation) · [5. Running the Project](#5-running-the-project) · [6. Testing](#6-testing) · [7. Project Limitations](#7-project-limitations) · [8. Demo](#8-demo) · [Built before the event vs during](#built-before-the-event-vs-during-the-event) · [AI tools](#use-of-ai-tools) · [Licenses](#third-party-code-and-licenses) · [What's next](#whats-next) · [All docs](docs/README.md)
 
 ## 30-second tour
 
@@ -105,7 +130,7 @@ python -m tools demo                                # then open http://127.0.0.1
 
 Windows PowerShell 5.1 has no `&&`: run the `git clone` and `cd` as two lines, and activate with `.venv\Scripts\Activate.ps1`. A two-minute walkthrough of the page: [docs/TRY_IT.md](docs/TRY_IT.md). Running a fund of your own: open `#/start` on the page.
 
-**Status.** The whole flow (two donations, a proposal, two weighted votes, a replayed vote key that is ignored, a spend naming the proposal) passes end to end on a private regtest chain with real zecd wallets and zebra 8.0.0 ([log](infra/README.md#works)). A recount from only the published viewing key and its start block (a throwaway watch-only wallet, independent of our server; the script is ours, not a third-party audit) passes on public testnet (13/13 at block 4,754,128). Category: Governance & Coordination. Network: Zcash testnet only.
+**Earlier checks.** The whole flow (two donations, a proposal, two weighted votes, a replayed vote key that is ignored, a spend naming the proposal) passes end to end on a private regtest chain with real zecd wallets and zebra 8.0.0 ([log](infra/README.md#works)). A recount from only the published viewing key and its start block (a throwaway watch-only wallet, independent of our server; the script is ours, not a third-party audit) passes on public testnet (13/13 at block 4,754,128). Category: Governance & Coordination. Network: Zcash testnet only.
 
 ## What Zcash gives this fund
 
