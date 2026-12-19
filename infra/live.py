@@ -6,7 +6,10 @@
                                                                   #   anchor memo from the fund
     python infra/live.py vote --donor A --proposal 1 --choice yes # vote memo with the next vote key
     python infra/live.py spend --proposal 1 --receipt "invoice 12" # only once P1 is approved and final
-    python infra/live.py veto --proposal 3 --reason "..."         # fund -> itself, AQ1|slug|VETO|P3|<sha256>
+    python infra/live.py frost-keygen --dir infra/secrets/frost --campaign klub-r6   # 2-of-3 treasurers, once
+    python infra/live.py frost-sign --proposal 7 --signers 1,2 --dir infra/secrets/frost --out A.json
+    python infra/live.py spend --proposal 7 --receipt "..." --frost A.json   # refused without a valid authorization
+    python infra/live.py veto --proposal 3 --reason "..."        # fund -> itself, AQ1|slug|VETO|P3|<sha256>
     python infra/live.py report --proposal 2 --milestone 1 --report "..."  # AQ1|slug|RPT|P2|M1|<sha256>
     python infra/live.py vote --donor C --proposal 6 --choice yes --force   # a vote the tally will not count
                                                                   #   (late, no_weight, wrong_campaign, ...)
@@ -753,7 +756,8 @@ class Live:
         rule = parse_zip1016(getattr(a, "zip1016", None))
         rules = {p.campaign_slug: rule} if rule else None
         ballots = self.ballot_rules()
-        r = tally_all(self.proposals(), self.ledger(), tip, rules=rules, ballot_rules=ballots)[p.id]
+        res = tally_all(self.proposals(), self.ledger(), tip, rules=rules, ballot_rules=ballots)
+        r = res[p.id]
         quorum_ok = r.yes_zat + r.no_zat >= r.quorum_zat
         self.out(f"P{p.id} at tip {tip}: {r.status}, yes {r.yes_zat} no {r.no_zat}, quorum "
                  f"{r.quorum_zat} ({'met' if quorum_ok else 'NOT met'}), finalized {r.finalized}, "
@@ -795,17 +799,161 @@ class Live:
             if not a.force:
                 raise Refused("spend refused: " + "; ".join(problems) + " (--force overrides)")
             self.out("  --force: spending anyway: " + "; ".join(problems))
+        receipt, auth = a.receipt, self.frost_gate(a, p, res, r, amount, ms)
+        if auth is not None:
+            from core.frost_auth import auth_word
+
+            receipt = f"{a.receipt} {auth_word(auth)}"
         to = a.to or str(self.rpcs["donor"].call("getnewaddress", "", "orchard"))
-        memo = spend_memo(p.campaign_slug, a.receipt, proposal_id=p.id, milestone=ms)
+        memo = spend_memo(p.campaign_slug, receipt, proposal_id=p.id, milestone=ms)
         pm = parse_memo(memo)
         if pm.kind != "spend" or pm.proposal_id != p.id or (ms is not None and not pm.text.startswith(f"M{ms}|")):
             raise Failed(f"spend memo does not parse back: {memo!r}")
         self.out(f"fund -> {to[:24]}.. {zec(amount)} ZEC, memo {memo!r}")
         txid = self.send("fund", to, amount, memo)
-        self.add_step("spend", txid, amount, memo, proposal=p.id, **({"milestone": ms} if ms else {}))
+        extra: dict[str, Any] = {"milestone": ms} if ms else {}
+        if auth is not None:
+            from core.frost_auth import auth_id
+
+            doc = self.load_fund()  # the authorization is public: the audit checks the payout against it
+            fr = doc["frost"]
+            if all(auth_id(x) != auth_id(auth) for x in fr.setdefault("authorizations", [])):
+                fr["authorizations"].append(auth)
+                self.write_fund(doc)
+            extra["frost"] = auth_id(auth)
+        self.add_step("spend", txid, amount, memo, proposal=p.id, **extra)
         self.out(f"  txid {txid}")
         if not a.no_wait:
             self.wait_seen(txid, "out")
+        return 0
+
+    # --- FROST: a payout needs 2 of 3 treasurers (docs/FROST.md, docs/LIVE_RUN_6.md) -----------------------------
+
+    def frost_record(self, slug: str | None = None) -> dict[str, Any] | None:
+        """The fund file's public FROST record (group key, campaigns it covers, authorizations of the payouts), or
+        None; with ``slug``, None unless the record covers that campaign."""
+        fr = self.load_fund().get("frost")
+        if not fr or (slug is not None and slug not in (fr.get("campaigns") or [])):
+            return None
+        return fr
+
+    def frost_gate(self, a: argparse.Namespace, p: Proposal, res: dict[int, Any], r: Any, amount: int,
+                   ms: int | None) -> dict[str, Any] | None:
+        """When the fund's FROST record covers the campaign, the payout goes out only with a valid 2-of-3 authorization
+        of exactly this payout (core.frost_auth.require_payout_authorization); ``--force`` does not override it. The
+        on-chain spend is still signed by the fund's one wallet key: FROST gates it here, the chain does not."""
+        from core.frost_auth import PayoutRefused, auth_word, parse_auth_word, require_payout_authorization
+
+        fr = self.frost_record(p.campaign_slug)
+        path = getattr(a, "frost", None)
+        if fr is None:
+            if path:
+                raise Refused(f"--frost given, but {self.fund_file.name} publishes no FROST group for "
+                              f"{p.campaign_slug} (run frost-keygen first)")
+            return None
+        auth = None
+        if path:
+            try:
+                auth = json.loads(Path(path).read_text(encoding="utf-8"))
+            except (OSError, ValueError) as e:
+                raise Failed(f"cannot read the authorization {path}: {e}") from None
+        used = [x for t in res.values() for s in t.spends for x in [parse_auth_word(s.get("note"))] if x]
+        try:
+            chk = require_payout_authorization(auth, fr["group"], network=self.net.name, proposal=p, tally=r,
+                                               amount_zat=amount, recipient=p.recipient, milestone=ms, used=used)
+        except PayoutRefused as e:
+            raise Refused("spend refused by the FROST check (2 of 3 treasurers must sign exactly this payout; "
+                          "--force does not override): " + "; ".join(e.reasons)) from None
+        self.out(f"  FROST: {auth_word(auth)} {chk.label()}, for P{p.id}"
+                 + (f" M{ms}" if ms else "") + f" {amount} zat to {p.recipient}")
+        return auth
+
+    def frost_folder(self, raw: str) -> Path:
+        """Where the treasurers' shares are kept: the gitignored infra/secrets, or outside the repository."""
+        d = Path(raw).resolve()
+        secrets = (ROOT / "infra" / "secrets").resolve()
+        if (d == ROOT.resolve() or ROOT.resolve() in d.parents) and not (d == secrets or secrets in d.parents):
+            raise Refused(f"key shares belong in infra/secrets (gitignored) or outside the repository, not {d}")
+        return d
+
+    def frost_signer(self) -> Path:
+        from core.frost_auth import build_signer
+
+        b = build_signer()
+        if b is None:
+            raise Failed("the FROST signer is not built: install Rust (cargo), then python -m tools frost build")
+        return b
+
+    def cmd_frost_keygen(self, a: argparse.Namespace) -> int:
+        """Distributed key generation once (2 of 3): each share in its own file under --dir, the public group key
+        into the fund file's ``frost`` record for the campaigns named."""
+        from core.frost_auth import Treasurers
+
+        doc = self.load_fund()
+        if doc.get("frost"):
+            raise Refused(f"{self.fund_file.name} already publishes a FROST group: one group per fund file")
+        for s in a.campaign:
+            if s not in self.slugs():
+                raise Failed(f"campaign {s!r} is not in {self.fund_file.name}")
+        tr = Treasurers(self.frost_signer(), folder=self.frost_folder(a.dir))
+        try:
+            group = tr.public_group()
+            shares = sorted(f.name for f in tr.dir.glob("share-*.json"))
+        finally:
+            tr.close()
+        doc["frost"] = {"group": group, "campaigns": list(a.campaign), "authorizations": []}
+        self.write_fund(doc)
+        self.out(f"FROST group {group['threshold']} of {group['n']} ({group.get('keygen')}): group key {group['group_vk']}")
+        self.out(f"  shares: {', '.join(shares)} in the folder given (never printed, never committed)")
+        self.out(f"  {self.fund_file.name}: payouts of {', '.join(a.campaign)} now need 2 of 3 treasurers (spend --frost)")
+        return 0
+
+    def cmd_frost_sign(self, a: argparse.Namespace) -> int:
+        """The treasurers named sign exactly one payout, after their own check that the proposal is approved and final
+        (recounted here from the watch-only wallet, not taken from a coordinator). Below the threshold the signer
+        refuses; ``--lone`` writes what one treasurer can sign alone (spend refuses it)."""
+        from core.frost_auth import PayoutRefused, Treasurers, auth_word, spend_for
+
+        p = self.proposal(a.proposal)
+        fr = self.frost_record(p.campaign_slug)
+        if fr is None:
+            raise Refused(f"{self.fund_file.name} publishes no FROST group for {p.campaign_slug} (frost-keygen first)")
+        tip = self.tip()
+        res = tally_all(self.proposals(), self.ledger(), tip, ballot_rules=self.ballot_rules())
+        r = res[p.id]
+        if r.status != "approved" or not r.finalized:
+            raise Refused(f"treasurers sign only an approved, final proposal: P{p.id} is {r.status} at tip {tip}, "
+                          f"final {r.finalized}")
+        amount = a.amount_zat if a.amount_zat else p.amount_zat - r.spent_zat - FEE_RESERVE_ZAT
+        if amount <= 0 or r.spent_zat + amount + 10_000 > p.amount_zat:
+            raise Refused(f"{amount} zat + fee would exceed the approved {p.amount_zat} zat ({r.spent_zat} spent)")
+        try:
+            signers = sorted({int(x) for x in str(a.signers).split(",") if x.strip()})
+        except ValueError:
+            raise Refused(f"--signers must be numbers like 1,2, got {a.signers!r}") from None
+        sp = spend_for(self.net.name, p, r, amount, p.recipient, a.milestone)
+        self.out(f"P{p.id} at tip {tip}: {r.status}, final, yes {r.yes_zat} no {r.no_zat}; the message to sign:")
+        for line in sp.message().decode().rstrip("\n").split("\n"):
+            self.out(f"  | {line}")
+        tr = Treasurers(self.frost_signer(), folder=self.frost_folder(a.dir))
+        try:
+            if tr.public_group()["group_vk"] != fr["group"]["group_vk"]:
+                raise Failed("the shares in --dir belong to another group than the fund file publishes")
+            if a.lone:
+                if len(signers) != 1:
+                    raise Refused("--lone signs with one treasurer: give one --signers number")
+                auth = tr.lone(sp, signers[0])
+            else:
+                auth = tr.sign(sp, signers)
+        except PayoutRefused as e:
+            raise Refused(f"the signer refused: {'; '.join(e.reasons)}") from None
+        finally:
+            tr.close()
+        Path(a.out).parent.mkdir(parents=True, exist_ok=True)
+        Path(a.out).write_text(json.dumps(auth, indent=1) + "\n", encoding="utf-8")
+        self.out(f"{auth_word(auth)}: signed by treasurer{'s' if len(signers) > 1 else ''} "
+                 f"{', '.join(map(str, signers))}" + (" alone (one share: not valid under the group key)" if a.lone else "")
+                 + f" -> {a.out}")
         return 0
 
     def _fund_note(self, step: str, memo: str, kind: str, dry_run: bool, no_wait: bool, **extra: Any) -> int:
@@ -1893,8 +2041,24 @@ def parser() -> argparse.ArgumentParser:
     s.add_argument("--milestone", type=int, default=None, help="pay this milestone (memo OUT|P<id>|M<n>|receipt)")
     s.add_argument("--zip1016", default=None, metavar="QUORUM_ZAT:REVIEW_UNTIL",
                    help="check the tally under the campaign's zip1016 rule (refuses vetoed, no_quorum)")
-    s.add_argument("--force", action="store_true", help="spend even if the tally does not approve it")
+    s.add_argument("--force", action="store_true", help="spend even if the tally does not approve it (never "
+                                                         "overrides the FROST check)")
+    s.add_argument("--frost", default=None, metavar="AUTH.json",
+                   help="the 2-of-3 FROST authorization of exactly this payout (frost-sign); required when the fund "
+                        "file's FROST record covers the campaign")
     s.add_argument("--no-wait", action="store_true")
+    fk = sub.add_parser("frost-keygen", help="FROST 2 of 3: key generation once, shares under --dir, group key into "
+                                             "the fund file")
+    fk.add_argument("--dir", required=True, help="folder for the shares: infra/secrets/... (gitignored) or outside")
+    fk.add_argument("--campaign", action="append", required=True, help="campaign whose payouts need the authorization")
+    fs = sub.add_parser("frost-sign", help="FROST: the named treasurers sign one payout of an approved, final proposal")
+    fs.add_argument("--proposal", type=int, required=True)
+    fs.add_argument("--signers", required=True, help="treasurer numbers, e.g. 1,2")
+    fs.add_argument("--dir", required=True, help="the shares' folder (frost-keygen --dir)")
+    fs.add_argument("--out", required=True, help="where to write the authorization (public JSON)")
+    fs.add_argument("--amount-zat", type=int, default=None, help="default: what spend would pay")
+    fs.add_argument("--milestone", type=int, default=None)
+    fs.add_argument("--lone", action="store_true", help="what one treasurer can sign alone (spend refuses it)")
     _mor_args(s)
     mb = sub.add_parser("member", help="a new committee member: key chain seed in the state file, prints its code")
     mb.add_argument("--label", required=True, help="label for this member in the run (R1, R2, ...)")
@@ -1995,7 +2159,7 @@ def main(argv: list[str] | None = None, live: Live | None = None) -> int:
         if a.cmd == "run" and a.dry_run:
             return fake_dry_run(a)
         live = live or build_live(a)
-        return getattr(live, f"cmd_{a.cmd}")(a)
+        return getattr(live, f"cmd_{a.cmd.replace('-', '_')}")(a)
     except Refused as e:
         out(f"REFUSED {e}")
         return 2
