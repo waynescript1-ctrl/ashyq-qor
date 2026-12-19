@@ -15,6 +15,11 @@ SKIP with its evidence (txid, block, file). Nothing touches the network and noth
 
 Exit code 1 if any step FAILs; SKIP and separate submissions are not failures and are never PASS.
 What each step proves and what it does not: docs/PATH.md.
+
+python -m tools path --live docs/runs/path-live.json checks the live path the same way, offline: a donation
+paid by scanning the fund's ZIP-321 link in Unstoppable Wallet (Kazakhstan edition), the same link opened in
+Zingo x ZNS and checked there before paying, the fund's watch-only export and quarterly report that show it,
+and the Mor period that seals them (docs/PATH_LIVE.md).
 """
 
 from __future__ import annotations
@@ -86,10 +91,12 @@ SEPARATE = {
 T: dict[str, dict[str, str]] = {
     "en": {
         "head": "Path of one donation through five tools: committed testnet records, offline",
+        "head_live": "Live path of one donation through five tools: testnet records, offline",
         "t1": "link: the fund's ZIP-321 donation link is valid",
         "t2": "wallet: paid from a wallet in tenge terms",
         "t3": "name: the recipient's name is checked before paying",
         "t4": "fund: donation seen, vote counted, payout by the rules, audit, paid AI report",
+        "t4_live": "fund: the donation seen by the viewing key, in the campaign total and the quarterly report",
         "t5": "seal: the fund's public documents are in the Mor batch",
         "separate": "separate submission",
         "not_run": "not run by this command; this repository makes no claim about it",
@@ -101,10 +108,12 @@ T: dict[str, dict[str, str]] = {
     },
     "ru": {
         "head": "Путь одного пожертвования через пять инструментов: записи тестнета из репозитория, офлайн",
+        "head_live": "Живой путь одного пожертвования через пять инструментов: записи тестнета, офлайн",
         "t1": "ссылка: ссылка фонда ZIP-321 для пожертвования корректна",
         "t2": "кошелёк: оплата из кошелька в тенге",
         "t3": "имя: имя получателя проверено до оплаты",
         "t4": "фонд: пожертвование видно, голос учтён, выплата по правилам, аудит, платный ИИ-отчёт",
+        "t4_live": "фонд: пожертвование видно по ключу просмотра, в сумме кампании и в квартальном отчёте",
         "t5": "печать: публичные документы фонда в пакете Mor",
         "separate": "отдельная заявка",
         "not_run": "эта команда её не запускает; этот репозиторий ничего о ней не утверждает",
@@ -116,10 +125,12 @@ T: dict[str, dict[str, str]] = {
     },
     "kk": {
         "head": "Бір қайырмалдықтың бес құрал арқылы жолы: репозиторийдегі тестнет жазбалары, желісіз",
+        "head_live": "Бір қайырмалдықтың бес құрал арқылы тірі жолы: тестнет жазбалары, желісіз",
         "t1": "сілтеме: қордың ZIP-321 қайырмалдық сілтемесі дұрыс",
         "t2": "әмиян: төлем әмияннан теңгемен",
         "t3": "атау: алушының атауы төлемге дейін тексерілді",
         "t4": "қор: қайырмалдық көрінеді, дауыс есептелді, төлем ереже бойынша, аудит, ақылы ЖИ есебі",
+        "t4_live": "қор: қайырмалдық қарау кілтімен көрінеді, науқан сомасында және тоқсандық есепте",
         "t5": "мөр: қордың жария құжаттары Mor пакетінде",
         "separate": "бөлек өтінім",
         "not_run": "бұл команда оны іске қоспайды; бұл репозиторий ол туралы ештеңе айтпайды",
@@ -218,20 +229,24 @@ def fund_address(wallet_export: Path) -> str:
 
 
 def step_link(lang: str = "en", *, export: Path = LIVE_ROUND_EXPORT, wallet_export: Path = WALLET_EXPORT,
-              uri: str | None = None, kit_dir: Path | None | bool = None) -> Step:
+              uri: str | None = None, kit_dir: Path | None | bool = None, txid: str = DONATION_TXID,
+              address: str | None = None) -> Step:
+    """The link asks for exactly what the donation's chain row carries. ``address`` (the live path): the
+    fund address the link was made for, from the live record, instead of one read from ``wallet_export``."""
     from core.zip321 import Zip321Error, parse_uri, payment_uri
 
     s = Step(1, "link", "PASS", T[lang]["t1"])
     ev = s.evidence
     try:
-        address = fund_address(wallet_export)
-        uri = uri or payment_uri(address, DONATION_ZAT, DONATION_MEMO)
+        addr = address or fund_address(wallet_export)
+        uri = uri or payment_uri(addr, DONATION_ZAT, DONATION_MEMO)
         _, rows = _load_rows(export)
     except (OSError, ValueError, KeyError) as e:
         s.status, ev[:] = "FAIL", [f"record unreadable: {e}"]
         return s
     ev.append(f"link {uri[:60]}...{uri[-24:]}")
-    ev.append(f"address: a receive address of the fund2 watch-only wallet ({_rel(wallet_export)})")
+    ev.append("address: the fund2 address the live record names" if address else
+              f"address: a receive address of the fund2 watch-only wallet ({_rel(wallet_export)})")
     try:
         pays = parse_uri(uri)
     except Zip321Error as e:
@@ -239,13 +254,17 @@ def step_link(lang: str = "en", *, export: Path = LIVE_ROUND_EXPORT, wallet_expo
         ev.append(f"FAIL ashyq-qor's own parser refuses the link: {e}")
         return s
     p = pays[0]
-    row = next((r for r in rows if r.txid == DONATION_TXID and r.direction == "in"), None)
+    if address and p.address != address:
+        s.status = "FAIL"
+        ev.append("FAIL the link pays another address than the fund2 address of the record")
+        return s
+    row = next((r for r in rows if r.txid == txid and r.direction == "in"), None)
     if row is None:
         s.status = "FAIL"
-        ev.append(f"FAIL donation {DONATION_TXID[:16]}... is not in {_rel(export)}")
+        ev.append(f"FAIL donation {txid[:16]}... is not in {_rel(export)}")
         return s
     same = len(pays) == 1 and p.amount_zat == row.amount_zat and p.memo_text == row.memo_raw
-    ev.append(f"{'PASS' if same else 'FAIL'} the link asks for what tx {DONATION_TXID[:16]}... (block "
+    ev.append(f"{'PASS' if same else 'FAIL'} the link asks for what tx {txid[:16]}... (block "
               f"{row.block_height}) carries: {row.amount_zat} zat, memo {row.memo_raw!r} ({_rel(export)})")
     if not same:
         s.status = "FAIL"
@@ -472,6 +491,207 @@ def step_seal(lang: str = "en", *, proof_dir: Path = PROOF_DIR, docs: dict[str, 
     return s
 
 
+# --- the live path (--live) ------------------------------------------------------------------
+
+LIVE_FORMAT = "ashyq-qor-path-live/1"
+LIVE_RECORD = ROOT / "docs" / "runs" / "path-live.json"
+
+
+def load_live(path: Path) -> dict[str, Any]:
+    """The live record (``ashyq-qor-path-live/1``): what happened, where each tool's evidence is, and the
+    repository files that show it. Paths inside it are relative to this repository."""
+    doc = json.loads(Path(path).read_text(encoding="utf-8"))
+    if doc.get("format") != LIVE_FORMAT:
+        raise ValueError(f"not a {LIVE_FORMAT} record")
+    return doc
+
+
+def _repo_path(rel: str, base: Path = ROOT) -> Path:
+    p = Path(rel)
+    return p if p.is_absolute() else base / p
+
+
+def _row_line(rows: list[Any], txid: str) -> tuple[Any, str]:
+    r = next((x for x in rows if x.txid == txid and x.direction == "in"), None)
+    if r is None:
+        return None, f"tx {txid[:16]}... is not an incoming row of the fund's export"
+    return r, f"tx {txid[:16]}... is an incoming row of the fund's export: block {r.block_height}, " \
+              f"{r.amount_zat} zat, memo {r.memo_raw!r}"
+
+
+def _record_line(rec: dict[str, Any]) -> str:
+    where = rec.get("record") or {}
+    return (f"recorded in {rec.get('repo')}: branch {where.get('branch')}, commit {str(where.get('commit'))[:12]}, "
+            f"{where.get('file')}")
+
+
+def live_step_wallet(live: dict[str, Any], rows: list[Any], lang: str = "en") -> Step:
+    """Step 2: a separate submission paid the link. The payment is checked here (it is a row of the fund's
+    export); that it came from that wallet is what their repository records, not something this one proves."""
+    w, d = live["wallet"], live["donation"]
+    s = Step(2, "wallet", "SEPARATE", T[lang]["t2"])
+    s.evidence += [f"{T[lang]['separate']}: {T[lang]['repo']} {w['repo']}", f"{w['tool']}: {w['what']}"]
+    r, line = _row_line(rows, d["txid"])
+    ok = r is not None and r.amount_zat == d["amount_zat"] and r.memo_raw == d["memo"]
+    s.evidence.append(f"{'PASS' if ok else 'FAIL'} paid: {line}")
+    s.evidence.append(_record_line(w))
+    if not ok:
+        s.status = "FAIL"
+    return s
+
+
+def live_step_name(live: dict[str, Any], rows: list[Any], lang: str = "en") -> Step:
+    """Step 3: a separate submission opened the same link and checked it before paying. It sent nothing."""
+    n, d = live["name"], live["donation"]
+    s = Step(3, "name", "SEPARATE", T[lang]["t3"])
+    s.evidence += [f"{T[lang]['separate']}: {T[lang]['repo']} {n['repo']}", f"{n['tool']}: {n['what']}"]
+    if n.get("paid") is not False:
+        s.status = "FAIL"
+        s.evidence.append("FAIL the record must say whether this wallet paid (paid: false for a check)")
+    else:
+        s.evidence.append(f"     a check, not a payment: the donation {d['txid'][:16]}... was paid by step 2")
+    s.evidence.append(_record_line(n))
+    return s
+
+
+def live_step_fund(live: dict[str, Any], lang: str = "en", *, base: Path = ROOT) -> Step:
+    from core.audit import audit
+    from core.governance import load_proposal
+    from tools.quarterly import quarterly, to_markdown
+
+    s = Step(4, "fund", "PASS", T[lang]["t4_live"])
+    ev = s.evidence
+    d, f = live["donation"], live["fund"]
+
+    def check(ok: bool, line: str) -> None:
+        ev.append(f"{'PASS' if ok else 'FAIL'} {line}")
+        if not ok:
+            s.status = "FAIL"
+
+    export = _repo_path(f["export"], base)
+    try:
+        chain, rows = _load_rows(export)
+        props = [load_proposal(p) for p in chain.doc["proposals"]]
+        slugs, tip = list(chain.doc["slugs"]), chain.tip_height()
+    except (OSError, ValueError, KeyError, TypeError) as e:
+        s.status, ev[:] = "FAIL", [f"FAIL {f['export']}: {e}"]
+        return s
+    ev.append(f"source {f['export']}: {len(rows)} rows a viewing key shows, rows sha256 "
+              f"{chain.doc['rows_sha256'][:16]}... (checked), tip {tip}")
+    slug, code = d["campaign"], d["donor_code"]
+    r, _ = _row_line(rows, d["txid"])
+    check(r is not None and r.block_height == d["block"] and r.amount_zat == d["amount_zat"]
+          and r.memo_raw == d["memo"] and d["memo"].startswith(f"AQ1|{slug}|{code}|"),
+          f"donation {d['txid'][:16]}... block {r.block_height if r else '-'}: {r.amount_zat if r else 0} zat "
+          f"to {slug}, donor code {code}, memo {r.memo_raw if r else '-'!r}")
+
+    a = audit(rows, slugs, props, tip)
+    raised = a.campaigns[slug].raised_zat if slug in a.campaigns else -1
+    check(a.ok and raised == f["campaign_raised_zat"] and r is not None and r.block_height <= tip,
+          f"audit as of block {tip}: {sum(1 for _, ok, _ in a.checks if ok)}/{len(a.checks)} checks pass; "
+          f"{slug} raised {raised} zat, this donation included (record: {f['campaign_raised_zat']})")
+    try:
+        view = _git_bytes(_repo_path(f["audit_view"], base).read_bytes()).decode("utf-8")
+    except OSError as e:
+        view = ""
+        check(False, f"auditor's view {f['audit_view']}: {e}")
+    if view:
+        want = [f"as of block {tip}:", f"{slug}: raised {raised // 100_000_000}.{raised % 100_000_000:08d}",
+                f"PASS: {len(a.checks)}/{len(a.checks)} checks", d["txid"]]
+        missing = [w for w in want if w not in view]
+        check(not missing, f"auditor's view {f['audit_view']} (python -m tools verify --zecd) says the same"
+              + (f"; missing {missing}" if missing else ""))
+
+    qf = f["quarterly"]
+    q = quarterly(rows, slugs, props, tip, qf["from"], qf["to"], None,
+                  source=f"export {export.name} ({chain.doc['network']})")
+    k = sum(1 for _, ok, _ in q["checks"] if ok)
+    inside = r is not None and qf["from"] <= r.block_height <= qf["to"]
+    try:
+        same = _git_bytes(_repo_path(qf["md"], base).read_bytes()) == to_markdown(q).encode("utf-8")
+    except OSError:
+        same = False
+    check(q["ok"] and inside and same,
+          f"quarterly report blocks {q['from_height']}..{q['to_height']} holds the donation: "
+          f"{'AUDIT PASS' if q['ok'] else 'AUDIT FAIL'} {k}/{len(q['checks'])}; {qf['md']} "
+          + ("recomputes byte for byte" if same else "differs from a recomputation"))
+    for b in live.get("also_paid", []):
+        br, line = _row_line(rows, b["txid"])
+        check(br is not None and br.amount_zat == b["amount_zat"] and br.memo_raw == b["memo"],
+              f"also paid ({b['what']}, {b['wallet']}): {line}")
+    return s
+
+
+def live_step_seal(live: dict[str, Any], lang: str = "en", *, base: Path = ROOT,
+                   mor_dir: Path | None | bool = None) -> Step:
+    from tools.seal import verify_period
+
+    s = Step(5, "seal", "PASS", T[lang]["t5"])
+    ev = s.evidence
+    sl, d, f = live["seal"], live["donation"], live["fund"]
+    sealdir = _repo_path(sl["dir"], base)
+    ok, lines = verify_period(sealdir)
+    ev += [ln.replace("PASS  ", "PASS ").replace("FAIL  ", "FAIL ") for ln in lines]
+    if not ok:
+        s.status = "FAIL"
+    try:
+        m = json.loads((sealdir / "manifest.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError) as e:
+        s.status = "FAIL"
+        ev.append(f"FAIL manifest: {e}")
+        return s
+    sources = {x.get("source") for x in m.get("files", [])}
+    need = [f["export"], f["quarterly"]["md"], f["quarterly"]["csv"], f["audit_view"]]
+    missing = [n for n in need if n not in sources]
+    good = (m.get("txid") == sl["txid"] and m.get("block") == sl["block"] and not missing
+            and isinstance(m.get("block"), int) and m["block"] > d["block"])
+    ev.append(f"{'PASS' if good else 'FAIL'} period {sl['period']}: tx {sl['txid'][:16]}... block {sl['block']}, "
+              f"after the donation (block {d['block']}); seals the export, the quarterly report (md, csv) and the "
+              f"auditor's view" + (f"; not sealed: {missing}" if missing else ""))
+    if not good:
+        s.status = "FAIL"
+    for x in m.get("files", []):  # the repository's own files are the ones that were sealed
+        if x.get("source") not in need:
+            continue
+        try:
+            here = hashlib.sha256(_git_bytes(_repo_path(x["source"], base).read_bytes())).hexdigest()
+        except OSError:
+            here = ""
+        same = here == x.get("sha256")
+        ev.append(f"{'PASS' if same else 'FAIL'} {x['source']} "
+                  + ("is byte for byte its sealed copy" if same else "differs from its sealed copy"))
+        if not same:
+            s.status = "FAIL"
+    if mor_dir is None:
+        mor_dir = find_sibling("mor", "mor/verify.py", "MOR_DIR")
+    if mor_dir:
+        for x in m.get("files", []):
+            data = (sealdir / x["file"]).read_bytes()
+            mok, mwhy = _mor_verify(Path(mor_dir), data, Path(x["file"]).name, sealdir / x["proof"])
+            ev.append(f"{'PASS' if mok else 'FAIL'} {x['file']}: python -m mor verify: {mwhy}")
+            if not mok:
+                s.status = "FAIL"
+    else:
+        ev.append("     Mor repository not found: proofs checked by core/audit_seal.py only")
+    ev.append("     offline: the seal list is the sealer's export; online: python -m mor verify FILE --proof P "
+              "--ufvk-file KEY --chain zecd")
+    return s
+
+
+def run_live(record: Path, lang: str = "en", *, base: Path = ROOT, kit_dir: Path | None | bool = None,
+             mor_dir: Path | None | bool = None) -> list[Step]:
+    try:
+        live = load_live(record)
+        _, rows = _load_rows(_repo_path(live["fund"]["export"], base))
+    except (OSError, ValueError, KeyError) as e:
+        return [Step(0, "record", "FAIL", f"live record {_rel(Path(record))}", [f"FAIL {e}"])]
+    d, ln = live["donation"], live["link"]
+    link = step_link(lang, export=_repo_path(live["fund"]["export"], base), uri=ln["uri"], txid=d["txid"],
+                     address=ln["address"], kit_dir=kit_dir)
+    return [link, live_step_wallet(live, rows, lang), live_step_name(live, rows, lang),
+            live_step_fund(live, lang, base=base), live_step_seal(live, lang, base=base, mor_dir=mor_dir)]
+
+
 # --- the command -----------------------------------------------------------------------------
 
 
@@ -484,9 +704,9 @@ def summary(steps: list[Step]) -> dict[str, int]:
     return {"passed": c["PASS"], "failed": c["FAIL"], "skipped": c["SKIP"], "sep": c["SEPARATE"]}
 
 
-def render(steps: list[Step], lang: str = "en") -> str:
+def render(steps: list[Step], lang: str = "en", head: str = "head") -> str:
     t = T[lang]
-    out = [t["head"], ""]
+    out = [t[head], ""]
     for s in steps:
         word = t["separate"].upper() if s.status == "SEPARATE" else s.status
         out.append(f"{s.n} {word:<8} {s.title}")
@@ -500,17 +720,19 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="python -m tools path", description=__doc__.split("\n\n")[0])
     ap.add_argument("--json", action="store_true", help="machine-readable steps")
     ap.add_argument("--lang", choices=LANGS, default="en")
+    ap.add_argument("--live", metavar="RECORD", help="check the live path of this record instead "
+                                                     "(docs/runs/path-live.json; docs/PATH_LIVE.md)")
     a = ap.parse_args(argv)
     from .report import safe_stdout
 
     safe_stdout()
-    steps = run(a.lang)
+    steps = run_live(Path(a.live), a.lang) if a.live else run(a.lang)
     c = summary(steps)
     if a.json:
-        print(json.dumps({"ok": not c["failed"], **c, "steps": [asdict(s) for s in steps]},
-                         ensure_ascii=False, indent=1))
+        print(json.dumps({"ok": not c["failed"], **c, **({"live": a.live} if a.live else {}),
+                          "steps": [asdict(s) for s in steps]}, ensure_ascii=False, indent=1))
     else:
-        print(render(steps, a.lang))
+        print(render(steps, a.lang, "head_live" if a.live else "head"))
     return 1 if c["failed"] else 0
 
 
