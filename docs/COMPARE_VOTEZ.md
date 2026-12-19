@@ -36,3 +36,18 @@ What its README itself says it does not do:
 - **VoteZ is stronger on ballot privacy.** Its ballots are anonymous (Path A) or encrypted to the end (Path B); ours are pseudonymous and, under `secret_ballot`, sealed only until the deadline. Coercion resistance: neither has it (a VoteZ voter can show their secret; ours can show their salt).
 - **Ashyq Qor is stronger on what follows the vote.** The result is tied to the money: anchored proposal texts, flagged payouts, milestones, disputes and a recount from one viewing key, run live on testnet with txids.
 - They fit together: VoteZ's private eligibility and tally could decide a proposal whose payouts Ashyq Qor then checks. We have not built that.
+
+## Zcash Agora, side by side
+
+[Zcash Agora](https://github.com/nikkolasg/zcash-agora) (nikkolasg) counts people instead of coins. From its README at commit `aabe775` (1 Dec 2026); we did not run it.
+
+| | Zcash Agora | Ashyq Qor |
+|---|---|---|
+| **Who counts** | One person, one vote: any biometric passport ZKPassport can verify registers once (a salted number unique to the document) | One donor code, weighted by its donations to the campaign; one member, one vote only when dues are equal (`python -m tools club`, page `#/club`); `weight_cap_zat` caps one code |
+| **Ballots** | Anonymous: which registration cast which ballot is never public; content sealed until the close by a drand time-lock (a key nobody holds before the closing round), then public under a per-poll pseudonym | Pseudonymous: a memo names the donor code, choice and weight, readable by every holder of the published viewing key; optional `secret_ballot` seals choices by commit-reveal until the deadline (the voter must come back to reveal) |
+| **Verification** | A public log (mirror repository, timestamped in Bitcoin) of registrations, ballots, checkpoints and tallies; `scripts/audit.sh` recounts it; the authority is not privileged, anyone can run one from the log | The fund's own transactions, read with its viewing key from a watch-only wallet: `python -m core.audit verify`, the browser verifier, PASS/FAIL per line |
+| **What the result does** | Advisory: "neither binds anyone", shown next to the coin-weighted count | Mandate for the same fund's spends: a payout names proposal and milestone; payouts without an approved, final result are flagged and not counted |
+| **Who is left out** | People without such a passport or an NFC phone | People who did not donate to the campaign; weight follows money unless dues are equal |
+| **Status** | First poll (ZSAs) a test, 10 to 20 Nov 2026; protocol trial-tested end to end with the real drand beacon | Four testnet live runs with txids, one mainnet sale of the paid report; `secret_ballot` offline only |
+
+They fit together the same way VoteZ does: Agora's head count could sit next to a fund's donor vote, as Agora already sits next to coinholder polls. We have not built that.
