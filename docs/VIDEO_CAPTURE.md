@@ -20,8 +20,20 @@ Output: `dist/capture/<dark|light>/<beat>.webm` (+ `.mp4`) and `dist/capture/man
 | `vote` | 15 s | vote key, weight, "Yes, approve", QR |
 | `audit` | 22 s | "Check the fund yourself", viewing key, start block |
 | `ask` | 11 s | Ask helper: sourced answer, then an honest "I do not know" |
+| `verify` | 12 s | `#/verify`: the sample auditor pack passes, the tampered sample fails |
 
-Not recorded here (listed as `manual` in the manifest): intro card, wallet scan, explorer txid, live-run terminal, audit terminal, Unstoppable app, README limits, final card.
+Not recorded here (listed as `manual` in the manifest): intro card, wallet scan, Unstoppable app. The main video shows placeholder cards for the last two.
+
+## Explorer pages and terminal replays
+
+```
+python -m tools demo-capture --explorer --terminal
+```
+
+Writes to `dist/capture/extra/` (+ `manifest.json` there):
+
+- `--explorer`: the public CipherScan pages of run 2 (first donation, anchor, spend). The txids and heights are read from the table in [LIVE_RUN.md](LIVE_RUN.md). Headless Chromium, no login, no clicks: the page loads, a screenshot is saved, then it scrolls slowly while a clip is recorded with a caption bar (step, block, link, "public page, read-only"). The page counts only if it shows the txid; if it is blocked, changed or offline, a clean card with the txid and the link is written instead and the run prints FALLBACK. This is the only part that uses the network.
+- `--terminal`: typed-out terminal clips of the audit output of run 2 (from [LIVE_RUN.md](LIVE_RUN.md)) and of the crosscheck (from [INDEPENDENT_VERIFICATION.md](INDEPENDENT_VERIFICATION.md)), drawn with Pillow and ffmpeg from the committed text. Nothing is run; the title bar says "replay of <file>".
 
 ## Re-record one beat
 

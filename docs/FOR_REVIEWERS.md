@@ -14,7 +14,7 @@ python -m tools snapshot --chain replay   # writes dist/snapshot-live2/, no serv
 ```
 
 1. **Replay of the real run (1 minute).** Open `dist/snapshot-live2/index.html` from disk. It shows the second live testnet run of 19 Dec 2026: six transactions with CipherScan links, the audit (8/8) and a spend after finality with no flag. The banner says "replay, not live". Open `#/verify`: it recomputes the auditor pack's hashes in your browser, and the tampered sample fails ([PUBLIC_DEMO.md](PUBLIC_DEMO.md#replay-of-the-second-live-run)).
-2. **Crosscheck (2 minutes).** `python -m tools crosscheck docs/runs/live-run-2.audit.json docs/runs/live-run-2.wallet-export.json` compares the audit's rows with a transaction list exported from a separate wallet, per txid. Expect `MATCH: 6 of 6 transactions agree` ([INDEPENDENT_VERIFICATION.md](INDEPENDENT_VERIFICATION.md)).
+2. **Crosscheck (2 minutes).** `python -m tools crosscheck docs/runs/live-run-2.audit.json docs/runs/live-run-2.wallet-export.json` compares the audit's rows with a transaction list exported from the watch-only wallet itself (zecd's own list, so it checks our parsing, not a second node), per txid. Expect `MATCH: 6 of 6 transactions agree` ([INDEPENDENT_VERIFICATION.md](INDEPENDENT_VERIFICATION.md)).
 3. **Offline demo (the rest).** On a built-in chain, to click through the donor path:
 
 ```bash
@@ -73,7 +73,7 @@ The dotted arrows are outside the server: the wallets hold spending keys, and th
 
 ## 4. What is real today, and what is not
 
-- **Real:** two live runs on public Zcash testnet. Run 1 (17 Dec 2026, fund 1): six transactions, `AUDIT PASS`, its spend was too early and the rules now flag it, txids in [LIVE_RUN_1.md](LIVE_RUN_1.md). Run 2 (19 Dec 2026, fund 2, fresh key): six transactions, `AUDIT PASS` 8/8 with zero flagged spends, txids in [LIVE_RUN.md](LIVE_RUN.md), cross-checked against a second wallet in [INDEPENDENT_VERIFICATION.md](INDEPENDENT_VERIFICATION.md). The full flow also passes on a private regtest chain with real zecd wallets ([infra/README.md](../infra/README.md#works)).
+- **Real:** two live runs on public Zcash testnet. Run 1 (17 Dec 2026, fund 1): six transactions, `AUDIT PASS`, its spend was too early and the rules now flag it, txids in [LIVE_RUN_1.md](LIVE_RUN_1.md). Run 2 (19 Dec 2026, fund 2, fresh key): six transactions, `AUDIT PASS` 8/8 with zero flagged spends, txids in [LIVE_RUN.md](LIVE_RUN.md), cross-checked against the watch-only wallet's own transaction list in [INDEPENDENT_VERIFICATION.md](INDEPENDENT_VERIFICATION.md). The full flow also passes on a private regtest chain with real zecd wallets ([infra/README.md](../infra/README.md#works)).
 - **A mistake in run 1:** the spend was paid before the result was final. The rules now flag it (`before_finality`) and `live.py spend` refuses to send early. Run 2 was made under that rule: its spend was mined at block 4,761,184, after finality at 4,761,181 ([LIVE_RUN.md](LIVE_RUN.md)).
 - **Not yet:** a hosted demo link, review by anyone outside the authors, main net, threshold custody.
 - **Not real:** the demo's chain is a mock and its addresses have no keys. Testnet only, no main net. Self-reviewed: the red team and the audit script are written by the authors ([SECURITY_REVIEW.md](SECURITY_REVIEW.md)). A vote is a public mandate, not a multisig: a spend that ignores it is flagged, not blocked.

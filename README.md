@@ -18,7 +18,7 @@ Let not your left hand know what your right hand gives.
 </table>
 
 [![CI](https://github.com/waynescript1-ctrl/ashyq-qor/actions/workflows/ci.yml/badge.svg)](.github/workflows/ci.yml)
-![tests: 1017 passed](https://img.shields.io/badge/tests-1017%20passed-2ea44f)
+![tests: 1026 passed](https://img.shields.io/badge/tests-1026%20passed-2ea44f)
 ![own red team: 0 of 41 attacks accepted](https://img.shields.io/badge/own%20red%20team-0%20of%2041%20accepted-2ea44f)
 ![network: Zcash testnet](https://img.shields.io/badge/network-Zcash%20testnet-f4b728)
 ![Python 3.12+](https://img.shields.io/badge/python-3.12%2B-3776ab)
@@ -36,10 +36,10 @@ Real run on public Zcash testnet, 19 Dec 2026, on a fresh fund ([record and txid
 
 - **Audit:** <!--n:live2_status-->AUDIT PASS 8/8 on a fresh fund (19 Dec 2026)<!--/n--> from a throwaway watch-only wallet, with zero flagged spends.
 - **Spend after finality:** the spend was mined at block 4,761,184, after the vote result became final (block 4,761,181). The rules would flag it otherwise.
-- **Second wallet agrees:** `python -m tools crosscheck` matched 6 of 6 transactions (direction, amount, height, memo start) against the transaction list of a separate wallet ([MATCH 6/6](docs/INDEPENDENT_VERIFICATION.md)).
+- **The wallet's own list agrees:** `python -m tools crosscheck` matched 6 of 6 transactions (direction, amount, height, memo start) between our audit and the watch-only wallet's own transaction list ([MATCH 6/6](docs/INDEPENDENT_VERIFICATION.md)). Both come from the same wallet, so this checks our parsing, not a second node; a check with another wallet is still to do.
 - **Run 1 (17 Dec 2026) found a mistake:** its spend was paid before the result was final and its audit still passed. The rules now flag such a spend and the script refuses to send it ([LIVE_RUN_1.md](docs/LIVE_RUN_1.md), [details below](#live-testnet-run)).
 
-Offline: <!--n:tests_passed-->1017<!--/n--> tests pass; the authors' red team tries <!--n:redteam_total-->41<!--/n--> attacks and <!--n:redteam_accepted-->0<!--/n--> are accepted; the recount on the demo chain ends <!--n:audit_mock-->PASS: 40/40 checks<!--/n-->. The red team and the audit script are written by the authors: this is self-review.
+Offline: <!--n:tests_passed-->1026<!--/n--> tests pass; the authors' red team tries <!--n:redteam_total-->41<!--/n--> attacks and <!--n:redteam_accepted-->0<!--/n--> are accepted; the recount on the demo chain ends <!--n:audit_mock-->PASS: 40/40 checks<!--/n-->. The red team and the audit script are written by the authors: this is self-review.
 
 ## Three ways to see it
 
@@ -59,7 +59,7 @@ Offline: <!--n:tests_passed-->1017<!--/n--> tests pass; the authors' red team tr
 | Works today | Not yet |
 |---|---|
 | Donation page, vote and audit page in kk / ru / en, light and dark | A hosted demo link (the replay and the demo run from your machine) |
-| Two live runs on public testnet; run 2 passes the audit with a spend after finality and matches a second wallet | Review by anyone outside the authors |
+| Two live runs on public testnet; run 2 passes the audit with a spend after finality and matches the watch-only wallet's own transaction list | Review by anyone outside the authors |
 | Replay of run 2 as a static snapshot; `#/verify` page; offline demo on a built-in chain; a hardened public mode with a per-visitor sandbox ([docs/PUBLIC_DEMO.md](docs/PUBLIC_DEMO.md)) | Main net (testnet only) |
 | Detect, tally, flag and recount from the viewing key alone | Threshold (multisig) custody: a spend against a vote is flagged, not blocked |
 | Telegram bot: follow, ask, donate | A video |
@@ -357,7 +357,7 @@ python infra/regtest/run_regtest.py      # private regtest chain in Docker, abou
 python infra/regtest/run_live_regtest.py # the infra/live.py scenario on regtest, about 3 min
 ```
 
-- Expected results: <!--n:tests_passed-->1017<!--/n--> passed, <!--n:tests_skipped-->1<!--/n--> skipped (an optional QR decode test that needs `pyzbar`). The regtest run ends with `REGTEST E2E OK` after checking the API's tally and totals against the chain and both wallets' balances ([sample output](infra/README.md#works)); the live regtest run ends with `AUDIT PASS` and `LIVE REGTEST OK`. On the demo chain `python -m core.audit verify --mock` ends with <!--n:audit_mock-->PASS: 40/40 checks<!--/n-->.
+- Expected results: <!--n:tests_passed-->1026<!--/n--> passed, <!--n:tests_skipped-->1<!--/n--> skipped (an optional QR decode test that needs `pyzbar`). The regtest run ends with `REGTEST E2E OK` after checking the API's tally and totals against the chain and both wallets' balances ([sample output](infra/README.md#works)); the live regtest run ends with `AUDIT PASS` and `LIVE REGTEST OK`. On the demo chain `python -m core.audit verify --mock` ends with <!--n:audit_mock-->PASS: 40/40 checks<!--/n-->.
 
 Speed on one laptop core (<!--n:bench_os-->Windows 11<!--/n-->, Python <!--n:bench_python-->3.13<!--/n-->, `python -m tools bench`): syncing <!--n:bench_rows-->20,000<!--/n--> chain rows takes <!--n:bench_sync_s-->0.24<!--/n--> s. The page is <!--n:page_files-->9<!--/n--> files, <!--n:page_kb-->419<!--/n--> KB, with <!--n:page_third_party-->0<!--/n--> third-party requests. Every number in this README is regenerated by `python -m tools numbers`, and a test fails when one drifts. The full benchmark, the audit commands and a command per claim: [docs/VERIFY.md](docs/VERIFY.md).
 
@@ -366,7 +366,7 @@ Speed on one laptop core (<!--n:bench_os-->Windows 11<!--/n-->, Python <!--n:ben
 ## 7. Project Limitations
 
 - Incomplete features:
-  - Two live testnet runs so far. Run 1 (six transactions, [docs/LIVE_RUN_1.md](docs/LIVE_RUN_1.md)): its spend was mined before the vote result was final, which the current rules flag. Run 2 (six transactions, [docs/LIVE_RUN.md](docs/LIVE_RUN.md)) was made under the finality rule and cross-checked against a second wallet ([docs/INDEPENDENT_VERIFICATION.md](docs/INDEPENDENT_VERIFICATION.md)). Main net is not supported.
+  - Two live testnet runs so far. Run 1 (six transactions, [docs/LIVE_RUN_1.md](docs/LIVE_RUN_1.md)): its spend was mined before the vote result was final, which the current rules flag. Run 2 (six transactions, [docs/LIVE_RUN.md](docs/LIVE_RUN.md)) was made under the finality rule and cross-checked against the watch-only wallet's own transaction list ([docs/INDEPENDENT_VERIFICATION.md](docs/INDEPENDENT_VERIFICATION.md)). Main net is not supported.
   - Proposals are published by the fund in `infra/fund.json`. The on-chain anchor is checked and flagged, but blocks approval only with `REQUIRE_ANCHOR=1`; the fund has to send each anchor itself.
   - Quorum is opt-in per proposal (`quorum_bps`). Without it a proposal passes with more yes than no weight among those who voted.
   - A vote is a public mandate, not a multisig: the chain cannot stop the fund from spending against it; the page flags such spends. Threshold (FROST) custody is future work ([design note](docs/FUTURE_FROST.md)).

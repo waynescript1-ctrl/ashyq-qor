@@ -83,8 +83,56 @@ def test_missing_voice_fails(monkeypatch, tmp_path, capsys):
     assert "MISSING" in capsys.readouterr().out
 
 
-def test_plan_has_pending_cards_for_manual_beats(tmp_path):
-    cmds = va.plan("main", tmp_path, capture=tmp_path / "none")
+def test_plan_has_pending_cards_for_unrecorded_beats(tmp_path):
+    cmds = va.plan("unstoppable", tmp_path, capture=tmp_path / "none")
     names = [p.name for _, p in cmds]
-    assert names[0] == "00_intro.mp4" and names[-1] == "main_draft.mp4" and "B3_pending.mp4" in names
+    assert names[-1] == "unstoppable_draft.mp4" and "U1_pending.mp4" in names
     assert va.PENDING_TITLE == "pending: wallet and testnet beats"
+
+
+def test_slots_follow_the_voice_in_whole_frames():
+    sl = V.slots({b: 2.0 for b, _ in V.MAIN_TEXT})
+    assert sl[0][1] == V.INTRO
+    assert all(abs((b - a) - (V.LEAD + 2.0 + V.GAP)) < 1 / V.FPS for _, a, b in sl)
+    assert all(abs(x * V.FPS - round(x * V.FPS)) < 1e-6 for _, a, b in sl for x in (a, b))
+    assert V.MAIN[-1][2] + V.FINAL_HOLD <= 180
+
+
+def test_every_beat_has_a_picture_and_placeholders_say_so():
+    assert [b for b, _ in V.MAIN_TEXT] == list(V.VISUALS)
+    for parts in V.VISUALS.values():
+        for src, w in parts:
+            assert w > 0 and (not src.startswith("card:") or src[5:] in V.CARDS)
+    for key in ("wallet", "unstoppable"):
+        badge, _, lines = V.CARDS[key]
+        assert badge == "PLACEHOLDER" and "recorded on the emulator in the challenge video" in lines
+
+
+def test_main_text_carries_the_run_2_numbers():
+    en = " ".join(c[0] for _, items in V.MAIN_TEXT for c in items)
+    for s in ("0.03 and 0.02 TAZ", "yes 0.03, no 0.02", "eight of eight", "zero flagged", "six of six", "first run", "testnet",
+              "self-reviewed"):
+        assert s in en
+    live = (va.ROOT / "docs" / "LIVE_RUN.md").read_text(encoding="utf-8")
+    assert "PASS: 8/8 checks" in live and "yes 0.03000000 / no 0.02000000" in live
+
+
+def test_split_frames_is_exact():
+    assert va.split_frames(100, [13, 8]) == [62, 38] and sum(va.split_frames(451, [5, 6, 1])) == 451
+
+
+def test_audio_mix_places_each_voice_at_its_slot(tmp_path):
+    beats = V.timed(V.MAIN_TEXT, {b: 3.0 for b, _ in V.MAIN_TEXT})
+    voice = {b: (tmp_path / f"{b}.mp3", 3.0) for b, _ in V.MAIN_TEXT}
+    cmd = va.audio_cmd(beats, voice, tmp_path / "intro.mp4", beats[-1][2] + 4, tmp_path / "mix.wav", bed=False)
+    graph = cmd[cmd.index("-filter_complex") + 1]
+    first = round((beats[0][1] + V.LEAD) * 1000)
+    assert f"adelay={first}|{first}" in graph and "loudnorm=I=-16" in graph and "sine" not in " ".join(cmd)
+    assert "sine=f=110" in " ".join(va.audio_cmd(beats, voice, tmp_path / "i.mp4", 200, tmp_path / "m.wav", bed=True))
+
+
+def test_output_check_flags_length_size_and_loudness():
+    ok = {"duration": 170.0, "width": 1920, "height": 1080, "vcodec": "h264", "acodec": "aac"}
+    assert va.output_problems(ok, -16.0, -2.0) == []
+    bad = va.output_problems({**ok, "duration": 181.0, "width": 1280}, -25.0, -0.2)
+    assert len(bad) == 4
