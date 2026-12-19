@@ -172,11 +172,22 @@ def render_md(d: dict[str, Any]) -> str:
 # --- web/app.js data block --------------------------------------------------------------
 
 
+GH = "https://github.com/"
+
+
+def _gh(url: str) -> str:
+    # the page loads nothing from another origin and its source names no other origin: links are kept as
+    # "owner/repo/..." and the page puts its one GitHub prefix (ECO_GH) in front
+    return url[len(GH):] if url.startswith(GH) else url
+
+
 def page_data(d: dict[str, Any]) -> dict[str, Any]:
-    keep = ("id", "project", "severity", "found_by", "status", "top", "where", "what", "before", "after", "evidence")
+    keep = ("id", "project", "severity", "found_by", "status", "top", "where", "what", "before", "after")
+    rows = [{**{k: f[k] for k in keep if k in f},
+             "evidence": [{"label": e["label"], "url": _gh(e["url"])} for e in f["evidence"]]} for f in d["findings"]]
+    own = [{**o, "url": _gh(o["url"])} for o in d.get("own", [])]
     return {"as_of": d["as_of"], "vectors": d["vectors"], "projects": list(d["projects"]),
-            "findings": [{k: f[k] for k in keep if k in f} for f in d["findings"]],
-            "conformance": d["conformance"], "own": d.get("own", [])}
+            "findings": rows, "conformance": d["conformance"], "own": own}
 
 
 def app_block(d: dict[str, Any]) -> str:
