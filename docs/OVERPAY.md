@@ -55,6 +55,51 @@ On the page (`#/ai`) the campaign list has a "Brief a proposal (before you vote)
 reports and add `briefs`. Tested offline (`tests/test_brief_paid.py`, `tests/test_brief_web.py`: MockChain,
 a fake model, the page in Node); not yet run live.
 
+## Review of the public ZCG grants replay
+
+A second product for the same service, about data that is not ours: the memo `AQ1 ZCG <lang> <nonce>`
+(for example `AQ1 ZCG ru 7ZE9C7GQ9F`) buys a plain-language review of the Zcash Community Grants replay
+([zcg_replay/REPORT.md](zcg_replay/REPORT.md)). Same price (0.001), same book, same daily cap, same watcher,
+same fact guard and retry; it needs no campaign of this fund (the book row has `kind: zcg`, campaign `zcg`).
+
+* **Facts are computed, never written by the model.** `zcg_facts` in `core/paid_report.py` runs
+  `tools/zcg_replay.py` (`replay`) on `docs/zcg_replay/grants.json` and sums its rows the way REPORT.md does:
+  grants by status, milestones paid, USD and ZEC paid, forum threads read and report posts found, payout days
+  with no report post found, overdue milestones, decisions under 30 days, the largest grant against the
+  420,000 ZEC quorum, grants that do not fit our milestone model. Counts and sums only: no grant and no person
+  is named. `tests/test_paid_report_zcg.py` checks each number against the replay's own REPORT text.
+* **The model only phrases them.** The summary sentences go through `rephrase_result`: every number of the
+  answer must be in the facts, nothing dropped, labels and verdict words kept; refused, it is asked once more
+  with the reasons; refused again, the template sentences go out. A reworded summary that names a grant is
+  also replaced by the template.
+* **Caveats are verbatim, never sent to the model**: a report post our search did not find is not a missing
+  report; tracker dates are estimates, not agreed deadlines; our rules are a model, not ZCG's process; these
+  are questions about the process, not findings about any grantee. Then three questions to ask, the sources
+  (the public tracker, the forum, `grants.json` with a link per value) and `python -m tools zcg-replay`.
+
+Commands, kk/ru/en:
+
+    python -m tools paidreport quote --zcg --lang ru     # memo AQ1 ZCG ru <nonce>, price, address, ZIP 321 link
+    python -m tools paidreport demo --zcg --lang en      # the whole flow on the MockChain (DEMO DATA)
+    python -m tools paidreport buy --zcg --lang ru --wallet-url http://127.0.0.1:18242/   # testnet only
+    python -m tools paidreport books                     # per product: count, delivered, ZEC received, AI cost
+
+`books` now also lists each product (campaign report, pre-vote brief, ZCG review) with its own revenue and
+AI cost (`by_kind` in `GET /api/paid-reports/books`). The page (`#/ai`) does not quote this product yet: its
+quote endpoint takes a campaign of the fund. A ZCG payment that reaches the page's watcher is still delivered
+(with the model of `INFERENCE_BACKEND`).
+
+Tested offline (`tests/test_paid_report_zcg.py`: memo vectors, facts against the replay, guard, retry,
+name check, book, cap, CLI; MockChain and a fake model). Live on testnet, 19 Dec 2026: quote
+`AQ1 ZCG ru 7ZE9C7GQ9F` from `paidreport buy --zcg` to a fresh address of the fund2 watch-only wallet, paid
+0.001 TAZ from the donor wallet in txid e0618eac62ed5e1efcd8c763a243d87b2f52992a2b5b3d763bea876513be94c5;
+`paidreport serve` delivered it 25 s after it saw the payment with one confirmation: model text on the first try, guard
+passed, Overpay charged 0.8139 cents (the summary is longer than a campaign report). The model kept every
+number and added nothing; it changed little beyond line breaks and quote marks around two words.
+A mistake on the way: the first serve was started with a fresh book file on a wallet that already held the
+earlier report payments, so it ordered one old report again (0.8533 cents) before it was stopped. A fresh
+book reads every payment of the wallet: start it with the old txids already in `payments`, or reuse the book.
+
 ## On the page, hands-off: one `python -m api`
 
     export PAID_REPORTS=1 PAID_REPORTS_DAILY_CAP_CENTS=50 INFERENCE_USD_PER_ZEC=40   # plus the chain and model env below
