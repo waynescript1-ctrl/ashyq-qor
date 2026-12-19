@@ -83,6 +83,7 @@ Compared row by row with six projects of the same week, and where they are stron
 | Use of Zcash | Shielded payments, encrypted memos (donor code, vote, receipt, proposal anchor, report order), a published unified full viewing key (ZIP-316), ZIP-321 links, optional Zcash names; ZEC pays for inference | [3. Zcash Integration](#3-zcash-integration), [CONTRACT.md](CONTRACT.md) |
 | Usefulness and creativity | Hidden givers, open books and donor voting at once; proposals with conflict-of-interest disclosure and milestones; a Compare page; a service that pays its own AI bill in ZEC | [2. Project Description](#2-project-description), [GOVERNANCE_FIT.md](docs/GOVERNANCE_FIT.md) |
 | Privacy and security | Who sees what, per party; every claim with the test that breaks if it stops being true; the server holds no spending key; votes are pseudonymous, not secret | [THREAT_MODEL.md](docs/THREAT_MODEL.md#who-sees-what), [claims and tests](docs/THREAT_MODEL.md#claims-and-proofs) |
+| Governance rules | Every rule the core enforces, the attack it stops, the test that proves it and the testnet tx where it fired (or "offline only") | [RULES_MAP.md](docs/RULES_MAP.md) |
 | Code and docs | <!--n:tests_passed-->2120<!--/n--> tests, CI on Ubuntu and Windows, every README number generated, a newcomer's timed run | [6. Testing](#6-testing), [REVIEWER_RUN.md](docs/REVIEWER_RUN.md), [FOR_REVIEWERS.md](docs/FOR_REVIEWERS.md) |
 
 Most of the project was built before the event, which the rules allow; [what was built when](#work-before-the-event-and-during-it).
