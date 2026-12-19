@@ -2,24 +2,26 @@
 
 ## 1. The project in three sentences
 
-Ashyq Qor is a charity fund on Zcash: donors pay from their own wallet to a shielded address, and the fund publishes its viewing key, so anyone can see every donation and spend with its memo without learning who the donors are. Donors vote on proposed spends with a secret vote key and weight by what they gave; the fund's spends carry a receipt in the memo. A recount tool and a Telegram bot let you check or follow the books from the key alone, and the server holds no spending key.
+Ashyq Qor is a charity fund on Zcash: donors pay from their own wallet to a shielded address, and the fund publishes its viewing key, so anyone can see every donation and spend with its memo without learning who the donors are. Donors vote on proposed spends with a secret vote key and weight by what they gave; the fund's spends carry a receipt in the memo. Anyone recounts the books from the key alone, or buys a plain-words AI report for 0.001 ZEC whose inference the service pays to Overpay from that revenue; the server holds no spending key.
 
 ## 2. A five-minute path
 
-Python 3.12+, no Docker, no keys. In a fresh clone:
+Python 3.12+, no Docker, no keys. In a fresh clone (`python3` on Ubuntu):
 
 ```bash
-pip install -r requirements-dev.txt
-python -m tools snapshot --chain replay   # writes dist/snapshot-live2/, no server
+python -m tools quickstart --no-serve     # .venv, the flow on a demo chain, run-2 evidence, quick tests: ends "PASS: walkthrough, crosscheck, replay, tests"
 ```
+
+It also writes the replay of run 2 (`dist/snapshot-live2/`). Activate `.venv` for the commands below (`. .venv/bin/activate`; Git Bash `. .venv/Scripts/activate`; PowerShell `.venv\Scripts\Activate.ps1`).
 
 1. **Replay of the real run (1 minute).** Open `dist/snapshot-live2/index.html` from disk. It shows the second live testnet run of 19 Dec 2026: six transactions with CipherScan links, the audit (8/8) and a spend after finality with no flag. The banner says "replay, not live". Open `#/verify`: it recomputes the auditor pack's hashes in your browser, and the tampered sample fails ([PUBLIC_DEMO.md](PUBLIC_DEMO.md#replay-of-the-second-live-run)).
 2. **Crosscheck (2 minutes).** `python -m tools crosscheck docs/runs/live-run-2.audit.json docs/runs/live-run-2.wallet-export.json` compares the audit's rows with a transaction list exported from the watch-only wallet itself (zecd's own list, so it checks our parsing, not a second node), per txid. Expect `MATCH: 6 of 6 transactions agree` ([INDEPENDENT_VERIFICATION.md](INDEPENDENT_VERIFICATION.md)).
-3. **Offline demo (the rest).** On a built-in chain, to click through the donor path:
+3. **Club vote (30 seconds).** `python -m tools club demo --lang en` runs the four starter steps (proposal with disclosure and milestones, eligibility, votes, tally, spend after finality) on DEMO DATA through the app's own API and ends `AUDIT PASS 16/16`; `python -m tools club budget --lang en` splits one budget across three proposals ([CLUB_VOTING.md](CLUB_VOTING.md)).
+4. **Offline demo with the AI report page (the rest).** On a built-in chain, to click through the donor path and the paid report:
 
 ```bash
-python -m tools demo           # offline demo, http://127.0.0.1:8000
-python -m tools check          # doctor, i18n, a11y, secret scan, independent audit, red team, tests
+PAID_REPORTS=1 python -m tools demo      # PowerShell: $env:PAID_REPORTS=1; python -m tools demo   then http://127.0.0.1:8000
+python -m tools check                    # doctor, i18n, a11y, secret scan, independent audit, red team, tests
 ```
 
 What to look at in the demo:
@@ -29,6 +31,8 @@ What to look at in the demo:
 - **Donate (`#/c/baspana-almaty/donate`)**: your browser makes a donor code and a vote key, then a QR. The demo chain "pays" it after a few seconds; type the code into "find my donation".
 - **Vote (`#/c/baspana-almaty/vote/1`)**: paste the vote key, choose yes or no. A copied key is listed as `stale_key` and not counted.
 - **Audit (`#/audit`)**: the viewing key, the report files with SHA-256 that your browser recomputes, and the steps to import the key into your own wallet.
+- **Compare (`#/compare`)**: proposals side by side (disclosure, milestones, yes and no weight) and spending over time.
+- **AI report (`#/ai`)**: pick a campaign and a language, get the price, a ZIP-321 QR and the memo `AQ1 RPT ...`; on the demo chain "Simulate payment" stands in for the wallet, then the status goes waiting, paid, delivered and the report appears with "checked against the audit" and the Books panel (reports, ZEC received, AI cost, self-funding). Without an Overpay key the report is the template text. The live version, paid from a real testnet wallet with real Overpay inference, is recorded in [OVERPAY.md](OVERPAY.md#live-record-19-dec-2026-public-testnet) (three txids).
 
 Public demo mode (read-only, what a visitor to a hosted copy sees):
 
@@ -44,12 +48,12 @@ To run the crosscheck on your own wallet instead of the committed export, follow
 
 | Path | What it is |
 |---|---|
-| `core/` | The rules, with no web code. `memo.py` parses the `AQ1\|...` memo format; `governance.py` is the tally, a pure function of chain rows; `audit.py` recounts everything from the viewing key; `chain_mock.py` and `chain_zecd.py` are the two chain sources; `store.py` and `sync.py` keep the ledger |
-| `api/` | FastAPI server: JSON routes, rate limits, the public-demo mode and the sandbox |
+| `core/` | The rules, with no web code. `memo.py` parses the `AQ1\|...` memo format; `governance.py` is the tally, a pure function of chain rows; `audit.py` recounts everything from the viewing key; `chain_mock.py` and `chain_zecd.py` are the two chain sources; `paid_report.py` and `inference.py` are the paid report and the fact guard; `store.py` and `sync.py` keep the ledger |
+| `api/` | FastAPI server: JSON routes, rate limits, the public-demo mode, the sandbox and the paid reports (`paidreports.py`) |
 | `web/` | The page: plain HTML, CSS and JS, no framework, no third-party requests; kk, ru, en |
 | `bot/` | Telegram bot: follow a fund, ask, donate, get reminders; it talks to `api/` |
 | `infra/` | Docker stacks for testnet and regtest, the live-run script `live.py`, the fund's public key `fund.ufvk.txt` |
-| `tools/` | `python -m tools <command>`: demo, check, redteam, docs, numbers, crosscheck, export, pipeline |
+| `tools/` | `python -m tools <command>`: quickstart, demo, club, paidreport, check, redteam, docs, numbers, crosscheck, export, pipeline |
 | `tests/` | Unit, API, bot, security and docs tests; `tests/test_redteam.py` runs the attack set; `tests/unit/test_governance.py` is the voting rules |
 
 ```mermaid
@@ -73,9 +77,10 @@ The dotted arrows are outside the server: the wallets hold spending keys, and th
 
 ## 4. What is real today, and what is not
 
-- **Real:** two live runs on public Zcash testnet. Run 1 (17 Dec 2026, fund 1): six transactions, `AUDIT PASS`, its spend was too early and the rules now flag it, txids in [LIVE_RUN_1.md](LIVE_RUN_1.md). Run 2 (19 Dec 2026, fund 2, fresh key): six transactions, `AUDIT PASS` 8/8 with zero flagged spends, txids in [LIVE_RUN.md](LIVE_RUN.md), cross-checked against the watch-only wallet's own transaction list in [INDEPENDENT_VERIFICATION.md](INDEPENDENT_VERIFICATION.md). The full flow also passes on a private regtest chain with real zecd wallets ([infra/README.md](../infra/README.md#works)).
+- **Real:** two live runs on public Zcash testnet. Run 1 (17 Dec 2026, fund 1): six transactions, `AUDIT PASS`, its spend was too early and the rules now flag it, txids in [LIVE_RUN_1.md](LIVE_RUN_1.md). Run 2 (19 Dec 2026, fund 2, fresh key): six transactions, `AUDIT PASS` 8/8 with zero flagged spends, txids in [LIVE_RUN.md](LIVE_RUN.md), cross-checked against the watch-only wallet's own transaction list in [INDEPENDENT_VERIFICATION.md](INDEPENDENT_VERIFICATION.md). Paid reports: three 0.001 TAZ payments on public testnet, each delivered with Overpay inference, the third by `python -m api` on its own ([OVERPAY.md](OVERPAY.md)). The full flow also passes on a private regtest chain with real zecd wallets ([infra/README.md](../infra/README.md#works)).
 - **A mistake in run 1:** the spend was paid before the result was final. The rules now flag it (`before_finality`) and `live.py spend` refuses to send early. Run 2 was made under that rule: its spend was mined at block 4,761,184, after finality at 4,761,181 ([LIVE_RUN.md](LIVE_RUN.md)).
-- **Not yet:** a hosted demo link, review by anyone outside the authors, main net, threshold custody.
+- **Not yet:** a hosted demo link, review by anyone outside the authors, main net, threshold custody, a paid report bought through the page against the live wallet, real Overpay credits bought with earned ZEC (testnet TAZ has no value, so "self-funding" is arithmetic). Club voting and the budget round run on DEMO DATA only.
+- **Upstream:** two pull requests to Unstoppable Wallet, [#10080](https://github.com/horizontalsystems/unstoppable-wallet-android/pull/10080) and [#10081](https://github.com/horizontalsystems/unstoppable-wallet-android/pull/10081), open.
 - **Not real:** the demo's chain is a mock and its addresses have no keys. Testnet only, no main net. Self-reviewed: the red team and the audit script are written by the authors ([SECURITY_REVIEW.md](SECURITY_REVIEW.md)). A vote is a public mandate, not a multisig: a spend that ignores it is flagged, not blocked.
 - Current numbers (tests, attacks, benchmark) are generated: [numbers.json](numbers.json).
 
