@@ -1,0 +1,121 @@
+{
+ "_comment": "Fund file of live run 3 (docs/LIVE_RUN_3.md): a copy of infra/fund2.json (same fund2 wallet and viewing key) with one new campaign, kitaphana-r3, that declares the rules review_draw (with review_commit_reveal) and dispute_window, and the draft P4 published by 'python infra/live.py propose --draft 4'. No keys: committee codes are public, their key-chain seeds stay in the gitignored infra/secrets.",
+ "campaigns": [
+  {
+   "slug": "baspana-almaty",
+   "title_kk": "Алматыдағы жануарлар баспанасына азық",
+   "title_ru": "Корм для приюта животных в Алматы",
+   "title_en": "Food for an animal shelter in Almaty",
+   "address": "auto",
+   "goal_zat": 500000000
+  },
+  {
+   "slug": "auyl-mektep",
+   "title_kk": "Ауыл мектебіне кітаптар",
+   "title_ru": "Книги для сельской школы",
+   "title_en": "Books for a village school",
+   "address": "auto",
+   "goal_zat": 300000000
+  },
+  {
+   "slug": "kitaphana-r3",
+   "title_kk": "Аудандық кітапханаға кітаптар (3-сынақ)",
+   "title_ru": "Книги для районной библиотеки (прогон 3)",
+   "title_en": "Books for a district library (run 3)",
+   "address": "auto",
+   "goal_zat": 1000000,
+   "review_draw": {
+    "committee": [
+     "9BYZHHGV",
+     "R7YB4W3J",
+     "GW11N613"
+    ],
+    "k": 2,
+    "delay": 3,
+    "review_commit_reveal": {
+     "commit_blocks": 30,
+     "reveal_blocks": 40
+    }
+   },
+   "dispute_window": {
+    "blocks": 150,
+    "committee": [
+     "9BYZHHGV",
+     "R7YB4W3J",
+     "GW11N613"
+    ],
+    "threshold_bps": 2000
+   }
+  }
+ ],
+ "proposals": [
+  {
+   "id": 4,
+   "campaign_slug": "kitaphana-r3",
+   "title_kk": "30 кітап, екі кезеңмен",
+   "title_ru": "30 книг, в два этапа",
+   "title_en": "30 books, in two milestones",
+   "amount_zat": 300000,
+   "recipient": "«Кітап әлемі» дүкені",
+   "milestones": [
+    {
+     "title_kk": "Алғашқы 15 кітап",
+     "title_ru": "Первые 15 книг",
+     "title_en": "First 15 books",
+     "amount_zat": 150000
+    },
+    {
+     "title_kk": "Қалған 15 кітап",
+     "title_ru": "Остальные 15 книг",
+     "title_en": "The other 15 books",
+     "amount_zat": 150000
+    }
+   ],
+   "deadline_height": 4763148,
+   "created_at": "2026-12-19T17:29:02+00:00"
+  }
+ ],
+ "drafts": [
+  {
+   "id": 1,
+   "campaign_slug": "baspana-almaty",
+   "title_kk": "Жеткізушіден 120 кг құрғақ азық",
+   "title_ru": "120 кг сухого корма у поставщика",
+   "title_en": "120 kg of dry food from the supplier",
+   "amount_zat": 20000000,
+   "recipient": "«Зоомир» ЖШС, Алматы"
+  },
+  {
+   "id": 2,
+   "campaign_slug": "auyl-mektep",
+   "title_kk": "40 кітап және жеткізу",
+   "title_ru": "40 книг с доставкой",
+   "title_en": "40 books with delivery",
+   "amount_zat": 15000000,
+   "recipient": "«Кітап әлемі» дүкені"
+  },
+  {
+   "id": 4,
+   "campaign_slug": "kitaphana-r3",
+   "title_kk": "30 кітап, екі кезеңмен",
+   "title_ru": "30 книг, в два этапа",
+   "title_en": "30 books, in two milestones",
+   "amount_zat": 300000,
+   "recipient": "«Кітап әлемі» дүкені",
+   "milestones": [
+    {
+     "title_kk": "Алғашқы 15 кітап",
+     "title_ru": "Первые 15 книг",
+     "title_en": "First 15 books",
+     "amount_zat": 150000
+    },
+    {
+     "title_kk": "Қалған 15 кітап",
+     "title_ru": "Остальные 15 книг",
+     "title_en": "The other 15 books",
+     "amount_zat": 150000
+    }
+   ]
+  }
+ ]
+}

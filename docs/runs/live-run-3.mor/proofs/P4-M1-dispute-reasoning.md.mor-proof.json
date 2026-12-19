@@ -1,0 +1,18 @@
+{
+  "format": "mor-proof/1",
+  "file": "P4-M1-dispute-reasoning.md",
+  "commitment": "136f7716cc1d18e7ad3cc926ad523611dc3931def7210a34127037a8a06d670b",
+  "salt": "31c643e201bef37842d1af6a852d0e44ab007761abfdc95b9f4715c90b8f1f85",
+  "index": 0,
+  "size": 1,
+  "path": [],
+  "root": "3f4971a093a55d59734a9a7b08ca274bb6e8830c4184fa3149ea37251798b6fa",
+  "memo": "MOR1|3f4971a093a55d59734a9a7b08ca274bb6e8830c4184fa3149ea37251798b6fa|B1",
+  "txid": "f3fc827004a33d5175bfec89c2ddd4ee3fa3a3d42207398482c50f2932f26eb3",
+  "sealed": {
+    "txid": "f3fc827004a33d5175bfec89c2ddd4ee3fa3a3d42207398482c50f2932f26eb3",
+    "height": 4763167,
+    "time": "2026-12-19T17:53:48+00:00",
+    "network": "test"
+  }
+}

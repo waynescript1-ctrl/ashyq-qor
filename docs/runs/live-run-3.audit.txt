@@ -1,0 +1,109 @@
+$ python -m core.audit verify --zecd --fund docs/runs/live-run-3.fund.json --require-anchor   # watch2, after the dispute, before any resolution
+Ashyq Qor audit, testnet, as of block 4763165: 38 rows from the viewing key
+  fund: raised 0.08316352 ZEC, spent 0.03755000 ZEC, balance 0.04561352 ZEC, 20 donations
+  auyl-mektep: raised 0.01640000, spent 0.00540000, balance 0.01100000
+  baspana-almaty: raised 0.05020000, spent 0.03030000, balance 0.01990000
+  kitaphana-r3: raised 0.00670000, spent 0.00165000, balance 0.00505000
+  P4 [approved] yes 0.00400000 (1) no 0.00200000 (1) spent 0.00155000
+
+Invariants (chain rows only):
+  PASS  rows are unique (txid, direction): 38 rows
+  PASS  fund raised = campaigns + unassigned: 8316352 = 8316352 zat
+  PASS  balance = raised - spent: 8316352 - 3755000 = 4561352 zat
+  PASS  P4 tally = sum of counted votes: yes 400000 no 200000 zat
+  PASS  P4 one counted vote per donor code: 2 counted
+  PASS  P4 spends backed by the vote: none flagged
+  PASS  P4 text pinned on chain: anchor at 4763107
+  PASS  P4 reviewers drawn from block hash: block 4763110 000019678cfb5109...: R7YB4W3J, 9BYZHHGV (2 of 3 eligible, 0 excluded)
+  PASS  P4 review opinions only from drawn reviewers: approve 2 veto 0
+  PASS  P4 sealed opinions revealed after the commit phase: 2 committed, 2 revealed, commit phase ended at 4763124
+  PASS  P4 payouts held while disputed: M1 payout 60fe26605802 disputed at block 4763164 by 1 donor(s), 200000 of threshold 120000 zat, WARNING open, no sealed resolution yet
+  PASS  P4 dispute resolutions sealed: no resolutions
+  PASS  incoming pools are counted, none dropped: ironwood 8316352 zat
+
+PASS: 13/13 checks
+
+$ python infra/live.py --wallet-set run2 --api none --fund-file docs/runs/live-run-3.fund.json spend --proposal 4 --milestone 2 --amount-zat 100000 --receipt "invoice 32: other 15 books"
+P4 at tip 4763165: approved, yes 400000 no 200000, quorum 0 (met), finalized True, anchor matches
+REFUSED spend refused: payout 60fe26605802 is disputed since block 4763164 and not resolved with a verified seal: the next payout would be paid_during_dispute (pass --mor-proof/--mor-seals if a sealed resolution is mined) (--force overrides)
+
+$ python -m core.audit verify --zecd --fund docs/runs/live-run-3.fund.json --require-anchor --mor-proof docs/runs/live-run-3.mor/proofs --mor-seals docs/runs/live-run-3.mor/seals.json   # watch2, after M2
+Ashyq Qor audit, testnet, as of block 4763173: 40 rows from the viewing key
+  fund: raised 0.08326352 ZEC, spent 0.03865000 ZEC, balance 0.04461352 ZEC, 21 donations
+  auyl-mektep: raised 0.01640000, spent 0.00540000, balance 0.01100000
+  baspana-almaty: raised 0.05020000, spent 0.03030000, balance 0.01990000
+  kitaphana-r3: raised 0.00680000, spent 0.00275000, balance 0.00405000
+  P4 [approved] yes 0.00400000 (1) no 0.00200000 (1) spent 0.00265000
+
+Invariants (chain rows only):
+  PASS  rows are unique (txid, direction): 40 rows
+  PASS  fund raised = campaigns + unassigned: 8326352 = 8326352 zat
+  PASS  balance = raised - spent: 8326352 - 3865000 = 4461352 zat
+  PASS  P4 tally = sum of counted votes: yes 400000 no 200000 zat
+  PASS  P4 one counted vote per donor code: 2 counted
+  PASS  P4 spends backed by the vote: none flagged
+  PASS  P4 text pinned on chain: anchor at 4763107
+  PASS  P4 reviewers drawn from block hash: block 4763110 000019678cfb5109...: R7YB4W3J, 9BYZHHGV (2 of 3 eligible, 0 excluded)
+  PASS  P4 review opinions only from drawn reviewers: approve 2 veto 0
+  PASS  P4 sealed opinions revealed after the commit phase: 2 committed, 2 revealed, commit phase ended at 4763124
+  PASS  P4 payouts held while disputed: M1 payout 60fe26605802 disputed at block 4763164 by 1 donor(s), 200000 of threshold 120000 zat, upheld at block 4763171
+  PASS  P4 dispute resolutions sealed: 1 resolution(s), each with a verified seal
+  PASS  incoming pools are counted, none dropped: ironwood 8326352 zat
+
+PASS: 13/13 checks
+
+$ python -m core.audit verify --from-export docs/runs/live-run-3.export.json --require-anchor --mor-proof docs/runs/live-run-3.mor/proofs --mor-seals docs/runs/live-run-3.mor/seals.json
+Ashyq Qor audit, testnet, as of block 4763173: 40 rows from the viewing key
+  fund: raised 0.08326352 ZEC, spent 0.03865000 ZEC, balance 0.04461352 ZEC, 21 donations
+  auyl-mektep: raised 0.01640000, spent 0.00540000, balance 0.01100000
+  baspana-almaty: raised 0.05020000, spent 0.03030000, balance 0.01990000
+  kitaphana-r3: raised 0.00680000, spent 0.00275000, balance 0.00405000
+  P4 [approved] yes 0.00400000 (1) no 0.00200000 (1) spent 0.00265000
+
+Invariants (chain rows only):
+  PASS  rows are unique (txid, direction): 40 rows
+  PASS  fund raised = campaigns + unassigned: 8326352 = 8326352 zat
+  PASS  balance = raised - spent: 8326352 - 3865000 = 4461352 zat
+  PASS  P4 tally = sum of counted votes: yes 400000 no 200000 zat
+  PASS  P4 one counted vote per donor code: 2 counted
+  PASS  P4 spends backed by the vote: none flagged
+  PASS  P4 text pinned on chain: anchor at 4763107
+  PASS  P4 reviewers drawn from block hash: block 4763110 000019678cfb5109...: R7YB4W3J, 9BYZHHGV (2 of 3 eligible, 0 excluded)
+  PASS  P4 review opinions only from drawn reviewers: approve 2 veto 0
+  PASS  P4 sealed opinions revealed after the commit phase: 2 committed, 2 revealed, commit phase ended at 4763124
+  PASS  P4 payouts held while disputed: M1 payout 60fe26605802 disputed at block 4763164 by 1 donor(s), 200000 of threshold 120000 zat, upheld at block 4763171
+  PASS  P4 dispute resolutions sealed: 1 resolution(s), each with a verified seal
+  PASS  incoming pools are counted, none dropped: ironwood 8326352 zat
+offline: export of testnet at block 4763173, rows sha256 cda9b9b7e6e9e7be70c1e987468d5665100301688111805f00dde5b930ba6c57
+
+the export holds no app answers: only the invariants were checked
+
+PASS: 13/13 checks
+
+$ python -m core.audit verify --from-export docs/runs/live-run-3.export.json --require-anchor   # deliberately without the seal evidence
+Ashyq Qor audit, testnet, as of block 4763173: 40 rows from the viewing key
+  fund: raised 0.08326352 ZEC, spent 0.03865000 ZEC, balance 0.04461352 ZEC, 21 donations
+  auyl-mektep: raised 0.01640000, spent 0.00540000, balance 0.01100000
+  baspana-almaty: raised 0.05020000, spent 0.03030000, balance 0.01990000
+  kitaphana-r3: raised 0.00680000, spent 0.00275000, balance 0.00405000
+  P4 [approved] yes 0.00400000 (1) no 0.00200000 (1) spent 0.00155000
+
+Invariants (chain rows only):
+  PASS  rows are unique (txid, direction): 40 rows
+  PASS  fund raised = campaigns + unassigned: 8326352 = 8326352 zat
+  PASS  balance = raised - spent: 8326352 - 3865000 = 4461352 zat
+  PASS  P4 tally = sum of counted votes: yes 400000 no 200000 zat
+  PASS  P4 one counted vote per donor code: 2 counted
+  FAIL  P4 spends backed by the vote: flagged 149999e3026b (paid_during_dispute)
+  PASS  P4 text pinned on chain: anchor at 4763107
+  PASS  P4 reviewers drawn from block hash: block 4763110 000019678cfb5109...: R7YB4W3J, 9BYZHHGV (2 of 3 eligible, 0 excluded)
+  PASS  P4 review opinions only from drawn reviewers: approve 2 veto 0
+  PASS  P4 sealed opinions revealed after the commit phase: 2 committed, 2 revealed, commit phase ended at 4763124
+  FAIL  P4 payouts held while disputed: paid while held: 149999e3026b (paid_during_dispute); M1 payout 60fe26605802 disputed at block 4763164 by 1 donor(s), 200000 of threshold 120000 zat, WARNING open, no sealed resolution yet
+  FAIL  P4 dispute resolutions sealed: ac36c9bdfee2 GW11N613 (unsealed: no_evidence)
+  PASS  incoming pools are counted, none dropped: ironwood 8326352 zat
+offline: export of testnet at block 4763173, rows sha256 cda9b9b7e6e9e7be70c1e987468d5665100301688111805f00dde5b930ba6c57
+
+the export holds no app answers: only the invariants were checked
+
+FAIL: 10/13 checks

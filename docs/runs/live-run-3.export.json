@@ -1,0 +1,422 @@
+{
+ "block_hashes": {
+  "4763110": "000019678cfb51094e50ed7eabcf771e41b2fa98453bb0b32c5545c761f225ca"
+ },
+ "dispute_rules": {
+  "kitaphana-r3": {
+   "blocks": 150,
+   "committee": [
+    "9BYZHHGV",
+    "GW11N613",
+    "R7YB4W3J"
+   ],
+   "threshold_bps": 2000
+  }
+ },
+ "format": "ashyq-qor-export/1",
+ "network": "testnet",
+ "proposals": [
+  {
+   "amount_zat": 300000,
+   "campaign_slug": "kitaphana-r3",
+   "created_at": "2026-12-19T17:29:02+00:00",
+   "deadline_height": 4763148,
+   "disclosure_en": "",
+   "disclosure_kk": "",
+   "disclosure_ru": "",
+   "id": 4,
+   "milestones": [
+    {
+     "amount_zat": 150000,
+     "title_en": "First 15 books",
+     "title_kk": "Алғашқы 15 кітап",
+     "title_ru": "Первые 15 книг"
+    },
+    {
+     "amount_zat": 150000,
+     "title_en": "The other 15 books",
+     "title_kk": "Қалған 15 кітап",
+     "title_ru": "Остальные 15 книг"
+    }
+   ],
+   "quorum_bps": 0,
+   "recipient": "«Кітап әлемі» дүкені",
+   "title_en": "30 books, in two milestones",
+   "title_kk": "30 кітап, екі кезеңмен",
+   "title_ru": "30 книг, в два этапа"
+  }
+ ],
+ "review_rules": {
+  "kitaphana-r3": {
+   "committee": [
+    "9BYZHHGV",
+    "GW11N613",
+    "R7YB4W3J"
+   ],
+   "delay": 3,
+   "k": 2,
+   "review_commit_reveal": {
+    "commit_blocks": 30,
+    "reveal_blocks": 40
+   }
+  }
+ },
+ "rows": [
+  {
+   "amount_zat": 3000000,
+   "block_height": 4760892,
+   "direction": "in",
+   "memo_raw": "AQ1|baspana-almaty|80BZDDPG|for the shelter",
+   "pool": "ironwood",
+   "seen_at": "2026-12-19T02:09:01+00:00",
+   "txid": "8ddf71a246737af74581a2527fc017c0ecf022a9c3dc479fb1dfc65c8646a991"
+  },
+  {
+   "amount_zat": 2000000,
+   "block_height": 4760894,
+   "direction": "in",
+   "memo_raw": "AQ1|baspana-almaty|39T5HNA3|",
+   "pool": "ironwood",
+   "seen_at": "2026-12-19T02:09:18+00:00",
+   "txid": "3b228a1bb30487a80db58395d675ee4b8f98165ae94efe1e841b2004def80ce1"
+  },
+  {
+   "amount_zat": 10000,
+   "block_height": 4760906,
+   "direction": "out",
+   "memo_raw": "AQ1|baspana-almaty|PROP|P1|370c33877b7f62777300ee09e8cbba4d15b22a2ad1824f36e6da8203034ce4e2",
+   "seen_at": "2026-12-19T02:16:03+00:00",
+   "txid": "1c397ef9f40e202eb242600bbe1e325dc4ed31e0c6a3bd990b36f2ae076d766d"
+  },
+  {
+   "amount_zat": 10000,
+   "block_height": 4760907,
+   "direction": "in",
+   "memo_raw": "AQ1|baspana-almaty|VOTE|P1|80BZDDPG|yes|0.FKJDMDTAYDTNG2PQ",
+   "pool": "ironwood",
+   "seen_at": "2026-12-19T02:16:34+00:00",
+   "txid": "105bdc835cc499525a60f5601733447e5a1c66d266ce871008ce804e729f615e"
+  },
+  {
+   "amount_zat": 10000,
+   "block_height": 4760908,
+   "direction": "in",
+   "memo_raw": "AQ1|baspana-almaty|VOTE|P1|39T5HNA3|no|0.W7TBBGCNK6XTE6Z1",
+   "pool": "ironwood",
+   "seen_at": "2026-12-19T02:17:19+00:00",
+   "txid": "1056017de2bd397f17ca6eda6d01cc6b1edc1dd805e531a2ebeac22f667e0693"
+  },
+  {
+   "amount_zat": 3010000,
+   "block_height": 4761184,
+   "direction": "out",
+   "memo_raw": "AQ1|baspana-almaty|OUT|P1|run 2: 30 kg dry food, invoice 12",
+   "seen_at": "2026-12-19T04:19:01+00:00",
+   "txid": "f9a88a82f5b941848f844fbb0e7063976889e974ea8494a018d5613a142b7c48"
+  },
+  {
+   "amount_zat": 100000,
+   "block_height": 4761691,
+   "direction": "in",
+   "memo_raw": "AQ1 RPT auyl-mektep ru 4YE739S9HN",
+   "pool": "ironwood",
+   "seen_at": "2026-12-19T07:41:02+00:00",
+   "txid": "d545601f44624023f624a58b2ccbcfcf58f5ad82ad4a58398f878d840d263bb2"
+  },
+  {
+   "amount_zat": 100000,
+   "block_height": 4761694,
+   "direction": "in",
+   "memo_raw": "AQ1 RPT baspana-almaty kk G56R5D61RF",
+   "pool": "ironwood",
+   "seen_at": "2026-12-19T07:42:29+00:00",
+   "txid": "616df6ee3ff3932a86700bb6646906c71bf4132a521e93e7022c1df7f4b7d2ed"
+  },
+  {
+   "amount_zat": 100000,
+   "block_height": 4761841,
+   "direction": "in",
+   "memo_raw": "AQ1 RPT baspana-almaty en K61H86KKC9",
+   "pool": "ironwood",
+   "seen_at": "2026-12-19T08:48:28+00:00",
+   "txid": "49354f1e336c2571755a37576fc3d92117a3ca4b8f358190f5d7b3ef5aee3a66"
+  },
+  {
+   "amount_zat": 10000,
+   "block_height": 4762011,
+   "direction": "out",
+   "memo_raw": "AQ1|baspana-almaty|PROP|P1|602a6f3474b96a01742098527dcc98f6418331e53982264adc4f69c8a93027b7",
+   "seen_at": "2026-12-19T09:57:54+00:00",
+   "txid": "4881dd5f61bb68e08ccb11710c02ae6f8e48cf12d59891c05aa8642e51786c6d"
+  },
+  {
+   "amount_zat": 100000,
+   "block_height": 4762020,
+   "direction": "in",
+   "memo_raw": "AQ1 BRF baspana-almaty:P1 ru JGNWWJB83H",
+   "pool": "ironwood",
+   "seen_at": "2026-12-19T10:02:47+00:00",
+   "txid": "250b124d9946bb4c2122232083407d3aadea4409846c9f80c7bc87573bccc4b8"
+  },
+  {
+   "amount_zat": 400000,
+   "block_height": 4762190,
+   "direction": "in",
+   "memo_raw": "AQ1|auyl-mektep|5C9FFBD9|",
+   "pool": "ironwood",
+   "seen_at": "2026-12-19T11:10:52+00:00",
+   "txid": "1c5042f10a381e4c079f8a1b3528c922be2a27d8ef03b8884e05754814ec238e"
+  },
+  {
+   "amount_zat": 1000000,
+   "block_height": 4762190,
+   "direction": "in",
+   "memo_raw": "AQ1|auyl-mektep|77S25X98|round Q4: school books",
+   "pool": "ironwood",
+   "seen_at": "2026-12-19T11:10:52+00:00",
+   "txid": "252ad922cffba4b9a71d9716abb3e26c4815c9b6f7cf9bfa821afb37a2805cc4"
+  },
+  {
+   "amount_zat": 10000,
+   "block_height": 4762191,
+   "direction": "out",
+   "memo_raw": "AQ1|auyl-mektep|PROP|P2|0a9ab84f58eff4540106d7e839315d0f8ae72e466890bf6953d8b58d9bedb65c",
+   "seen_at": "2026-12-19T11:11:52+00:00",
+   "txid": "cb7259d4312dbfa51e10735d7d3ab6eafeadaf63ec28630abdace1897c147e4c"
+  },
+  {
+   "amount_zat": 10000,
+   "block_height": 4762191,
+   "direction": "out",
+   "memo_raw": "AQ1|auyl-mektep|PROP|P3|70eff6493952cd48fac6acc4e800a361be54d05ef990f8d740bdffacfc1f06e4",
+   "seen_at": "2026-12-19T11:11:52+00:00",
+   "txid": "f64f68f81a43ae9d963a8ca87959049ecfcd77ecfd18092a7c64822d4b1e22fe"
+  },
+  {
+   "amount_zat": 10000,
+   "block_height": 4762195,
+   "direction": "in",
+   "memo_raw": "AQ1|auyl-mektep|VOTE|P2|5C9FFBD9|yes|0.77ZVN6Z6YNRD5BD6",
+   "pool": "ironwood",
+   "seen_at": "2026-12-19T11:13:08+00:00",
+   "txid": "36eba40447e1a363bebb77fdfdf4b16083a5fdfece979fa0c941aad316bbe130"
+  },
+  {
+   "amount_zat": 10000,
+   "block_height": 4762202,
+   "direction": "in",
+   "memo_raw": "AQ1|auyl-mektep|VOTE|P2|77S25X98|yes|0.ETT8NVDBBKV1N621",
+   "pool": "ironwood",
+   "seen_at": "2026-12-19T11:15:36+00:00",
+   "txid": "d39ca6eb89d3cd81f9f7e4fae0ecc21eb91821ff7e3e4ff79df2eb3b6037339e"
+  },
+  {
+   "amount_zat": 10000,
+   "block_height": 4762203,
+   "direction": "in",
+   "memo_raw": "AQ1|auyl-mektep|VOTE|P2|5C9FFBD9|no|1.4YJATY0X63VHWGME",
+   "pool": "ironwood",
+   "seen_at": "2026-12-19T11:15:46+00:00",
+   "txid": "0c12573f6ebbd07be2c94ca42f67e47056775d47ad4305290c027ba13cc174dd"
+  },
+  {
+   "amount_zat": 10000,
+   "block_height": 4762203,
+   "direction": "in",
+   "memo_raw": "AQ1|auyl-mektep|VOTE|P3|77S25X98|yes|1.6FX5APZQ00MGKWE7",
+   "pool": "ironwood",
+   "seen_at": "2026-12-19T11:15:46+00:00",
+   "txid": "236f9e0ca7f92fe9d247802a14fbad6111f53b6563061a53b3a5f35817ffc377"
+  },
+  {
+   "amount_zat": 10000,
+   "block_height": 4762206,
+   "direction": "out",
+   "memo_raw": "AQ1|auyl-mektep|VETO|P3|0217fd7571fc1fafedc4f1ffee86b4c0dc0c776fed6e1eb6aa52bd03f07f4584",
+   "seen_at": "2026-12-19T11:17:52+00:00",
+   "txid": "6725d53544a9d15c503c8039ab250bb05849656dabb4a44aa1d6c507e0407ea0"
+  },
+  {
+   "amount_zat": 520000,
+   "block_height": 4762234,
+   "direction": "out",
+   "memo_raw": "AQ1|auyl-mektep|OUT|P2|M1|invoice 7: first 2 books",
+   "seen_at": "2026-12-19T11:29:52+00:00",
+   "txid": "f2c258be6e43920475ad4f39f5b7f05a56fffca407da894d4d70f070c9e106ca"
+  },
+  {
+   "amount_zat": 10000,
+   "block_height": 4762235,
+   "direction": "out",
+   "memo_raw": "AQ1|auyl-mektep|RPT|P2|M1|ed10624dce1519e7480aa8ac32835fe400203f08223ebbccb3512a2067424664",
+   "seen_at": "2026-12-19T11:30:03+00:00",
+   "txid": "f0d23c28b8387b72c64508c57c916a2334d58e4d6f06bedc9afd3a5084d294ea"
+  },
+  {
+   "amount_zat": 100000,
+   "block_height": 4762511,
+   "direction": "in",
+   "memo_raw": "AQ1 ZCG ru 7ZE9C7GQ9F",
+   "pool": "ironwood",
+   "seen_at": "2026-12-19T13:18:59+00:00",
+   "txid": "e0618eac62ed5e1efcd8c763a243d87b2f52992a2b5b3d763bea876513be94c5"
+  },
+  {
+   "amount_zat": 323821,
+   "block_height": 4763011,
+   "direction": "in",
+   "memo_raw": "AQ1|dukeni-almaty|BWFVC0VA|#7 1000 KZT",
+   "pool": "ironwood",
+   "seen_at": "2026-12-19T16:48:09+00:00",
+   "txid": "29e605fdb89f5eefebf6276632b5f8d4491c46da255ff4fb9ee7f30fa281f137"
+  },
+  {
+   "amount_zat": 200000,
+   "block_height": 4763020,
+   "direction": "in",
+   "memo_raw": "AQ1|auyl-mektep|115X5DVS|path live: one donation",
+   "pool": "ironwood",
+   "seen_at": "2026-12-19T16:52:54+00:00",
+   "txid": "37dad24120f0c1317638b22f7958204b90a239588590ec3d637a3f5a96b50019"
+  },
+  {
+   "amount_zat": 97291,
+   "block_height": 4763052,
+   "direction": "in",
+   "memo_raw": "AQ1|dukeni-almaty|E7G2V9F5|#8 300 KZT",
+   "pool": "ironwood",
+   "seen_at": "2026-12-19T17:04:46+00:00",
+   "txid": "7001c6198300ff7777a1cd91093ccbc73c3b1b9e8aadaff73eeaf2f2b959cde7"
+  },
+  {
+   "amount_zat": 400000,
+   "block_height": 4763099,
+   "direction": "in",
+   "memo_raw": "AQ1|kitaphana-r3|9WAVAXBW|run 3: books",
+   "pool": "ironwood",
+   "seen_at": "2026-12-19T17:27:03+00:00",
+   "txid": "53a2a88c699eb3a0c7e5c37ea3df88001e612d83978cb5dc9c9d700a49d2b9a8"
+  },
+  {
+   "amount_zat": 200000,
+   "block_height": 4763102,
+   "direction": "in",
+   "memo_raw": "AQ1|kitaphana-r3|8STSY1ME|",
+   "pool": "ironwood",
+   "seen_at": "2026-12-19T17:28:06+00:00",
+   "txid": "7853de8b58394a35011a7ecfe7ca63c6aaa050abd6fe5be032dd1cd217227289"
+  },
+  {
+   "amount_zat": 10000,
+   "block_height": 4763107,
+   "direction": "out",
+   "memo_raw": "AQ1|kitaphana-r3|PROP|P4|6261354d0aaab5786b333f216288148378e99335a5e5dc118d0e580a7ea74ae6",
+   "seen_at": "2026-12-19T17:29:41+00:00",
+   "txid": "42b6f41a530ccfb0b67cec350ac2b6192886f49fac07e271f37292ad85d3f32a"
+  },
+  {
+   "amount_zat": 10000,
+   "block_height": 4763112,
+   "direction": "in",
+   "memo_raw": "AQ1|kitaphana-r3|VOTE|P4|9WAVAXBW|yes|0.TJRQF9VHQGBJ14PR",
+   "pool": "ironwood",
+   "seen_at": "2026-12-19T17:30:55+00:00",
+   "txid": "3f818539d279974e69f41adfa2b6e59efb8583ae0145f2d87c4d02bf9703a427"
+  },
+  {
+   "amount_zat": 10000,
+   "block_height": 4763116,
+   "direction": "in",
+   "memo_raw": "AQ1|kitaphana-r3|VOTE|P4|8STSY1ME|no|0.GH6CPNVRBQCA01Y3",
+   "pool": "ironwood",
+   "seen_at": "2026-12-19T17:31:55+00:00",
+   "txid": "d7f2cf82f4fa30ccaeba7f069ac8d3792dff76751293bf2a16091a73d21dfd20"
+  },
+  {
+   "amount_zat": 10000,
+   "block_height": 4763120,
+   "direction": "in",
+   "memo_raw": "AQ1|kitaphana-r3|RCOMMIT|P4|9BYZHHGV|0aedf259ac87b1d14d62c47c423f0b1a47ae8c18a8c9494af627ca3a5911909e|0.2QSA6WGPFA8J4VA9",
+   "pool": "ironwood",
+   "seen_at": "2026-12-19T17:33:56+00:00",
+   "txid": "ebea84bfd2e0ce6731224c5ed9db606f691271ec5edec20d22b135e6fad32ffb"
+  },
+  {
+   "amount_zat": 65240,
+   "block_height": 4763123,
+   "direction": "in",
+   "memo_raw": "AQ1|dukeni-almaty|CS5ZNJHB|#9 200 KZT",
+   "pool": "ironwood",
+   "seen_at": "2026-12-19T17:35:13+00:00",
+   "txid": "9ae84df89438e56f15cee40a15fca55802a8aa518ead7cecf43548aedfa0a053"
+  },
+  {
+   "amount_zat": 10000,
+   "block_height": 4763124,
+   "direction": "in",
+   "memo_raw": "AQ1|kitaphana-r3|RCOMMIT|P4|R7YB4W3J|589186b9d151de4a280f67cd57c10aa85b9d018ab01568203b967f6f889bf3b8|0.2EDYA9B4AXK48S20",
+   "pool": "ironwood",
+   "seen_at": "2026-12-19T17:35:36+00:00",
+   "txid": "739e9a6c4c6c20ab87ae34244e615a11ef692accdae1074fafd322e1be7b6ef7"
+  },
+  {
+   "amount_zat": 10000,
+   "block_height": 4763129,
+   "direction": "in",
+   "memo_raw": "AQ1|kitaphana-r3|RREVEAL|P4|9BYZHHGV|approve|7c6AxHuSYkejaFBuluNKj7bn8VTh5quo|1.WJ0BJTB7HAYNHDCN",
+   "pool": "ironwood",
+   "seen_at": "2026-12-19T17:37:08+00:00",
+   "txid": "9ffee934b9ecf6660dec22f64d8cedf01aac1562281423b32f205a2298a3445d"
+  },
+  {
+   "amount_zat": 10000,
+   "block_height": 4763134,
+   "direction": "in",
+   "memo_raw": "AQ1|kitaphana-r3|RREVEAL|P4|R7YB4W3J|approve|p4NzS2VH15P8GYwAg0wjgbmFfBcU4afo|1.KFNJMT349BAKMK6S",
+   "pool": "ironwood",
+   "seen_at": "2026-12-19T17:38:32+00:00",
+   "txid": "83771e36eb2570837dcf9e1cbe74889a1b75d1bcad666a78ff0f81209829524f"
+  },
+  {
+   "amount_zat": 155000,
+   "block_height": 4763159,
+   "direction": "out",
+   "memo_raw": "AQ1|kitaphana-r3|OUT|P4|M1|invoice 31: first 15 books",
+   "seen_at": "2026-12-19T17:47:38+00:00",
+   "txid": "60fe26605802d357b926671abf563715dede6a60718fdafcfddef73eeaf42257"
+  },
+  {
+   "amount_zat": 10000,
+   "block_height": 4763164,
+   "direction": "in",
+   "memo_raw": "AQ1|kitaphana-r3|DISPUTE|P4|8STSY1ME|not_delivered|1.XCJQ0Q8BD6848WBW",
+   "pool": "ironwood",
+   "seen_at": "2026-12-19T17:51:15+00:00",
+   "txid": "c6b82f79c3d9e9c10c9677964a9720c33f7c0291d652697d9c898a711352714c"
+  },
+  {
+   "amount_zat": 10000,
+   "block_height": 4763171,
+   "direction": "in",
+   "memo_raw": "AQ1|kitaphana-r3|RESOLVE|P4|GW11N613|uphold|MOR1:f3fc827004a33d5175bfec89c2ddd4ee3fa3a3d42207398482c50f2932f26eb3:136f7716cc1d18e7ad3cc926ad523611dc3931def7210a34127037a8a06d670b|0.MAJFFDYP2YHCJ2NJ",
+   "pool": "ironwood",
+   "seen_at": "2026-12-19T17:55:38+00:00",
+   "txid": "ac36c9bdfee2ae0f88aed23816d32792966fd6e0e5de8192aa4740c05d668bd4"
+  },
+  {
+   "amount_zat": 110000,
+   "block_height": 4763173,
+   "direction": "out",
+   "memo_raw": "AQ1|kitaphana-r3|OUT|P4|M2|invoice 32: other 15 books",
+   "seen_at": "2026-12-19T17:57:13+00:00",
+   "txid": "149999e3026b41300bb75924c0c42a4c595400ffc47927f4c9750c1df618c169"
+  }
+ ],
+ "rows_sha256": "cda9b9b7e6e9e7be70c1e987468d5665100301688111805f00dde5b930ba6c57",
+ "slugs": [
+  "auyl-mektep",
+  "baspana-almaty",
+  "kitaphana-r3"
+ ],
+ "tip_height": 4763173
+}
