@@ -68,16 +68,18 @@ def test_committed_record_matches_the_live_run():
     raw = json.loads(P.PUBLIC_RECORD.read_text(encoding="utf-8"))
     d = P.load_public()
     assert d is not None and d["orders"] == raw["orders"]
-    assert d["networks"] == ["test"] and d["mainnet_orders"] == 0
+    assert d["networks"] == ["main", "test"] and d["mainnet_orders"] == 1
     overpay = (ROOT / "docs" / "OVERPAY.md").read_text(encoding="utf-8")
     for r in d["orders"]:
         for tx in r["txids"]:
             assert tx in overpay, tx
         assert f"{r['ai_cost_cents']:g} cents" in overpay
-    t = d["totals"]
+    t, m = d["by_network"]["test"], d["by_network"]["main"]
     assert (t["orders"], t["model_orders"], t["template"], t["received_zat"]) == (5, 6, 1, 500000)
     assert t["ai_cost_cents"] == 3.0319 and t["net_cents"] == -3.0319
-    assert {k: v["orders"] for k, v in d["products"].items()} == {"report": 3, "brief": 1, "zcg": 1}
+    assert (m["orders"], m["received_zat"], m["ai_cost_cents"], m["breakeven_usd_per_zec"]) == (1, 100000, 0.4466, 4.47)
+    assert m["net_cents"] is None  # mainnet ZEC has a price: no net without one
+    assert {k: v["orders"] for k, v in d["products"].items()} == {"report": 4, "brief": 1, "zcg": 1}
     for k in ("nonce", "campaign", "lang", "text", "order_id", "4YE739S9HN", "baspana", "auyl"):
         assert k not in P.PUBLIC_RECORD.read_text(encoding="utf-8"), k
 
@@ -95,23 +97,25 @@ def _render(tmp_path: Path, payload: dict, lang: str = "en", hash_: str = "#/boo
 def test_books_page_in_english(tmp_path):
     page = _render(tmp_path, {"/api/meta": {"network": "testnet"}, "/api/paid-reports/ledger": P.load_public()})
     assert "Books of the paid AI service" in page
-    assert "The mainnet service has had 0 buyers so far." in page
+    assert "Mainnet so far: 1 paid order(s), 0.001 ZEC received, 0.4466 US cents of AI cost." in page
+    assert 'href="https://cipherscan.app/tx/5161a2d699a5d9675fe9c0009a7040bcb2d60164bd5b2909ca93032aa58e7a2a"' in page
+    assert "<td>mainnet</td>" in page and "0.003 TAZ + 0.001 ZEC" in page
     assert "testnet coins (TAZ), which have no market value" in page
     assert "Daily AI spending cap: 50 US cents per UTC day" in page
     assert 'href="https://testnet.cipherscan.app/tx/d545601f44624023f624a58b2ccbcfcf58f5ad82ad4a58398f878d840d263bb2"' in page
     assert page.count("<td>testnet</td>") >= 6  # the network on every order row and every day row
     assert "Pre-vote brief (BRF)" in page and "ZCG grants review (ZCG)" in page and "−3.0319" in page
-    assert page.count('<caption class="sr-only">') == 3 and '<th scope="col" class="num">' in page
+    assert page.count('<caption class="sr-only">') == 4 and '<th scope="col" class="num">' in page
     assert "4YE739S9HN" not in page
 
 
 @needs_node
-@pytest.mark.parametrize("lang,title,zero", [("kk", "Ақылы ЖИ қызметінің есебі", "0 сатып алушысы"),
-                                             ("ru", "Учёт платного ИИ-сервиса", "0 покупателей")])
+@pytest.mark.parametrize("lang,title,zero", [("kk", "Ақылы ЖИ қызметінің есебі", "Негізгі желіде әзірге: 1"),
+                                             ("ru", "Учёт платного ИИ-сервиса", "В основной сети пока: оплаченных заказов 1")])
 def test_books_page_speaks_kazakh_and_russian(tmp_path, lang, title, zero):
     page = _render(tmp_path, {"/api/meta": {"network": "testnet"}, "/api/paid-reports/ledger": P.load_public()}, lang)
     assert title in page and zero in page
-    for english in ("Books of the paid AI service", "Read this first", "By product", "Every order", "0 buyers"):
+    for english in ("Books of the paid AI service", "Read this first", "By product", "Every order", "Mainnet so far"):
         assert english not in page, english
 
 
@@ -156,3 +160,63 @@ def test_snapshot_carries_the_books(tmp_path):
     assert frozen["status"] == 200 and json.loads(frozen["body"]) == json.loads(json.dumps(P.load_public()))
     js = (tmp_path / "s" / "snapshot-data.js").read_text(encoding="utf-8")
     assert '"/api/paid-reports/ledger"' in js and "NONCE" not in frozen["body"]
+
+
+def test_zero_mainnet_orders_say_zero_buyers():
+    d = P.public_books(_book())
+    assert d["mainnet_orders"] == 0 and "main" not in d["by_network"]
+
+
+@needs_node
+def test_books_page_with_no_mainnet_order_says_zero_buyers(tmp_path):
+    page = _render(tmp_path, {"/api/meta": {"network": "testnet"}, "/api/paid-reports/ledger": P.public_books(_book())})
+    assert "The mainnet service has had 0 buyers so far." in page
+
+
+def _snapshot_payload() -> dict:
+    from tools import snapshot
+
+    books = P.load_public()
+    rec = snapshot.recorded_reports(books)
+    return {"/api/meta": {"network": "testnet"}, "/api/paid-reports/offer": {"enabled": False, "why_off": "snapshot",
+                                                                           "recorded": True},
+            "/api/paid-reports/recorded": rec, "/api/paid-reports/books": {"reports": 1, "delivered": 1,
+                                                                          "revenue_zat": 100000, "ai_cost_cents": 0.4466,
+                                                                          "self_funding": "unknown"}}
+
+
+def test_recorded_reports_carry_no_buyer_code():
+    from tools import snapshot
+
+    rec = snapshot.recorded_reports(P.load_public())
+    s = json.dumps(rec, ensure_ascii=False)
+    for nonce in ("4YE739S9HN", "G56R5D61RF", "K61H86KKC9", "JGNWWJB83H", "nonce"):
+        assert nonce not in s, nonce
+    by_tx = {r["txid"]: r for r in rec["reports"]}
+    assert len(by_tx) == 6 and sum(bool(r["text"]) for r in rec["reports"]) == 2
+    third = by_tx["49354f1e336c2571755a37576fc3d92117a3ca4b8f358190f5d7b3ef5aee3a66"]
+    assert (third["campaign"], third["lang"], third["network"], third["text"]) == ("baspana-almaty", "en", "test", None)
+    assert by_tx["5161a2d699a5d9675fe9c0009a7040bcb2d60164bd5b2909ca93032aa58e7a2a"]["network"] == "main"
+
+
+@needs_node
+def test_ai_page_in_the_snapshot_shows_the_recorded_reports(tmp_path):
+    page = _render(tmp_path, _snapshot_payload(), hash_="#/ai")
+    assert "This is a static copy of the site" in page and "Paid reports on record" in page
+    assert 'href="https://testnet.cipherscan.app/tx/49354f1e336c2571755a37576fc3d92117a3ca4b8f358190f5d7b3ef5aee3a66"' in page
+    assert 'href="https://cipherscan.app/tx/5161a2d699a5d9675fe9c0009a7040bcb2d60164bd5b2909ca93032aa58e7a2a"' in page
+    assert page.count("The text of this report is not in the committed record.") == 4
+    assert "Проект «Книги для сельской школы»" in page and 'lang="kk"' in page
+    assert 'id="ai-form"' not in page and "4YE739S9HN" not in page
+
+
+@needs_node
+def test_ai_page_escapes_hostile_recorded_reports(tmp_path):
+    p = _snapshot_payload()
+    r = p["/api/paid-reports/recorded"]["reports"][0]
+    r.update(product=EVIL, campaign=EVIL, lang=EVIL, network=EVIL, txid=EVIL, paid_at=EVIL, text=EVIL,
+             source=EVIL, charged_cents=EVIL)
+    page = _render(tmp_path, p, hash_="#/ai")
+    assert "&lt;img src=x" in page
+    for bad in BAD + ("<svg onload", "<img"):
+        assert bad not in page, bad

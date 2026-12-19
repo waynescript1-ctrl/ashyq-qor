@@ -92,11 +92,77 @@ def freeze(chain: str = "mock") -> dict[str, dict]:
             get(f"/api/report/{name}")
     books = public_books()
     if books is not None:
-        data[BOOKS_KEY] = {"status": 200, "body": json.dumps(books, ensure_ascii=False), "type": "application/json"}
+        def put(key: str, value) -> None:
+            data[key] = {"status": 200, "body": json.dumps(value, ensure_ascii=False), "type": "application/json"}
+
+        put(BOOKS_KEY, books)
+        # #/ai, read-only: no quote form, the recorded testnet payments and their reports, the totals
+        put("/api/paid-reports/offer", {"enabled": False, "why_off": "snapshot", "recorded": True,
+                                        "price_zat": books["price_zat"]})
+        put(RECORDED_KEY, recorded_reports(books))
+        # the #/ai totals panel shows one amount in ZEC: mainnet only (testnet TAZ is not ZEC; it is in #/books)
+        t = books.get("by_network", {}).get("main") or {"orders": 0, "delivered": 0, "received_zat": 0,
+                                                           "ai_cost_cents": 0.0}
+        put("/api/paid-reports/books", {"reports": t["orders"], "delivered": t["delivered"],
+                                        "revenue_zat": t["received_zat"], "ai_cost_cents": t["ai_cost_cents"],
+                                        "self_funding": "unknown", "network": "main", "revenue_cents": None})
     return data
 
 
 BOOKS_KEY = "/api/paid-reports/ledger"  # what #/books reads; only the static snapshot answers it
+RECORDED_KEY = "/api/paid-reports/recorded"  # #/ai in the snapshot: the recorded live testnet reports
+RUNS = ROOT / "docs" / "runs"
+REPORT_FIELDS = ("campaign", "lang", "source", "backend", "as_of_height", "delivered_at", "charged_cents")
+
+
+def _report_texts(path: Path = RUNS / "paid-report-live.reports.txt") -> dict[str, dict]:
+    """nonce -> fields and text of the reports recorded in full (docs/runs/paid-report-live.reports.txt)."""
+    out: dict[str, dict] = {}
+    try:
+        raw = path.read_text(encoding="utf-8")
+    except OSError:
+        return out
+    for block in raw.split("\n----"):
+        head, _, text = block.strip().partition("\n\n")
+        f = dict(line.split(": ", 1) for line in head.splitlines() if ": " in line)
+        if f.get("nonce"):
+            f["text"] = text.strip()
+            out[f["nonce"]] = f
+    return out
+
+
+def recorded_reports(books: dict) -> dict:
+    """Every paid order of the public books (txid, network, payment time, AI cost, text source), with the
+    campaign and language from its memo where the committed testnet export has it
+    (docs/runs/live-round.audit.json) and the delivered text where the record has it in full
+    (docs/runs/paid-report-live.reports.txt). The nonce (the buyer's code) is never copied."""
+    from core import paid_report as pr
+
+    try:
+        rows = json.loads((RUNS / "live-round.audit.json").read_text(encoding="utf-8")).get("rows") or []
+    except (OSError, ValueError):
+        rows = []
+    memos = {}
+    for r in rows:
+        m = pr.parse_paid_memo(r.get("memo_raw")) if r.get("direction") == "in" else None
+        if m and isinstance(r.get("txid"), str):
+            memos.setdefault(r["txid"], m)
+    texts, out = _report_texts(), []
+    for o in books.get("orders", []):
+        if not o["txids"]:
+            continue
+        tx = o["txids"][0]
+        m = memos.get(tx) or {}
+        full = texts.get(m.get("nonce") or "", {})
+        item = {"product": o["product"], "campaign": m.get("campaign"), "proposal": m.get("proposal"),
+                "lang": m.get("lang"), "network": o["network"], "txid": tx, "paid_at": o["paid_at"],
+                "received_zat": o["received_zat"], "charged_cents": o["ai_cost_cents"], "source": o["source"],
+                "status": o["status"], "text": full.get("text") or None}
+        for k in ("backend", "as_of_height", "delivered_at"):
+            if full.get(k):
+                item[k] = int(full[k]) if k == "as_of_height" and full[k].isdigit() else full[k]
+        out.append(item)
+    return {"explorer_tx": books.get("explorer_tx"), "reports": out}
 
 
 def public_books() -> dict | None:
