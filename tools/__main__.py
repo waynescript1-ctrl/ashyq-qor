@@ -31,6 +31,7 @@
 
 from __future__ import annotations
 
+import os
 import subprocess
 import sys
 
@@ -55,6 +56,12 @@ def _check(argv: list[str]) -> int:
 
 def main(argv: list[str] | None = None) -> int:
     argv = sys.argv[1:] if argv is None else argv
+    if sys.platform == "win32" and "MSYSTEM" in os.environ:
+        # Git Bash reads UTF-8, but Python writes to its pipes in the ANSI code page: paths with
+        # Cyrillic folder names would print as mojibake
+        for stream in (sys.stdout, sys.stderr):
+            if hasattr(stream, "reconfigure") and not stream.isatty():
+                stream.reconfigure(encoding="utf-8")
     if not argv or argv[0] in ("-h", "--help", "help"):
         print(__doc__)
         return 0
