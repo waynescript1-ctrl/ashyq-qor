@@ -137,17 +137,22 @@ class Audit:
 
 
 def audit(txs: Iterable[LedgerTx], slugs: Iterable[str], proposals: Iterable[Proposal], as_of: int,
-          *, require_anchor: bool = False, vote_rules: dict[str, VoteRule] | None = None) -> Audit:
+          *, require_anchor: bool = False, vote_rules: dict[str, VoteRule] | None = None,
+          seal_rules: dict[str, Any] | None = None) -> Audit:
     """Recompute totals and tallies at height ``as_of`` and check the invariants that need no server.
 
     ``vote_rules``: the campaigns' optional :class:`core.governance.VoteRule` (abstain, conflicts, delegation,
     self votes, weight cap), applied by the same ``tally_all`` as ``python -m tools quarterly``. A proposal of a
     campaign without a rule is checked exactly as before (same lines, same words).
+    ``seal_rules``: ``{slug: core.audit_seal.MorSeals}``, the rule ``milestone_needs_seal``: a milestone payout of
+    that campaign counts only after a verified Mör seal of its report, and each of its proposals gets the line
+    "milestone reports sealed". Campaigns without it: no new line.
     """
     slugs = sorted(set(slugs))
     rows = sorted(classify_all(at_height(txs, as_of), set(slugs)), key=_order)
     props = list(proposals)
-    res = tally_all(props, rows, as_of, require_anchor=require_anchor, vote_rules=vote_rules or None)
+    res = tally_all(props, rows, as_of, require_anchor=require_anchor, vote_rules=vote_rules or None,
+                    seal_rules=seal_rules or None)
     a = Audit(as_of=as_of, slugs=slugs, rows=rows, fund=totals(rows),
               campaigns={s: totals(rows, s) for s in slugs},
               tallies={pid: res[pid].to_dict() for pid in sorted(res)})
@@ -199,6 +204,10 @@ def audit(txs: Iterable[LedgerTx], slugs: Iterable[str], proposals: Iterable[Pro
         q = quorum_check(t)
         if q is not None:
             check(f"P{pid} quorum applied", *q)
+        if seal_rules and t["proposal"]["campaign_slug"] in seal_rules:
+            from .audit_seal import seal_check_line
+
+            check(*seal_check_line(pid, t))
     ps = pool_summary(rows)
     # Informational: a pool name is never a reason to fail (Orchard and Ironwood are both the fund's money).
     check("incoming pools are counted, none dropped", True,
@@ -615,6 +624,18 @@ def _vote_rules(a: argparse.Namespace, chain: Any) -> dict[str, VoteRule]:
     return load_vote_rules(a.fund)
 
 
+def _seal_rules(a: argparse.Namespace) -> dict[str, Any]:
+    """``{slug: MorSeals}`` for ``--milestone-needs-seal``; one evidence object shared by those campaigns."""
+    if not a.milestone_needs_seal:
+        return {}
+    if not (a.mor_proof and a.mor_seals):
+        raise ValueError("--milestone-needs-seal needs --mor-proof and --mor-seals")
+    from .audit_seal import load_mor
+
+    ev = load_mor(a.mor_proof, a.mor_seals)
+    return {s: ev for s in a.milestone_needs_seal}
+
+
 def _print_checks(title: str, lines: list[tuple[str, bool, str]]) -> None:
     print(f"\n{title}")
     for name, ok, detail in lines:
@@ -659,6 +680,13 @@ def main(argv: list[str] | None = None) -> int:
         p.add_argument("--as-of", type=int, help="audit height (default: the wallet's tip)")
         p.add_argument("--require-anchor", action="store_true")
         p.add_argument("--network", default="testnet", help="label written into reports (as the app's ZCASH_NETWORK)")
+        p.add_argument("--milestone-needs-seal", metavar="SLUG", action="append", default=[],
+                       help="campaign rule: a milestone payout counts only after a Mör seal of its report "
+                            "(needs --mor-proof and --mor-seals; docs/SEALED_MILESTONES.md)")
+        p.add_argument("--mor-proof", metavar="PATH", action="append", default=[],
+                       help="a Mör proof file (*.mor-proof.json) or a directory of them; repeatable")
+        p.add_argument("--mor-seals", metavar="FILE", help="the sealer's seal transactions: Mör's mor-seals/1 list "
+                                                          "or an ashyq-qor-export/1 file of the sealer's wallet")
 
     v = sub.add_parser("verify", help="recompute everything and compare with the app (PASS/FAIL)")
     common(v)
@@ -689,6 +717,7 @@ def main(argv: list[str] | None = None) -> int:
     try:
         chain, slugs, props, network = _source(a)
         a.vote_rules = _vote_rules(a, chain)
+        a.seal_rules = _seal_rules(a)
     except Exception as e:  # zecd unreachable, docker missing, bad key: say what, no traceback
         print(f"FAIL: cannot read the chain: {e}", file=sys.stderr)
         return 2
@@ -772,7 +801,8 @@ def _run(a: argparse.Namespace, chain: Any, slugs: list[str], props: list[Propos
               + (", with the app's answers" if app else "")
               + f"\ncheck it anywhere, offline: python -m core.audit verify --from-export {a.out}")
         return 0
-    res = audit(txs, slugs, props, as_of, require_anchor=a.require_anchor, vote_rules=getattr(a, "vote_rules", None))
+    res = audit(txs, slugs, props, as_of, require_anchor=a.require_anchor, vote_rules=getattr(a, "vote_rules", None),
+                seal_rules=getattr(a, "seal_rules", None))
 
     if a.cmd == "receipt":
         doc = receipt(res, a.code)
@@ -790,7 +820,8 @@ def _run(a: argparse.Namespace, chain: Any, slugs: list[str], props: list[Propos
                 print(f"no mined rows in {a.month}", file=sys.stderr)
                 return 1
             start, end = hs
-            res = audit(txs, slugs, props, min(end, as_of), require_anchor=a.require_anchor, vote_rules=getattr(a, "vote_rules", None))
+            res = audit(txs, slugs, props, min(end, as_of), require_anchor=a.require_anchor,
+                        vote_rules=getattr(a, "vote_rules", None), seal_rules=getattr(a, "seal_rules", None))
         out = Path(a.out)
         out.mkdir(parents=True, exist_ok=True)
         for name, data in report_files(res, start, network).items():

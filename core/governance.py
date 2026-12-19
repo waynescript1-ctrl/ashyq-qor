@@ -102,6 +102,14 @@ counted vote of the delegator overrides its delegation; weight handed to a deleg
 delegate's own delegate (no chains). ``Tally.delegation`` lists what each active delegation did. Without the
 rule DELEG memos hand over nothing, but their keys still raise the code's level (a revealed key can never
 be reused in a vote).
+
+Paid only after a sealed report (optional campaign rule ``milestone_needs_seal``, passed to :func:`tally_all` as
+``seal_rules={slug: check}``): a milestone payout counts only if its receipt names the Mör seal of the
+milestone's report, ``MOR1:<seal txid>:<document commitment>`` (:func:`seal_reference`), and ``check`` (in
+practice :class:`core.audit_seal.MorSeals`, offline, from Mör proof files and the sealer's exported seal
+transactions) confirms it. Otherwise the spend is flagged ``paid_without_sealed_report`` and not counted, like a
+spend after a veto; the entry carries ``seal`` with the reason. Without the rule nothing changes. Docs:
+docs/SEALED_MILESTONES.md.
 """
 
 from __future__ import annotations
@@ -134,6 +142,24 @@ ZIP1016_ONLY = (VOTED_EARLY, ABSTAIN_IGNORED, VETOED, PAID_WITHOUT_REPORT, MILES
 SELF_VOTE = "self_vote"  # vote status under VoteRule(exclude_self_votes=True), and the row flag of any self vote
 CONFLICT = "conflict"  # vote status under VoteRule(exclude_conflicted=True), and the row flag of a conflicted voter
 MAX_RECIPIENT_CODES = 50
+MILESTONE_NEEDS_SEAL = "milestone_needs_seal"  # the campaign rule's name (fund file, CLI, docs)
+PAID_WITHOUT_SEAL = "paid_without_sealed_report"  # spend flag under it
+_SEAL_REF_RE = re.compile(r"(?:^|\s)MOR1:([0-9a-f]{64}):([0-9a-f]{64})(?=\s|$)")
+
+
+def seal_reference(note: str) -> tuple[str, str] | None:
+    """``(seal txid, document commitment)`` named in a spend's receipt as ``MOR1:<txid>:<sha256>`` (lower-case hex,
+    a word of its own); None when the receipt names no seal. The first such word counts."""
+    m = _SEAL_REF_RE.search(note or "")
+    return (m.group(1), m.group(2)) if m else None
+
+
+def seal_receipt(txid: str, commitment: str, text: str = "") -> str:
+    """A receipt text that names a seal, for ``core.memo.spend_memo(..., milestone=n)``."""
+    ref = f"MOR1:{txid.strip().lower()}:{commitment.strip().lower()}"
+    if not seal_reference(ref):
+        raise ValueError("seal txid and commitment must be 64 hex characters each")
+    return f"{ref} {text}".strip()
 
 
 @dataclass(frozen=True)
@@ -506,15 +532,20 @@ def reports(ledger: Iterable[LedgerTx]) -> dict[tuple[str, int, int], list[dict[
 def tally_all(
     proposals: Iterable[Proposal], ledger: Iterable[LedgerTx], tip_height: int, *, require_anchor: bool = False,
     rules: dict[str, Zip1016Rule] | None = None, vote_rules: dict[str, VoteRule] | None = None,
+    seal_rules: dict[str, Any] | None = None,
 ) -> dict[int, Tally]:
     """Tally every proposal at once from the fund's ledger (all campaigns, all rows, each txid once).
 
     ``rules``: optional ``{campaign_slug: Zip1016Rule}``; campaigns without one keep the default rules.
     ``vote_rules``: optional ``{campaign_slug: VoteRule}`` (self votes excluded, weight cap per code).
+    ``seal_rules``: optional ``{campaign_slug: check}``, the rule ``milestone_needs_seal``. ``check(proposal_id,
+    milestone, ref, height)`` gets the receipt's :func:`seal_reference` (or None) and the spend's height and
+    returns a dict with ``ok`` (bool) and ``why``; a milestone payout without ``ok`` is ``paid_without_sealed_report``.
     """
     ledger = unique_rows(ledger)
     rules = rules or {}
     vote_rules = vote_rules or {}
+    seal_rules = seal_rules or {}
     props = {p.id: p for p in proposals}
     results: dict[int, Tally] = {}
     w_cache: dict[tuple[str, int], dict[str, int]] = {}
@@ -702,6 +733,11 @@ def tally_all(
             entry["flag"] = "before_finality"  # paid before the result was final (a reorg could still flip it)
         elif ms and r.rule is not None and _missing_report(r.milestones, entry["milestone"], h):
             entry["flag"] = PAID_WITHOUT_REPORT  # the previous milestone's report was not pinned first
+        seal_check = seal_rules.get(r.proposal.campaign_slug)
+        if ms and seal_check is not None and "flag" not in entry:
+            entry["seal"] = seal_check(r.proposal.id, entry["milestone"], seal_reference(entry["note"]), h)
+            if not entry["seal"].get("ok"):
+                entry["flag"] = PAID_WITHOUT_SEAL  # the milestone's report was not sealed (or the seal does not check)
         r.spends.append(entry)
         if _confirmed(t) and "flag" not in entry:
             r.spent_zat += t.amount_zat

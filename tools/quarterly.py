@@ -12,6 +12,7 @@ Sources (all read only what a viewing key shows):
   --abstain, --abstain-in-quorum   a VoteRule on every campaign: abstain is a vote (and counts for the quorum)
   --exclude-conflicted    a VoteRule on every campaign: votes of a proposal's declared conflicted_codes do not count
   --delegation            a VoteRule on every campaign: DELEG memos hand a code's weight to its delegate
+  --milestone-needs-seal SLUG --mor-proof PATH --mor-seals FILE   milestone payouts count only after a Mör seal
 
 Same chain data and heights give byte-identical files. Docs: docs/GOVERNANCE_FIT.md ("ZIP 1016 in small").
 """
@@ -53,7 +54,7 @@ def _safe(s: Any) -> str:
 
 def rule_audit(txs: Iterable[LedgerTx], slugs: Iterable[str], proposals: Iterable[Proposal], as_of: int,
                rules: dict[str, Zip1016Rule] | None, vote_rules: dict[str, VoteRule] | None = None,
-               ) -> tuple[dict[int, dict[str, Any]], list[tuple[str, bool, str]]]:
+               seal_rules: dict[str, Any] | None = None) -> tuple[dict[int, dict[str, Any]], list[tuple[str, bool, str]]]:
     """core.audit's invariants, with the per-proposal lines recomputed under ``rules``.
 
     The fund-wide lines (unique rows, raised, balance, pools) come from core.audit unchanged; the
@@ -62,7 +63,7 @@ def rule_audit(txs: Iterable[LedgerTx], slugs: Iterable[str], proposals: Iterabl
     """
     props = list(proposals)
     a = audit(txs, slugs, props, as_of)
-    res = tally_all(props, a.rows, as_of, rules=rules, vote_rules=vote_rules)
+    res = tally_all(props, a.rows, as_of, rules=rules, vote_rules=vote_rules, seal_rules=seal_rules)
     tallies = {pid: res[pid].to_dict() for pid in sorted(res)}
     checks = [c for c in a.checks if not c[0].startswith("P")]
     for pid, t in tallies.items():
@@ -94,7 +95,15 @@ def rule_audit(txs: Iterable[LedgerTx], slugs: Iterable[str], proposals: Iterabl
                 ok_q = True
             checks.append((f"P{pid} {'zip1016 ' if t.get('rule') else ''}quorum applied", ok_q,
                            f"{t['status']}: took part {took} of quorum {t['quorum_zat']} zat"))
+        if seal_rules and p_slug(t) in seal_rules:  # rule milestone_needs_seal (docs/SEALED_MILESTONES.md)
+            from core.audit_seal import seal_check_line
+
+            checks.append(seal_check_line(pid, t))
     return tallies, checks
+
+
+def p_slug(t: dict[str, Any]) -> str:
+    return t["proposal"]["campaign_slug"]
 
 
 # --- the report -------------------------------------------------------------------------
@@ -102,11 +111,12 @@ def rule_audit(txs: Iterable[LedgerTx], slugs: Iterable[str], proposals: Iterabl
 
 def quarterly(txs: Iterable[LedgerTx], slugs: Iterable[str], proposals: Iterable[Proposal], tip: int,
               from_h: int, to_h: int, rules: dict[str, Zip1016Rule] | None = None,
-              source: str = "", vote_rules: dict[str, VoteRule] | None = None) -> dict[str, Any]:
+              source: str = "", vote_rules: dict[str, VoteRule] | None = None,
+              seal_rules: dict[str, Any] | None = None) -> dict[str, Any]:
     """Incoming, decisions, payouts and flags of the heights ``from_h..to_h`` (state as of ``to_h``)."""
     as_of = min(to_h, tip)
     slugs = sorted(set(slugs))
-    tallies, checks = rule_audit(txs, slugs, proposals, as_of, rules, vote_rules)
+    tallies, checks = rule_audit(txs, slugs, proposals, as_of, rules, vote_rules, seal_rules)
     a = audit(txs, slugs, proposals, as_of)
     rows = [r for r in a.rows if r.block_height is not None and from_h <= r.block_height <= as_of]
     incoming: dict[str, dict[str, int]] = {}
@@ -134,7 +144,8 @@ def quarterly(txs: Iterable[LedgerTx], slugs: Iterable[str], proposals: Iterable
             if s["block_height"] is not None and from_h <= s["block_height"] <= as_of:
                 payouts.append({"proposal": pid, "campaign": p["campaign_slug"], "block_height": s["block_height"],
                                 "txid": s["txid"], "milestone": s.get("milestone"), "amount_zat": s["amount_zat"],
-                                "flag": s.get("flag", ""), "counted": not s.get("flag")})
+                                "flag": s.get("flag", ""), "counted": not s.get("flag"),
+                                **({"seal": s["seal"]} if "seal" in s else {})})
         for v in t["votes"]:  # votes of codes declared conflicted on this proposal, counted or not
             if v.get("conflict") and v["block_height"] is not None and from_h <= v["block_height"] <= as_of:
                 conflicts.append({"proposal": pid, "campaign": p["campaign_slug"], "block_height": v["block_height"],
@@ -165,6 +176,7 @@ def quarterly(txs: Iterable[LedgerTx], slugs: Iterable[str], proposals: Iterable
     return {"source": source, "from_height": from_h, "to_height": as_of, "campaigns": slugs,
             "rules": {s: r.to_dict() for s, r in sorted((rules or {}).items())},
             **({"vote_rules": {s: r.to_dict() for s, r in sorted(vote_rules.items())}} if vote_rules else {}),
+            **({"seal_rules": sorted(seal_rules)} if seal_rules else {}),
             "incoming": incoming, "decisions": decisions, "payouts": payouts, "flags": flags, "milestones": notes,
             **({"conflicts": conflicts} if conflicts else {}),
             **({"delegations": delegations} if delegations else {}),
@@ -192,6 +204,9 @@ def to_markdown(q: dict[str, Any]) -> str:
                  + (f", weight cap {_zec(r['weight_cap_zat'])} ZEC per code" if r.get("weight_cap_zat") else "") + ".")
     if q.get("vote_rules"):
         L.append("")
+    for s in q.get("seal_rules", []):
+        L += [f"Rule `milestone_needs_seal` on `{s}`: a milestone payout counts only after a Mör seal of its report "
+              "(proof checked offline).", ""]
     L += ["## Incoming", "", "| Campaign | Donations | ZEC | Votes | ZEC |", "|---|---|---|---|---|"]
     for s, c in sorted(q["incoming"].items()):
         L.append(f"| {s} | {c['donations']} | {_zec(c['donations_zat'])} | {c['votes']} | {_zec(c['votes_zat'])} |")
@@ -207,6 +222,15 @@ def to_markdown(q: dict[str, Any]) -> str:
         L.append(f"| {p['block_height']} | {'P' + str(p['proposal']) if p['proposal'] else ''} "
                  f"| {'M' + str(p['milestone']) if p['milestone'] else ''} | {_zec(p['amount_zat'])} | {what} "
                  f"| {p['flag']} |")
+    sealed = [p for p in q["payouts"] if "seal" in p]
+    if sealed:
+        L += ["", "## Sealed milestone reports", "", "| Block | Proposal | Milestone | Seal tx | Seal block | Result |",
+              "|---|---|---|---|---|---|"]
+        for p in sealed:
+            s = p["seal"]
+            res = "sealed before payment" if s.get("ok") else f"paid without a sealed report ({s.get('why')})"
+            L.append(f"| {p['block_height']} | P{p['proposal']} | M{p['milestone']} | {str(s.get('txid', ''))[:16]} "
+                     f"| {s.get('seal_height', '')} | {res} |")
     if q["milestones"]:
         L += ["", "## Milestone reports", "", "| Proposal | Milestone | Due | Report | Overdue | Spent / amount ZEC |",
               "|---|---|---|---|---|---|"]
@@ -253,7 +277,8 @@ def to_csv(q: dict[str, Any]) -> str:
     for p in q["payouts"]:
         w.writerow(["payout", p["block_height"], p["txid"], p["campaign"] or "", f"P{p['proposal']}" if p["proposal"] else "",
                     f"M{p['milestone']}" if p["milestone"] else "", p["amount_zat"],
-                    "counted" if p["counted"] else "not counted", p["flag"], p.get("kind") or "grant"])
+                    "counted" if p["counted"] else "not counted", p["flag"],
+                    (p.get("kind") or "grant") + (f" seal {p['seal'].get('txid', '')}" if "seal" in p else "")])
     for m in q["milestones"]:
         w.writerow(["milestone", m["report_height"] or "", "", "", f"P{m['proposal']}", f"M{m['milestone']}",
                     m["spent_zat"], "overdue" if m["overdue"] else "ok", "milestone_overdue" if m["overdue"] else "",
@@ -347,6 +372,11 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--delegation", action="store_true", help="DELEG memos hand a code's weight to its delegate")
     ap.add_argument("--exclude-conflicted", action="store_true",
                     help="votes of a proposal's declared conflicted_codes do not count")
+    ap.add_argument("--milestone-needs-seal", metavar="SLUG", action="append", default=[],
+                    help="campaign rule: a milestone payout counts only after a Mör seal of its report")
+    ap.add_argument("--mor-proof", metavar="PATH", action="append", default=[],
+                    help="a Mör proof file or a directory of them (with --milestone-needs-seal)")
+    ap.add_argument("--mor-seals", metavar="FILE", help="the sealer's seal transactions (mor-seals/1 or an export)")
     a = ap.parse_args(argv)
     from .report import safe_stdout
 
@@ -357,7 +387,15 @@ def main(argv: list[str] | None = None) -> int:
     if from_h > to_h:
         ap.error("--from must not be above --to")
     vote_rules = _vote_rules(a, slugs)
-    q = quarterly(txs, slugs, props, tip, from_h, to_h, rules, source, vote_rules)
+    seal_rules = None
+    if a.milestone_needs_seal:
+        if not (a.mor_proof and a.mor_seals):
+            ap.error("--milestone-needs-seal needs --mor-proof and --mor-seals")
+        from core.audit_seal import load_mor
+
+        ev = load_mor(a.mor_proof, a.mor_seals)
+        seal_rules = {s: ev for s in a.milestone_needs_seal}
+    q = quarterly(txs, slugs, props, tip, from_h, to_h, rules, source, vote_rules, seal_rules)
     md, cs = write(q, Path(a.out))
     k = sum(1 for _, ok, _ in q["checks"] if ok)
     print(f"{md}\n{cs}\nblocks {q['from_height']}..{q['to_height']}: {len(q['decisions'])} decisions, "
