@@ -1523,7 +1523,7 @@ python infra/live.py status</code></pre>
         <h2 id="ai-rep-h" tabindex="-1">${head}</h2>
         ${brief ? aiBriefBody(v, lang) : `<p class="ai-text" lang="${lang}">${esc(v.text)}</p>`}
         <p class="ai-check" role="note">${t("ai_checked", { h: num(v.as_of_height || 0) })}</p>
-        <p class="hint">${t(v.source === "model" ? "ai_src_model" : "ai_src_template", { b: esc(v.backend || "none") })} ${t("ai_cost", { c: cents(v.charged_cents) })}</p>
+        <p class="hint">${t((v.source === "model" || v.source === "model_retry") ? "ai_src_model" : "ai_src_template", { b: esc(v.backend || "none") })} ${t("ai_cost", { c: cents(v.charged_cents) })}</p>
         ${v.demo ? `<p class="memo-warn" role="note">${t("ai_demo_report")}</p>` : ""}
         ${v.note ? `<details class="tech"><summary>${t("ai_tech")}</summary><p><code>${esc(v.note)}</code></p></details>` : ""}
       </article>`;
