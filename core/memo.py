@@ -85,7 +85,8 @@ _VOTE_KEY_RE = re.compile(rf"^([0-9]{{1,3}})\.([{CROCKFORD}]{{{VOTE_KEY_LEN}}})$
 _NORMALIZE = str.maketrans({"I": "1", "L": "1", "O": "0", "-": None, " ": None})
 
 MemoKind = Literal["donation", "spend", "vote", "anchor", "veto", "report", "deleg", "foreign", "empty",
-                   "dispute", "resolve"]  # the last two only from parse_dispute_memo
+                   "dispute", "resolve", "vcommit", "vreveal"]  # dispute/resolve only from parse_dispute_memo,
+# vcommit/vreveal only from core.ballot (parse_memo reads all four as "foreign")
 
 
 class MemoError(ValueError):

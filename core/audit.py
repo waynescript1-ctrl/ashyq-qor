@@ -41,7 +41,7 @@ from pathlib import Path
 from typing import Any, Iterable
 
 from .explorer import tx_template, tx_url
-from .governance import DisputeRule, ReviewDrawRule, VoteRule, load_proposal, tally_all
+from .governance import DisputeRule, ReviewDrawRule, SecretBallotRule, VoteRule, load_proposal, tally_all
 from .memo import MemoError, normalize_donor_code, parse_memo, parse_period_seal
 from .models import POOL_NOTE, LedgerTx, Proposal, ZAT_PER_ZEC
 from .sync import classify_tx
@@ -141,7 +141,8 @@ def audit(txs: Iterable[LedgerTx], slugs: Iterable[str], proposals: Iterable[Pro
           *, require_anchor: bool = False, vote_rules: dict[str, VoteRule] | None = None,
           seal_rules: dict[str, Any] | None = None, review_rules: dict[str, ReviewDrawRule] | None = None,
           block_hashes: dict[int, str] | None = None, dispute_rules: dict[str, DisputeRule] | None = None,
-          dispute_seal: Any = None, period_seals: dict[str, Any] | None = None) -> Audit:
+          dispute_seal: Any = None, period_seals: dict[str, Any] | None = None,
+          ballot_rules: dict[str, SecretBallotRule] | None = None) -> Audit:
     """Recompute totals and tallies at height ``as_of`` and check the invariants that need no server.
 
     ``vote_rules``: the campaigns' optional :class:`core.governance.VoteRule` (abstain, conflicts, delegation,
@@ -161,13 +162,17 @@ def audit(txs: Iterable[LedgerTx], slugs: Iterable[str], proposals: Iterable[Pro
     every spend of that campaign mined after a reporting period ended (under a proposal or not) must cite the Mör
     seal of that period's outputs; a proposal's payout without it is ``paid_without_period_seal``, and the campaign
     gets the line "payouts cite the last period seal". Campaigns without it: no new line.
+    ``ballot_rules``: ``{slug: SecretBallotRule}``, the rule ``secret_ballot`` (core/ballot.py): votes are sealed
+    until the deadline and count only when opened in the reveal window. Each proposal of such a campaign gets the
+    lines "sealed ballots: no choice public before the deadline" and "counted ballots open their commitments".
+    Campaigns without it: no new line.
     """
     slugs = sorted(set(slugs))
     rows = sorted(classify_all(at_height(txs, as_of), set(slugs)), key=_order)
     props = list(proposals)
     res = tally_all(props, rows, as_of, require_anchor=require_anchor, vote_rules=vote_rules or None,
                     seal_rules=seal_rules or None, dispute_rules=dispute_rules or None, dispute_seal=dispute_seal,
-                    period_seals=period_seals or None)
+                    period_seals=period_seals or None, ballot_rules=ballot_rules or None)
     a = Audit(as_of=as_of, slugs=slugs, rows=rows, fund=totals(rows),
               campaigns={s: totals(rows, s) for s in slugs},
               tallies={pid: res[pid].to_dict() for pid in sorted(res)})
@@ -248,6 +253,11 @@ def audit(txs: Iterable[LedgerTx], slugs: Iterable[str], proposals: Iterable[Pro
             from .disputes import check_lines as dispute_lines
 
             for line in dispute_lines(pid, t):
+                check(*line)
+        if "ballot" in t:
+            from .ballot import check_lines as ballot_lines
+
+            for line in ballot_lines(pid, t):
                 check(*line)
     for slug in sorted(period_seals or {}):
         check(*period_seal_payouts(slug, period_seals[slug], rows, a.tallies, as_of))
@@ -340,6 +350,18 @@ def review_rules_of(campaigns: Iterable[dict[str, Any]]) -> dict[str, ReviewDraw
     """``{slug: ReviewDrawRule}`` for the campaigns of a fund file that declare ``review_draw``."""
     return {str(c.get("slug")): ReviewDrawRule.from_dict(c["review_draw"], f"campaign {c.get('slug')!r}: review_draw")
             for c in campaigns if isinstance(c, dict) and c.get("review_draw") is not None}
+
+
+def ballot_rules_of(campaigns: Iterable[dict[str, Any]]) -> dict[str, SecretBallotRule]:
+    """``{slug: SecretBallotRule}`` for the campaigns of a fund file that declare ``secret_ballot``."""
+    return {str(c.get("slug")): SecretBallotRule.from_dict(c["secret_ballot"],
+                                                           f"campaign {c.get('slug')!r}: secret_ballot")
+            for c in campaigns if isinstance(c, dict) and c.get("secret_ballot") is not None}
+
+
+def load_ballot_rules(path: str | Path) -> dict[str, SecretBallotRule]:
+    doc = json.loads(Path(path).read_text(encoding="utf-8"))
+    return ballot_rules_of(doc.get("campaigns", [])) if isinstance(doc, dict) else {}
 
 
 def load_review_rules(path: str | Path) -> dict[str, ReviewDrawRule]:
@@ -626,7 +648,8 @@ def export_doc(txs: Iterable[LedgerTx], tip: int, slugs: Iterable[str], proposal
                app: tuple[dict[str, Any], list[dict[str, Any]]] | None = None,
                vote_rules: dict[str, VoteRule] | None = None, review_rules: dict[str, ReviewDrawRule] | None = None,
                block_hashes: dict[int, str] | None = None,
-               dispute_rules: dict[str, DisputeRule] | None = None) -> dict[str, Any]:
+               dispute_rules: dict[str, DisputeRule] | None = None,
+               ballot_rules: dict[str, SecretBallotRule] | None = None) -> dict[str, Any]:
     """Everything an audit needs, in one file: the raw chain rows (only what a viewing key shows; campaign,
     donor code and kind are re-derived from the memo on import), the published campaigns and proposals,
     and optionally the app's own answers to compare with. ``rows_sha256`` lets two people check they
@@ -647,6 +670,8 @@ def export_doc(txs: Iterable[LedgerTx], tip: int, slugs: Iterable[str], proposal
         doc["block_hashes"] = {str(h): v for h, v in sorted((block_hashes or {}).items())}
     if dispute_rules:  # rule dispute_window: only when a campaign has it
         doc["dispute_rules"] = {s: r.to_dict() for s, r in sorted(dispute_rules.items())}
+    if ballot_rules:  # rule secret_ballot: only when a campaign has it
+        doc["ballot_rules"] = {s: r.to_dict() for s, r in sorted(ballot_rules.items())}
     if app is not None:
         doc["app"] = {"campaigns": app[0], "proposals": app[1]}
     return doc
@@ -690,6 +715,12 @@ class ExportChain:
         if not isinstance(raw, dict):
             raise ValueError("dispute_rules must be an object")
         return {s: DisputeRule.from_dict(r, f"dispute_rules.{s}") for s, r in raw.items()}
+
+    def ballot_rules(self) -> dict[str, SecretBallotRule]:
+        raw = self.doc.get("ballot_rules") or {}
+        if not isinstance(raw, dict):
+            raise ValueError("ballot_rules must be an object")
+        return {s: SecretBallotRule.from_dict(r, f"ballot_rules.{s}") for s, r in raw.items()}
 
     def list_transactions(self) -> list[LedgerTx]:
         out = []
@@ -769,6 +800,15 @@ def _dispute_rules(a: argparse.Namespace, chain: Any) -> dict[str, DisputeRule]:
     if a.mock:
         return {}
     return load_dispute_rules(a.fund)
+
+
+def _ballot_rules(a: argparse.Namespace, chain: Any) -> dict[str, SecretBallotRule]:
+    """The campaigns' ``secret_ballot`` rules: from the export, or from the fund file (the demo chain has none)."""
+    if getattr(a, "from_export", None):
+        return chain.ballot_rules()
+    if a.mock:
+        return {}
+    return load_ballot_rules(a.fund)
 
 
 def _dispute_seal(a: argparse.Namespace) -> Any:
@@ -920,6 +960,7 @@ def main(argv: list[str] | None = None) -> int:
         a.dispute_rules = _dispute_rules(a, chain)
         a.dispute_seal = _dispute_seal(a)
         a.period_seals = _period_seals(a)
+        a.ballot_rules = _ballot_rules(a, chain)
     except Exception as e:  # zecd unreachable, docker missing, bad key: say what, no traceback
         print(f"FAIL: cannot read the chain: {e}", file=sys.stderr)
         return 2
@@ -1003,7 +1044,8 @@ def _run(a: argparse.Namespace, chain: Any, slugs: list[str], props: list[Propos
         if a.api or a.mock:
             app = api_snapshot(a.api, slugs) if a.api else inprocess_snapshot(slugs)
         doc = export_doc(txs, as_of, slugs, props, network, app, getattr(a, "vote_rules", None),
-                         getattr(a, "review_rules", None), hashes, getattr(a, "dispute_rules", None))
+                         getattr(a, "review_rules", None), hashes, getattr(a, "dispute_rules", None),
+                         getattr(a, "ballot_rules", None))
         Path(a.out).write_bytes(canonical_json(doc))
         print(f"{a.out}: {len(doc['rows'])} rows at block {as_of}, rows sha256 {doc['rows_sha256']}"
               + (", with the app's answers" if app else "")
@@ -1012,7 +1054,8 @@ def _run(a: argparse.Namespace, chain: Any, slugs: list[str], props: list[Propos
     res = audit(txs, slugs, props, as_of, require_anchor=a.require_anchor, vote_rules=getattr(a, "vote_rules", None),
                 seal_rules=getattr(a, "seal_rules", None), review_rules=getattr(a, "review_rules", None),
                 block_hashes=hashes, dispute_rules=getattr(a, "dispute_rules", None),
-                dispute_seal=getattr(a, "dispute_seal", None), period_seals=getattr(a, "period_seals", None))
+                dispute_seal=getattr(a, "dispute_seal", None), period_seals=getattr(a, "period_seals", None),
+                ballot_rules=getattr(a, "ballot_rules", None))
 
     if a.cmd == "receipt":
         doc = receipt(res, a.code)
@@ -1034,7 +1077,7 @@ def _run(a: argparse.Namespace, chain: Any, slugs: list[str], props: list[Propos
                         vote_rules=getattr(a, "vote_rules", None), seal_rules=getattr(a, "seal_rules", None),
                         review_rules=getattr(a, "review_rules", None), block_hashes=hashes,
                         dispute_rules=getattr(a, "dispute_rules", None), dispute_seal=getattr(a, "dispute_seal", None),
-                        period_seals=getattr(a, "period_seals", None))
+                        period_seals=getattr(a, "period_seals", None), ballot_rules=getattr(a, "ballot_rules", None))
         out = Path(a.out)
         out.mkdir(parents=True, exist_ok=True)
         for name, data in report_files(res, start, network).items():
