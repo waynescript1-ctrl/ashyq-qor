@@ -34,17 +34,22 @@ command, all already on the campaign page. Text with a donor code, vote key or v
 No new chain logic: the usual proposal, vote and spend flow (`docs/ARCHITECTURE.md`).
 
 1. `data/inference_usage.json` counts every model call: tokens, cents authorized vs charged; no text, not in git.
+   Overpay charges are fractions of a cent (`captured_cents` 0.4761 of an authorized 5 on a live call): they
+   are read as decimals to 4 places, never rounded to whole cents.
 2. `python -m tools explain --cost` shows the month's calls, the cost in ZEC (`INFERENCE_USD_PER_ZEC`
    for reported charges, `INFERENCE_ZEC_PER_1K_TOKENS` for other paid endpoints) and its share of
-   the fund's balance.
+   the fund's balance. `--from-overpay` adds the account's own orders and credits (GET only).
 3. `knowledge/inference_proposal.json` is a ready draft: campaign `ai-helper`, proposal P90 "Pay for the
-   helper's AI inference this month". Overpay credits are loaded in ZEC at overpay.com/credits/load;
+   helper's AI inference this month". Overpay credits are loaded in ZEC at overpay.com/credits/load
+   (or the address from `GET /api/v1/merchant_credits/allowance_address`);
    the recipient is the ZEC address that page shows (now a marked PLACEHOLDER). Set it and the amount
    from step 2, copy both into the fund file, publish with `python infra/live.py propose --draft 90`.
    Donors vote; the fund pays only an approved proposal, and the payment shows in the audit.
 
 ## Honest status
 
-`overpay` follows Overpay's public docs (orders API, AI Inference listing), tested only against a local
-stub (`tests/test_inference.py`): not yet called against the live service; no account, key or credits
-yet. The helper earns nothing by itself: donors decide each month whether its cost is worth paying.
+`overpay` follows Overpay's public docs (orders API, AI Inference listing) and is tested against a local
+stub (`tests/test_inference.py`). On 2026-12-19 it was called against the live service: 4 orders, all
+delivered and accepted by the guard, 0.35 to 0.48 US cents each. The helper itself earns nothing: donors
+decide each month whether its cost is worth paying. The paid AI report ([OVERPAY.md](OVERPAY.md)) is the
+part that earns: a buyer pays in ZEC for one report, and its books show whether that covers the inference.
