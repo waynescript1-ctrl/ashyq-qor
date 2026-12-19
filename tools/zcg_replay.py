@@ -10,10 +10,15 @@ applies to its own spends (core/governance.py, rule ``zip1016``). No chain acces
                      on forum.zcashcommunity.com (milestone reports). --limit N grants (default 40)
 
 What the checks mean (our model, not ZCG's process):
-  milestone_overdue     an unpaid milestone of an open grant whose estimated date in the tracker has passed
-                        and for which no report was found by that date
-  paid_without_report   milestone k+1 paid while no report of milestone k was found before that day
-                        (core.governance._missing_report with days in place of block heights)
+  milestone_overdue     an unpaid milestone of an open grant whose estimated date in the tracker has passed,
+                        with no report post since the last payout by that date
+  paid_without_report   a payout with no report post since the previous payout day (payouts in date order,
+                        the first one is not checked; core.governance._missing_report with days for heights)
+
+A "report post" is a post by the author of the grant's forum thread, after the approval day, of at least
+200 characters that says report, update, progress or milestone. Grants report monthly, per milestone or
+in other threads, and labels in the tracker are not always in payout order, so a report is matched to the
+payout window it falls in, not to a milestone number.
   decision days         from submission to the committee's decision, against a 30-day public review
   size vs quorum        a grant's size in ZEC next to the 420,000 ZEC a ZIP 1016 coinholder vote must reach
   model fit             core.governance.check_milestones: positive amounts adding up, at most 12 milestones
@@ -160,7 +165,6 @@ def _grant(app: tuple[int, dict[str, str]], rows: list[tuple[int, dict[str, str]
             "usd_disbursed_cents": parse_usd_cents(_col(r, "USD Disbursed")),
             "row_status": _col(r, "Grant Status") or None,
             "source": sheet_row_url(GID_GRANTS, n),
-            "report": None,
         })
     amounts = [m["amount_usd_cents"] for m in milestones]
     days = _col(t, "Decision Turnaround")
@@ -177,6 +181,7 @@ def _grant(app: tuple[int, dict[str, str]], rows: list[tuple[int, dict[str, str]
                                else None, "source": g_src},
         "application_url": _col(t, "Grant Platform Link") or None,
         "forum_url": forum,
+        "report_posts": None,  # filled by fetch from the forum; None = not read, [] = read, none found
         "milestones": milestones,
     }
 
@@ -191,23 +196,15 @@ def _grant_status(rows: Iterable[dict[str, str]]) -> str | None:
 
 # --- milestone reports on the forum ---------------------------------------------------------
 
-_REPORT_WORDS = re.compile(r"\b(complete[ds]?|completion|report|delivered|deliverables?|finished|achieved|update|done)\b",
-                           re.I)
-_MS = re.compile(r"milestones?\s*#?\s*(\d{1,2})(?:\s*(?:-|–|—|to|and|&|,)\s*#?\s*(\d{1,2}))?", re.I)
+_REPORT_WORDS = re.compile(r"\b(reports?|updates?|progress|milestones?)\b", re.I)
+REPORT_MIN_CHARS = 200
 
 
-def milestone_numbers(text: str) -> set[int]:
-    """Milestone numbers a post says it reports on: 'Milestone 3', 'Milestones 2–6', 'milestone 1 and 2'."""
-    if not _REPORT_WORDS.search(text):
-        return set()
-    out: set[int] = set()
-    for a, b in _MS.findall(text):
-        lo, hi = int(a), int(b) if b else int(a)
-        if lo <= hi <= lo + 24:
-            out.update(range(lo, hi + 1))
-        else:
-            out.update({lo, hi})
-    return out
+def is_report_post(text: str) -> bool:
+    """A post that reads like a report: at least REPORT_MIN_CHARS of text naming a report, update, progress or a
+    milestone. It says nothing about the report's quality."""
+    t = re.sub(r"\s+", " ", text or "").strip()
+    return len(t) >= REPORT_MIN_CHARS and bool(_REPORT_WORDS.search(t))
 
 
 def plain(cooked: str) -> str:
@@ -219,28 +216,21 @@ def topic_id(url: str | None) -> int | None:
     return int(m.group(1)) if m else None
 
 
-def find_reports(posts: list[dict[str, Any]], author: str, approved: str) -> dict[int, dict[str, str]]:
-    """Earliest post per milestone number by the thread's author after the approval day.
+def find_reports(posts: list[dict[str, Any]], author: str, approved: str) -> list[dict[str, str]]:
+    """Report posts ({url, date}, by date) of the thread's author on or after the approval day.
 
     ``posts`` are Discourse posts ({topic_id, post_number, username, created_at, text}). Only the author of the
-    grant thread counts (a team may post from other accounts: those reports are not found).
+    grant thread counts (a team may post from other accounts: those reports are not found). No usernames or
+    texts are kept, only the link and the day.
     """
-    found: dict[int, dict[str, str]] = {}
-    for p in sorted(posts, key=lambda p: p["created_at"]):
+    out = []
+    for p in sorted(posts, key=lambda p: (p["created_at"], p["post_number"])):
         day = p["created_at"][:10]
         if p.get("username") != author or day < approved or p.get("post_number") == 1:
             continue
-        for n in milestone_numbers(p["text"]):
-            found.setdefault(n, {"url": f"{FORUM}/t/{p['topic_id']}/{p['post_number']}", "date": day})
-    return found
-
-
-def attach_reports(grant: dict[str, Any], reports: dict[int, dict[str, str]]) -> None:
-    """Match reports to milestones by their label number in the tracker (a label like '1.5' matches none)."""
-    for m in grant["milestones"]:
-        lab = m["label"] or ""
-        if lab.isdigit() and int(lab) in reports:
-            m["report"] = dict(reports[int(lab)], found_by="forum: post by the grant thread's author")
+        if is_report_post(p["text"]):
+            out.append({"url": f"{FORUM}/t/{p['topic_id']}/{p['post_number']}", "date": day})
+    return out
 
 
 def _get(url: str) -> bytes:
@@ -284,7 +274,7 @@ def fetch(limit: int, get: Callable[[str], bytes] = _get, pause: float = 1.0) ->
             notes.append(f"{g['project']}: forum thread not read ({type(e).__name__})")
             continue
         if author and g["approved"]["value"]:
-            attach_reports(g, find_reports(posts, author, g["approved"]["value"]))
+            g["report_posts"] = find_reports(posts, author, g["approved"]["value"])
     return {
         "as_of": dt.date.today().isoformat(),
         "sources": {
@@ -314,18 +304,29 @@ def _day(s: str) -> int:
     return dt.date.fromisoformat(s).toordinal()
 
 
-def to_proposal_milestones(g: dict[str, Any]) -> list[dict[str, Any]]:
-    """The grant's milestones in our model: amount in cents as the unit, the estimated date as the due day,
-    and a found report as ``{"block_height": day}`` (days stand in for block heights)."""
+def label(m: dict[str, Any]) -> str:
+    lab = m["label"] or str(m["seq"])
+    return f"M{lab}" if re.fullmatch(r"[\d.]+", lab) else lab
+
+
+def _first_after(reports: list[dict[str, str]], day: int) -> int | None:
+    """The day of the first report post after ``day``."""
+    return next((_day(r["date"]) for r in reports if _day(r["date"]) > day), None)
+
+
+def payout_windows(g: dict[str, Any]) -> list[dict[str, Any]]:
+    """Payout days in order as our milestones: one per distinct day, ``due_height`` = 2 * day, and the report of
+    that window = the first report post after it, at height 2 * its day. A payout of window i + 1 is then looked at
+    by core.governance._missing_report at height 2 * day + 1: a report posted on the payout day counts as before it
+    (a day is much coarser than a block)."""
+    reports = g.get("report_posts") or []
+    days = sorted({_day(m["paid"]) for m in g["milestones"] if m["paid"]})
     out = []
-    for m in g["milestones"]:
-        item: dict[str, Any] = {"title_kk": f"M{m['label'] or m['seq']}", "title_ru": f"M{m['label'] or m['seq']}",
-                                "title_en": f"M{m['label'] or m['seq']}", "amount_zat": m["amount_usd_cents"] or 0}
-        due = m["estimate"] or m["paid"]
-        if due:
-            item["due_height"] = _day(due)  # every milestone is a reporting point, as in ZIP 1016
-        if m["report"]:
-            item["report"] = {"block_height": _day(m["report"]["date"])}
+    for d in days:
+        item: dict[str, Any] = {"day": d, "due_height": 2 * d}
+        r = _first_after(reports, d)
+        if r is not None:
+            item["report"] = {"block_height": 2 * r}
         out.append(item)
     return out
 
@@ -333,41 +334,41 @@ def to_proposal_milestones(g: dict[str, Any]) -> list[dict[str, Any]]:
 def check_grant(g: dict[str, Any], as_of: str) -> dict[str, Any]:
     from core.governance import MAX_MILESTONES, _missing_report, check_milestones
 
-    ms = to_proposal_milestones(g)
+    model = [{"title_kk": label(m), "title_ru": label(m), "title_en": label(m), "amount_zat": m["amount_usd_cents"] or 0}
+             for m in g["milestones"]]
     fit = []
     try:
-        check_milestones(ms and [{k: v for k, v in m.items() if k != "report"} for m in ms],
-                         sum(m["amount_zat"] for m in ms))
+        check_milestones(model, sum(m["amount_zat"] for m in model))
     except ValueError as e:
         fit.append(str(e))
-    if len(ms) > MAX_MILESTONES:
-        fit[:] = [f"{len(ms)} milestones, our model allows at most {MAX_MILESTONES}"]
+    if len(model) > MAX_MILESTONES:
+        fit[:] = [f"{len(model)} milestones, our model allows at most {MAX_MILESTONES}"]
     zero = sum(1 for m in g["milestones"] if not m["amount_usd_cents"])
-    paid_before_report, report_not_found = [], []
-    for k, m in enumerate(g["milestones"][1:], 2):
-        if not m["paid"] or not _missing_report(ms, k, _day(m["paid"])):
-            continue
-        prev = g["milestones"][k - 2]
-        (paid_before_report if prev["report"] else report_not_found).append(f"M{m['label'] or m['seq']}")
+    reports = g.get("report_posts")
+    judged = reports is not None
+    windows = payout_windows(g)
+    flagged_days = {w["day"] for i, w in enumerate(windows[1:], 2)
+                    if judged and _missing_report(windows, i, w["due_height"] + 1)}
+    no_report = [label(m) for m in g["milestones"] if m["paid"] and _day(m["paid"]) in flagged_days]
     overdue = []
-    if g["status"]["value"] == "Open":
-        for m, item in zip(g["milestones"], ms):
+    if g["status"]["value"] == "Open" and judged:
+        start = windows[-1]["day"] if windows else _day(g["approved"]["value"]) - 1
+        rep = _first_after(reports, start)
+        for m in g["milestones"]:
             if m["paid"] or not m["estimate"]:
                 continue
-            rep = item.get("report")
-            late = rep["block_height"] > item["due_height"] if rep else _day(as_of) > item["due_height"]
-            if late:
-                overdue.append({"milestone": f"M{m['label'] or m['seq']}", "estimate": m["estimate"],
-                                "days_past": _day(as_of) - item["due_height"],
+            due = _day(m["estimate"])
+            if (rep > due) if rep is not None else _day(as_of) > due:  # the rule of core.governance.tally_all
+                overdue.append({"milestone": label(m), "estimate": m["estimate"], "days_past": _day(as_of) - due,
                                 "amount_usd_cents": m["amount_usd_cents"]})
     paid = [m for m in g["milestones"] if m["paid"]]
     return {
         "paid_milestones": len(paid),
         "paid_usd_cents": sum(m["amount_usd_cents"] or 0 for m in paid),
         "paid_zec": round(sum(m["zec_disbursed"] or 0 for m in paid), 4),
-        "reports_found": sum(1 for m in g["milestones"] if m["report"]),
-        "paid_without_report": paid_before_report,
-        "paid_report_not_found": report_not_found,
+        "reports_found": len(reports) if judged else None,
+        "payouts_checked": max(0, len(windows) - 1) if judged else 0,
+        "paid_without_report": no_report,
         "milestone_overdue": overdue,
         "zero_amount_milestones": zero,
         "model_fit": fit,
@@ -414,10 +415,14 @@ def render(data: dict[str, Any], r: dict[str, Any]) -> str:
     approved = sum(g["approved_usd_cents"]["value"] or 0 for g, _ in rows)
     paid_usd = sum(c["paid_usd_cents"] for _, c in rows)
     paid_zec = sum(c["paid_zec"] for _, c in rows)
-    reps = sum(c["reports_found"] for _, c in rows)
+    reps = sum(c["reports_found"] or 0 for _, c in rows)
+    read = sum(1 for _, c in rows if c["reports_found"] is not None)
+    with_reps = sum(1 for _, c in rows if c["reports_found"])
+    checked = sum(c["payouts_checked"] for _, c in rows)
     pwr = [(g, c) for g, c in rows if c["paid_without_report"]]
-    pnf = sum(len(c["paid_report_not_found"]) for _, c in rows)
-    pnf_grants = sum(1 for _, c in rows if c["paid_report_not_found"])
+    pwr_days = sum(len({m["paid"] for m in g["milestones"] if label(m) in c["paid_without_report"] and m["paid"]})
+                   for g, c in pwr)
+    usd_only = sum(1 for g, _ in rows for m in g["milestones"] if m["paid"] and not m["zec_disbursed"])
     od = [(g, c) for g, c in rows if c["milestone_overdue"]]
     od_ms = sum(len(c["milestone_overdue"]) for _, c in od)
     od_usd = sum(o["amount_usd_cents"] or 0 for _, c in od for o in c["milestone_overdue"])
@@ -457,7 +462,8 @@ def render(data: dict[str, Any], r: dict[str, Any]) -> str:
         f"| Approved (sum of milestone amounts) | {_usd(approved)} |",
         f"| Milestones | {ms_total}, of them paid {paid_ms} |",
         f"| Paid | {_usd(paid_usd)} in milestone amounts, {paid_zec:,.2f} ZEC disbursed |",
-        f"| Milestone reports found on the forum | {reps} of {ms_total} milestones |",
+        f"| Paid without a ZEC amount in the tracker | {usd_only} milestones (paid in USD or not stated) |",
+        f"| Forum threads read | {read} of {n}; report posts found: {reps}, in {with_reps} grants |",
         f"| Decision time (submission to decision) | median {_median(days)} days, range {days[0] if days else '-'} to "
         f"{days[-1] if days else '-'}; {early} of {n} under {REVIEW_DAYS} days |",
         f"| Grant size at the tracker's ZEC price (${(price or 0) / 100:,.2f}) | "
@@ -466,13 +472,12 @@ def render(data: dict[str, Any], r: dict[str, Any]) -> str:
         "## What our rules would show",
         "",
         f"- **milestone_overdue**: {od_ms} unpaid milestones in {len(od)} open grants ({_usd(od_usd)}) are past the "
-        "estimated date in the tracker with no report found by then. An estimate in the tracker is a plan, not a "
-        "deadline the grantee agreed to, and it may simply not have been updated.",
-        f"- **paid_without_report**: {sum(len(c['paid_without_report']) for _, c in pwr)} payouts in {len(pwr)} grants "
-        "came on or before the day of the earliest forum post we found reporting the previous milestone. "
-        f"For {pnf} more payouts in {pnf_grants} grants we found no report of the previous milestone at all: the "
-        "report may be elsewhere (GitHub, a call, a post by a teammate, a monthly update without the word "
-        "\"milestone\"), so this is a gap in our search, not a finding about the grant.",
+        "estimated date in the tracker with no report post found since the last payout by that date. An estimate "
+        "in the tracker is a plan, not a deadline the grantee agreed to, and it may simply not have been updated.",
+        f"- **paid_without_report**: of {checked} payout days we could check (every payout day after a grant's "
+        f"first), {pwr_days} in {len(pwr)} grants had no report post in the grant's thread since the previous "
+        "payout day. This is what our rule would flag, and it is a limit of our search as much as of the record: "
+        "the report may be in another thread, on GitHub, in a call or from a teammate's account.",
         f"- **review window**: {early} of {n} decisions came less than {REVIEW_DAYS} days after submission. Under "
         "ZIP 1016's coinholder process an application is public for 30 days before the vote; ZCG's committee "
         "process has no such rule, so this only shows how the two processes differ in time.",
@@ -486,7 +491,7 @@ def render(data: dict[str, Any], r: dict[str, Any]) -> str:
         "",
         "## Per grant",
         "",
-        "| Approved | Project | Status | USD approved | Paid (milestones) | ZEC paid | Reports found | Decision days | "
+        "| Approved | Project | Status | USD approved | Paid (milestones) | ZEC paid | Report posts | Decision days | "
         "Flags |",
         "|---|---|---|---:|---:|---:|---:|---:|---|",
     ]
@@ -496,22 +501,25 @@ def render(data: dict[str, Any], r: dict[str, Any]) -> str:
             flags.append("milestone_overdue " + ", ".join(f"{o['milestone']} (+{o['days_past']}d)"
                                                          for o in c["milestone_overdue"]))
         if c["paid_without_report"]:
-            flags.append("paid_without_report " + ", ".join(c["paid_without_report"]))
-        if c["paid_report_not_found"]:
-            flags.append(f"report not found before {len(c['paid_report_not_found'])} payouts")
+            pw = c["paid_without_report"]
+            flags.append("paid_without_report " + (", ".join(pw) if len(pw) <= 4 else f"{len(pw)} milestones"))
+        if c["reports_found"] is None:
+            flags.append("forum thread not read")
         if c["model_fit"]:
             flags.append("model fit: " + c["model_fit"][0])
         name = f"[{_cell(g['project'])}]({g['forum_url']})" if g["forum_url"] else _cell(g["project"])
         out.append(f"| {g['approved']['value']} | {name} | {g['status']['value']} | "
                    f"{_usd(g['approved_usd_cents']['value'])} | {_usd(c['paid_usd_cents'])} "
                    f"({c['paid_milestones']}/{len(g['milestones'])}) | {c['paid_zec']:,.2f} | "
-                   f"{c['reports_found']} | {g['decision_days']['value'] if g['decision_days']['value'] is not None else 'unknown'} | "
+                   f"{'unknown' if c['reports_found'] is None else c['reports_found']} | {g['decision_days']['value'] if g['decision_days']['value'] is not None else 'unknown'} | "
                    f"{'; '.join(flags) or '-'} |")
     out += [
         "",
         "## What these rules cannot judge",
         "",
-        "- Whether the work was done or done well. A found post says a milestone was reported, not that it was met.",
+        "- Whether the work was done or done well. A report post is a post that reads like a report (at least "
+        f"{REPORT_MIN_CHARS} characters naming a report, update, progress or milestone); it says something was "
+        "reported, not that a milestone was met.",
         "- Off-chain context: committee minutes, calls, private agreements on dates, changed scope, a milestone "
         "split or merged after approval. The tracker's estimates are not agreed deadlines.",
         "- Reports outside the grant's forum thread or by another account than the thread's author.",
@@ -523,7 +531,9 @@ def render(data: dict[str, Any], r: dict[str, Any]) -> str:
         f"- Public data as of {r['as_of']}; dates are those the tracker states (decision dates as entered after "
         "committee meetings), not dates of on-chain transactions.",
         "- Our rules are a model, not ZCG's process. They were written for a fund whose spends and reports are "
-        "pinned on chain in memos; here days stand in for block heights and a forum post for a pinned report.",
+        "pinned on chain in memos; here days stand in for block heights and a forum post for a pinned report. "
+        "Payouts are taken in date order (the tracker's milestone order is not always the payout order), payouts "
+        "on the same day form one window, and a report posted on the payout day counts as before it.",
         "- \"Not found\" means our search did not find it. If a value is unknown it is null in grants.json, never guessed.",
         f"- {n} grants out of the tracker's list, chosen by the fixed rule above; not a sample of quality.",
     ]
