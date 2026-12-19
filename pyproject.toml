@@ -26,3 +26,4 @@ packages = ["core", "api", "bot", "tools"]
 testpaths = ["tests"]
 pythonpath = ["."]
 addopts = "-q"
+filterwarnings = ["ignore:Using `httpx` with `starlette.testclient` is deprecated"]
