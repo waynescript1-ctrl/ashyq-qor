@@ -14,27 +14,31 @@ First commit `8acb9c3` (2026-12-16 23:19). Last commit before the start: `fb6da7
 
 ## During the event (from 2026-12-19 11:00, UTC+5)
 
-Range: `git log --no-merges fb6da7d..HEAD`. At the time of writing:
+Range: `git log --no-merges fb6da7d..HEAD`. Grouped by what was built (merge commits left out):
 
-| Commit | What |
+| Commits | What |
 |---|---|
-| `68a70ec` | Video capture: run-2 explorer pages, terminal replays of the committed audit and crosscheck, the `#/verify` beat |
-| `c883483` | Narrated main video of run 2 (voice per beat in en, kk, ru, captions, output check) |
-| `ad697c0`, `e1cb46b` | README first screen and the reviewer path starting from the replay snapshot |
-| `8fd095c`, `a2d1361` | Inference adapter: `local`, `http` and `overpay` backends for the plain-words audit, with a strict fact guard; `explain --cost` |
-| `56cffdb` | Draft proposal: donors vote on paying the helper's inference in ZEC |
-| `f86682b`, `8d161b2` | Tests for the adapter (against a local stub only) and [AI_HELPER.md](AI_HELPER.md) |
-| `7d8f5b6`, `b3debe5` | Regenerated numbers |
-| this file | README restructured to the event's template, this build log, [SUBMISSION.md](SUBMISSION.md) |
+| `68a70ec`, `c883483` | Video: run-2 explorer pages, terminal replays of the committed audit and crosscheck, the `#/verify` beat; narrated main video (en, kk, ru) |
+| `ad697c0`, `e1cb46b`, `920e265`, `fa10030` | README to the event's template, reviewer path from the replay snapshot, this build log, [SUBMISSION.md](SUBMISSION.md) |
+| `8fd095c`, `a2d1361`, `56cffdb`, `f86682b`, `8d161b2` | Inference adapter (`local`, `http`, `overpay`) for the plain-words audit with a strict fact guard; `explain --cost`; draft proposal for donors to pay the helper's inference; [AI_HELPER.md](AI_HELPER.md) |
+| `7c3fbd8`, `ad71fdb`, `6f7fed1`, `d5b99b7` | Paid AI report: pay 0.001 ZEC with a memo, get the audit in plain words; Overpay charges read as fractional cents; two live testnet payments delivered ([OVERPAY.md](OVERPAY.md)) |
+| `988fe5a`, `eb6f280`, `39c1262`, `e9ee98b`, `2c1a56a`, `ee7d79b`, `7ec907e`, `68c56fe` | Paid reports hands-off: daily AI spend cap, `PAID_REPORTS=1` background watcher in `python -m api`, the `#/ai` page (kk, ru, en) with QR, status, report and books; a third live payment delivered by the server on its own |
+| `441304f`, `a9e4c64` | Proposals with conflict-of-interest disclosure and milestones; [GOVERNANCE_FIT.md](GOVERNANCE_FIT.md) |
+| `86ee416`, `89aa19c`, `22173e3`, `dc82f7e` | `python -m tools club demo` and `club budget` (student club voting and participatory budgeting on DEMO DATA, [CLUB_VOTING.md](CLUB_VOTING.md)); the Compare page |
+| `32c226e`, `eac3d34` | Attack tests for every privacy and security claim; [THREAT_MODEL.md](THREAT_MODEL.md) "who sees what" and "claims and proofs" |
+| `2b3a673`, `3d48f52`, `d47bf23`, `00f9f6b` | Tally fixes: a duplicated donation row no longer doubles a vote weight; votes are judged block by block, so a same-block copy counts for no one |
+| `a3de148`, `7cb725e`, `575d9f0`, `59328b0`, `c32aaa7`, `a1a0836`, `7e3cdaa`, `ffd4d0b`, `7294a85`, `9c50347` | `python -m tools quickstart`; install steps for Ubuntu, Git Bash and PowerShell; quieter output; Node 18 support; a newcomer's timed run ([REVIEWER_RUN.md](REVIEWER_RUN.md)) |
+| `7d8f5b6`, `b3debe5`, `3b486ce`, `26816e7`, `68d1ddf`, `21653da`, `2a90982`, `6fc187f`, `9558579` | Regenerated numbers (test count, page weight) |
 
-Later commits during the event are listed by the command above and in the README timeline.
+Outside this repository, during the event: two pull requests to Unstoppable Wallet, [#10080](https://github.com/horizontalsystems/unstoppable-wallet-android/pull/10080) (read the ZIP-321 memo, label and message from `zcash:` links) and [#10081](https://github.com/horizontalsystems/unstoppable-wallet-android/pull/10081) (remove an unused memo decoder), both open. Later commits are listed by the command above and in the README timeline.
 
 ## Third-party code and licenses
 
 - Python packages (`requirements.txt`, `requirements-dev.txt`, exact pins, not vendored): FastAPI (MIT), Starlette, uvicorn, httpx (BSD-3-Clause), h11, pydantic, pydantic-core, pytest (MIT), qrcode (BSD), Pillow (MIT-CMU), aiogram (MIT), aiohttp, yarl, multidict (Apache-2.0).
 - Vendored files: BIP-39 English word list `bot/bip39_english.txt` (from bitcoin/bips); fonts Golos Text and Literata in `web/fonts/` (SIL OFL 1.1, license texts beside them).
 - Run as separate programs, not shipped: zecd 0.11.0-rc1 and zebra 8.0.0 container images; ffmpeg, Playwright and edge-tts (video and screenshot tools only).
-- No source code was copied from other projects. The Unstoppable Wallet patches in [UNSTOPPABLE_FIXES.md](UNSTOPPABLE_FIXES.md) are our changes to that MIT-licensed project, kept as docs.
+- Used as a service, no code: Overpay's inference API (optional rewording and paid reports).
+- No source code was copied from other projects. The Unstoppable Wallet patches in [UNSTOPPABLE_FIXES.md](UNSTOPPABLE_FIXES.md) are our changes to that MIT-licensed project; two are submitted upstream as the pull requests above.
 
 ## AI assistance
 
