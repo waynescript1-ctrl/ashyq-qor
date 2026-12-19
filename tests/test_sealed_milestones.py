@@ -244,3 +244,15 @@ def test_example_export_in_the_docs(capsys):
     assert "PASS: 9/9 checks" in capsys.readouterr().out
     assert audit_main(args) == 0  # without the rule: the default audit, no seal line
     assert "PASS: 8/8 checks" in capsys.readouterr().out
+
+
+def test_run2_quarterly_report_is_still_the_sealed_document(tmp_path):
+    """Without the rule the run-2 quarterly report keeps its bytes: they still match the commitment sealed by Mör."""
+    from tools.quarterly import main as quarterly_main
+
+    run2 = Path(__file__).resolve().parents[1] / "docs" / "runs" / "live-run-2.audit.json"
+    assert quarterly_main(["--from-export", str(run2), "--out", str(tmp_path)]) == 0
+    for pr in load_proofs([PROOFS]):
+        if pr["file"].startswith("quarterly-0-4761185."):
+            data = (tmp_path / pr["file"]).read_bytes()
+            assert hashlib.sha256(bytes.fromhex(pr["salt"]) + data).hexdigest() == pr["commitment"]
