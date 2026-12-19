@@ -115,12 +115,16 @@
   "text": "41",
   "source": "python -m tools redteam"
  },
+ "tests_browser": {
+  "text": "11",
+  "source": "tools/project_numbers.py browser_test_ids"
+ },
  "tests_passed": {
-  "text": "2183",
+  "text": "2182",
   "source": "pytest --collect-only -q, minus tests that need optional extras"
  },
  "tests_skipped": {
-  "text": "1",
+  "text": "2",
   "source": "tools/project_numbers.py OPTIONAL_TESTS"
  },
  "tests_total": {
