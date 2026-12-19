@@ -2,6 +2,7 @@
 
 CHAIN=mock  deterministic MockChain with demo campaigns and proposals (no network, no keys)
 CHAIN=zecd  watch-only zecd wallet (core/chain_zecd.py); campaigns and proposals from FUND_FILE
+CHAIN=replay  the recorded second live testnet run from its committed files (api/replay.py): read-only, not live
 """
 from __future__ import annotations
 
@@ -66,9 +67,10 @@ class Settings:
             return default if not v else v not in ("0", "false", "no", "off")
 
         bday = os.environ.get("VIEWING_KEY_BIRTHDAY", "").strip()
+        replay = os.environ.get("CHAIN", "").strip().lower() == "replay"
         return cls(
-            rate_limit=flag("RATE_LIMIT", True) or flag("PUBLIC_DEMO", False),  # a public demo is always limited
-            public_demo=flag("PUBLIC_DEMO", False),
+            rate_limit=flag("RATE_LIMIT", True) or flag("PUBLIC_DEMO", False) or replay,  # a public demo is always limited
+            public_demo=flag("PUBLIC_DEMO", False) or replay,
             sandbox=flag("DEMO_SANDBOX", True),
             sandbox_url=os.environ.get("SANDBOX_URL", "").strip(),
             explorer_tx=os.environ.get("EXPLORER_TX_URL", "").strip(),
@@ -159,8 +161,13 @@ class Backend:
             from core.chain_zecd import ZecdChain
 
             self.chain = ZecdChain.from_env()
+        elif settings.chain == "replay":
+            from .replay import ReplayChain
+
+            self.chain = ReplayChain()
         else:
-            raise ValueError(f"CHAIN must be mock or zecd, got {settings.chain!r}")
+            raise ValueError(f"CHAIN must be mock, zecd or replay, got {settings.chain!r}")
+        self.replay: dict | None = getattr(self.chain, "replay", None)  # the recorded run, not a live chain
 
         if isinstance(self.chain, MockChain):
             seed_demo(self.store, self.chain)
@@ -429,11 +436,15 @@ class Backend:
     @property
     def report_network(self) -> str:
         # the same label `python -m core.audit` writes, so both produce identical bytes
+        if self.replay:
+            return self.chain.network
         return "demo (MockChain)" if isinstance(self.chain, MockChain) else self.s.network
 
     @property
     def explorer_tx(self) -> str | None:
         """Explorer URL template for the page; none on the demo chain unless set explicitly."""
+        if self.replay:  # the run's txids are real testnet transactions
+            return explorer_mod.tx_template(self.chain.network, self.s.explorer_tx)
         if isinstance(self.chain, MockChain) and not self.s.explorer_tx:
             return None
         return explorer_mod.tx_template(self.s.network, self.s.explorer_tx)
@@ -461,7 +472,8 @@ class Backend:
             start, end = hs
             a = self._audit(end)
         files = audit_mod.report_files(a, start, self.report_network)
-        src = "--mock" if isinstance(self.chain, MockChain) else "--zecd"
+        src = (f"--from-export {self.replay['export']} --require-anchor" if self.replay
+               else "--mock" if isinstance(self.chain, MockChain) else "--zecd")
         return {
             "month": month, "months": months, "from_height": start, "as_of_height": a.as_of,
             "network": self.report_network,

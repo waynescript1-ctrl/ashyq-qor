@@ -980,8 +980,10 @@ zecd run</code></pre>
     const months = m.months.map((x) => `<option value="${esc(x)}" ${x === m.month ? "selected" : ""}>${esc(x)}</option>`).join("");
     // on the demo chain the testnet command still applies to the real fund key in infra/
     const demo = state.meta.chain === "mock";
+    const rp = state.meta.replay;  // the recorded run: its own key file, nothing live to compare with
     const bday = demo ? "$(cat infra/fund.birthday.txt)" : (state.meta.viewing_key_birthday ?? "<birthday>");
-    const apiArg = demo ? "" : ` --api ${location.origin}`;
+    const apiArg = demo || rp ? "" : ` --api ${location.origin}`;
+    const ufvkFile = rp && /^[\w./-]+$/.test(rp.ufvk_file || "") ? rp.ufvk_file : "infra/fund.ufvk.txt";
     main.innerHTML = `
       <nav class="crumbs"><a href="#/">${t("all")}</a></nav>
       <h1 class="camp-title">${t("audit_title")}</h1>
@@ -1035,7 +1037,7 @@ zecd run</code></pre>
         <h2 id="v2-h">${t("ver2_title")}</h2>
         <ol>
           <li>${t("ver2_1")}<pre><code>python -m core.audit verify --mock</code></pre></li>
-          <li>${t("ver2_2")}<pre><code>python -m core.audit verify --ufvk infra/fund.ufvk.txt --birthday ${esc(bday)}${esc(apiArg)}</code></pre></li>
+          <li>${t("ver2_2")}<pre><code>python -m core.audit verify --ufvk ${esc(ufvkFile)} --birthday ${esc(bday)}${esc(apiArg)}</code></pre></li>
           <li>${t("ver2_3")}<pre><code>${esc(m.command)}</code></pre></li>
         </ol>
       </section>`;
@@ -1342,7 +1344,7 @@ python infra/live.py status</code></pre>
     main.querySelector(".vf").addEventListener("click", (ev) => {
       const b = ev.target.closest("[data-vf]"); if (!b) return;
       if (b.dataset.vf === "sample") run(sample);
-      else run(async () => { await lib(); const d = JSON.parse(new TextDecoder().decode(await sample())); return AqVerify.tamper(d, "ledger.csv", "50000000", "50000001"); });
+      else run(async () => { await lib(); const d = JSON.parse(new TextDecoder().decode(await sample())); const tw = window.__SAMPLE_TAMPER__ || ["50000000", "50000001"]; return AqVerify.tamper(d, "ledger.csv", tw[0], tw[1]); });
     });
     ["dragover", "dragenter"].forEach((n) => drop.addEventListener(n, (ev) => { ev.preventDefault(); drop.classList.add("over"); }));
     ["dragleave", "drop"].forEach((n) => drop.addEventListener(n, () => drop.classList.remove("over")));
@@ -1410,7 +1412,8 @@ python infra/live.py status</code></pre>
     document.documentElement.lang = state.lang;
     const demo = document.getElementById("demo-banner");
     if (demo) {  // the public demo (and its frozen snapshot) says so first; the mock chain has its own line
-      const pub = state.meta.snapshot ? "snapshot_banner" : state.meta.public_demo && state.meta.chain !== "mock" ? "public_demo_banner" : "demo_banner";
+      // a replay of the recorded testnet run says so before anything else: it is not a live chain
+      const pub = state.meta.replay ? "replay_banner" : state.meta.snapshot ? "snapshot_banner" : state.meta.public_demo && state.meta.chain !== "mock" ? "public_demo_banner" : "demo_banner";
       demo.dataset.i18n = pub;
       demo.hidden = !(state.meta.public_demo || state.meta.snapshot || state.meta.chain === "mock");
     }

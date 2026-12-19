@@ -73,7 +73,8 @@ class Sandbox:
         from .backend import Backend, Settings
 
         s = self.settings
-        return Backend(Settings(chain="mock", db_path=":memory:", network=s.network, mock_autopay=AUTOPAY_S,
+        chain = "replay" if s.chain == "replay" else "mock"  # replay: the visitor's copy of the recorded run
+        return Backend(Settings(chain=chain, db_path=":memory:", network=s.network, mock_autopay=AUTOPAY_S,
                                 rate_limit=False, public_demo=False, require_anchor=s.require_anchor,
                                 zec_kzt=s.zec_kzt, sync_interval=s.sync_interval))
 

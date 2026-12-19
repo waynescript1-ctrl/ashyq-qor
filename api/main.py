@@ -1,7 +1,7 @@
 """HTTP API and public page for Ashyq Qor.
 
 Run:  python -m api                 (uvicorn without access logs: no IP next to a donor code)
-Env:  CHAIN=mock|zecd  ASHYQ_DB=data/ashyq.sqlite  SYNC_INTERVAL=20  FUND_FILE=infra/fund.json
+Env:  CHAIN=mock|zecd|replay  ASHYQ_DB=data/ashyq.sqlite  SYNC_INTERVAL=20  FUND_FILE=infra/fund.json
       VIEWING_KEY=uview...  VIEWING_KEY_BIRTHDAY=<height>  ZEC_KZT=<approx rate>  MOCK_AUTOPAY=<seconds>
       ZCASH_NETWORK=testnet|mainnet|regtest  RATE_LIMIT=1|0  REQUIRE_ANCHOR=0|1
       TRUSTED_PROXIES=<ip or cidr, ...>  (X-Forwarded-For is believed only from these; default none)
@@ -15,6 +15,7 @@ out of URLs (proxy logs, history, Referer).
 from __future__ import annotations
 
 import asyncio
+import dataclasses
 import json
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -189,6 +190,9 @@ async def _too_large(send) -> None:
 
 def create_app(settings: Settings | None = None, *, run_sync_loop: bool = True, chain=None) -> FastAPI:
     settings = settings or Settings.from_env()
+    if settings.chain == "replay":  # a recording is never written to: always the read-only public face, in memory
+        settings = dataclasses.replace(settings, public_demo=True, db_path=":memory:", require_anchor=True,
+                                       network="testnet")
     trusted = parse_trusted(settings.trusted_proxies)  # a bad value stops the start, it is never guessed
     backend = Backend(settings, chain=chain)
     backend.explorer_tx  # noqa: B018  an invalid EXPLORER_TX_URL stops the start too
@@ -430,7 +434,7 @@ def create_app(settings: Settings | None = None, *, run_sync_loop: bool = True, 
     @app.get("/api/meta")
     def meta():
         chain = "mock" if backend.report_network.startswith("demo") else settings.chain
-        return {"zec_kzt": settings.zec_kzt, "network": settings.network, "chain": chain,
+        return {"replay": backend.replay,"zec_kzt": settings.zec_kzt, "network": settings.network, "chain": chain,
                 "viewing_key_birthday": backend.birthday, "explorer_tx": backend.explorer_tx,
                 "public_demo": demo, "sandbox": sbx is not None, "sandbox_ttl_min": TTL_S // 60,
                 "sandbox_url": settings.sandbox_url if demo and sbx is None else ""}
