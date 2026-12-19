@@ -30,6 +30,9 @@ SECTION = re.compile(re.escape(BEGIN) + r"\n(.*?)" + re.escape(END), re.S)
 THROUGH = re.compile(r"through commit `([0-9a-f]{40})`")
 
 
+# A commit subject that reads ambiguously in this table is shown reworded; the commit itself is unchanged.
+RELABEL = {"3d48f52": "Count votes block by block: a same-block copy counts for no one (subject reworded)"}
+
 @dataclass
 class Commit:
     sha: str
@@ -59,7 +62,7 @@ def _fmt(d: datetime) -> str:
 def _table(rows: list[Commit]) -> list[str]:
     out = ["| Commit | Time (UTC+5) | Subject |", "|---|---|---|"]
     for c in rows:
-        subject = c.subject.replace("|", "\\|").replace("<", "&lt;")
+        subject = RELABEL.get(c.sha[:7], c.subject).replace("|", "\\|").replace("<", "&lt;")
         out.append(f"| `{c.sha[:7]}` | {_fmt(c.when)} | {subject} |")
     return out
 
