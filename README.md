@@ -12,6 +12,8 @@ Let not your left hand know what your right hand gives.
 
 **Accountable privacy:** people stay private; what must be accountable can be proven. [The idea behind this fund and its three sister tools](docs/ACCOUNTABLE_PRIVACY.md); [the future it builds toward, step by step](docs/FUTURE.md); [what an adopter gets, pays and earns](docs/ADOPTER_VALUE.md).
 
+![Path of one donation: payment link checked (zip321-kit), paid from a wallet in tenge terms (Unstoppable KZ), recipient name verified (Zingo × ZNS), fund books, votes, audit and paid AI report (Ashyq Qor), documents sealed with a proof (Mör)](docs/path-of-money.svg)
+
 <table>
 <tr>
 <td align="center"><img src="docs/img/hero-dark.png" width="420" alt="Home page, dark theme"><br><sub>Dark theme</sub></td>
