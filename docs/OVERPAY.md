@@ -387,8 +387,8 @@ without anyone typing a command. Each tick:
 1. reads what the service earned from the paid-report book, which the watch-only wallet fills (no wallet
    call here), and subtracts what was already sent to Overpay or is held by an open order (this ledger plus
    the manual `treasury` ledger, so the two can never spend the same coins);
-2. reads the core credits balance, `GET /api/v1/merchant_credits` (key from a file in `infra/secrets`,
-   default `overpay2.key`; never printed, never in the ledger);
+2. reads the core credits balance, `GET /api/v1/merchant_credits` (key from a file in the git-ignored
+   folder infra/secrets, default `overpay2.key`; never printed, never in the ledger);
 3. if the balance is below `--threshold-cents` (200), the ZEC price is known (`--usd-per-zec`) and the free
    earnings cover a `--reload-cents` load (500, Overpay's minimum is 100), creates the load order,
    `POST /api/v1/merchant_credits/load/zcash {amount_cents}` with an `Idempotency-Key` derived from network,
@@ -457,4 +457,4 @@ Tested against the fake endpoint, no network and no real order (`tests/test_auto
 threshold an order; enough credits nothing; not enough earnings wait; expiry a new order; idempotent (same
 order on a second run, same key after a lost ledger); an order asking more than earned left unpaid; paid,
 waiting for the credit, then stop; dry run posts and writes nothing; mainnet refuses an automatic signer;
-port 18282 and remote hosts refused as signers; the key read only from `infra/secrets`.
+port 18282 and remote hosts refused as signers; the key read only from the git-ignored folder infra/secrets.
