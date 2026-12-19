@@ -5,10 +5,15 @@
         [--daily-cap-cents C]       (python -m api with PAID_REPORTS=1 does the same inside the web server)
   show <nonce>                      the report (or its status) as GET /api/reports/<nonce> returns it
   books [--usd-per-zec X]           ZEC received vs AI cost per report and in total: self-funding yes/no
-  pay --wallet-url URL --to ADDR --memo M   send the price from a spending zecd wallet (the buyer's side)
+  pay --wallet-url URL --to ADDR --memo M   send the price from a spending zecd wallet (the buyer's side;
+                                    testnet only, refused when ZCASH_NETWORK=main)
   demo [slug]                       the whole flow on the MockChain (DEMO DATA, nothing is paid)
+  preflight [--network main]        is the configuration complete for that network (no network calls)
 
 The chain is CHAIN=mock (DEMO DATA) or CHAIN=zecd (ZECD_URL, ZECD_RPC_PASSWORD, FUND_FILE, as the API).
+The network is ZCASH_NETWORK (test|main, default test): the viewing key, the addresses, the wallet and the
+book must all be on it, or serve and quote refuse (docs/MAINNET.md). The service is receive-only: its
+wallet RPC is behind core.paid_report.receive_only, which refuses every send method.
 The model is INFERENCE_BACKEND / --backend (overpay with OVERPAY_API_KEY). The book is
 data/paid_reports.json (PAID_REPORTS_FILE), read by the API.
 """
@@ -36,14 +41,42 @@ def zec(zat: int) -> str:
 
 
 def make_backend(chain: Any = None, db: str | None = None):
-    """The app's own Backend (api/backend.py) on the configured chain, with its own database file."""
+    """The app's own Backend (api/backend.py) on the configured chain, with its own database file.
+    The wallet is receive-only from the first call on (core.paid_report.receive_only)."""
     from api.backend import Backend, Settings
 
     s = Settings.from_env()
     s = dataclasses.replace(s, db_path=db or os.environ.get("PAID_REPORT_DB") or str(ROOT / "data" / "paid_report.sqlite"))
     if s.db_path != ":memory:":
         Path(s.db_path).parent.mkdir(parents=True, exist_ok=True)
-    return Backend(s, chain=chain)
+    if chain is None and s.chain == "zecd" and not s.chain_factory:
+        from core.chain_zecd import ZecdChain
+
+        chain = ZecdChain.from_env()
+    if chain is not None:
+        pr.receive_only(chain)
+    backend = Backend(s, chain=chain)
+    pr.receive_only(backend.chain)
+    return backend
+
+
+def start_guard(backend, network: str, path: Path) -> list[str]:
+    """Before the first pass: the viewing key, the campaign addresses, the wallet's own network and the book
+    must all be on ``network``; on mainnet the wallet must also be watch-only. Raises NetworkError."""
+    chain = pr.receive_only(backend.chain)
+    real = hasattr(chain, "wallet_network")  # the MockChain has no wallet and a placeholder key (DEMO DATA)
+    wallet_net = chain.wallet_network() if real else None
+    pr.require_network(network, ufvk=(backend.viewing_key or None) if real else None,
+                       addresses=[c.address for c in backend.store.list_campaigns()],
+                       wallet_network=wallet_net, book=pr.load_book(path))
+    if network == "main":
+        if not hasattr(chain, "can_spend"):
+            raise pr.NetworkError("mainnet needs CHAIN=zecd with a watch-only wallet (the MockChain is DEMO DATA)")
+        if chain.can_spend():
+            raise pr.NetworkError("the wallet holds spending keys: on mainnet the service reads a watch-only "
+                                  "wallet made from the UFVK only")
+    return [f"network {pr.network_label(network)}" + (f", wallet on {pr.network_label(wallet_net)}" if wallet_net else ""),
+            "receive-only: the wallet RPC refuses every send method"]
 
 
 def report_maker(backend, ai: inf.Backend, env: dict[str, str] | None = None):
@@ -62,31 +95,39 @@ def daily_cap(value: float | None = None) -> float | None:
 
 
 def serve_once(backend, ai: inf.Backend, path: Path, *, min_conf: int, env: dict[str, str] | None = None,
-               cap_cents: float | None = None) -> list[pr.Event]:
+               cap_cents: float | None = None, network: str | None = None) -> list[pr.Event]:
     backend.sync()
     txs = backend.chain.list_transactions()
     campaigns = {c.slug for c in backend.store.list_campaigns()}
     book = pr.load_book(path)
     can = None if cap_cents is None else (lambda: pr.spent_on(book, pr.utc_day()) < cap_cents)
     events = pr.process(book, txs, campaigns=campaigns, make_report=report_maker(backend, ai, env), min_conf=min_conf,
-                        can_order=can)
+                        can_order=can, network=network)
     pr.save_book(path, book)
     return events
 
 
 def cmd_quote(a: argparse.Namespace) -> int:
-    if a.address:
-        address = a.address
-    elif os.environ.get("CHAIN", "mock").strip().lower() == "zecd":
-        from core.chain_zecd import ZecdChain
+    try:
+        network = pr.service_network()
+        if a.address:
+            address = a.address
+        elif os.environ.get("CHAIN", "mock").strip().lower() == "zecd":
+            from core.chain_zecd import ZecdChain
 
-        address = ZecdChain.from_env().new_address()  # a fresh diversified address of the service's wallet
-    else:
-        from core.chain_mock import demo_address
+            chain = pr.receive_only(ZecdChain.from_env())
+            pr.require_network(network, wallet_network=chain.wallet_network())
+            address = chain.new_address()  # a fresh diversified address of the service's wallet
+        else:
+            from core.chain_mock import demo_address
 
-        address = demo_address("paid-report")  # DEMO DATA: not backed by a key, never pay it
-    q = pr.quote(a.slug, a.lang, address)
-    print(f"nonce:   {q['nonce']}\namount:  {zec(q['amount_zat'])} ZEC\naddress: {q['address']}\n"
+            address = demo_address("paid-report")  # DEMO DATA: not backed by a key, never pay it
+        q = pr.quote(a.slug, a.lang, address, network=network)
+    except pr.NetworkError as e:
+        print(f"no quote: {e}", file=sys.stderr)
+        return 2
+    print(f"network: {pr.network_label(network)}")
+    print(f"nonce:   {q['nonce']}\namount:  {zec(q['amount_zat'])} {pr.coin_name(network)}\naddress: {q['address']}\n"
           f"memo:    {q['memo']}\nlink:    {q['uri']}")
     print(f"then: python -m tools paidreport show {q['nonce']}  (or GET /api/reports/{q['nonce']})")
     return 0
@@ -95,17 +136,35 @@ def cmd_quote(a: argparse.Namespace) -> int:
 def cmd_serve(a: argparse.Namespace) -> int:
     path = pr.book_path()
     ai = inf.get_backend(a.backend)
-    print(f"paid report service: price {zec(pr.load_book(path).get('price_zat') or pr.PRICE_ZAT)} ZEC, "
+    try:
+        network = pr.service_network()
+    except pr.NetworkError as e:
+        print(f"refused to start: {e}", file=sys.stderr)
+        return 2
+    print(f"paid report service: {pr.network_label(network)}, price {zec(pr.load_book(path).get('price_zat') or pr.PRICE_ZAT)} ZEC, "
           f"min {a.min_conf} confirmation(s), model: {ai.name} ({ai.why}), book {path}")
     if ai.call is None or ai.name not in inf.PAID:
         print("note: no paid model configured, reports are the template text (set INFERENCE_BACKEND=overpay)")
     cap = daily_cap(a.daily_cap_cents)
     if cap is not None:
         print(f"daily AI spend cap: {cap:g} US cents (UTC day); over it paid reports wait for the next day")
-    backend = make_backend()
+    if network == "main" and cap is None:
+        print("refused to start: on mainnet set a daily AI spend cap (--daily-cap-cents or "
+              "PAID_REPORTS_DAILY_CAP_CENTS)", file=sys.stderr)
+        return 2
+    try:
+        backend = make_backend()
+        for line in start_guard(backend, network, path):
+            print(line)
+    except pr.NetworkError as e:
+        print(f"refused to start: {e}", file=sys.stderr)
+        return 2
+    except Exception as e:  # noqa: BLE001 - e.g. the wallet is down: no message text (it may hold a URL)
+        print(f"refused to start: the wallet could not be checked ({type(e).__name__})", file=sys.stderr)
+        return 2
     while True:
         try:
-            for e in serve_once(backend, ai, path, min_conf=a.min_conf, cap_cents=cap):
+            for e in serve_once(backend, ai, path, min_conf=a.min_conf, cap_cents=cap, network=network):
                 print(e.line(), flush=True)
         except Exception as e:  # noqa: BLE001 - a wallet that is down must not stop the loop; no message text
             print(f"pass failed: {type(e).__name__}", file=sys.stderr, flush=True)
@@ -145,7 +204,9 @@ def cmd_books(a: argparse.Namespace) -> int:
     book = pr.load_book(pr.book_path())
     rate = _usd_per_zec(a.usd_per_zec)
     b = pr.books(book, rate)
-    print(f"paid AI reports: {b['reports']} ({b['delivered']} delivered), price {zec(book.get('price_zat') or pr.PRICE_ZAT)} ZEC")
+    net = b["network"] or pr.service_network()
+    print(f"paid AI reports on {pr.network_label(net)}: {b['reports']} ({b['delivered']} delivered), "
+          f"price {zec(book.get('price_zat') or pr.PRICE_ZAT)} {pr.coin_name(net)}")
     for r in b["rows"]:
         m = "" if r["margin_cents"] is None else f", margin {fmt_cents(abs(r['margin_cents']))} cents" + (
             "" if r["margin_cents"] >= 0 else " LOSS")
@@ -156,13 +217,14 @@ def cmd_books(a: argparse.Namespace) -> int:
     if rate:
         print(f"at {rate:g} USD per ZEC: revenue {fmt_cents(b['revenue_cents'])} cents, margin "
               f"{fmt_cents(b['margin_cents'])} cents; self-funding: {b['self_funding']}")
-        print("  (testnet TAZ has no market price: the rate values it as if it were ZEC)")
+        if net != "main":
+            print(f"  ({pr.network_label(net)} {pr.coin_name(net)} has no market price: the rate values it as if it were ZEC)")
     else:
         print("self-funding: unknown, give --usd-per-zec or INFERENCE_USD_PER_ZEC to compare ZEC with cents")
     if a.from_overpay:
         for line in overpay_lines(inf.month_now(), b["ai_cost_cents"]):
             print(line)
-    print(pr.CREDITS_NOTE)
+    print(pr.credits_note(net))
     return 0
 
 
@@ -170,6 +232,10 @@ def cmd_pay(a: argparse.Namespace) -> int:
     """The buyer's side, for the live run: send the price with the memo from a spending zecd wallet."""
     from core.chain_zecd import INFRA_DIR, ZecdRpc, _read_env_file, send_with_memo
 
+    if pr.service_network() == "main":
+        print("refused: pay spends from a wallet; on mainnet the buyer pays from their own wallet "
+              "(the service is receive-only)", file=sys.stderr)
+        return 2
     if pr.parse_report_memo(a.memo) is None:
         print("the memo must be 'AQ1 RPT <slug> <lang> <nonce>' (python -m tools paidreport quote)", file=sys.stderr)
         return 2
@@ -213,6 +279,152 @@ def cmd_demo(a: argparse.Namespace) -> int:
     return 0
 
 
+NU5_MAINNET = 1_687_104  # Orchard activation height on mainnet: a fresh Orchard wallet's birthday is above it
+
+
+def preflight(network: str, env: dict[str, str] | None = None, infra: Path | None = None) -> list[tuple[str, str, str]]:
+    """(status, setting, detail) for every setting the service needs on ``network``; status ok | MISSING | WRONG
+    | note. Reads the environment and local files only: no wallet, no model, no network call. Secret values
+    (RPC password, API key) are reported as set or not, never printed."""
+    import json
+
+    from core.chain_zecd import _read_env_file
+    from core.address import AddressError, classify_viewing_key
+    from tools.secrets_scan import SECRET_PATTERNS
+
+    env = dict(os.environ) if env is None else env
+    infra = infra or ROOT / "infra"
+    file_env = _read_env_file(infra / ".env")
+    main = network == "main"
+    out: list[tuple[str, str, str]] = []
+
+    def add(ok: bool, name: str, good: str, bad: str, *, hard: bool = True) -> None:
+        out.append(("ok", name, good) if ok else ("MISSING" if hard else "note", name, bad))
+
+    raw = env.get(pr.NETWORK_ENV, "").strip()
+    try:
+        cur = pr.service_network(env)
+    except pr.NetworkError:
+        cur = None
+    if cur == network and (raw or not main):
+        out.append(("ok", pr.NETWORK_ENV, f"{raw or '(unset)'} = {pr.network_label(network)}"))
+    elif not raw:
+        out.append(("MISSING", pr.NETWORK_ENV, f"set {pr.NETWORK_ENV}={network}"))
+    else:
+        out.append(("WRONG", pr.NETWORK_ENV, f"{raw!r} is not {pr.network_label(network)}"))
+    chain = env.get("CHAIN", "mock").strip().lower() or "mock"
+    if main:
+        add(chain == "zecd", "CHAIN", "zecd (watch-only wallet)", f"{chain!r}: set CHAIN=zecd (mock is DEMO DATA)")
+        add(bool(env.get("ZECD_URL", "").strip()), "ZECD_URL", "set: the mainnet watch-only wallet's RPC",
+            "set the RPC URL of the mainnet watch-only wallet (the default port is the testnet watch wallet)")
+    else:
+        out.append(("note", "CHAIN", f"{chain} ({'DEMO DATA' if chain == 'mock' else 'watch-only wallet'})"))
+    pw = env.get("ZECD_RPC_PASSWORD") or file_env.get("ZECD_RPC_PASSWORD")
+    add(bool(pw) or chain != "zecd", "ZECD_RPC_PASSWORD", "set (not shown)" if pw else "not needed on the MockChain",
+        "set it in the environment or the git-ignored infra env file")
+
+    # the viewing key: the same source the API reads (VIEWING_KEY, else infra/fund.ufvk.txt)
+    key, src = env.get("VIEWING_KEY", "").strip(), "VIEWING_KEY"
+    if not key:
+        try:
+            key, src = (infra / "fund.ufvk.txt").read_text(encoding="ascii").strip(), "infra/fund.ufvk.txt"
+        except OSError:
+            key = ""
+    if not key:
+        out.append(("MISSING" if main else "note", "VIEWING_KEY", "set VIEWING_KEY to the wallet's UFVK"))
+    else:
+        try:
+            vk = classify_viewing_key(key)
+            if vk.network != network:
+                out.append(("WRONG", "VIEWING_KEY", f"{src} is a {pr.network_label(vk.network)} key; set VIEWING_KEY "
+                                                    f"to the {pr.network_label(network)} UFVK"))
+            elif vk.kind != "ufvk":
+                out.append(("WRONG", "VIEWING_KEY", f"{src} is a {vk.kind}; give the Unified Full Viewing Key"))
+            else:
+                out.append(("ok", "VIEWING_KEY", f"{src}: {pr.network_label(vk.network)} UFVK, {len(key)} characters"))
+        except AddressError as e:
+            out.append(("WRONG", "VIEWING_KEY", f"{src}: {e}"))
+    bday = env.get("VIEWING_KEY_BIRTHDAY", "").strip()
+    if main:
+        if not bday.isdigit():
+            out.append(("MISSING", "VIEWING_KEY_BIRTHDAY", "the mainnet height the new wallet was made at "
+                                                           "(infra/fund.birthday.txt is the testnet one)"))
+        elif int(bday) < NU5_MAINNET:
+            out.append(("WRONG", "VIEWING_KEY_BIRTHDAY", f"{bday} is below Orchard activation ({NU5_MAINNET})"))
+        else:
+            out.append(("ok", "VIEWING_KEY_BIRTHDAY", bday))
+
+    fund = env.get("FUND_FILE", "").strip()
+    if not fund:
+        out.append(("MISSING" if main else "note", "FUND_FILE", "the campaigns a report can be bought for"))
+    else:
+        try:
+            doc = json.loads(Path(fund).read_text(encoding="utf-8"))
+            camps = doc.get("campaigns") or []
+            fixed = [c.get("address") for c in camps if c.get("address", "auto") != "auto"]
+            bad = pr.network_problems(network, addresses=[a for a in fixed if isinstance(a, str)])
+            if not camps:
+                out.append(("MISSING", "FUND_FILE", f"{fund}: no campaigns"))
+            elif bad:
+                out.append(("WRONG", "FUND_FILE", f"{fund}: {bad[0]}"))
+            else:
+                out.append(("ok", "FUND_FILE", f"{fund}: {len(camps)} campaign(s), "
+                                               f"{len(camps) - len(fixed)} address(es) from the wallet"))
+        except (OSError, ValueError, AttributeError) as e:
+            out.append(("WRONG", "FUND_FILE", f"{fund}: {type(e).__name__}"))
+
+    book_env = env.get("PAID_REPORTS_FILE", "").strip()
+    path = pr.book_path(env)
+    bad = pr.network_problems(network, book=pr.load_book(path))
+    if bad:
+        out.append(("WRONG", "PAID_REPORTS_FILE", f"{path}: {bad[0]}"))
+    elif main and not book_env:
+        out.append(("MISSING", "PAID_REPORTS_FILE", "a separate mainnet book, e.g. data/paid_reports.main.json"))
+    else:
+        out.append(("ok", "PAID_REPORTS_FILE", str(path)))
+
+    backend = env.get("INFERENCE_BACKEND", "").strip().lower()
+    add(backend == "overpay", "INFERENCE_BACKEND", "overpay",
+        f"{backend or 'none'}: reports are the template text (set INFERENCE_BACKEND=overpay)", hard=main)
+    if backend == "overpay":
+        add(bool(env.get("OVERPAY_API_KEY", "").strip()), "OVERPAY_API_KEY", "set (not shown)", "not set")
+    cap = daily_cap(_num_env(env, "PAID_REPORTS_DAILY_CAP_CENTS"))
+    add(cap is not None, "PAID_REPORTS_DAILY_CAP_CENTS", f"{cap:g} US cents a UTC day" if cap else "",
+        "no daily AI spend cap (python -m api defaults to 50; serve has none)", hard=main)
+    add(env.get("PAID_REPORTS", "").strip().lower() in ("1", "true", "yes", "on"), "PAID_REPORTS",
+        "1: python -m api sells reports on the page", "not 1: only python -m tools paidreport serve sells reports",
+        hard=False)
+    out.append(("note", "price", f"{zec(pr.PRICE_ZAT)} {pr.coin_name(network)} ({pr.PRICE_ZAT} zat) per report"))
+    leaked = sorted(k for k, v in env.items() if any(rx.search(str(v)) for _, rx in SECRET_PATTERNS[:2]))
+    add(not leaked, "no spending key", "no spending key in the environment",
+        f"a spending key is in {', '.join(leaked)}: the server needs the UFVK only")
+    if main:
+        out.append(("note", "receive-only", "checked at serve start: the wallet must answer "
+                                            "private_keys_enabled=false; every send RPC is refused"))
+    return out
+
+
+def _num_env(env: dict[str, str], name: str) -> float | None:
+    try:
+        return float(env.get(name, "").strip())
+    except ValueError:
+        return None
+
+
+def cmd_preflight(a: argparse.Namespace) -> int:
+    network = {"mainnet": "main", "testnet": "test"}.get(a.network, a.network)
+    rows = preflight(network)
+    print(f"paid report preflight for {pr.network_label(network)} (no network calls, secrets not shown)")
+    for status, name, detail in rows:
+        print(f"  {status:<8} {name:<28} {detail}")
+    bad = [n for st, n, _ in rows if st in ("MISSING", "WRONG")]
+    if bad:
+        print(f"not ready: {len(bad)} to fix ({', '.join(bad)}); docs/MAINNET.md has each step")
+        return 1
+    print("ready: start python -m tools paidreport serve (it checks the wallet's network and that it is watch-only)")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="python -m tools paidreport", description=__doc__.split("\n\n")[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -241,11 +453,13 @@ def main(argv: list[str] | None = None) -> int:
     d.add_argument("slug", nargs="?", default="auyl-mektep")
     d.add_argument("--lang", choices=pr.LANGS, default="en")
     d.add_argument("--backend", choices=inf.BACKENDS)
+    pf = sub.add_parser("preflight", help="is the configuration complete for a network (no network calls)")
+    pf.add_argument("--network", choices=("test", "main", "testnet", "mainnet"), default="test")
     a = ap.parse_args(argv)
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     return {"quote": cmd_quote, "serve": cmd_serve, "show": cmd_show, "books": cmd_books, "pay": cmd_pay,
-            "demo": cmd_demo}[a.cmd](a)
+            "demo": cmd_demo, "preflight": cmd_preflight}[a.cmd](a)
 
 
 if __name__ == "__main__":  # pragma: no cover
