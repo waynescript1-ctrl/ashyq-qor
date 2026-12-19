@@ -63,7 +63,7 @@ The dotted arrows are outside the server: the wallets hold spending keys, and th
 
 ## 4. What is real today, and what is not
 
-- **Real:** one live run on public Zcash testnet (17 Dec 2026): six transactions, `AUDIT PASS`, txids in [LIVE_RUN_1.md](LIVE_RUN_1.md). The full flow also passes on a private regtest chain with real zecd wallets ([infra/README.md](../infra/README.md#works)).
+- **Real:** two live runs on public Zcash testnet. Run 1 (17 Dec 2026, fund 1): six transactions, `AUDIT PASS`, its spend was too early and the rules now flag it, txids in [LIVE_RUN_1.md](LIVE_RUN_1.md). Run 2 (19 Dec 2026, fund 2, fresh key): six transactions, `AUDIT PASS` 8/8 with zero flagged spends, txids in [LIVE_RUN.md](LIVE_RUN.md), cross-checked against a second wallet in [INDEPENDENT_VERIFICATION.md](INDEPENDENT_VERIFICATION.md). The full flow also passes on a private regtest chain with real zecd wallets ([infra/README.md](../infra/README.md#works)).
 - **A mistake in that run:** the spend was paid before the result was final. The rules now flag it (`before_finality`) and `live.py spend` refuses to send early. The second run under that rule has not happened yet ([LIVE_RUN.md](LIVE_RUN.md)).
 - **Not real:** the demo's chain is a mock and its addresses have no keys. Testnet only, no main net. Self-reviewed: the red team and the audit script are written by the authors ([SECURITY_REVIEW.md](SECURITY_REVIEW.md)). A vote is a public mandate, not a multisig: a spend that ignores it is flagged, not blocked.
 - Current numbers (tests, attacks, benchmark) are generated: [numbers.json](numbers.json).

@@ -18,7 +18,7 @@ Let not your left hand know what your right hand gives.
 </table>
 
 [![CI](https://github.com/waynescript1-ctrl/ashyq-qor/actions/workflows/ci.yml/badge.svg)](.github/workflows/ci.yml)
-![tests: 1003 passed](https://img.shields.io/badge/tests-1003%20passed-2ea44f)
+![tests: 1007 passed](https://img.shields.io/badge/tests-1007%20passed-2ea44f)
 ![own red team: 0 of 41 attacks accepted](https://img.shields.io/badge/own%20red%20team-0%20of%2041%20accepted-2ea44f)
 ![network: Zcash testnet](https://img.shields.io/badge/network-Zcash%20testnet-f4b728)
 ![Python 3.12+](https://img.shields.io/badge/python-3.12%2B-3776ab)
@@ -28,7 +28,7 @@ Let not your left hand know what your right hand gives.
 
 **Short on time?** [docs/FOR_REVIEWERS.md](docs/FOR_REVIEWERS.md): the project, a five-minute path, a map of the code and honest answers to the obvious questions.
 
-**In numbers.** <!--n:tests_passed-->1003<!--/n--> tests pass; the authors' red team tries <!--n:redteam_total-->41<!--/n--> attacks and <!--n:redteam_accepted-->0<!--/n--> are accepted; the independent recount on the demo chain ends <!--n:audit_mock-->PASS: 40/40 checks<!--/n-->. On public testnet, one live run (17 Dec 2026): six transactions, `AUDIT PASS`, and its spend was paid before the result was final, which the current rules flag ([details](#live-testnet-run)).
+**In numbers.** <!--n:tests_passed-->1007<!--/n--> tests pass; the authors' red team tries <!--n:redteam_total-->41<!--/n--> attacks and <!--n:redteam_accepted-->0<!--/n--> are accepted; the independent recount on the demo chain ends <!--n:audit_mock-->PASS: 40/40 checks<!--/n-->. On public testnet, one live run (17 Dec 2026): six transactions, `AUDIT PASS`, and its spend was paid before the result was final, which the current rules flag ([details](#live-testnet-run)).
 
 | Works today | Not yet |
 |---|---|
@@ -41,7 +41,7 @@ Let not your left hand know what your right hand gives.
 - **What it is.** A donation page and a Telegram bot for small funds (an animal shelter, a village school). Donors pay from their own Zcash wallet; the fund spends only on what donors voted for, with a receipt in every spend.
 - **What anyone can check.** The fund publishes its viewing key. Anyone can import it into a read-only wallet, see every donation and spend with its memo, and recompute the totals and votes; `python -m core.audit verify` does this from the key and a start block alone and prints PASS or FAIL per number. The chain proves that a payment with that memo happened, when, and for how much. It does not prove that a receipt text is true or that the goods were bought: receipts are the fund's own words. The server holds no spending key.
 - **Limits, in short** (full list: [7. Project Limitations](#7-project-limitations)).
-  - Testnet only; the live run so far is one scenario, and its spend was paid too early (now flagged by the rules).
+  - Testnet only; two live runs so far. Run 1 paid its spend too early (now flagged by the rules); run 2, on a fresh fund, passed the audit with zero flagged spends.
   - A published viewing key is permanent: the fund uses a dedicated account and everyone sees its whole history.
   - A vote is a public mandate, not a multisig: a spend that ignores it is flagged, not blocked.
   - Self-reviewed, no third-party audit; the red team and the audit script are written by the authors.
@@ -124,7 +124,7 @@ How this differs from existing approaches ([docs/PRIOR_ART.md](docs/PRIOR_ART.md
 
 ## Live testnet run
 
-On 17 Dec 2026 the whole scenario ran on public testnet with `infra/live.py`: six transactions, recorded with heights and memos in [docs/LIVE_RUN_1.md](docs/LIVE_RUN_1.md).
+On 17 Dec 2026 (run 1, fund 1, key `infra/fund.ufvk.txt`) the whole scenario ran on public testnet with `infra/live.py`: six transactions, recorded with heights and memos in [docs/LIVE_RUN_1.md](docs/LIVE_RUN_1.md). On 19 Dec 2026 run 2 repeated it on a fresh fund (fund 2, key `infra/fund2.ufvk.txt`) under the finality rule: [docs/LIVE_RUN.md](docs/LIVE_RUN.md).
 
 | step | transaction |
 |---|---|
@@ -141,7 +141,7 @@ On 17 Dec 2026 the whole scenario ran on public testnet with `infra/live.py`: si
 
 **What changed.** `live.py spend` now refuses (exit 2) until the result is final. The tally flags a spend mined at or before deadline + 10 as `before_finality` and leaves it out of `spent_zat` ([SECURITY_REVIEW F-28](docs/SECURITY_REVIEW.md)). The rows above are left as recorded. Recounted under the current rules, P1 is still approved, the spend `93ab1049…` carries `before_finality`, and `python -m core.audit verify` reports "P1 spends backed by the vote" as FAIL for it. We checked this on the recorded rows, not yet against the live wallet.
 
-**Second run.** <!--n:live2_status-->not run yet<!--/n-->. Record: [docs/LIVE_RUN.md](docs/LIVE_RUN.md); how to repeat it: [docs/LIVE_RUN_HOWTO.md](docs/LIVE_RUN_HOWTO.md).
+**Second run.** <!--n:live2_status-->AUDIT PASS 8/8 on a fresh fund (19 Dec 2026)<!--/n-->. Record: [docs/LIVE_RUN.md](docs/LIVE_RUN.md); how to repeat it: [docs/LIVE_RUN_HOWTO.md](docs/LIVE_RUN_HOWTO.md).
 
 ## Beyond the basics
 
@@ -331,7 +331,7 @@ python infra/regtest/run_regtest.py      # private regtest chain in Docker, abou
 python infra/regtest/run_live_regtest.py # the infra/live.py scenario on regtest, about 3 min
 ```
 
-- Expected results: <!--n:tests_passed-->1003<!--/n--> passed, <!--n:tests_skipped-->1<!--/n--> skipped (an optional QR decode test that needs `pyzbar`). The regtest run ends with `REGTEST E2E OK` after checking the API's tally and totals against the chain and both wallets' balances ([sample output](infra/README.md#works)); the live regtest run ends with `AUDIT PASS` and `LIVE REGTEST OK`. On the demo chain `python -m core.audit verify --mock` ends with <!--n:audit_mock-->PASS: 40/40 checks<!--/n-->.
+- Expected results: <!--n:tests_passed-->1007<!--/n--> passed, <!--n:tests_skipped-->1<!--/n--> skipped (an optional QR decode test that needs `pyzbar`). The regtest run ends with `REGTEST E2E OK` after checking the API's tally and totals against the chain and both wallets' balances ([sample output](infra/README.md#works)); the live regtest run ends with `AUDIT PASS` and `LIVE REGTEST OK`. On the demo chain `python -m core.audit verify --mock` ends with <!--n:audit_mock-->PASS: 40/40 checks<!--/n-->.
 
 Speed on one laptop core (<!--n:bench_os-->Windows 11<!--/n-->, Python <!--n:bench_python-->3.13<!--/n-->, `python -m tools bench`): syncing <!--n:bench_rows-->20,000<!--/n--> chain rows takes <!--n:bench_sync_s-->0.24<!--/n--> s. The page is <!--n:page_files-->9<!--/n--> files, <!--n:page_kb-->418<!--/n--> KB, with <!--n:page_third_party-->0<!--/n--> third-party requests. Every number in this README is regenerated by `python -m tools numbers`, and a test fails when one drifts. The full benchmark, the audit commands and a command per claim: [docs/VERIFY.md](docs/VERIFY.md).
 
@@ -340,7 +340,7 @@ Speed on one laptop core (<!--n:bench_os-->Windows 11<!--/n-->, Python <!--n:ben
 ## 7. Project Limitations
 
 - Incomplete features:
-  - One live testnet run so far (six transactions, [docs/LIVE_RUN_1.md](docs/LIVE_RUN_1.md)); its spend was mined before the vote result was final, which the current rules flag. Main net is not supported.
+  - Two live testnet runs so far. Run 1 (six transactions, [docs/LIVE_RUN_1.md](docs/LIVE_RUN_1.md)): its spend was mined before the vote result was final, which the current rules flag. Run 2 (six transactions, [docs/LIVE_RUN.md](docs/LIVE_RUN.md)) was made under the finality rule and cross-checked against a second wallet ([docs/INDEPENDENT_VERIFICATION.md](docs/INDEPENDENT_VERIFICATION.md)). Main net is not supported.
   - Proposals are published by the fund in `infra/fund.json`. The on-chain anchor is checked and flagged, but blocks approval only with `REQUIRE_ANCHOR=1`; the fund has to send each anchor itself.
   - Quorum is opt-in per proposal (`quorum_bps`). Without it a proposal passes with more yes than no weight among those who voted.
   - A vote is a public mandate, not a multisig: the chain cannot stop the fund from spending against it; the page flags such spends. Threshold (FROST) custody is future work ([design note](docs/FUTURE_FROST.md)).
@@ -536,4 +536,4 @@ Project license: MIT, see [LICENSE](LICENSE).
 - The same audit in the browser (WebAssembly light client), so an auditor needs no Docker.
 - Receipt hashes in spend memos (hash of the invoice document), and disclosure of a single donation instead of the whole account key.
 
-No passwords, keys, seed phrases or tokens are stored in this repository. The only key here is the fund's viewing key (`infra/fund.ufvk.txt`), which is public by design.
+No passwords, keys, seed phrases or tokens are stored in this repository. The only keys here are the viewing keys of the two testnet funds (`infra/fund.ufvk.txt` = fund 1, run 1; `infra/fund2.ufvk.txt` = fund 2, run 2), which are public by design.

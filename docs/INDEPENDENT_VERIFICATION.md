@@ -1,6 +1,6 @@
 # Verify without trusting our code
 
-The fund's viewing key is public on purpose (`infra/fund.ufvk.txt`, start height `infra/fund.birthday.txt`). Three paths use it; the later ones need less of our code.
+The viewing keys are public on purpose. There are two testnet funds: **fund 1** (run 1, `infra/fund.ufvk.txt`, start height `infra/fund.birthday.txt` = 4752783) and **fund 2** (run 2, `infra/fund2.ufvk.txt`, start height `infra/fund2.birthday.txt` = 4760773). The commands below use fund 1; for the current evidence (run 2) swap in the fund 2 files. Three paths use a key; the later ones need less of our code.
 
 ## a. Our audit command (our code, your machine)
 
@@ -35,9 +35,38 @@ python -m tools crosscheck snap.json journal.csv
 
 That CSV has no block height, so the height is not compared; memos of one transaction are joined, so the memo start is searched in the text.
 
-Explorer: CipherScan links for the transactions of the next live run: filled after the live run (`docs/LIVE_RUN.md` lists the txids once it exists). Today the audit's `report.csv` carries the link for every row it knows.
+Explorer: CipherScan links for every transaction of run 2 are in the table below and in [LIVE_RUN.md](LIVE_RUN.md). The audit's `report.csv` carries the link for every row it knows.
 
 Proves: other people's code agrees with ours on the viewing-key rows. Cannot prove: anything about memo text from an explorer. Explorers show only public data: that a shielded transaction exists and at what height. Shielded amounts and memos are not visible to them; reading a memo needs the viewing key. A link is a convenience, not a proof.
+
+## Result for run 2 (fund 2, 19 Dec 2026)
+
+Path b, done for real. The second wallet is `watch2` (watch-only zecd from `infra/fund2.ufvk.txt`, its own sync, RPC 127.0.0.1:18272). Its `z_listtransactions` answer is saved as [runs/live-run-2.wallet-export.json](runs/live-run-2.wallet-export.json) (public data only: the fund's viewing key shows donations, memos and heights, nothing that spends). The audit snapshot made with `python -m core.audit export --zecd --fund docs/runs/live-run-2.fund.json --require-anchor --as-of 4761185` is [runs/live-run-2.audit.json](runs/live-run-2.audit.json) (rows sha256 `c5dddfed70dbee9e5fe16c5f9563a1680c5f47bc48472c19fe57ce3e1d91686f`). Both come from the same wallet, so this proves that our row reading agrees with zecd's own listing field by field, not that two separate nodes agree; a third party can repeat path b with the key.
+
+```
+$ python -m tools crosscheck docs/runs/live-run-2.audit.json docs/runs/live-run-2.wallet-export.json
+MATCH     8ddf71a246737af7 in: 3000000 zat at 4760892
+MATCH     3b228a1bb30487a8 in: 2000000 zat at 4760894
+MATCH     1c397ef9f40e202e out: 10000 zat at 4760906
+MATCH     105bdc835cc49952 in: 10000 zat at 4760907
+MATCH     1056017de2bd397f in: 10000 zat at 4760908
+MATCH     f9a88a82f5b94184 out: 3010000 zat at 4761184
+
+MATCH: 6 of 6 transactions agree
+```
+
+Offline, from the snapshot alone: `python -m core.audit verify --from-export docs/runs/live-run-2.audit.json --fund docs/runs/live-run-2.fund.json --require-anchor` gives `PASS: 8/8 checks`.
+
+| txid | step | CipherScan |
+|---|---|---|
+| `8ddf71a246737af7…` | donation | [open](https://testnet.cipherscan.app/tx/8ddf71a246737af74581a2527fc017c0ecf022a9c3dc479fb1dfc65c8646a991) |
+| `3b228a1bb30487a8…` | donation | [open](https://testnet.cipherscan.app/tx/3b228a1bb30487a80db58395d675ee4b8f98165ae94efe1e841b2004def80ce1) |
+| `1c397ef9f40e202e…` | anchor | [open](https://testnet.cipherscan.app/tx/1c397ef9f40e202eb242600bbe1e325dc4ed31e0c6a3bd990b36f2ae076d766d) |
+| `105bdc835cc49952…` | vote | [open](https://testnet.cipherscan.app/tx/105bdc835cc499525a60f5601733447e5a1c66d266ce871008ce804e729f615e) |
+| `1056017de2bd397f…` | vote | [open](https://testnet.cipherscan.app/tx/1056017de2bd397f17ca6eda6d01cc6b1edc1dd805e531a2ebeac22f667e0693) |
+| `f9a88a82f5b94184…` | spend | [open](https://testnet.cipherscan.app/tx/f9a88a82f5b941848f844fbb0e7063976889e974ea8494a018d5613a142b7c48) |
+
+Run 1 (fund 1) has no such export: it was made before this check existed.
 
 ## What none of this proves
 

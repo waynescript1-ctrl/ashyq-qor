@@ -2,7 +2,7 @@
 
 ## What we verified, and how
 
-- The project runs on Zcash **testnet**, which is on NU8. Our live run of 2026-12-17 ([LIVE_RUN.md](LIVE_RUN_1.md)) is the only evidence that the stack works there.
+- The project runs on Zcash **testnet**, which is on NU8. Our live runs of 2026-12-17 ([run 1](LIVE_RUN_1.md)) and 2026-12-19 ([run 2](LIVE_RUN.md)) are the only evidence that the stack works there.
 - **zecd 0.11.0-rc1** is a pre-release. Its release notes do not mention NU8 or Ironwood. That it works with them is our own result, not a statement by its authors. The image is pinned by digest.
 - **Main net was not tested.** Whether NU8 is active there was not confirmed from a primary source by us.
 - **ZIP 318** (migration of Orchard funds to Ironwood) and **ZIP 326** (changes for wallets) are drafts and may change.

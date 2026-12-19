@@ -17,7 +17,7 @@ Every claim the README makes, with the code behind it and a command that checks 
 | API tally and totals match real wallets | `infra/regtest/run_regtest.py` | `python infra/regtest/run_regtest.py` |
 | No CDN, no analytics, no access logs; API strings escaped on the page | `web/`, `api/__main__.py` | `pytest -k static_page`; `pytest tests/test_security_web.py` |
 | Totals and tally recomputed from chain rows match the app | `core/audit.py` | `python -m core.audit verify --mock` |
-| Campaign addresses belong to the published key | `core/audit.py` (`address_checks`), `core/auditor.py` | `python -m core.audit verify --ufvk infra/fund.ufvk.txt --birthday 4752783 --api <app>` |
+| Campaign addresses belong to the published key | `core/audit.py` (`address_checks`), `core/auditor.py` | `python -m core.audit verify --ufvk infra/fund.ufvk.txt --birthday 4752783 --api <app>` (fund 1; for fund 2 use `infra/fund2.ufvk.txt` and its birthday from `infra/fund2.birthday.txt`) |
 | A campaign's Zcash name (ZNS) points to its published address | `core/zns.py`, `core/audit.py` (`zns_checks`); optional `zns_name` per campaign and `zns_registry_key` in the fund file. Name expired, other address or other registry key: FAIL. Resolver unreachable: WARN, never PASS. No `zns_name`: no line | `python -m core.audit verify --zecd --api <app>` (the line `<slug>: name resolves to the published fund address`) |
 | Report files are reproducible, page and CLI give the same SHA-256 | `core/audit.py`, `api/main.py` | `pytest tests/test_report_api.py` |
 | kk / ru / en complete in the page and the bot | `web/i18n.js`, `bot/texts.py` | `python -m tools i18n` |
@@ -43,7 +43,7 @@ Plain `python -m api` keeps the demo chain at its starting tip, so this matches 
 
 ```bash
 python -m core.audit verify --mock                     # demo chain vs an in-process app
-python -m core.audit verify --ufvk infra/fund.ufvk.txt --birthday 4752783 --api http://127.0.0.1:8000
+python -m core.audit verify --ufvk infra/fund.ufvk.txt --birthday 4752783 --api http://127.0.0.1:8000   # fund 1 (run 1); fund 2: infra/fund2.ufvk.txt, birthday 4760773
                                                        # throwaway watch-only zecd from the public key; PASS 13/13 on testnet
 python -m core.audit report --mock --month 2026-12 --out reports   # report.csv, report.json, SHA256SUMS
 python -m core.audit receipt --mock EM0XNZNH           # what a donor code proves (demo voter "dana")
