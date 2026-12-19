@@ -54,9 +54,9 @@ def test_off_by_default_and_in_the_public_demo(tmp_path):
                      paid_env={"INFERENCE_DATA_DIR": str(tmp_path)})
     with TestClient(app) as c:
         assert c.get("/api/paid-reports/offer").json()["enabled"] is False
-        assert c.post("/api/paid-reports/quote", json={"campaign": SLUG, "lang": "ru"}).json()["detail"] == "paid_reports_off"
+        assert c.post("/api/paid-reports/quote", json={"campaign": SLUG, "lang": "ru"}).status_code in (404, 405)
         assert c.get("/api/paid-reports/books").status_code == 404
-        assert status(c, "ZZZZZZZZZZ").status_code == 404
+        assert status(c, "ZZZZZZZZZZ").status_code in (404, 405)
     demo = Settings(db_path=":memory:", rate_limit=False, public_demo=True)
     with TestClient(make(tmp_path, settings=demo)) as c:
         o = c.get("/api/paid-reports/offer").json()

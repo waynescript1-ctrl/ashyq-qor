@@ -431,28 +431,29 @@ def create_app(settings: Settings | None = None, *, run_sync_loop: bool = True, 
     def paid_offer():
         return paid.offer()
 
-    @app.post("/api/paid-reports/quote", dependencies=[limit("quote")])
-    def paid_quote(body: ReportQuoteIn, request: Request):
-        if not SLUG_RE.match(body.campaign):
-            raise HTTPException(404, "campaign_not_found")
-        try:
-            return paid.quote(body.campaign, body.lang, peer(request))
-        except BackendError as e:
-            fail(e)
+    if paid.enabled:  # the POST routes exist only when the server sells reports (never in the public demo)
+        @app.post("/api/paid-reports/quote", dependencies=[limit("quote")])
+        def paid_quote(body: ReportQuoteIn, request: Request):
+            if not SLUG_RE.match(body.campaign):
+                raise HTTPException(404, "campaign_not_found")
+            try:
+                return paid.quote(body.campaign, body.lang, peer(request))
+            except BackendError as e:
+                fail(e)
 
-    @app.post("/api/paid-reports/status", dependencies=[limit("lookup")])
-    def paid_status(body: NonceIn):
-        """The report or its status, only to whoever holds the nonce (POST: the nonce stays out of URLs)."""
-        v = paid.status(body.nonce)
-        return v if v is not None else not_found_code()
+        @app.post("/api/paid-reports/status", dependencies=[limit("lookup")])
+        def paid_status(body: NonceIn):
+            """The report or its status, only to whoever holds the nonce (POST: the nonce stays out of URLs)."""
+            v = paid.status(body.nonce)
+            return v if v is not None else not_found_code()
 
-    @app.post("/api/paid-reports/simulate", dependencies=[limit("quote")])
-    def paid_simulate(body: NonceIn):
-        """DEMO DATA only (MockChain): pretend the buyer's wallet paid the quote."""
-        try:
-            return paid.simulate(body.nonce)
-        except BackendError as e:
-            fail(e)
+        @app.post("/api/paid-reports/simulate", dependencies=[limit("quote")])
+        def paid_simulate(body: NonceIn):
+            """DEMO DATA only (MockChain): pretend the buyer's wallet paid the quote."""
+            try:
+                return paid.simulate(body.nonce)
+            except BackendError as e:
+                fail(e)
 
     @app.get("/api/paid-reports/books", dependencies=[limit("report")])
     def paid_books():
