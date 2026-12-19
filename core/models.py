@@ -6,7 +6,7 @@ Timestamps are ISO-8601 strings in UTC.
 
 from __future__ import annotations
 
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, field
 from datetime import datetime, timezone
 from typing import Any, Iterable, Literal
 
@@ -102,6 +102,11 @@ class Proposal:
     mined at or below it give weight.
     ``quorum_bps``: share of the eligible weight (basis points, 0..10000) that
     must take part for a decision; 0 means no quorum.
+    ``disclosure_*``: conflict-of-interest disclosure (who is related to whom,
+    in the proposal's own words); empty means nothing was declared.
+    ``milestones``: tranches of the amount, ``[{title_kk, title_ru, title_en,
+    amount_zat}]``; a spend names one with ``M<n>|`` after ``P<id>|`` in its memo.
+    The last two enter the digest only when set (see governance.proposal_digest).
     """
 
     id: int
@@ -114,9 +119,17 @@ class Proposal:
     deadline_height: int
     created_at: str
     quorum_bps: int = 0
+    disclosure_kk: str = ""
+    disclosure_ru: str = ""
+    disclosure_en: str = ""
+    milestones: list[dict[str, Any]] = field(default_factory=list)
 
     def title(self, lang: str = "kk") -> str:
         return {"kk": self.title_kk, "ru": self.title_ru, "en": self.title_en}.get(lang) or self.title_en
+
+    def disclosure(self, lang: str = "kk") -> str:
+        d = {"kk": self.disclosure_kk, "ru": self.disclosure_ru, "en": self.disclosure_en}
+        return d.get(lang) or self.disclosure_en or self.disclosure_ru or self.disclosure_kk
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)

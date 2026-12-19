@@ -23,7 +23,8 @@ from core import explorer as explorer_mod
 from core import health as health_mod
 from core import votekey
 from core.chain_mock import MockChain, seed_demo
-from core.governance import VOTE_AMOUNT_ZAT, VoteError, build_vote, key_levels, tally_all, weights
+from core.governance import (VOTE_AMOUNT_ZAT, VoteError, build_vote, check_disclosure, check_milestones, key_levels,
+                             tally_all, weights)
 from core.memo import SLUG_RE, MemoError, normalize_donor_code, validate_slug
 from core.models import MAX_MONEY_ZAT, Campaign, Proposal, utc_now_iso
 from core.reconcile import reconcile
@@ -214,7 +215,8 @@ class Backend:
         """Campaigns and proposals published by the fund (JSON).
 
         ``{"campaigns": [{slug, title_kk, title_ru, title_en, address, goal_zat}],
-           "proposals": [{id, campaign_slug, title_*, amount_zat, recipient, deadline_height, quorum_bps?}]}``
+           "proposals": [{id, campaign_slug, title_*, amount_zat, recipient, deadline_height, quorum_bps?,
+                          disclosure_*?, milestones?: [{title_*, amount_zat}]}]}``
         ``address: "auto"`` asks the watch-only wallet for a fresh diversified address once.
 
         Every field is checked before anything is stored (ValueError otherwise): slugs follow
@@ -244,13 +246,21 @@ class Backend:
             slug = _slug(p.get("campaign_slug"))
             if slug not in known:
                 raise ValueError(f"proposal {p.get('id')!r} names unknown campaign {slug!r}")
+            amount = _int(p, "amount_zat", 1, MAX_MONEY_ZAT)
+            try:
+                disclosure = {f"disclosure_{lang}": check_disclosure(p.get(f"disclosure_{lang}"))
+                              for lang in ("kk", "ru", "en")}
+                milestones = check_milestones(p.get("milestones"), amount)
+            except ValueError as e:
+                raise ValueError(f"fund file: proposal {p.get('id')!r}: {e}") from None
             props.append(Proposal(
                 id=_int(p, "id", 1, 10**9), campaign_slug=slug, title_kk=_text(p, "title_kk"),
                 title_ru=_text(p, "title_ru"), title_en=_text(p, "title_en"),
-                amount_zat=_int(p, "amount_zat", 1, MAX_MONEY_ZAT), recipient=_text(p, "recipient", limit=300),
+                amount_zat=amount, recipient=_text(p, "recipient", limit=300),
                 deadline_height=_int(p, "deadline_height", 0, 10**10),
                 created_at=_text(p, "created_at", required=False) or utc_now_iso(),
-                quorum_bps=_int(p, "quorum_bps", 0, 10_000, default=0)))
+                quorum_bps=_int(p, "quorum_bps", 0, 10_000, default=0),
+                milestones=milestones, **disclosure))
         for c in camps:
             self.store.upsert_campaign(c)
         for pr in props:

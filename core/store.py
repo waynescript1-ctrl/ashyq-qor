@@ -7,6 +7,7 @@ Confirmations are recomputed from the stored tip height on every sync.
 
 from __future__ import annotations
 
+import json
 import sqlite3
 import threading
 from contextlib import contextmanager
@@ -66,7 +67,11 @@ CREATE TABLE IF NOT EXISTS proposals (
     recipient       TEXT NOT NULL,
     deadline_height INTEGER NOT NULL,
     created_at      TEXT NOT NULL,
-    quorum_bps      INTEGER NOT NULL DEFAULT 0 CHECK (quorum_bps BETWEEN 0 AND 10000)
+    quorum_bps      INTEGER NOT NULL DEFAULT 0 CHECK (quorum_bps BETWEEN 0 AND 10000),
+    disclosure_kk   TEXT NOT NULL DEFAULT '',
+    disclosure_ru   TEXT NOT NULL DEFAULT '',
+    disclosure_en   TEXT NOT NULL DEFAULT '',
+    milestones      TEXT NOT NULL DEFAULT ''
 );
 CREATE TABLE IF NOT EXISTS meta (
     key   TEXT PRIMARY KEY,
@@ -99,6 +104,12 @@ def _row_to_tx(r: sqlite3.Row) -> LedgerTx:
     )
 
 
+def _row_to_proposal(r: sqlite3.Row) -> Proposal:
+    d = {k: r[k] for k in r.keys()}
+    d["milestones"] = json.loads(d["milestones"]) if d.get("milestones") else []
+    return Proposal(**d)
+
+
 def _row_to_campaign(r: sqlite3.Row) -> Campaign:
     return Campaign(**{k: r[k] for k in r.keys()})
 
@@ -123,6 +134,9 @@ class Store:
         pcols = {r[1] for r in self.conn.execute("PRAGMA table_info(proposals)")}
         if "quorum_bps" not in pcols:  # databases created before quorums existed
             self.conn.execute("ALTER TABLE proposals ADD COLUMN quorum_bps INTEGER NOT NULL DEFAULT 0")
+        for col in ("disclosure_kk", "disclosure_ru", "disclosure_en", "milestones"):
+            if col not in pcols:  # databases created before disclosures and milestones existed
+                self.conn.execute(f"ALTER TABLE proposals ADD COLUMN {col} TEXT NOT NULL DEFAULT ''")
 
     @property
     def version(self) -> int:
@@ -362,21 +376,25 @@ class Store:
         with self._lock:
             self.conn.execute(
                 """INSERT INTO proposals (id, campaign_slug, title_kk, title_ru, title_en, amount_zat, recipient,
-                                          deadline_height, created_at, quorum_bps)
-                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                                          deadline_height, created_at, quorum_bps, disclosure_kk, disclosure_ru,
+                                          disclosure_en, milestones)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                    ON CONFLICT(id) DO UPDATE SET campaign_slug=excluded.campaign_slug, title_kk=excluded.title_kk,
                      title_ru=excluded.title_ru, title_en=excluded.title_en, amount_zat=excluded.amount_zat,
                      recipient=excluded.recipient, deadline_height=excluded.deadline_height,
-                     quorum_bps=excluded.quorum_bps""",
+                     quorum_bps=excluded.quorum_bps, disclosure_kk=excluded.disclosure_kk,
+                     disclosure_ru=excluded.disclosure_ru, disclosure_en=excluded.disclosure_en,
+                     milestones=excluded.milestones""",
                 (p.id, p.campaign_slug, p.title_kk, p.title_ru, p.title_en, p.amount_zat, p.recipient,
-                 p.deadline_height, p.created_at, p.quorum_bps),
+                 p.deadline_height, p.created_at, p.quorum_bps, p.disclosure_kk, p.disclosure_ru, p.disclosure_en,
+                 json.dumps(p.milestones, ensure_ascii=False) if p.milestones else ""),
             )
 
     def get_proposal(self, proposal_id: int) -> Proposal | None:
         if isinstance(proposal_id, bool) or not isinstance(proposal_id, int) or not 0 < proposal_id < 1 << 62:
             return None  # sqlite INTEGER is 64-bit: a bigger id would raise OverflowError (HTTP 500)
         r = self.conn.execute("SELECT * FROM proposals WHERE id = ?", (proposal_id,)).fetchone()
-        return Proposal(**{k: r[k] for k in r.keys()}) if r else None
+        return _row_to_proposal(r) if r else None
 
     def list_proposals(self, campaign_slug: str | None = None) -> list[Proposal]:
         if campaign_slug is None:
@@ -385,7 +403,7 @@ class Store:
             rows = self.conn.execute(
                 "SELECT * FROM proposals WHERE campaign_slug = ? ORDER BY id", (campaign_slug,)
             ).fetchall()
-        return [Proposal(**{k: r[k] for k in r.keys()}) for r in rows]
+        return [_row_to_proposal(r) for r in rows]
 
     # --- requests --------------------------------------------------------
 

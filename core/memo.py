@@ -3,6 +3,8 @@
 Donation:  ``AQ1|<campaign_slug>|<donor_code>|<optional short text>``
 Spend:     ``AQ1|<campaign_slug>|OUT|<receipt text>``
            ``AQ1|<campaign_slug>|OUT|P<proposal_id>|<receipt text>`` (spend under an approved proposal)
+           ``AQ1|<campaign_slug>|OUT|P<proposal_id>|M<n>|<receipt text>`` (milestone n of it; the
+           ``M<n>|`` label stays in the text here, core/governance.py reads it)
 Vote:      ``AQ1|<campaign_slug>|VOTE|P<proposal_id>|<donor_code>|<yes|no>|<level>.<vote_key>``
 Anchor:    ``AQ1|<campaign_slug>|PROP|P<proposal_id>|<sha256 hex of the proposal>`` (sent by the fund)
 
@@ -161,8 +163,10 @@ def parse_proposal_id(value: str | int) -> int:
 
 
 def spend_memo(
-    campaign_slug: str, receipt_text: str, *, proposal_id: int | None = None, truncate: bool = False
+    campaign_slug: str, receipt_text: str, *, proposal_id: int | None = None, milestone: int | None = None,
+    truncate: bool = False,
 ) -> str:
+    """``AQ1|<slug>|OUT|[P<id>|[M<n>|]]<receipt>``; a milestone needs a proposal."""
     validate_slug(campaign_slug)
     text = _clean_text(receipt_text)
     if not text:
@@ -170,6 +174,11 @@ def spend_memo(
     parts = [PREFIX, campaign_slug, SPEND_MARK]
     if proposal_id is not None:
         parts.append(f"P{parse_proposal_id(proposal_id)}")
+    if milestone is not None:
+        if proposal_id is None or isinstance(milestone, bool) or not isinstance(milestone, int) \
+                or not 1 <= milestone <= 99:
+            raise MemoError("milestone must be 1..99 and needs a proposal id")
+        parts.append(f"M{milestone}")
     return _fit(SEP.join((*parts, "")), text, truncate)
 
 
