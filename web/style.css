@@ -1025,4 +1025,6 @@ th[aria-sort="ascending"] .zcg-sort, th[aria-sort="descending"] .zcg-sort { colo
 .fd-conf td strong { font-size: 16px; }
 .fd-own { margin: 8px 0 0; padding-left: 20px; display: grid; gap: 10px; }
 .fd-own-st { color: var(--ink-2); font-size: 14px; }
-@media (min-width: 900px) { .fd-row .fd-ba { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: start; } }
+@media (min-width: 900px) { .fd-row .fd-ba { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 24px; align-items: start; } }
+@media (max-width: 480px) { .top a[href="#/ask"], .top a[href="#/verify"] { display: none; } }
+@media (max-width: 400px) { .top a[href="#/audit"] { display: none; } }

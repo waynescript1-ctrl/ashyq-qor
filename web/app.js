@@ -2449,13 +2449,12 @@ python infra/live.py status</code></pre>
   const fdEv = (f) => (fdArr(f?.evidence).length ? fdArr(f.evidence).map(fdLink).join(" · ") : `<em class="fd-pending">${t("fd_ev_pending")}</em>`);
   const fdId = (f) => (/^[A-Z][0-9]{1,2}$/.test(f?.id ?? "") ? f.id : "");
   const fdBA = (f) => `<p class="fd-ba"><span class="fd-b"><span class="pt-k">${t("fd_before")}</span> ${esc(f?.before ?? "")}</span>
-      <span class="fd-arrow" aria-hidden="true">→</span>
-      <span class="fd-a"><span class="pt-k">${t("fd_after")}</span> ${esc(f?.after ?? "")}</span></p>`;
+      <span class="fd-a"><span class="fd-arrow" aria-hidden="true">→</span> <span class="pt-k">${t("fd_after")}</span> ${esc(f?.after ?? "")}</span></p>`;
   function fdRow(f) {
     const id = fdId(f), sev = FD_SEV.includes(f?.severity) ? f.severity : "", proj = fdArr(FD.projects).includes(f?.project) ? f.project : "";
     return `<li class="fd-row" data-sev="${sev}" data-proj="${esc(proj)}"${id ? ` id="f-${id}" tabindex="-1"` : ""}>
       <h3 class="fd-h"><span class="fd-id">${id || esc(String(f?.id ?? "?").slice(0, 8))}</span> ${fdSev(f?.severity)} ${fdSt(f?.status)}
-        <span class="fd-where">${fdProj(f?.project)} · ${esc(f?.where ?? "")}</span></h3>
+        <span class="fd-where">${esc(f?.where ?? "")}</span></h3>
       <p class="fd-what">${esc(f?.what ?? "")}</p>
       ${fdBA(f)}
       <p class="fd-ev"><span class="pt-k">${t("fd_ev")}</span> ${fdEv(f)}</p></li>`;
@@ -2484,7 +2483,7 @@ python infra/live.py status</code></pre>
         <ol class="fd-top">${top.map((f) => {
           const id = fdId(f);
           return `<li class="fd-card"><h3 class="fd-h">${id ? `<a class="fd-id" href="#/findings" data-f="${id}">${id}</a>` : ""} ${fdSev(f?.severity)} ${fdSt(f?.status)}</h3>
-            <p class="fd-where">${fdProj(f?.project)} · ${esc(f?.where ?? "")}</p>${fdBA(f)}<p class="fd-ev">${fdEv(f)}</p></li>`;
+            <p class="fd-where">${esc(f?.where ?? "")}</p>${fdBA(f)}<p class="fd-ev">${fdEv(f)}</p></li>`;
         }).join("")}</ol>
       </section>
       <section class="cmp-sec" aria-labelledby="fd-all-h">
