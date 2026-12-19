@@ -72,11 +72,11 @@
   "source": "python -m tools bench (page weight is deterministic)"
  },
  "page_gzip_kb": {
-  "text": "291",
+  "text": "297",
   "source": "python -m tools bench (page weight is deterministic)"
  },
  "page_kb": {
-  "text": "553",
+  "text": "573",
   "source": "python -m tools bench (page weight is deterministic)"
  },
  "page_third_party": {
@@ -92,7 +92,7 @@
   "source": "python -m tools redteam"
  },
  "tests_passed": {
-  "text": "1735",
+  "text": "1805",
   "source": "pytest --collect-only -q, minus tests that need optional extras"
  },
  "tests_skipped": {
@@ -100,7 +100,7 @@
   "source": "tools/project_numbers.py OPTIONAL_TESTS"
  },
  "tests_total": {
-  "text": "1736",
+  "text": "1806",
   "source": "pytest --collect-only -q"
  }
 }
