@@ -78,3 +78,8 @@ confirmation each, then the report delivered within about 15 seconds:
 
 Revenue 0.002 TAZ against 0.8942 cents of inference: at any ZEC price above about $4.50 the reports pay for
 their own AI. TAZ has no market value, so "self-funding" here is arithmetic, not earned money.
+
+Hands-off check, same day: `python -m api` with `PAID_REPORTS=1` against watch2, quote through
+`POST /api/paid-reports/quote` (K61H86KKC9, baspana-almaty, en), paid 0.001 TAZ in txid
+49354f1e336c2571755a37576fc3d92117a3ca4b8f358190f5d7b3ef5aee3a66; the server delivered the report by
+itself (0.2793 cents); `GET /api/paid-reports/books`: 3 reports, 3 delivered, self-funding yes at $500/ZEC.
