@@ -122,19 +122,33 @@ stands in for the wallet. Off in the public demo (read-only).
 The page `#/books` shows the service's own accounts so anyone can check whether it pays for its AI: per
 product (campaign report RPT, pre-vote brief BRF, ZCG review), per UTC day and per order: paid orders, coins
 received, AI cost in US cents as charged by Overpay, template fallbacks, net, the daily AI spending cap, and
-each payment txid linked to the public explorer, with the network on every row. It says first that testnet
-coins have no value (net in money = minus the AI cost) and that the mainnet service has 0 buyers so far.
+each payment txid linked to the public explorer, with the network on every row; testnet and mainnet are
+counted apart. It says first that testnet coins have no value (net in money = minus the AI cost) and what
+the mainnet service has sold so far: one report (below).
 
     python -m tools paidreport books --json --public --daily-cap-cents 50   # the same data from any book
 
 The export keeps only product, network, txids, amount, payment time, day, AI cost, model calls, text source
 and status: no nonce, campaign, language, text, order id or key. The committed record is
 [runs/paid-report-books.public.json](runs/paid-report-books.public.json): the live testnet book of 19 Dec 2026
-(4 paid orders) plus the two orders above whose book file was not kept (the ZCG review, and the report ordered
-again by mistake with no new payment; added with `--also`). Totals: 5 paid orders, 0.005 TAZ, 6 model orders,
-3.0319 cents of AI, 1 template fallback; at the same price the orders cover their AI above about $6.06 per
-ZEC. `python -m tools snapshot` freezes it into the static page; `tests/test_books_page.py` checks the
-export, the record against this file, the page in kk/ru/en and hostile strings.
+(4 paid orders), the two testnet orders above whose book file was not kept (the ZCG review, and the report
+ordered again by mistake with no new payment) and the first mainnet sale, the last three added with `--also`.
+Testnet: 5 paid orders, 0.005 TAZ, 6 model orders, 3.0319 cents of AI, 1 template fallback. Mainnet: 1 paid
+order, 0.001 ZEC, 0.4466 cents of AI. `python -m tools snapshot` freezes it into the static page, together
+with the recorded paid reports for `#/ai` (read-only, txids, no buyer code; the full text where
+[runs/paid-report-live.reports.txt](runs/paid-report-live.reports.txt) has it); `tests/test_books_page.py`
+checks the export, the record against this file, both pages in kk/ru/en and hostile strings.
+
+**Break-even.** One number, from the formula in [ADOPTER_VALUE.md](ADOPTER_VALUE.md): margin per report =
+0.1 × P − cost in cents, at P US dollars per ZEC. With the worst measured campaign report (0.56 cents) it is
+positive above **$5.60 per ZEC**. Other products cost more per order: the ZCG review (0.8139 cents) breaks even
+above $8.14. The page also shows the break-even of the recorded orders taken together.
+
+**First mainnet sale, 19 Dec 2026.** The receive-only mainnet service sold a campaign report (RPT, ru;
+it describes the testnet fund baspana-almaty, as the report says in its first line): 0.001 ZEC paid in txid
+5161a2d699a5d9675fe9c0009a7040bcb2d60164bd5b2909ca93032aa58e7a2a (block 3693463, 14:19 UTC), delivered
+15 s later with model text from Overpay (openai/gpt-5-mini), AI cost 0.4466 cents. At that cost it covers its
+AI above $4.47 per ZEC. One sale is not demand; the buyer is not named here.
 
 ## Live run (needs the wallets running)
 
@@ -161,9 +175,9 @@ testnet TAZ has no price, the rate values it as if it were ZEC.
 | Live testnet payment into watch2 | the commands above, 19 Dec 2026 | 2 paid, 2 delivered, guard passed; 0.332 and 0.5622 cents ([record](runs/paid-report-live.reports.txt), [books](runs/paid-report-live.books.txt)) |
 | Page and hands-off watcher | `tests/test_paid_report_web.py`: MockChain, fake zecd watch-only wallet, stubbed Overpay, the page in Node | passes, no network; not yet run live through the page |
 
-Measured: one report costs about 0.35 to 0.48 US cents of inference (gpt-5-mini, about 2,000 tokens,
+Measured: one campaign report costs 0.28 to 0.56 US cents of inference (gpt-5-mini, about 2,000 tokens,
 most of them reasoning): at 0.001 ZEC per report the service pays for its own inference at any ZEC price
-above about $5. The charge is read from `captured_cents` as a decimal (it used to be truncated to 0);
+above $5.60 (the break-even above). The charge is read from `captured_cents` as a decimal (it used to be truncated to 0);
 `python -m tools explain --cost --from-overpay` shows the account's own figures next to the local counter.
 
 ## Retry
@@ -184,8 +198,8 @@ confirmation each, then the report delivered within about 15 seconds:
 | 4YE739S9HN | auyl-mektep, ru | d545601f44624023f624a58b2ccbcfcf58f5ad82ad4a58398f878d840d263bb2 | 0.332 cents |
 | G56R5D61RF | baspana-almaty, kk | 616df6ee3ff3932a86700bb6646906c71bf4132a521e93e7022c1df7f4b7d2ed | 0.5622 cents |
 
-Revenue 0.002 TAZ against 0.8942 cents of inference: at any ZEC price above about $4.50 the reports pay for
-their own AI. TAZ has no market value, so "self-funding" here is arithmetic, not earned money.
+Revenue 0.002 TAZ against 0.8942 cents of inference: these two reports alone would cover their AI above $4.47
+per ZEC; the break-even used everywhere is the worst case, $5.60. TAZ has no market value, so "self-funding" here is arithmetic, not earned money.
 
 Hands-off check, same day: `python -m api` with `PAID_REPORTS=1` against watch2, quote through
 `POST /api/paid-reports/quote` (K61H86KKC9, baspana-almaty, en), paid 0.001 TAZ in txid
