@@ -75,6 +75,20 @@ The same gap hurts small collections at home. Charity collections (medical treat
 
 Donors want three things that normally conflict: the fund's books are public, the donor stays private, and donors have a say in spending.
 
+**Zcash's governance pain points, and what this repository does about each** (sources in [ZCASH_GOVERNANCE_CASE.md](docs/ZCASH_GOVERNANCE_CASE.md)):
+
+| Pain point | Here | Check it |
+|---|---|---|
+| Nothing on chain ties a payout to its vote | Solved at fund scale: pinned proposal hash, spend memo names proposal and milestone, flags | `python -m tools club ccf --lang en` |
+| Milestones and reports have no format | Solved: milestones in the pinned hash, report memos, `paid_without_report`, `milestone_overdue` | [GOVERNANCE_FIT.md](docs/GOVERNANCE_FIT.md) |
+| Voters lack time to review | Solved: paid proposal brief, facts computed, run live on testnet | [OVERPAY.md](docs/OVERPAY.md) |
+| Trust in whoever counts | Solved: anyone recounts with the viewing key | `python -m tools quarterly --mock` |
+| Voting needs a separate app | Solved: a vote is a ZIP-321 payment from any wallet with memos | [Contributing back](#contributing-back-to-the-ecosystem) |
+| Self-dealing hidden by privacy | Partly: conflict disclosure is pinned; a recipient can still vote | [THREAT_MODEL.md](docs/THREAT_MODEL.md) |
+| Results are not binding | Partly: a spend against the result is public evidence; the network does not block it | [THREAT_MODEL.md](docs/THREAT_MODEL.md) |
+| Large holders dominate | Partly: weight is money, named as such; no cap yet | [GOVERNANCE_FIT.md](docs/GOVERNANCE_FIT.md) |
+| Ballot secrecy vs. verifiability | Not solved: votes are pseudonymous, not secret | [THREAT_MODEL.md](docs/THREAT_MODEL.md) |
+
 ### Who is it for?
 
 - Small foundations, volunteer groups, community collections and student clubs that want to prove they spend honestly.
