@@ -207,7 +207,10 @@ def audit(txs: Iterable[LedgerTx], slugs: Iterable[str], proposals: Iterable[Pro
                   f"anchor at {anchor['block_height']}" + (", after the deadline" if late else ""))
         elif anchor or mismatch:
             # An anchor that does not match the published text always fails: the text changed.
-            check(f"P{pid} text pinned on chain", False, "anchor does not match the published text")
+            again = [x for x in t.get("repins", []) if x["digest"] == t["proposal"]["digest"]]
+            check(f"P{pid} text pinned on chain", False, "anchor does not match the published text" + (
+                f": the published text is the re-pin at block {again[0]['block_height']}, the first pin at "
+                f"{anchor['block_height']} binds" if again and anchor else ""))
         elif require_anchor:
             check(f"P{pid} text pinned on chain", False, "no anchor (anchors are required)")
         else:
@@ -215,6 +218,15 @@ def audit(txs: Iterable[LedgerTx], slugs: Iterable[str], proposals: Iterable[Pro
             # (CONTRACT.md, SECURITY_REVIEW.md): the line passes and says so, the tally keeps `not_anchored`.
             check(f"P{pid} text pinned on chain", True,
                   "WARNING no anchor: the text is not pinned on chain (a flag; anchors are not required)")
+        for x in t.get("repins", []):
+            # The first anchor binds (core/governance.py). A later one with the same id is reported, never used:
+            # a different text would change what donors voted on, so it fails; the same text is only a warning.
+            where = f"at block {x['block_height']} ({x['txid'][:12]})"
+            if x["same_text"]:
+                check(f"P{pid} pinned once", True, f"WARNING re-pinned with the same text {where}: the first pin binds")
+            else:
+                check(f"P{pid} pinned once", False,
+                      f"P{pid} re-pinned with different text {where}: ignored, the first pin binds")
         q = quorum_check(t)
         if q is not None:
             check(f"P{pid} quorum applied", *q)

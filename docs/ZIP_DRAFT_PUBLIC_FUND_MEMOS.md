@@ -310,9 +310,13 @@ codes are flagged, and a fund MAY declare a campaign rule that does not count th
 The fund anchors a proposal by sending `AQ1|<slug>|PROP|P<id>|<digest>` to an address of its own
 account. Only rows in the `out` direction count as anchors (anyone can send an `in` row with any
 memo, but only the spending key creates an outgoing transaction). Among confirmed outgoing
-anchors for a (slug, id), in chain order, the first one is **the anchor**. Flags:
-`not_anchored` (none), `anchor_mismatch` (any anchor names a different digest), `anchored_late`
-(the first anchor was mined above `deadline_height`). A fund SHOULD anchor before voting opens.
+anchors for a (slug, id), in chain order (block height, then txid), the first one is **the anchor**
+and it binds: the text, and so the deadline inside it, is the one it pins. A later anchor with the same
+(slug, id) is a re-pin: a reader MUST NOT use it for the text or the deadline and SHOULD report it
+(an error if its digest differs from the first, a warning if it is the same), so a fund cannot change
+what donors voted on by pinning another text later. Flags: `not_anchored` (none), `anchor_mismatch`
+(the first anchor names a different digest than the published text), `anchored_late` (the first
+anchor was mined above `deadline_height`). A fund SHOULD anchor before voting opens.
 
 ### Rows and directions
 
