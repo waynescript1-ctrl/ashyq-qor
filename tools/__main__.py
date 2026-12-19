@@ -7,6 +7,7 @@
   newfund   set up your own open fund (charity, club, grant round): a config folder, no keys, no network (docs/ADOPT.md)
   club      student club voting on DEMO DATA: club demo|budget|ccf [--members N] [--lang kk|ru|en] (docs/CLUB_VOTING.md)
   quarterly  quarterly transparency report (incoming, decisions, payouts, flags) as md + csv: quarterly --from H --to H
+  zcg-replay  public Zcash Community Grants data read by our milestone rules (no chain): docs/zcg_replay/REPORT.md; fetch: refresh the data
   bench     sync speed, tally of 10,000 vote memos, page weight
   redteam   adversarial chain rows through sync, tally and audit: "0 of N attacks accepted"
   numbers   regenerate every number the README states (--check: report drift, --bench: re-measure)
@@ -83,6 +84,8 @@ def main(argv: list[str] | None = None) -> int:
         from .club import main as run
     elif cmd == "quarterly":
         from .quarterly import main as run
+    elif cmd == "zcg-replay":
+        from .zcg_replay import main as run
     elif cmd == "bench":
         from .bench import main as run
     elif cmd == "redteam":
