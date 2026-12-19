@@ -160,6 +160,24 @@ Additional rules for senders:
 - The structural fields (prefix, slug, markers, donor code, proposal reference, choice, level,
   vote key, digest) are plain ASCII.
 
+Reviewer memos (optional campaign rule `review_draw`, below) are a separate grammar. They are
+incoming memos like votes, and a reader that does not know them reads them as `foreign`:
+
+```abnf
+review-memo  = review / r-commit / r-reveal
+review       = prefix SEP slug SEP %s"REVIEW" SEP proposal-ref SEP donor-code SEP opinion SEP level "." vote-key
+r-commit     = prefix SEP slug SEP %s"RCOMMIT" SEP proposal-ref SEP donor-code SEP digest SEP level "." vote-key
+r-reveal     = prefix SEP slug SEP %s"RREVEAL" SEP proposal-ref SEP donor-code SEP opinion SEP salt SEP
+               level "." vote-key
+opinion      = %s"approve" / %s"veto"
+salt         = 16*64( DIGIT / ALPHA )                  ; chosen at random by the reviewer
+```
+
+The `r-commit` digest is SHA-256, in lower-case hex, of the ASCII string
+`"AQ1-RC|" slug "|" proposal-ref "|" donor-code "|" opinion "|" salt`. Readers take these memos with
+the same tolerance as votes (spaces and tabs around fields, case of the prefix, marker, slug, code,
+opinion, digest and key), but the salt is compared byte for byte; anything else is not a reviewer memo.
+
 Size bounds that follow from the grammar, with a 48-character slug and a 9-digit proposal id:
 a vote memo is at most 102 bytes (106 with `abstain`), a delegation 97 bytes, an anchor 133 bytes; a donation leaves at least 450 bytes for
 the note and a spend under a proposal at least 444 bytes for the receipt.
@@ -388,6 +406,33 @@ after `paid_without_report`. Without the rule the word is ordinary receipt text.
 sealer's export; a reader who does not trust it confirms the txid and height with the sealer's
 viewing key. Reference: `core/audit_seal.py`, [SEALED_MILESTONES.md](SEALED_MILESTONES.md).
 
+**Reviewer draw and sealed opinions (optional campaign rule `review_draw`).** A fund MAY publish, per
+campaign, a committee (a list of codes, each with its own vote-key chain), a number `k` and a delay
+`d` >= 1. A proposal's pin height H is the height of its first anchor. Its reviewers are drawn from
+the hash of block H + d, written as nodes print it (`getblockhash`, 64 hex characters, compared in
+lower case): codes of the proposal's `conflicted_codes` and `recipient_codes` are removed first; each
+remaining committee code gets the score SHA-256 of the ASCII string
+`"ashyq-qor/review-draw/1|" block-hash "|" slug "|" proposal-ref "|" donor-code`; the `k` codes with
+the lowest scores (ties by code) are drawn. A reviewer memo counts only if its key passes the vote-key
+rules for its code (votes, delegations and reviewer memos of a code share one chain: the level MUST
+be above every level of the code in earlier blocks; in one block only the highest level can count, and
+none if that level appears with different content). Readers MUST ignore, without failing anything,
+reviewer memos of codes outside the committee and memos whose key does not pass. For an
+authenticated committee code a reader MUST flag: `conflicted` (an excluded code), `not_pinned` (no
+anchor), `before_draw` (mined at or below H + d), `not_drawn`, and, without commit and reveal, `late`
+(after the deadline). Without commit and reveal, a drawn reviewer's last `review` counts.
+With `review_commit_reveal` (`commit_blocks` c > 0 and `reveal_blocks` r > 0) only `r-commit` and
+`r-reveal` count: a `review` is `unsealed`; a commit mined above H + d + c is `commit_late`; the first
+commit of a code binds it (later ones are `duplicate`). The commit phase ends at the highest block of
+the drawn reviewers' first commits if every drawn reviewer committed by H + d + c, else at
+H + d + c. A reveal is `reveal_without_commit` with no commit of its code, `reveal_early` when mined at
+or below the end of the commit phase (order inside a block is not visible with a viewing key),
+`reveal_late` when above that end + r, and `reveal_mismatch` when it does not open its own code's
+commitment. A commitment never opened is listed, not flagged. Nobody, the fund included, knows the
+hash of H + d when the anchor is sent, and a later anchor of the same proposal does not move H. The
+miner of block H + d can withhold a found block and try again, at the cost of its reward (see
+[THREAT_MODEL.md](THREAT_MODEL.md)). Reference: `core/draw.py`, [REVIEW_DRAW.md](REVIEW_DRAW.md).
+
 **Vote payment.** A vote is a shielded payment to a fund address with the vote memo. The
 reference implementation asks for 10 000 zatoshi. The tally does not depend on the vote's
 amount; its coins are part of what the fund received.
@@ -489,6 +534,12 @@ auditor who wants to avoid that runs their own node.
   the deadline does not change that proposal. A delegate is trusted with the weight: delegation makes
   vote buying cheaper to check, because a delegate's vote is public. A delegate's total weight is not
   capped by a per-code cap.
+- **Reviewer draw.** The draw uses a block that does not exist when the proposal is pinned, so the
+  fund cannot choose it; the miner of that block can withhold it, at the cost of its reward. A fund
+  that re-publishes a proposal under a new id after an unwelcome draw gets a new draw, in public. A
+  reviewer can commit and then never reveal (a commit-and-reveal scheme cannot force an opening);
+  readers list such commitments. Reviewer codes SHOULD NOT be used to donate or vote, because a
+  reviewer memo and a vote of the same code share one key chain.
 - **Spam.** Votes are memos anyone can send. Codes without any confirmed donation are rejected
   before the PBKDF2 check; key checks SHOULD be cached.
 - **Confusables.** Structural fields are ASCII only, so a full-width `Ａ`, a Kelvin sign or a
@@ -516,6 +567,7 @@ In this repository (MIT):
 | ZIP 321 links, base64url memo, wallet compatibility checks | `core/zip321.py` |
 | Independent audit from viewing-key rows | `core/audit.py` |
 | Milestones of a spend under a proposal | `core/governance.py` (`_MILESTONE_RE`, `tally_all`) |
+| Reviewer draw, reviewer memos, commit and reveal (optional campaign rule `review_draw`) | `core/draw.py`, rule `ReviewDrawRule` in `core/governance.py` |
 | Service memos (paid report, pre-vote brief) | `core/paid_report.py` (`report_memo`, `brief_memo`, `parse_paid_memo`) |
 | A new fund's configuration (campaign, presets) | `tools/newfund.py` ([ADOPT.md](ADOPT.md)) |
 
@@ -524,6 +576,7 @@ Commands:
 ```bash
 pytest tests/test_zip_draft_vectors.py          # the aq1-* vectors on this page, against core/
 pytest tests/test_memo_vectors.py               # the memo-* vectors (milestones, service memos)
+pytest tests/test_review_draw.py tests/test_commit_reveal.py   # the memo-review* vectors, draw, commit, reveal
 pytest tests/unit/test_memo.py tests/unit/test_governance.py tests/unit/test_zip321.py
 python -m tools redteam                          # forged, replayed, late, confusable and oversized memos
 python -m core.audit verify --mock               # recompute totals and tallies from rows only
@@ -558,6 +611,12 @@ Checked by `tests/test_memo_vectors.py`.
 
 `memo-deleg-encode` and `memo-deleg`: delegation memos as the sender writes them (`null`: revoke)
 and what a reader gets (`delegate` null: a revocation). Checked by `tests/test_memo_vectors.py`.
+
+`memo-review-encode` and `memo-review`: reviewer memos as the sender writes them (the commit's
+`args` hold `<commitment>`, replaced by the digest of `commit_of`) and what a reviewer-memo reader gets
+(`review_kind` null: not a reviewer memo). An AQ1 fund reader gets `foreign` for every one of them.
+`memo-review-draw`: a block hash, a committee, `k`, the excluded codes and the codes drawn, with each
+code's score. Checked by `tests/test_review_draw.py`.
 
 `memo-service-encode` and `memo-service`: service memos as the sender writes them, and what a
 service reader gets (`result` null: not a service memo; `aq1_kind`: what an AQ1 fund reader gets for
@@ -669,6 +728,31 @@ the same text). Checked by `tests/test_memo_vectors.py`.
 {"memo": "AQ1|baspana-almaty|DELEG|05VA0QHP|05VA0QHP|3.FYR0W4W7TF23B8NG", "kind": "foreign", "slug": "baspana-almaty"}
 {"memo": "AQ1|baspana-almaty|DELEG|05VA0QHP|7KQ2M9XD", "kind": "foreign", "slug": "baspana-almaty"}
 {"memo": "AQ1|baspana-almaty|DELEG|05VA0QHP|7KQ2M9XD|3.FYR0W4W7TF23B8NG|x", "kind": "foreign", "slug": "baspana-almaty"}
+```
+
+```json memo-review-encode
+{"fn": "review_memo", "args": ["grants-q1", 3, "05VA0QHP", "approve", 1, "N287TZHAERKN66K9"], "memo": "AQ1|grants-q1|REVIEW|P3|05VA0QHP|approve|1.N287TZHAERKN66K9"}
+{"fn": "commit_memo", "args": ["grants-q1", 3, "QKY61CPF", "<commitment>", 1, "D91FF1DD2MH3W75P"], "commit_of": ["grants-q1", 3, "QKY61CPF", "veto", "k3yS4ltForTheDocs"], "commitment": "d27e056e8b1e6f25ae3ca8e78e617723878e289b2b4efe4b9c8460ee7c64402a", "memo": "AQ1|grants-q1|RCOMMIT|P3|QKY61CPF|d27e056e8b1e6f25ae3ca8e78e617723878e289b2b4efe4b9c8460ee7c64402a|1.D91FF1DD2MH3W75P"}
+{"fn": "reveal_memo", "args": ["grants-q1", 3, "QKY61CPF", "veto", "k3yS4ltForTheDocs", 2, "SBN1749S73574FG1"], "memo": "AQ1|grants-q1|RREVEAL|P3|QKY61CPF|veto|k3yS4ltForTheDocs|2.SBN1749S73574FG1"}
+```
+
+```json memo-review
+{"memo": "AQ1|grants-q1|REVIEW|P3|05VA0QHP|approve|1.N287TZHAERKN66K9", "review_kind": "review", "proposal_id": 3, "code": "05VA0QHP", "level": 1, "opinion": "approve"}
+{"memo": "AQ1|grants-q1|RCOMMIT|P3|QKY61CPF|d27e056e8b1e6f25ae3ca8e78e617723878e289b2b4efe4b9c8460ee7c64402a|1.D91FF1DD2MH3W75P", "review_kind": "commit", "proposal_id": 3, "code": "QKY61CPF", "level": 1, "digest": "d27e056e8b1e6f25ae3ca8e78e617723878e289b2b4efe4b9c8460ee7c64402a"}
+{"memo": "AQ1|grants-q1|RREVEAL|P3|QKY61CPF|veto|k3yS4ltForTheDocs|2.SBN1749S73574FG1", "review_kind": "reveal", "proposal_id": 3, "code": "QKY61CPF", "level": 2, "opinion": "veto", "salt": "k3yS4ltForTheDocs"}
+{"memo": " aq1 | GRANTS-Q1 | review | p3 | 05va0qhp | APPROVE | 1.n287tzhaerkn66k9 ", "review_kind": "review", "proposal_id": 3, "code": "05VA0QHP", "level": 1, "opinion": "approve"}
+{"memo": "AQ1|grants-q1|REVIEW|P3|05VA0QHP|maybe|1.N287TZHAERKN66K9", "review_kind": null}
+{"memo": "AQ1|grants-q1|RCOMMIT|P3|05VA0QHP|D27E056E8B1E6F25AE3CA8E78E617723878E289B2B4EFE4B9C8460EE7C64402A|1.N287TZHAERKN66K9", "review_kind": "commit", "proposal_id": 3, "code": "05VA0QHP", "level": 1, "digest": "d27e056e8b1e6f25ae3ca8e78e617723878e289b2b4efe4b9c8460ee7c64402a"}
+{"memo": "AQ1|grants-q1|RCOMMIT|P3|05VA0QHP|d27e056e8b1e6f25ae3ca8e78e617723878e289b2b4efe4b9c8460ee7c64402|1.N287TZHAERKN66K9", "review_kind": null}
+{"memo": "AQ1|grants-q1|RREVEAL|P3|QKY61CPF|veto|short|2.N287TZHAERKN66K9", "review_kind": null}
+{"memo": "AQ1|grants-q1|RREVEAL|P3|QKY61CPF|veto|k3yS4ltForTheDocs", "review_kind": null}
+{"memo": "AQ1|grants-q1|REVIEW|P0|05VA0QHP|veto|1.N287TZHAERKN66K9", "review_kind": null}
+```
+
+```json memo-review-draw
+{"block_hash": "0000000001f5a3c2e8b7d6a4f1e2c3b4a59687706f5e4d3c2b1a0918273645ff", "slug": "grants-q1", "proposal_id": 3, "committee": ["05VA0QHP", "D2BXE6X9", "QKY61CPF", "RMKAVKJ9", "TNZTKPPY"], "k": 2, "drawn": ["TNZTKPPY", "05VA0QHP"], "scores": {"05VA0QHP": "0e6959a9510ad1816b3afce2ce7431fad68c971d1b762126fd400bfcf6ecc233", "D2BXE6X9": "e17da40a97f9aa0312e10dae21cea28acfc47ae696988ece229516afee3e0b49", "QKY61CPF": "d884eefe248742c587155bf2a04da249b52c4bbf3c55f6890a9fac09b3d2c5b1", "RMKAVKJ9": "522c3775081530de53895b706f1c815fe9a0be1520c735ad40acdb4eb5985f82", "TNZTKPPY": "056543359b57a5f2f3d8edb9d3aac697659dfbf3b73bc604cd7649c433f48ae7"}}
+{"block_hash": "0000000001f5a3c2e8b7d6a4f1e2c3b4a59687706f5e4d3c2b1a0918273645ff", "slug": "grants-q1", "proposal_id": 3, "committee": ["05VA0QHP", "D2BXE6X9", "QKY61CPF", "RMKAVKJ9", "TNZTKPPY"], "k": 2, "excluded": ["TNZTKPPY"], "drawn": ["05VA0QHP", "RMKAVKJ9"]}
+{"block_hash": "0000000000c0ffee111111111111111111111111111111111111111111111111", "slug": "grants-q1", "proposal_id": 3, "committee": ["05VA0QHP", "D2BXE6X9", "QKY61CPF", "RMKAVKJ9", "TNZTKPPY"], "k": 3, "drawn": ["QKY61CPF", "05VA0QHP", "TNZTKPPY"]}
 ```
 
 ```json memo-service-encode
