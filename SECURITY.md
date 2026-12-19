@@ -4,6 +4,8 @@ Ashyq Qor runs on **Zcash testnet** and has **not had an external audit**. The i
 (findings, severity, status, residual risks) is in [docs/SECURITY_REVIEW.md](docs/SECURITY_REVIEW.md);
 the trust model is in [docs/THREAT_MODEL.md](docs/THREAT_MODEL.md); what data is kept where, who sees it
 and how to delete it is in [PRIVACY.md](PRIVACY.md).
+Every privacy and security claim of the project, the code that enforces it and the test that proves it
+are listed in one table: [docs/THREAT_MODEL.md](docs/THREAT_MODEL.md#claims-and-proofs).
 
 ## Reporting a vulnerability
 
