@@ -2,6 +2,7 @@
 
   quote <slug> [--lang ru]          a nonce, the memo, the price and the address to pay (ZIP 321 link)
   serve [--once] [--min-conf N]     watch the service's wallet, order a report for every paid nonce
+        [--daily-cap-cents C]       (python -m api with PAID_REPORTS=1 does the same inside the web server)
   show <nonce>                      the report (or its status) as GET /api/reports/<nonce> returns it
   books [--usd-per-zec X]           ZEC received vs AI cost per report and in total: self-funding yes/no
   pay --wallet-url URL --to ADDR --memo M   send the price from a spending zecd wallet (the buyer's side)
@@ -47,22 +48,28 @@ def make_backend(chain: Any = None, db: str | None = None):
 
 def report_maker(backend, ai: inf.Backend, env: dict[str, str] | None = None):
     """(slug, lang) -> report: the template from the recomputed audit, reworded by ``ai`` behind the guard."""
-    def make(slug: str, lang: str) -> dict[str, Any]:
-        data = backend.explain(slug, lang)
-        if data is None:
-            raise KeyError(slug)
-        text = " ".join(data["sentences"])  # the template, never a reworded text
-        res = inf.rephrase_result(text, lang, ai, env=env)
-        return res | {"as_of_height": data["as_of_height"]}
-    return make
+    return pr.report_maker(backend.explain, ai, env)
 
 
-def serve_once(backend, ai: inf.Backend, path: Path, *, min_conf: int, env: dict[str, str] | None = None) -> list[pr.Event]:
+def daily_cap(value: float | None = None) -> float | None:
+    """US cents of AI spend per UTC day (--daily-cap-cents or PAID_REPORTS_DAILY_CAP_CENTS); None: no cap."""
+    if value is None:
+        try:
+            value = float(os.environ.get("PAID_REPORTS_DAILY_CAP_CENTS", ""))
+        except ValueError:
+            return None
+    return value if value > 0 else None
+
+
+def serve_once(backend, ai: inf.Backend, path: Path, *, min_conf: int, env: dict[str, str] | None = None,
+               cap_cents: float | None = None) -> list[pr.Event]:
     backend.sync()
     txs = backend.chain.list_transactions()
     campaigns = {c.slug for c in backend.store.list_campaigns()}
     book = pr.load_book(path)
-    events = pr.process(book, txs, campaigns=campaigns, make_report=report_maker(backend, ai, env), min_conf=min_conf)
+    can = None if cap_cents is None else (lambda: pr.spent_on(book, pr.utc_day()) < cap_cents)
+    events = pr.process(book, txs, campaigns=campaigns, make_report=report_maker(backend, ai, env), min_conf=min_conf,
+                        can_order=can)
     pr.save_book(path, book)
     return events
 
@@ -92,10 +99,13 @@ def cmd_serve(a: argparse.Namespace) -> int:
           f"min {a.min_conf} confirmation(s), model: {ai.name} ({ai.why}), book {path}")
     if ai.call is None or ai.name not in inf.PAID:
         print("note: no paid model configured, reports are the template text (set INFERENCE_BACKEND=overpay)")
+    cap = daily_cap(a.daily_cap_cents)
+    if cap is not None:
+        print(f"daily AI spend cap: {cap:g} US cents (UTC day); over it paid reports wait for the next day")
     backend = make_backend()
     while True:
         try:
-            for e in serve_once(backend, ai, path, min_conf=a.min_conf):
+            for e in serve_once(backend, ai, path, min_conf=a.min_conf, cap_cents=cap):
                 print(e.line(), flush=True)
         except Exception as e:  # noqa: BLE001 - a wallet that is down must not stop the loop; no message text
             print(f"pass failed: {type(e).__name__}", file=sys.stderr, flush=True)
@@ -215,6 +225,8 @@ def main(argv: list[str] | None = None) -> int:
     s.add_argument("--interval", type=float, default=20.0)
     s.add_argument("--min-conf", type=int, default=pr.MIN_CONF)
     s.add_argument("--backend", choices=inf.BACKENDS, help="who rewords (default: INFERENCE_BACKEND or none)")
+    s.add_argument("--daily-cap-cents", type=float, help="stop ordering for the UTC day once the model charged this "
+                                                         "many US cents (default PAID_REPORTS_DAILY_CAP_CENTS, none)")
     sh = sub.add_parser("show", help="one report by nonce")
     sh.add_argument("nonce")
     b = sub.add_parser("books", help="revenue vs AI cost, self-funding yes/no")

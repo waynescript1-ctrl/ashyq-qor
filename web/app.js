@@ -1124,6 +1124,8 @@ zecd run</code></pre>
     if (ev.target.id === "don-form") submitDonate(ev);
     else if (ev.target.id === "vote-key-form") submitVoteKey(ev);
     else if (ev.target.id === "rc-form") submitReceipt(ev);
+    else if (ev.target.id === "ai-form") submitAi(ev);
+    else if (ev.target.id === "ai-find-form") submitAiFind(ev);
   });
   main.addEventListener("change", async (ev) => {
     if (ev.target.id !== "rep-month") return;
@@ -1163,6 +1165,8 @@ zecd run</code></pre>
       return;
     }
     if (ev.target.id === "don-again") { stopPoll(); state.request = null; renderDonate(); return; }
+    if (ev.target.id === "ai-sim") { simulateAi(ev.target); return; }
+    if (ev.target.id === "ai-again") { stopAiPoll(); state.aiQuote = null; state.aiView = null; drawAi(); document.getElementById("ai-camp")?.focus(); return; }
     const vb = ev.target.closest("[data-vote]");
     if (vb) { state.vote = { pid: +vb.dataset.vote, stage: "key" }; refreshProp(state.vote.pid); return; }
     if (ev.target.closest("[data-vote-cancel]")) { const pid = state.vote?.pid; state.vote = null; renderGov(); if (pid) gotoProp(pid); return; }
@@ -1419,6 +1423,221 @@ python infra/live.py status</code></pre>
     main.querySelector(".ask").addEventListener("click", (ev) => { const b = ev.target.closest("[data-ask]"); if (b) go(b.dataset.ask); });
   }
 
+  // ------------------------------------------------------------ paid AI report (#/ai, api/paidreports.py)
+  // Pay a little ZEC with a memo, get a campaign's audit in plain words. The report is visible only to whoever
+  // holds its code (the nonce, sent in POST bodies, never in a URL); the books below are totals only.
+  const AI_DONE = ["delivered", "expired", "unknown_campaign", "conflict", "duplicate"];
+  let aiTimer = null;
+  function stopAiPoll() { if (aiTimer) clearInterval(aiTimer); aiTimer = null; }
+  const cents = (c) => num(Number(c) || 0, 4);
+
+  function aiStatus(v) {
+    if (!v) return { ok: false, text: t("ai_st_quoted") };
+    const n = num(v.needs_confirmations || 1);
+    switch (v.status) {
+      case "quoted": return { ok: false, text: t("ai_st_quoted") };
+      case "expired": return { ok: false, text: t("ai_st_expired") };
+      case "waiting": return { ok: false, text: t("ai_st_waiting", { c: num(v.confirmations || 0), n }) };
+      case "underpaid": return { ok: false, text: t("ai_st_underpaid", { m: zec(v.missing_zat || 0, 8) }) };
+      case "paid": return { ok: false, text: t(v.held ? "ai_st_held" : "ai_st_paid", { c: num(v.confirmations || 1) }) };
+      case "delivered": return { ok: true, text: t("ai_st_delivered") };
+      case "unknown_campaign": return { ok: false, text: t("ai_st_unknown") };
+      default: return { ok: false, text: t("ai_st_other") };
+    }
+  }
+
+  function aiReportHtml(v) {
+    if (!v || v.status !== "delivered") return "";
+    const lang = LANGS.includes(v.lang) ? v.lang : state.lang;
+    return `
+      <article class="panel ai-report" aria-labelledby="ai-rep-h">
+        <h2 id="ai-rep-h" tabindex="-1">${t("ai_rep_h", { c: esc(campTitle(v.campaign)) })}</h2>
+        <p class="ai-text" lang="${lang}">${esc(v.text)}</p>
+        <p class="ai-check" role="note">${t("ai_checked", { h: num(v.as_of_height || 0) })}</p>
+        <p class="hint">${t(v.source === "model" ? "ai_src_model" : "ai_src_template", { b: esc(v.backend || "none") })} ${t("ai_cost", { c: cents(v.charged_cents) })}</p>
+        ${v.demo ? `<p class="memo-warn" role="note">${t("ai_demo_report")}</p>` : ""}
+        ${v.note ? `<details class="tech"><summary>${t("ai_tech")}</summary><p><code>${esc(v.note)}</code></p></details>` : ""}
+      </article>`;
+  }
+
+  function aiBooksHtml(b) {
+    if (!b) return "";
+    const sf = b.self_funding === "yes" ? "ai_sf_yes" : b.self_funding === "no" ? "ai_sf_no" : b.self_funding === "unknown" ? "ai_sf_unknown" : "ai_sf_none";
+    return `
+      <section class="panel ai-books" aria-labelledby="ai-books-h">
+        <h2 id="ai-books-h">${t("ai_books_h")}${b.demo ? ` <small class="ai-demo-tag">${t("ai_demo_tag")}</small>` : ""}</h2>
+        <p class="hint">${t("ai_books_lead")}</p>
+        <dl class="plain">
+          <dt>${t("ai_b_reports")}</dt><dd>${num(b.reports)} (${t("ai_b_delivered", { n: num(b.delivered) })})</dd>
+          <dt>${t("ai_b_revenue")}</dt><dd>${zec(b.revenue_zat, 8)} ZEC${b.revenue_cents != null ? ` ≈ ${cents(b.revenue_cents)} ${t("ai_cents")}` : ""}</dd>
+          <dt>${t("ai_b_cost")}</dt><dd>${cents(b.ai_cost_cents)} ${t("ai_cents")}</dd>
+          <dt>${t("ai_b_self")}</dt><dd>${t(sf)}</dd>
+          ${b.daily_cap_cents ? `<dt>${t("ai_b_cap")}</dt><dd>${t("ai_b_cap_v", { s: cents(b.spent_today_cents), c: cents(b.daily_cap_cents) })}</dd>` : ""}
+        </dl>
+      </section>`;
+  }
+
+  function aiBuyHtml(o) {
+    const q = state.aiQuote;
+    if (!q) {
+      const camps = (state.list || []).map((x) => `<option value="${esc(x.campaign.slug)}">${esc(title(x.campaign))}</option>`).join("");
+      const langs = LANGS.map((l) => `<label class="chip"><input type="radio" name="ai-lang" value="${l}" ${l === state.lang ? "checked" : ""}><span>${t("ai_lang_" + l)}</span></label>`).join("");
+      return `
+        <form id="ai-form" novalidate>
+          <label class="note-in"><span>${t("ai_pick")}</span>
+            <select id="ai-camp">${camps}</select>
+          </label>
+          <fieldset>
+            <legend>${t("ai_lang")}</legend>
+            <div class="presets">${langs}</div>
+          </fieldset>
+          <p class="ai-price">${t("ai_price", { p: zec(o.price_zat, 8) })}</p>
+          ${o.cap_reached ? `<p class="flag" role="status">${t("ai_cap_reached")}</p>` : ""}
+          <p class="msg" id="ai-msg" role="alert"></p>
+          <button class="btn big" ${o.cap_reached ? "disabled" : ""}>${t("ai_get")}</button>
+        </form>`;
+    }
+    const st = aiStatus(state.aiView);
+    return `
+      <h3 id="ai-pay-h" tabindex="-1">${t("ai_pay_h", { c: esc(campTitle(q.campaign)), l: t("ai_lang_" + q.lang) })}</h3>
+      <p class="ai-price">${t("ai_price", { p: zec(q.amount_zat, 8) })}</p>
+      <div class="qr"><img data-qr="${esc(q.uri)}" alt="${t("ai_qr_alt")}" width="220" height="220"></div>
+      <div class="uri-row">
+        <a class="btn" href="${esc(q.uri)}">${t("open_wallet")}</a>
+        <button class="btn ghost" data-copy-text="${esc(q.uri)}" aria-label="${t("copy")}: ${t("ai_link")}">${t("copy")}</button>
+      </div>
+      <p class="memo-warn" role="note">${t("ai_memo_warn")}</p>
+      <dl class="plain">
+        <dt>${t("memo")}</dt><dd><code class="ai-memo">${esc(q.memo)}</code> <button class="mini-copy" data-copy-text="${esc(q.memo)}" aria-label="${t("copy")}: ${t("memo")}">${t("copy")}</button></dd>
+        <dt>${t("amount")}</dt><dd><code>${zec(q.amount_zat, 8)} ZEC</code></dd>
+        <dt>${t("address")}</dt><dd><code>${esc(q.address)}</code> <button class="mini-copy" data-copy-text="${esc(q.address)}" aria-label="${t("copy")}: ${t("address")}">${t("copy")}</button></dd>
+        <dt>${t("ai_code")}</dt><dd><code>${esc(q.nonce)}</code> <button class="mini-copy" data-copy-text="${esc(q.nonce)}" aria-label="${t("copy")}: ${t("ai_code")}">${t("copy")}</button></dd>
+      </dl>
+      <p class="hint">${t("ai_code_hint")}</p>
+      ${walletHelp()}
+      <p id="ai-status" class="status ${st.ok ? "ok" : "wait"}" role="status" aria-live="polite">${st.text}</p>
+      ${o.demo ? `<button type="button" class="btn ghost" id="ai-sim" ${state.aiView && state.aiView.status !== "quoted" ? "hidden" : ""}>${t("ai_simulate")}</button>` : ""}
+      <button type="button" class="btn ghost" id="ai-again">${t("ai_again")}</button>`;
+  }
+
+  function drawAi() {
+    const o = state.aiOffer || { enabled: false };
+    const demo = o.demo ? `<p class="memo-warn" role="note">${t("ai_demo")}</p>` : "";
+    const body = !o.enabled
+      ? `<section class="panel" aria-labelledby="ai-off-h"><h2 id="ai-off-h">${t("ai_off_h")}</h2><p>${t(o.why_off === "public_demo" ? "ai_off_demo" : "ai_off")}</p></section>`
+      : `<section class="panel ai-buy" aria-labelledby="ai-buy-h"><h2 id="ai-buy-h">${t("ai_buy_h")}</h2>${aiBuyHtml(o)}</section>
+         <div id="ai-report">${aiReportHtml(state.aiView)}</div>
+         <section class="panel find" aria-labelledby="ai-find-h">
+           <h2 id="ai-find-h">${t("ai_find_h")}</h2>
+           <form id="ai-find-form" class="find-row" autocomplete="off">
+             <label for="ai-nonce" class="hint">${t("ai_find_label")}</label>
+             <div class="inline"><input id="ai-nonce" maxlength="16" spellcheck="false" autocapitalize="characters"><button class="btn">${t("ai_find_btn")}</button></div>
+           </form>
+           <p class="msg" id="ai-find-msg" role="alert"></p>
+         </section>
+         <div id="ai-books">${aiBooksHtml(state.aiBooks)}</div>`;
+    main.innerHTML = `
+      <nav class="crumbs"><a href="#/">${t("all")}</a> · <a href="#/audit">${t("audit_title")}</a></nav>
+      <h1 class="camp-title">${t("ai_title")}</h1>
+      <p class="audit-lead">${t("ai_lead")}</p>
+      ${demo}${body}`;
+    loadQrs(main);
+  }
+
+  async function loadAiBooks() {
+    try { state.aiBooks = await api("/api/paid-reports/books"); } catch { state.aiBooks = null; }
+  }
+
+  async function renderAi() {
+    setTitle(t("ai_title"));
+    if (!state.aiOffer) main.innerHTML = `<p class="loading">…</p>`;
+    try { state.aiOffer = await api("/api/paid-reports/offer"); } catch { state.aiOffer = { enabled: false, why_off: "off" }; }
+    if (state.aiOffer.enabled) {
+      if (!state.list) { try { state.list = await api("/api/campaigns"); } catch { state.list = []; } }
+      await loadAiBooks();
+    }
+    drawAi();
+    if (state.aiQuote && !AI_DONE.includes(state.aiView?.status)) startAiPoll();
+  }
+
+  // only the status line, the demo button and the report change while the page waits: focus stays where it is
+  function paintAi() {
+    const v = state.aiView, st = aiStatus(v);
+    const el = document.getElementById("ai-status");
+    if (el) { el.textContent = st.text; el.className = `status ${st.ok ? "ok" : "wait"}`; }
+    const sim = document.getElementById("ai-sim");
+    if (sim) sim.hidden = !!(v && v.status !== "quoted");
+    const box = document.getElementById("ai-report");
+    if (box && v?.status === "delivered" && !box.querySelector(".ai-report")) {
+      box.innerHTML = aiReportHtml(v);
+      box.querySelector("#ai-rep-h")?.focus({ preventScroll: true });
+      glide(box);
+    }
+  }
+
+  async function pollAi() {
+    const n = state.aiQuote?.nonce;
+    if (!n || !location.hash.startsWith("#/ai")) return stopAiPoll();
+    try { state.aiView = await postJson("/api/paid-reports/status", { nonce: n }); } catch { return; }
+    paintAi();
+    if (AI_DONE.includes(state.aiView.status)) {
+      stopAiPoll();
+      await loadAiBooks();
+      const b = document.getElementById("ai-books");
+      if (b) b.innerHTML = aiBooksHtml(state.aiBooks);
+    }
+  }
+  function startAiPoll() { stopAiPoll(); aiTimer = setInterval(pollAi, 3000); }
+
+  async function submitAi(ev) {
+    ev.preventDefault();
+    const f = ev.target, msg = f.querySelector("#ai-msg"), btn = f.querySelector("button.big");
+    const campaign = f.querySelector("#ai-camp")?.value;
+    const lang = f.querySelector("input[name=ai-lang]:checked")?.value || state.lang;
+    if (!campaign) { msg.textContent = t("ai_pick_err"); return; }
+    btn.disabled = true; msg.textContent = "";
+    try {
+      state.aiQuote = await postJson("/api/paid-reports/quote", { campaign, lang });
+      state.aiView = null;
+    } catch (e) {
+      const k = { too_many_pending: "ai_err_pending", daily_cap_reached: "ai_cap_reached", rate_limited: "too_many" }[e.detail];
+      msg.textContent = t(k || "load_error"); btn.disabled = false;
+      if (e.detail === "daily_cap_reached" && state.aiOffer) state.aiOffer.cap_reached = true;
+      return;
+    }
+    drawAi();
+    document.getElementById("ai-pay-h")?.focus({ preventScroll: true });
+    startAiPoll();
+  }
+
+  async function submitAiFind(ev) {
+    ev.preventDefault();
+    const raw = document.getElementById("ai-nonce").value;
+    const n = String(raw || "").trim().toUpperCase().replace(/[\s-]/g, "").replace(/O/g, "0").replace(/[IL]/g, "1");
+    const msg = document.getElementById("ai-find-msg");
+    if (!/^[0-9A-HJKMNP-TV-Z]{10}$/.test(n)) { msg.textContent = t("ai_find_bad"); return; }
+    let v;
+    try { v = await postJson("/api/paid-reports/status", { nonce: n }); }
+    catch (e) { msg.textContent = e.status === 429 ? t("too_many") : t("ai_find_none"); return; }
+    state.aiView = v;
+    state.aiQuote = state.aiQuote?.nonce === n ? state.aiQuote : null;
+    if (v.status === "delivered") {
+      const box = document.getElementById("ai-report");
+      box.innerHTML = aiReportHtml(v);
+      msg.textContent = "";
+      box.querySelector("#ai-rep-h")?.focus({ preventScroll: true });
+    } else {
+      msg.textContent = aiStatus(v).text;
+    }
+  }
+
+  async function simulateAi(btn) {
+    btn.disabled = true;
+    try { await postJson("/api/paid-reports/simulate", { nonce: state.aiQuote.nonce }); btn.hidden = true; }
+    catch { btn.disabled = false; return; }
+    pollAi();
+  }
+
   // theme: data-theme on <html> is set before first paint by theme-init.js; the button flips it and remembers
   const theme = () => document.documentElement.getAttribute?.("data-theme") === "light" ? "light" : "dark";
   const knotSrc = () => (theme() === "light" ? "knot-light.webp" : "knot.webp");
@@ -1512,6 +1731,8 @@ python infra/live.py status</code></pre>
   }
 
   function route() {
+    if (location.hash !== "#/ai") stopAiPoll();
+    if (location.hash === "#/ai") { stopPoll(); return renderAi(); }
     if (location.hash === "#/audit") { stopPoll(); return renderAudit().then(autoReceipt); }
     if (location.hash === "#/start") { stopPoll(); return renderFund(); }
     if (location.hash === "#/ask") { stopPoll(); return renderAsk(); }

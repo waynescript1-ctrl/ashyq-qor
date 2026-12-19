@@ -804,3 +804,11 @@ td a.txid { display: block; }
   .cmp thead th { min-width: 150px; }
 }
 @media (max-width: 480px) { .top .nav-cmp { display: none; } }
+/* paid AI report (#/ai) */
+@media (max-width: 480px) { .top .nav-ai { display: none; } }
+.ai-buy, .ai-report, .ai-books, main > .find { margin-top: 18px; }
+.ai-price { font-weight: 600; margin: 12px 0; }
+.ai-memo, .ai-buy dd code { word-break: break-all; }
+.ai-text { font-size: 17px; line-height: 1.6; margin-bottom: 14px; white-space: pre-line; }
+.ai-check { font-size: 14.5px; padding: 10px 12px; border-left: 3px solid var(--pulse); background: var(--wash); color: var(--night-ink); margin-bottom: 8px; }
+.ai-demo-tag { font: 600 13px/1 var(--sans); color: var(--night-ink-2); margin-left: 6px; }
