@@ -1,0 +1,38 @@
+{
+ "format": "ashyq-qor-autoreload/1",
+ "network": "test",
+ "rows": [
+  {
+   "address": "utest1mz3wcwwrn2q0w5fnf5atzfpqaqs4rdv678lzep57zem96jzxl86f046adju8mznhxpj82jdyn54mjsty36pw6sj5zcxxn7dkzsa6cj9k",
+   "amount_cents": 100,
+   "amount_zat": 200000,
+   "at": "2026-12-19T23:20:31+00:00",
+   "balance_cents": 150.0,
+   "builder": "zip321-kit (checked against core.zip321)",
+   "expires_at": "2026-12-20T00:20:31.111673+00:00",
+   "idempotency_key": "29d2bb16-58a9-4b48-8cef-db6d515e299d",
+   "kind": "order_created",
+   "memo": "AQ1 RELOAD fake-0001",
+   "memo_ok": true,
+   "order_id": "fake-0001",
+   "uri": "zcash:utest1mz3wcwwrn2q0w5fnf5atzfpqaqs4rdv678lzep57zem96jzxl86f046adju8mznhxpj82jdyn54mjsty36pw6sj5zcxxn7dkzsa6cj9k?amount=0.002&memo=QVExIFJFTE9BRCBmYWtlLTAwMDE",
+   "why": "credits 150 cents below 200; $1 load, about 0.002 ZEC of the 0.004 earned and not reloaded"
+  },
+  {
+   "amount_zat": 200000,
+   "at": "2026-12-19T23:20:31+00:00",
+   "kind": "order_paid",
+   "order_id": "fake-0001",
+   "signer": "zecd testnet wallet at 127.0.0.1:18242",
+   "txid": "5a8b8518a74697050a15cd8f7de9eb99947d1d3d9494e5c1cc39310bf2cd32a9",
+   "why": "sent by zecd testnet wallet at 127.0.0.1:18242"
+  },
+  {
+   "at": "2026-12-19T23:21:31+00:00",
+   "balance_cents": 250.0,
+   "kind": "order_credited",
+   "order_id": "fake-0001",
+   "why": "credits rose from 150 to 250 cents after payment 5a8b8518a746..."
+  }
+ ]
+}

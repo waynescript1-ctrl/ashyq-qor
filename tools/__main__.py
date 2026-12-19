@@ -20,6 +20,7 @@
   explain   a campaign's audit in 4-6 plain sentences (kk/ru/en): explain <slug> --lang ru [--llm | --backend overpay]; --cost: AI helper cost vs the fund
   paidreport  paid AI report: pay a little ZEC with a memo, get a campaign's audit in plain words (docs/OVERPAY.md): quote, serve, show, books, demo
   treasury  Overpay credits from earned ZEC: a reload request (ZIP 321 link) within caps, never more than earned; --confirm TXID
+  autoreload  the reload by itself: watch earnings and credits, create the Overpay ZEC load order, ZIP 321 link, pluggable signer (dry run by default; --testnet: fake Overpay)
   myvote    check my vote: a donor code's donations, votes, and why a vote did not count: myvote CODE --campaign SLUG
   crosscheck  audit rows vs a transaction list from your own wallet (zecd JSON or the fork's journal CSV): MATCH/MISMATCH per txid
   export    auditor pack of a campaign (ledger.csv, proposals.csv, balance_check.json, manifest.json): export <slug> --format zip; --verify <zip>
@@ -116,6 +117,8 @@ def main(argv: list[str] | None = None) -> int:
         from .frost_cmd import main as run
     elif cmd == "treasury":
         from .treasury import main as run
+    elif cmd == "autoreload":
+        from .autoreload import main as run
     elif cmd == "export":
         from .export import main as run
     elif cmd == "myvote":

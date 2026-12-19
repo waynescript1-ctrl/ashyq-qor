@@ -18,7 +18,9 @@ it never counts as a donation or a vote; on the fund2 wallet it shows in the aud
 with a foreign memo and no campaign.
 
 **Credits.** Overpay gives an address to load credits in ZEC (`GET /api/v1/merchant_credits/allowance_address`,
-mainnet only). Sending earned ZEC there is a manual step: this service moves no money; TAZ buys no credits.
+mainnet only). `python -m tools autoreload` watches the earnings and the balance and, when due, creates the
+load order and its exact ZIP 321 link by itself; on mainnet a person still signs the payment, because the
+service's wallet is receive-only ([Runs itself](#runs-itself)). TAZ buys no credits.
 
 ## Pre-vote brief of one proposal
 
@@ -376,3 +378,83 @@ incoming sale is refused.
 Not done yet: no reload has been requested or paid on mainnet; the mainnet book holds 0.001 ZEC, under the
 $1 minimum. #/books shows the credits line only once the books export carries `credits`
 (`core.treasury.public_credits`).
+
+## Runs itself
+
+`python -m tools autoreload` (`core/autoreload.py`) is the loop that turns earned ZEC into Overpay credits
+without anyone typing a command. Each tick:
+
+1. reads what the service earned from the paid-report book, which the watch-only wallet fills (no wallet
+   call here), and subtracts what was already sent to Overpay or is held by an open order (this ledger plus
+   the manual `treasury` ledger, so the two can never spend the same coins);
+2. reads the core credits balance, `GET /api/v1/merchant_credits` (key from a file in `infra/secrets`,
+   default `overpay2.key`; never printed, never in the ledger);
+3. if the balance is below `--threshold-cents` (200), the ZEC price is known (`--usd-per-zec`) and the free
+   earnings cover a `--reload-cents` load (500, Overpay's minimum is 100), creates the load order,
+   `POST /api/v1/merchant_credits/load/zcash {amount_cents}` with an `Idempotency-Key` derived from network,
+   day, order number and amount; checks Overpay's `amount_zec` against the free earnings and the daily cap
+   (0.25 ZEC, 3 orders); writes `order_created` with the exact ZIP 321 link (zip321-kit, compared with
+   `core/zip321.py`; no memo if the order address is transparent) and the reason;
+4. hands the order to the signer, then waits: while a paid order is not credited, no new order; credited
+   is seen as the balance rising above its value at order time; after 6 hours without that, it asks a person.
+
+| Situation | What it does | Ledger row |
+|---|---|---|
+| credits at or above the threshold | nothing | none |
+| earnings not reloaded yet below the load | waits for more sales | none |
+| no ZEC price | waits | none |
+| below threshold, earnings cover it | creates the order and its link | `order_created` (why: balance, threshold, amount, earnings) |
+| an open order, run again | the same order and link, no POST | none |
+| the ledger lost after the POST | the same Idempotency-Key, Overpay returns the same order | `order_created` once |
+| the open order expired unpaid | closes it, its ZEC is free again; a new order if still due | `order_expired`, then `order_created` |
+| Overpay asks more ZEC than earned or than the day's cap | not paid, left to expire | `order_refused` |
+| the signer paid | waits for the credit | `order_paid` (txid, signer) |
+| credits went up | done | `order_credited` |
+
+    python -m tools autoreload --usd-per-zec 40               # DRY RUN, the default: decision, order, link; GET only
+    python -m tools autoreload --live --usd-per-zec 40 --ticks 999999 --every 600   # create orders when due
+    python -m tools autoreload --testnet --usd-per-zec 500 --reload-cents 100 --ticks 7 --every 60
+    python -m tools autoreload --history                      # every reload with its reason
+
+**The signer is pluggable** (`Signer` in `core/autoreload.py`: `name`, `automatic`, `pay(order) -> txid`).
+`ManualSigner` (the default) signs nothing: the link waits for a person. `ZecdSigner` sends with
+`z_sendmany` from a testnet spending wallet on 127.0.0.1; it refuses mainnet, any other host, and port
+18282 (the mainnet watch-only wallet). On mainnet `tick` refuses every automatic signer.
+
+**What is automatic and what is not.**
+
+| Step | Mainnet today | Testnet (`--testnet`) |
+|---|---|---|
+| see the sales (watch-only wallet, book) | automatic | automatic |
+| read the credits balance | automatic (GET, real Overpay) | automatic (fake endpoint) |
+| decide, within caps and never more than earned | automatic | automatic |
+| create the load order, build the ZIP 321 link | automatic with `--live` (real POST); the dry run only shows it | automatic (fake endpoint) |
+| **sign and send the ZEC** | **a person**, from their own wallet: the service's wallet is receive-only and stays so | automatic (`ZecdSigner`, donor wallet) |
+| notice the credit, stop | automatic | automatic |
+
+So on mainnet one step needs a human: the signature. Making that automatic needs a separate small hot
+wallet with its own spending key and a balance cap, behind the same `Signer` interface; it is not built,
+and the receive-only service wallet will not become it.
+
+**Run on mainnet, dry run, 19 Dec 2026, about 23:15 UTC** (GET only, nothing ordered): the mainnet book holds 0.001 ZEC
+earned, Overpay reports 4993.85 cents of credits. At the default threshold: "credits 4993.85 cents, not
+below the threshold 200: nothing to do". With `--threshold-cents 100000` to force the question: "earned
+0.001 ZEC not reloaded yet; a $5 load needs about 0.125 ZEC at 40 USD/ZEC: waiting for more earnings".
+That is the honest state: one sale does not pay for a load.
+
+**Run on testnet, 19 Dec 2026, 23:20 UTC** against the FAKE Overpay endpoint (`tools/autoreload.py` `FakeOverpay`:
+127.0.0.1, every answer carries `"fake": "FAKE OVERPAY ..."`; its credits are not real). Earnings: the
+testnet book, 0.004 TAZ from four paid reports; price set to 500 USD/ZEC so that a $1 load (0.002 TAZ)
+fits. Tick 1: credits 150 below 200, order fake-0001 for 0.002 TAZ to a fresh address of our donor wallet,
+link `zcash:utest1mz3w...?amount=0.002&memo=QVExIFJFTE9BRCBmYWtlLTAwMDE`, signed and sent by the donor
+wallet in txid 5a8b8518a74697050a15cd8f7de9eb99947d1d3d9494e5c1cc39310bf2cd32a9. Tick 2, a minute later:
+the tx had a confirmation, the fake credited it, the balance read 250, `order_credited`, nothing more to do.
+The payer and the "Overpay" wallet are both ours, so the TAZ never left our wallets; the fund2 wallets
+were not used, because a reload out of the audited fund would show as a payout. Output and ledger:
+[runs/autoreload-testnet.txt](runs/autoreload-testnet.txt), [runs/autoreload-testnet.json](runs/autoreload-testnet.json).
+
+Tested against the fake endpoint, no network and no real order (`tests/test_autoreload.py`): below the
+threshold an order; enough credits nothing; not enough earnings wait; expiry a new order; idempotent (same
+order on a second run, same key after a lost ledger); an order asking more than earned left unpaid; paid,
+waiting for the credit, then stop; dry run posts and writes nothing; mainnet refuses an automatic signer;
+port 18282 and remote hosts refused as signers; the key read only from `infra/secrets`.

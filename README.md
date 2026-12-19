@@ -58,7 +58,7 @@ The site is a static replay of recorded testnet data, marked as a replay: no liv
 
 > **What is proven, and what is not.**
 > *Proven:* on public testnet, a fresh fund's books recount from its viewing key (<!--n:live2_status-->AUDIT PASS 8/8 on a fresh fund (19 Dec 2026)<!--/n-->, [LIVE_RUN.md](docs/LIVE_RUN.md)) and a quarterly round passes 14/14; on mainnet, one paid report was sold and delivered by the server on its own.
-> *Not proven:* testnet coins have no market value, so testnet "self-funding" is arithmetic; mainnet so far is one sale, and moving earned ZEC into Overpay credits is a manual step. Votes are pseudonymous, not secret. No real fund has adopted this yet: every live donor and vote came from our own wallets. Steps 2 and 3 of the path (Unstoppable KZ, Zingo × ZNS) are separate submissions, not claimed here.
+> *Not proven:* testnet coins have no market value, so testnet "self-funding" is arithmetic; mainnet so far is one sale, and the reload of Overpay credits from earned ZEC runs by itself up to the signature: on mainnet a person still signs it, because the service's wallet is receive-only. Votes are pseudonymous, not secret. No real fund has adopted this yet: every live donor and vote came from our own wallets. Steps 2 and 3 of the path (Unstoppable KZ, Zingo × ZNS) are separate submissions, not claimed here.
 
 **Five tools, one path:** [ashyq-qor.pages.dev/#/ecosystem](https://ashyq-qor.pages.dev/#/ecosystem) shows zip321-kit, Unstoppable KZ, Zingo × ZNS, Ashyq Qor and Mör in path order, with what each proves and which are separate submissions; every shared memo and file format with its spec and test vectors: [ECOSYSTEM.md](docs/ECOSYSTEM.md).
 
@@ -167,6 +167,7 @@ Zcash is the product, not a payment add-on. Public books and private donors at t
 - **ZEC as revenue.** The paid report turns a ZEC payment into an Overpay inference order and keeps books of both ([OVERPAY.md](docs/OVERPAY.md)).
 - **Every cent visible.** `#/books` shows for every paid order what Overpay held, charged and released and the margin against the ZEC paid, with a total row per day; `#/ai` shows the exact prompt a paid report sends to the model, built offline by the same code, with no donor data, addresses or keys in it (`python -m tools paidreport prompt`).
 - **Credits from earned ZEC.** `python -m tools treasury` writes a capped, idempotent Overpay reload request (ZIP-321 link, never more than earned) that the treasurer pays from their own wallet; the server holds no spending key, and `--confirm <txid>` checks the payment on chain or marks it unverified ([docs/OVERPAY.md](docs/OVERPAY.md#credits-from-earned-zec)).
+- **Runs itself, up to the signature.** `python -m tools autoreload` watches the earnings and the credits balance, creates the Overpay ZEC load order when credits run low and the earnings cover it, and prints its exact ZIP-321 link; dry run by default, a pluggable signer, mainnet signed by a person (the service wallet stays receive-only); end to end on testnet against a fake Overpay endpoint ([docs/OVERPAY.md](docs/OVERPAY.md#runs-itself)).
 
 ### Why Zcash
 
@@ -299,7 +300,7 @@ Speed on one laptop core (<!--n:bench_os-->Windows 11<!--/n-->, Python <!--n:ben
 
 ## 7. Project Limitations
 
-**Works today:** the donation, vote, Compare, audit and AI report pages in kk / ru / en; two live testnet runs; paid AI reports on testnet and one mainnet sale; club voting and a participatory budget on DEMO DATA; detect, tally, flag and recount from the viewing key alone. **Not yet:** a hosted live app with a wallet behind it, review by anyone outside the authors, a fund on mainnet, threshold custody, turning earned ZEC into Overpay credits (a manual step). The table: [DETAILS.md](docs/DETAILS.md#status-works-today-not-yet).
+**Works today:** the donation, vote, Compare, audit and AI report pages in kk / ru / en; two live testnet runs; paid AI reports on testnet and one mainnet sale; club voting and a participatory budget on DEMO DATA; detect, tally, flag and recount from the viewing key alone. **Not yet:** a hosted live app with a wallet behind it, review by anyone outside the authors, a fund on mainnet, threshold custody, an automatic mainnet signature for the Overpay reload (order and ZIP 321 link are automatic: `python -m tools autoreload`). The table: [DETAILS.md](docs/DETAILS.md#status-works-today-not-yet).
 
 - Incomplete features:
   - Live testnet runs: run 1, run 2, the path of one donation ([docs/PATH_LIVE.md](docs/PATH_LIVE.md)), run 3 with a reviewer draw and a dispute ([docs/LIVE_RUN_3.md](docs/LIVE_RUN_3.md)), run 4 with sealed donor votes ([docs/LIVE_RUN_4.md](docs/LIVE_RUN_4.md)) and run 5 with votes that must not count and a missed quorum ([docs/LIVE_RUN_5.md](docs/LIVE_RUN_5.md)). Run 1 ([docs/LIVE_RUN_1.md](docs/LIVE_RUN_1.md)): its spend was mined before the vote result was final, which the current rules flag. Run 2 ([docs/LIVE_RUN.md](docs/LIVE_RUN.md)) was made under the finality rule and cross-checked against the same watch-only wallet's own list, not a second wallet.
