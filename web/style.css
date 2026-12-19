@@ -817,3 +817,34 @@ td a.txid { display: block; }
 .mv-list { list-style: none; padding: 0; margin: 10px 0 0; display: grid; gap: 8px; font-size: 14px; }
 .mv-list li { line-height: 1.45; }
 .mv-list .hint { display: block; margin-top: 2px; }
+
+/* #/zcg: Zcash Community Grants read by the fund's rules */
+@media (max-width: 480px) { .top .nav-zcg { display: none; } }
+.zcg-src { margin-top: 10px; max-width: 80ch; overflow-wrap: anywhere; }
+.zcg-read { margin-top: 22px; max-width: 80ch; }
+.zcg-read ul { margin: 0; padding-left: 20px; display: grid; gap: 6px; }
+.zcg-tot { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(220px, 100%), 1fr)); gap: 14px 28px; margin: 0; }
+.zcg-tot div { border-top: 1px solid var(--line); padding-top: 10px; }
+.zcg-tot dt { font-size: 13.5px; color: var(--ink-3); }
+.zcg-tot dd { margin: 4px 0 0; font: 500 clamp(20px, 2.2vw, 26px)/1.2 var(--sans); font-variant-numeric: tabular-nums; }
+.zcg-tot dd .hint { display: block; font-weight: 400; margin-top: 2px; }
+.zcg-rules { list-style: none; padding: 0; margin: 0 0 12px; display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); }
+.zcg-rule h3 { font: 600 18px/1.3 var(--serif); margin-bottom: 8px; }
+.zcg-rule p + p { margin-top: 8px; }
+.zcg-cav { font-size: 14px; color: var(--ink-2); border-left: 3px solid var(--line); padding-left: 10px; }
+.zcg-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 8px; }
+.zcg-filters select { font: inherit; min-height: 44px; padding: 6px 10px; border: 1.5px solid var(--field-bd, var(--line)); border-radius: 6px; background: var(--surface-2, var(--card)); color: var(--night-ink, var(--ink)); }
+.zcg-filters p { margin: 0; flex-basis: 100%; }
+.zcg-table { min-width: 900px; font-size: 14.5px; }
+.zcg-table td.num, .zcg-table th.num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.zcg-table th { vertical-align: bottom; }
+.zcg-table th[scope="row"] { text-align: left; font-weight: 500; padding: 12px 10px 12px 0; border-bottom: 1px solid var(--line); vertical-align: top; overflow-wrap: anywhere; min-width: 200px; }
+.zcg-table td.num { padding-left: 10px; }
+.zcg-sort { font: inherit; color: inherit; background: none; border: 0; padding: 6px 0; min-height: 36px; cursor: pointer; text-align: inherit; display: inline-flex; align-items: center; gap: 4px; }
+.zcg-sort:hover { color: var(--ink); text-decoration: underline; }
+th[aria-sort="ascending"] .zcg-arrow::after { content: "▲"; font-size: 10px; }
+th[aria-sort="descending"] .zcg-arrow::after { content: "▼"; font-size: 10px; }
+th[aria-sort="ascending"] .zcg-sort, th[aria-sort="descending"] .zcg-sort { color: var(--ink); }
+.zcg-fl { display: block; font-size: 13px; font-weight: 600; color: var(--pulse-out, #8A2A24); }
+.zcg-fl .hint { font-weight: 400; font-size: 12.5px; }
+.zcg-fl-early_decision, .zcg-fl-model_fit { color: var(--ink-2); }

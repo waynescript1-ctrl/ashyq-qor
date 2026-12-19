@@ -1807,8 +1807,135 @@ python infra/live.py status</code></pre>
     }
   }
 
+  // ------------------------------------------------------------ #/zcg: Zcash Community Grants read by this fund's rules
+  // Data: /api/zcg (tools/zcg_replay.py page_json on docs/zcg_replay/grants.json; frozen in the static snapshot).
+  // Every string from the data is escaped; links are kept only if they are plain https URLs.
+  const ZCG_FLAGS = ["milestone_overdue", "paid_without_report", "early_decision", "model_fit"];
+  const ZCG_STATUS = ["Open", "Completed", "Cancelled"];
+  const ZCG_COLS = [["approved", "zcg_c_approved"], ["project", "zcg_c_project"], ["status", "zcg_f_status"],
+    ["approved_usd_cents", "zcg_c_usd", 1], ["paid_usd_cents", "zcg_c_paid", 1], ["paid_zec", "zcg_c_zec", 1],
+    ["report_posts", "zcg_c_reports", 1], ["decision_days", "zcg_c_days", 1], ["flags", "zcg_c_flags"]];
+  const httpsHref = (u) => (typeof u === "string" && /^https:\/\/[^"'<>\s\\]+$/.test(u) ? esc(u) : "");
+  const isNum = (v) => typeof v === "number" && isFinite(v);
+  const usd = (cents, frac = 0) => (isNum(cents) ? `$${num(cents / 100, frac)}` : t("zcg_unknown"));
+  const nOr = (v, frac = 0) => (isNum(v) ? num(v, frac) : t("zcg_unknown"));
+  const zcgStatus = (s) => (ZCG_STATUS.includes(s) ? t(`zcg_st_${s}`) : esc(s ?? t("zcg_unknown")));
+
+  function zcgRows() {
+    const v = state.zcgView;
+    const rows = (state.zcg.grants || []).filter((g) => (!v.status || g.status === v.status) &&
+      (!v.flag || (v.flag === "none" ? !(g.flags || []).length : (g.flags || []).includes(v.flag))));
+    const key = (g) => (v.sort === "flags" ? (g.flags || []).length : g[v.sort]);
+    return rows.sort((a, b) => {
+      const x = key(a), y = key(b);
+      if (x == null || y == null) return x == null ? (y == null ? 0 : 1) : -1;  // unknown values last, either way
+      return (typeof x === "number" && typeof y === "number" ? x - y : String(x).localeCompare(String(y))) * v.dir;
+    });
+  }
+  function zcgFlags(g) {
+    const fl = (g.flags || []).filter((f) => ZCG_FLAGS.includes(f));
+    if (!fl.length) return `<span class="hint">—</span>`;
+    return fl.map((f) => {
+      let more = "";
+      if (f === "milestone_overdue") more = (g.overdue || []).map((o) => `${esc(o.milestone)} ${t("zcg_days", { d: nOr(o.days_past) })}`).join(", ");
+      if (f === "paid_without_report") { const p = g.paid_without_report || []; more = p.length <= 4 ? p.map(esc).join(", ") : t("zcg_n_ms", { n: num(p.length) }); }
+      return `<span class="zcg-fl zcg-fl-${f}">${t(`zcg_fl_${f}`)}${more ? `<span class="hint"> ${more}</span>` : ""}</span>`;
+    }).join("");
+  }
+  function zcgRow(g) {
+    const href = httpsHref(g.forum_url);
+    const name = href ? `<a href="${href}" target="_blank" rel="noopener noreferrer">${esc(g.project)}<span aria-hidden="true"> ↗</span></a>` : esc(g.project);
+    return `<tr><td class="num">${esc(g.approved ?? "")}</td><th scope="row" class="zcg-name">${name}</th><td>${zcgStatus(g.status)}</td>
+      <td class="num">${usd(g.approved_usd_cents)}</td><td class="num">${usd(g.paid_usd_cents)} <span class="hint">(${nOr(g.paid_milestones)}/${nOr(g.milestones)})</span></td>
+      <td class="num">${nOr(g.paid_zec, 2)}</td><td class="num">${nOr(g.report_posts)}</td><td class="num">${nOr(g.decision_days)}</td><td>${zcgFlags(g)}</td></tr>`;
+  }
+  function zcgBody() {
+    const rows = zcgRows(), all = (state.zcg.grants || []).length;
+    const body = document.getElementById("zcg-body"), count = document.getElementById("zcg-count");
+    if (body) body.innerHTML = rows.map(zcgRow).join("") || `<tr><td colspan="${ZCG_COLS.length}" class="empty">${t("zcg_none")}</td></tr>`;
+    if (count) count.textContent = t("zcg_shown", { n: num(rows.length), t: num(all) });
+    main.querySelectorAll("th[data-zcg-col]").forEach((th) => {
+      th.setAttribute("aria-sort", th.dataset.zcgCol === state.zcgView.sort ? (state.zcgView.dir > 0 ? "ascending" : "descending") : "none");
+    });
+  }
+
+  async function renderZcg() {
+    setTitle(t("zcg_title"));
+    if (!state.zcg) {
+      main.innerHTML = `<p class="loading">…</p>`;
+      try { state.zcg = await api("/api/zcg"); } catch (e) {
+        if (e.status !== 404) return renderError();
+        main.innerHTML = `<div class="void"><h1>${t("zcg_title")}</h1><p>${t("zcg_missing")}</p><p class="hint">${t("zcg_repro")}</p></div>`;
+        return;
+      }
+    }
+    state.zcgView = state.zcgView || { sort: "approved", dir: 1, status: "", flag: "" };
+    const d = state.zcg, s = d.totals || {}, src = d.sources || {}, st = s.status || {}, v = state.zcgView;
+    const link = (u, text) => (httpsHref(u) ? `<a href="${httpsHref(u)}" target="_blank" rel="noopener noreferrer">${text}<span aria-hidden="true"> ↗</span></a>` : text);
+    const rule = (n, vars) => `<li class="panel zcg-rule"><h3>${t(`zcg_r${n}_t`)}</h3><p>${t(`zcg_r${n}`, vars)}</p><p class="zcg-cav">${t(`zcg_r${n}_c`)}</p></li>`;
+    const opt = (val, label, cur) => `<option value="${esc(val)}"${val === cur ? " selected" : ""}>${label}</option>`;
+    const head = ZCG_COLS.map(([k, label, numeric]) => `<th scope="col" data-zcg-col="${k}"${numeric ? ' class="num"' : ""}><button type="button" class="zcg-sort" data-zcg-sort="${k}">${t(label)}<span class="zcg-arrow" aria-hidden="true"></span></button></th>`).join("");
+    main.innerHTML = `
+      <nav class="crumbs"><a href="#/">${t("all")}</a></nav>
+      <h1 class="camp-title">${t("zcg_title")}</h1>
+      <p class="audit-lead">${t("zcg_lead")}</p>
+      <p class="hint zcg-src">${t("zcg_asof", { d: esc(d.as_of ?? t("zcg_unknown")), b: esc(d.tracker_block_time ?? t("zcg_unknown")) })}
+        ${t("zcg_sources")} ${link(src.tracker, t("zcg_src_tracker"))} (${link(src.site, "zcashcommunitygrants.org")}), ${link(src.forum, t("zcg_src_forum"))}, ${link(src.zip_1016, "ZIP 1016")}.</p>
+      <section class="panel zcg-read" aria-labelledby="zcg-read-h">
+        <h2 id="zcg-read-h">${t("zcg_cav_h")}</h2>
+        <ul><li>${t("zcg_cav1")}</li><li>${t("zcg_cav2")}</li><li>${t("zcg_cav3")}</li><li>${t("zcg_cav4")}</li></ul>
+      </section>
+      <section class="cmp-sec" aria-labelledby="zcg-tot-h">
+        <h2 id="zcg-tot-h">${t("zcg_totals_h")}</h2>
+        <dl class="zcg-tot">
+          <div><dt>${t("zcg_t_grants")}</dt><dd>${nOr(s.grants)} <span class="hint">${t("zcg_t_status", { o: nOr(st.Open || 0), c: nOr(st.Completed || 0), x: nOr(st.Cancelled || 0) })}</span></dd></div>
+          <div><dt>${t("zcg_t_approved")}</dt><dd>${usd(s.approved_usd_cents)}</dd></div>
+          <div><dt>${t("zcg_t_ms")}</dt><dd>${nOr(s.milestones)} <span class="hint">${t("zcg_t_ms_v", { p: nOr(s.paid_milestones) })}</span></dd></div>
+          <div><dt>${t("zcg_t_paid_usd")}</dt><dd>${usd(s.paid_usd_cents)}</dd></div>
+          <div><dt>${t("zcg_t_paid_zec")}</dt><dd>${nOr(s.paid_zec, 2)}</dd></div>
+          <div><dt>${t("zcg_t_reports")}</dt><dd>${nOr(s.report_posts)} <span class="hint">${t("zcg_t_reports_v", { g: nOr(s.grants_with_reports), t: nOr(s.threads_read) })}</span></dd></div>
+        </dl>
+      </section>
+      <section class="cmp-sec" aria-labelledby="zcg-rules-h">
+        <h2 id="zcg-rules-h">${t("zcg_rules_h")}</h2>
+        <ul class="zcg-rules">
+          ${rule(1, { m: nOr(s.overdue_milestones), g: nOr(s.overdue_grants), u: usd(s.overdue_usd_cents) })}
+          ${rule(2, { c: nOr(s.payouts_checked), d: nOr(s.pwr_days), g: nOr(s.pwr_grants) })}
+          ${rule(3, { e: nOr(s.early), n: nOr(s.grants), r: nOr(d.review_days), m: nOr(s.decision_median, 1), a: nOr(s.decision_min), b: nOr(s.decision_max) })}
+          ${rule(4, { q: nOr(d.quorum_zec), a: nOr(s.size_min_zec, 1), b: nOr(s.size_max_zec, 1), p: usd(d.zec_usd_cents, 2) })}
+        </ul>
+        <p class="hint">${t("zcg_fit", { g: nOr(s.fit_grants), z: nOr(s.zero_amount_milestones) })}</p>
+      </section>
+      <section class="cmp-sec" aria-labelledby="zcg-tab-h">
+        <h2 id="zcg-tab-h">${t("zcg_table_h")}</h2>
+        <div class="zcg-filters">
+          <label for="zcg-status">${t("zcg_f_status")}</label>
+          <select id="zcg-status">${opt("", t("zcg_any"), v.status)}${ZCG_STATUS.map((x) => opt(x, t(`zcg_st_${x}`), v.status)).join("")}</select>
+          <label for="zcg-flag">${t("zcg_f_flag")}</label>
+          <select id="zcg-flag">${opt("", t("zcg_any"), v.flag)}${ZCG_FLAGS.map((x) => opt(x, t(`zcg_fl_${x}`), v.flag)).join("")}${opt("none", t("zcg_noflag"), v.flag)}</select>
+          <p id="zcg-count" class="hint" role="status" aria-live="polite"></p>
+        </div>
+        <div class="cmp-wrap" role="region" aria-labelledby="zcg-tab-h" tabindex="0">
+          <table class="zcg-table"><caption class="sr-only">${t("zcg_table_h")}</caption>
+            <thead><tr>${head}</tr></thead><tbody id="zcg-body"></tbody></table>
+        </div>
+      </section>
+      <p class="hint">${t("zcg_repro")}</p>`;
+    zcgBody();
+    main.querySelectorAll("[data-zcg-sort]").forEach((b) => b.addEventListener("click", () => {
+      const k = b.dataset.zcgSort;
+      state.zcgView.dir = state.zcgView.sort === k ? -state.zcgView.dir : 1;
+      state.zcgView.sort = k;
+      zcgBody();
+    }));
+    [["zcg-status", "status"], ["zcg-flag", "flag"]].forEach(([id, k]) => document.getElementById(id)?.addEventListener("change", (ev) => {
+      state.zcgView[k] = ev.target.value; zcgBody();
+    }));
+  }
+
   function route() {
     if (location.hash !== "#/ai") stopAiPoll();
+    if (location.hash === "#/zcg") { stopPoll(); return renderZcg(); }
     if (location.hash === "#/ai") { stopPoll(); return renderAi(); }
     if (location.hash === "#/audit") { stopPoll(); return renderAudit().then(autoReceipt); }
     if (location.hash === "#/start") { stopPoll(); return renderFund(); }
