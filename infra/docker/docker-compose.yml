@@ -1,0 +1,100 @@
+# Deploy your own fund: docs/INTEGRATE.md ("Deploy with Docker").
+#
+#   cp infra/docker/.env.example infra/docker/.env        # then edit; .env is git-ignored
+#   docker compose -f infra/docker/docker-compose.yml config                        # check, no Docker engine needed
+#   docker compose -f infra/docker/docker-compose.yml up --build                    # app only, CHAIN=mock (DEMO DATA)
+#   docker compose -f infra/docker/docker-compose.yml --profile watch up --build    # + watch-only zecd, CHAIN=zecd
+#   docker compose -f infra/docker/docker-compose.yml --profile bot up --build      # + Telegram bot (BOT_TOKEN)
+#
+#   app         API + public page (the page is static files the API serves on the same origin)
+#   zecd-watch  profile "watch": a watch-only zecd wallet made on first start from the fund's PUBLIC viewing
+#               key; it holds no seed and cannot spend. Its RPC port is reachable only inside this network.
+#   bot         profile "bot": the Telegram bot, talking to `app` over this network
+#
+# No spending key, seed or wallet file goes into any of these containers. Relative paths are relative to
+# this folder (infra/docker/).
+name: ashyq-qor-stack
+
+services:
+  app:
+    build:
+      context: ../..
+      dockerfile: infra/docker/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      zecd-watch:
+        condition: service_started
+        required: false  # only with --profile watch
+    environment:
+      CHAIN: ${CHAIN:-mock}
+      ZCASH_NETWORK: ${ZCASH_NETWORK:-testnet}
+      ZECD_URL: ${ZECD_URL:-http://zecd-watch:18252/}
+      ZECD_RPC_USER: ${ZECD_RPC_USER:-zec}
+      ZECD_RPC_PASSWORD: ${ZECD_RPC_PASSWORD:-watch-only-local}
+      FUND_FILE: ${FUND_FILE:-}
+      VIEWING_KEY: ${VIEWING_KEY:-}
+      VIEWING_KEY_BIRTHDAY: ${VIEWING_KEY_BIRTHDAY:-}
+      ASHYQ_DB: /app/data/ashyq.sqlite
+      SYNC_INTERVAL: ${SYNC_INTERVAL:-20}
+      REQUIRE_ANCHOR: ${REQUIRE_ANCHOR:-0}
+      PUBLIC_DEMO: ${PUBLIC_DEMO:-0}
+      TRUSTED_PROXIES: ${TRUSTED_PROXIES:-}
+      EXPLORER_TX_URL: ${EXPLORER_TX_URL:-}
+      ZEC_KZT: ${ZEC_KZT:-}
+    volumes:
+      - app-data:/app/data
+      # the fund's public files; the app re-reads fund.json when it changes
+      - ${FUND_JSON:-../fund.json}:/app/infra/fund.json:ro
+      - ${FUND_UFVK:-../fund.ufvk.txt}:/app/infra/fund.ufvk.txt:ro
+      - ${FUND_BIRTHDAY:-../fund.birthday.txt}:/app/infra/fund.birthday.txt:ro
+    # the app writes only its SQLite file: everything else is read-only, no extra privileges
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    ports:
+      - "${APP_BIND:-127.0.0.1}:${APP_PORT:-8000}:8000"
+
+  zecd-watch:
+    profiles: [watch]
+    build: ../watch
+    restart: unless-stopped
+    security_opt: ["no-new-privileges:true"]
+    environment:
+      RUST_LOG: ${RUST_LOG:-info}
+      ZECD_RPC_PASSWORD: ${ZECD_RPC_PASSWORD:-watch-only-local}
+      ZECD_SERVER: ${ZECD_SERVER:-zecrocks}
+    volumes:
+      - ${WATCH_CONFIG:-../zecd/watch.toml}:/etc/zecd/zecd.toml:ro
+      - ${FUND_UFVK:-../fund.ufvk.txt}:/fund/fund.ufvk.txt:ro
+      - ${FUND_BIRTHDAY:-../fund.birthday.txt}:/fund/fund.birthday.txt:ro
+      - zecd-watch:/var/lib/zecd
+
+  bot:
+    profiles: [bot]
+    build:
+      context: ../..
+      dockerfile: infra/docker/Dockerfile
+    command: ["python", "-m", "bot"]
+    restart: unless-stopped
+    depends_on: [app]
+    environment:
+      BOT_TOKEN: ${BOT_TOKEN:-}
+      ASHYQ_BACKEND: api
+      ASHYQ_API_URL: http://app:8000
+      PUBLIC_URL: ${PUBLIC_URL:-}
+      MIN_CONFIRMATIONS: ${MIN_CONFIRMATIONS:-1}
+      BOT_DB: /app/data/bot.sqlite
+    volumes:
+      - bot-data:/app/data
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    healthcheck:
+      disable: true  # the image's check asks the API port, which the bot does not open
+
+volumes:
+  app-data:
+  bot-data:
+  zecd-watch:
