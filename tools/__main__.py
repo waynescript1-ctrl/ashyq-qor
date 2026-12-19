@@ -1,5 +1,6 @@
 """python -m tools <command> [args]: the same commands as the Makefile, on any OS.
 
+  quickstart  from a fresh clone: .venv, the main feature end to end, run-2 evidence, quick tests, demo on a free port
   doctor    is this machine ready (Python, deps, Docker, zecd, ports, keys, secrets)
   demo      offline demo with seeded DEMO DATA on the MockChain
   verify    independent audit: recompute totals and tally from chain rows, compare with the app
@@ -31,6 +32,7 @@
 
 from __future__ import annotations
 
+import os
 import subprocess
 import sys
 
@@ -55,11 +57,19 @@ def _check(argv: list[str]) -> int:
 
 def main(argv: list[str] | None = None) -> int:
     argv = sys.argv[1:] if argv is None else argv
+    if sys.platform == "win32" and "MSYSTEM" in os.environ:
+        # Git Bash reads UTF-8, but Python writes to its pipes in the ANSI code page: paths with
+        # Cyrillic folder names would print as mojibake
+        for stream in (sys.stdout, sys.stderr):
+            if hasattr(stream, "reconfigure") and not stream.isatty():
+                stream.reconfigure(encoding="utf-8")
     if not argv or argv[0] in ("-h", "--help", "help"):
         print(__doc__)
         return 0
     cmd, rest = argv[0], argv[1:]
-    if cmd == "doctor":
+    if cmd == "quickstart":
+        from .quickstart import main as run
+    elif cmd == "doctor":
         from .doctor import main as run
     elif cmd == "demo":
         from .demo import main as run

@@ -101,12 +101,12 @@ Offline: <!--n:tests_passed-->1099<!--/n--> tests pass; the authors' red team tr
 1. **Open the replay (about a minute).** A static copy of run 2 that opens from a file, no server, no network:
 
    ```bash
-   pip install -r requirements-dev.txt
+   pip install -r requirements-dev.txt          # inside the venv from the Quick start below
    python -m tools snapshot --chain replay      # writes dist/snapshot-live2/
    ```
 
    Open `dist/snapshot-live2/index.html`. The page shows run 2's books with a link to each transaction and the banner "replay, not live". Its `#/verify` page recomputes the auditor pack's hashes in your browser. Details: [docs/PUBLIC_DEMO.md](docs/PUBLIC_DEMO.md#replay-of-the-second-live-run).
-2. **Run the offline demo (five minutes).** `python -m tools demo`, then open http://127.0.0.1:8000: donate, vote and read the audit on a built-in demo chain ([Quick start](#quick-start), [two-minute walkthrough](docs/TRY_IT.md)).
+2. **Run the offline demo (five minutes).** `python -m tools quickstart` (one command from a fresh clone) or `python -m tools demo`, then open http://127.0.0.1:8000: donate, vote and read the audit on a built-in demo chain ([Quick start](#quick-start), [two-minute walkthrough](docs/TRY_IT.md)).
 3. **Check it yourself.** Import the fund's public viewing key (`infra/fund2.ufvk.txt`, start block `infra/fund2.birthday.txt`) into your own watch-only wallet and compare. Steps: [docs/INDEPENDENT_VERIFICATION.md](docs/INDEPENDENT_VERIFICATION.md). For reviewers there is a five-minute path: [docs/FOR_REVIEWERS.md](docs/FOR_REVIEWERS.md).
 
 ## 3. Zcash Integration
@@ -175,16 +175,26 @@ The price of openness: **a published UFVK is permanent and cannot be revoked.** 
 
 ### Quick start
 
-Offline, no Docker, no keys, about five minutes:
+Offline, no Docker, no keys. One command, with the Python you already have (3.12+; on Ubuntu it is `python3`, on Windows `python`):
 
 ```bash
-git clone https://github.com/waynescript1-ctrl/ashyq-qor.git ashyq-qor && cd ashyq-qor
-python -m venv .venv && . .venv/bin/activate        # Windows: .venv\Scripts\activate
-pip install -r requirements-dev.txt
-python -m tools demo                                # then open http://127.0.0.1:8000
+git clone https://github.com/waynescript1-ctrl/ashyq-qor.git ashyq-qor
+cd ashyq-qor
+python3 -m tools quickstart       # Windows: python -m tools quickstart
 ```
 
-Windows PowerShell 5.1 has no `&&`: run the `git clone` and `cd` as two lines, and activate with `.venv\Scripts\Activate.ps1`. A two-minute walkthrough of the page: [docs/TRY_IT.md](docs/TRY_IT.md). Running a fund of your own: open `#/start` on the page.
+It makes `.venv`, installs `requirements-dev.txt`, walks the main feature on a fresh demo chain (create a campaign, donate, vote, spend after the result is final, recount: PASS or FAIL per number), checks the run-2 evidence (crosscheck MATCH 6 of 6, the static replay in `dist/snapshot-live2/`), runs a quick subset of the tests, then starts the demo on the first free port from 8000 and prints its URL. About a minute on a laptop; `--no-serve` stops before the server. Ctrl+C stops the demo.
+
+The same by hand:
+
+```bash
+python3 -m venv .venv             # Windows: python -m venv .venv
+. .venv/bin/activate              # Git Bash: . .venv/Scripts/activate   PowerShell: .venv\Scripts\Activate.ps1
+pip install -r requirements-dev.txt
+python -m tools demo              # then open http://127.0.0.1:8000
+```
+
+If `python3 -m venv` fails on Debian or Ubuntu, run `sudo apt install python3-venv` first. If port 8000 is taken, `python -m tools demo` says so: add `--port 8001`. A two-minute walkthrough of the page: [docs/TRY_IT.md](docs/TRY_IT.md). Running a fund of your own: open `#/start` on the page.
 
 **Earlier checks.** The whole flow (two donations, a proposal, two weighted votes, a replayed vote key that is ignored, a spend naming the proposal) passes end to end on a private regtest chain with real zecd wallets and zebra 8.0.0 ([log](infra/README.md#works)). A recount from only the published viewing key and its start block (a throwaway watch-only wallet, independent of our server; the script is ours, not a third-party audit) passes on public testnet (13/13 at block 4,754,128). Category: Governance & Coordination. Network: Zcash testnet only.
 
@@ -192,7 +202,7 @@ Windows PowerShell 5.1 has no `&&`: run the `git clone` and `cd` as two lines, a
 
 - Prerequisites:
   - Python 3.12+ and Git
-  - Node.js (optional: only for the page-rendering security tests, skipped without it)
+  - Node.js 18+ (optional: only for the page-rendering and in-browser verify tests, skipped without it)
   - Docker (only for the live testnet stack and the regtest run)
   - For a live testnet payment: a Zcash testnet wallet (zecd, Zingo, Zodl) with test coins (TAZ)
 - Dependencies: `requirements.txt` (FastAPI, uvicorn, pydantic, qrcode[pil], aiogram, aiohttp, multidict; exact pins); `requirements-dev.txt` adds pytest and httpx.
@@ -201,10 +211,12 @@ Windows PowerShell 5.1 has no `&&`: run the `git clone` and `cd` as two lines, a
 ```bash
 git clone https://github.com/waynescript1-ctrl/ashyq-qor.git ashyq-qor
 cd ashyq-qor
-python -m venv .venv
-. .venv/bin/activate              # Windows: .venv\Scripts\activate
+python3 -m venv .venv             # Windows: python -m venv .venv
+. .venv/bin/activate              # Git Bash: . .venv/Scripts/activate   PowerShell: .venv\Scripts\Activate.ps1
 pip install -r requirements-dev.txt
 ```
+
+After activation `python` is the venv's Python on every OS; the commands below use it.
 
 ## 5. Running the Project
 
@@ -212,6 +224,7 @@ pip install -r requirements-dev.txt
 - Commands to run the project:
 
 ```bash
+python -m tools quickstart                         # from a fresh clone: .venv, the main feature end to end, quick tests, demo on a free port
 python -m tools doctor                             # is this machine ready (Python, deps, Docker, zecd, port, keys)
 python -m tools demo                               # offline demo with DEMO DATA, payments complete by themselves
 python -m api                                      # the same chain without autopay: http://127.0.0.1:8000
@@ -228,14 +241,14 @@ On testnet the watch-only wallet is created on first start from the public UFVK 
 - Steps to test the project:
 
 ```bash
-python -m pytest -q                      # offline, about 30 s
+python -m pytest -q                      # offline, 1.5 to 2.5 min (ends with "N passed, 1 skipped")
 python -m tools check                    # doctor, i18n, a11y, secret scan, independent audit, red team, tests: one PASS/FAIL
 python -m tools pipeline                 # all of that plus coverage, bench, history scan, pip-audit, screenshots: docs/pipeline/REPORT.html
 python infra/regtest/run_regtest.py      # private regtest chain in Docker, about 3 min
 python infra/regtest/run_live_regtest.py # the infra/live.py scenario on regtest, about 3 min
 ```
 
-- Expected results: <!--n:tests_passed-->1099<!--/n--> passed, <!--n:tests_skipped-->1<!--/n--> skipped (an optional QR decode test that needs `pyzbar`). The regtest run ends with `REGTEST E2E OK` after checking the API's tally and totals against the chain and both wallets' balances ([sample output](infra/README.md#works)); the live regtest run ends with `AUDIT PASS` and `LIVE REGTEST OK`. On the demo chain `python -m core.audit verify --mock` ends with <!--n:audit_mock-->PASS: 40/40 checks<!--/n-->.
+- Expected results: <!--n:tests_passed-->1099<!--/n--> passed, <!--n:tests_skipped-->1<!--/n--> skipped (an optional QR decode test that needs `pyzbar`) when the browser extra is installed (`pip install playwright` and `python -m playwright install chromium`). A plain install from `requirements-dev.txt` skips those six browser tests too (and one more without `ffmpeg`), so it shows six or seven fewer passed and as many more skipped. A newcomer's measured run on Windows and Ubuntu: [docs/REVIEWER_RUN.md](docs/REVIEWER_RUN.md). The regtest run ends with `REGTEST E2E OK` after checking the API's tally and totals against the chain and both wallets' balances ([sample output](infra/README.md#works)); the live regtest run ends with `AUDIT PASS` and `LIVE REGTEST OK`. On the demo chain `python -m core.audit verify --mock` ends with <!--n:audit_mock-->PASS: 40/40 checks<!--/n-->.
 
 Speed on one laptop core (<!--n:bench_os-->Windows 11<!--/n-->, Python <!--n:bench_python-->3.13<!--/n-->, `python -m tools bench`): syncing <!--n:bench_rows-->20,000<!--/n--> chain rows takes <!--n:bench_sync_s-->0.24<!--/n--> s. The page is <!--n:page_files-->9<!--/n--> files, <!--n:page_kb-->421<!--/n--> KB, with <!--n:page_third_party-->0<!--/n--> third-party requests. Every number in this README is regenerated by `python -m tools numbers`, and a test fails when one drifts. The full benchmark, the audit commands and a command per claim: [docs/VERIFY.md](docs/VERIFY.md).
 

@@ -1,12 +1,15 @@
-# Same commands without make (Windows):  python -m tools <doctor|demo|verify|bench|redteam|docs|promises|i18n|a11y|secrets|shots|check|pipeline|timeline|submitcheck>
+# Same commands without make (Windows):  python -m tools <quickstart|doctor|demo|verify|bench|redteam|docs|promises|i18n|a11y|secrets|shots|check|pipeline|timeline|submitcheck>
 PY ?= $(shell command -v python3 >/dev/null 2>&1 && echo python3 || echo python)
 UFVK ?= infra/fund.ufvk.txt
 BIRTHDAY ?= $(shell cat infra/fund.birthday.txt 2>/dev/null)
 
-.PHONY: help install doctor demo verify verify-testnet report bench redteam numbers docs promises i18n a11y secrets shots test check pipeline timeline submitcheck regtest up
+.PHONY: help quickstart install doctor demo verify verify-testnet report bench redteam numbers docs promises i18n a11y secrets shots test check pipeline timeline submitcheck regtest up
 
 help:            ## list the commands
 	@grep -E '^[a-z-]+:.*##' $(MAKEFILE_LIST) | sed 's/:.*## /\t/'
+
+quickstart:      ## from a fresh clone: .venv, the main feature end to end, quick tests, demo on a free port
+	$(PY) -m tools quickstart
 
 install:         ## pinned dependencies (app, bot, tests)
 	$(PY) -m pip install -r requirements-dev.txt
