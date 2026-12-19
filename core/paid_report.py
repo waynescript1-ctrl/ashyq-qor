@@ -161,7 +161,7 @@ MakeReport = Callable[[str, str], "dict[str, Any]"]
 
 @dataclass
 class Event:
-    kind: str       # waiting | paid | underpaid | delivered | duplicate | conflict | unknown_campaign | error
+    kind: str       # waiting | paid | underpaid | held | delivered | duplicate | conflict | unknown_campaign | error
     nonce: str
     txid: str = ""
     detail: str = ""
@@ -171,8 +171,12 @@ class Event:
 
 
 def process(book: dict[str, Any], txs: Iterable[LedgerTx], *, campaigns: set[str], make_report: MakeReport,
-            min_conf: int = MIN_CONF, now: Callable[[], str] = _now) -> list[Event]:
-    """Read incoming report payments into ``book`` and deliver every nonce that is fully paid."""
+            min_conf: int = MIN_CONF, now: Callable[[], str] = _now,
+            can_order: Callable[[], bool] | None = None) -> list[Event]:
+    """Read incoming report payments into ``book`` and deliver every nonce that is fully paid.
+
+    ``can_order`` (optional) is asked before each model order; False holds the paid report (status stays
+    ``paid``, ``held: daily_cap``) until a later pass, e.g. when a daily AI spend cap is reached."""
     price = int(book.get("price_zat") or PRICE_ZAT)
     events: list[Event] = []
     waiting: dict[str, Any] = {}
@@ -205,6 +209,7 @@ def process(book: dict[str, Any], txs: Iterable[LedgerTx], *, campaigns: set[str
         else:
             pay["status"] = "counted"
             r["paid_zat"] += tx.amount_zat
+            r["confirmations"] = tx.confirmations
             r["txids"].append(tx.txid)
             if slug not in campaigns:
                 r["status"] = "unknown_campaign"
@@ -218,8 +223,15 @@ def process(book: dict[str, Any], txs: Iterable[LedgerTx], *, campaigns: set[str
         book["payments"][tx.txid] = pay
     book["waiting"] = waiting
     for r in book["reports"].values():
-        if r["status"] == "paid":
-            events.append(_deliver(r, make_report, now))
+        if r["status"] != "paid":
+            continue
+        if can_order is not None and not can_order():
+            if r.get("held") != "daily_cap":
+                events.append(Event("held", r["nonce"], "", "daily AI spend cap reached; ordered after it resets"))
+            r["held"] = "daily_cap"
+            continue
+        r.pop("held", None)
+        events.append(_deliver(r, make_report, now))
     return events
 
 
@@ -263,6 +275,10 @@ def public_view(book: dict[str, Any], nonce: str) -> dict[str, Any] | None:
     out["price_zat"] = price
     if r["status"] == "underpaid":
         out["missing_zat"] = max(price - r["paid_zat"], 0)
+    if r.get("confirmations") is not None:
+        out["confirmations"] = r["confirmations"]
+    if r["status"] == "paid" and r.get("held"):
+        out["held"] = r["held"]
     if r["status"] == "delivered":
         out |= {k: r.get(k) for k in ("text", "source", "note", "backend", "as_of_height", "delivered_at",
                                       "charged_cents")}
@@ -295,3 +311,45 @@ def books(book: dict[str, Any], usd_per_zec: float | None = None) -> dict[str, A
         out["self_funding"] = ("no inference paid yet" if not cost
                                else "yes" if out["revenue_cents"] >= cost else "no")
     return out
+
+
+# --- running it by itself: who rewords, how much was spent today --------------------------------
+
+
+def report_maker(explain: Callable[[str, str], "dict[str, Any] | None"], ai: Any,
+                 env: dict[str, str] | None = None) -> MakeReport:
+    """(slug, lang) -> report: the template from the recomputed audit (``explain``, e.g. api.backend.Backend.explain),
+    reworded by ``ai`` (core.inference backend) behind the strict fact guard."""
+    from . import inference as inf
+
+    def make(slug: str, lang: str) -> dict[str, Any]:
+        data = explain(slug, lang)
+        if data is None:
+            raise KeyError(slug)
+        text = " ".join(data["sentences"])  # the template, never a reworded text
+        res = inf.rephrase_result(text, lang, ai, env=env)
+        return res | {"as_of_height": data["as_of_height"]}
+    return make
+
+
+def utc_day(stamp: str | None = None) -> str:
+    """YYYY-MM-DD of an ISO time (default: now), in UTC."""
+    return (stamp or _now())[:10]
+
+
+def spent_on(book: dict[str, Any], day: str) -> float:
+    """US cents charged by the model for reports delivered on ``day`` (UTC, YYYY-MM-DD)."""
+    from .inference import add_cents
+
+    total = 0.0
+    for r in book.get("reports", {}).values():
+        if r.get("status") == "delivered" and str(r.get("delivered_at", ""))[:10] == day:
+            total = add_cents(total, r.get("charged_cents") or 0.0)
+    return total
+
+
+def books_public(book: dict[str, Any], usd_per_zec: float | None = None) -> dict[str, Any]:
+    """:func:`books` without the per-report rows: aggregates only, no nonce of anyone's report."""
+    b = books(book, usd_per_zec)
+    b.pop("rows", None)
+    return b
