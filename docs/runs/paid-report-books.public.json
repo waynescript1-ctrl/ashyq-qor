@@ -8,9 +8,10 @@
  "daily_cap_cents": 50.0,
  "usd_per_zec": null,
  "networks": [
+  "main",
   "test"
  ],
- "mainnet_orders": 0,
+ "mainnet_orders": 1,
  "orders": [
   {
    "product": "report",
@@ -69,6 +70,20 @@
    "status": "delivered"
   },
   {
+   "product": "report",
+   "network": "main",
+   "txids": [
+    "5161a2d699a5d9675fe9c0009a7040bcb2d60164bd5b2909ca93032aa58e7a2a"
+   ],
+   "received_zat": 100000,
+   "paid_at": "2026-12-19T14:19:00+00:00",
+   "day": "2026-12-19",
+   "ai_cost_cents": 0.4466,
+   "calls": 1,
+   "source": "model",
+   "status": "delivered"
+  },
+  {
    "product": "zcg",
    "network": "test",
    "txids": [
@@ -97,14 +112,14 @@
  ],
  "products": {
   "report": {
-   "orders": 3,
-   "model_orders": 4,
-   "delivered": 3,
+   "orders": 4,
+   "model_orders": 5,
+   "delivered": 4,
    "template": 0,
-   "received_zat": 300000,
-   "ai_cost_cents": 2.0268,
-   "net_cents": -2.0268,
-   "breakeven_usd_per_zec": 6.76
+   "received_zat": 400000,
+   "ai_cost_cents": 2.4734,
+   "net_cents": null,
+   "breakeven_usd_per_zec": 6.18
   },
   "brief": {
    "orders": 1,
@@ -130,6 +145,18 @@
  "days": [
   {
    "day": "2026-12-19",
+   "orders": 6,
+   "model_orders": 7,
+   "delivered": 6,
+   "template": 1,
+   "received_zat": 600000,
+   "ai_cost_cents": 3.4785,
+   "net_cents": null,
+   "breakeven_usd_per_zec": 5.8
+  }
+ ],
+ "by_network": {
+  "test": {
    "orders": 5,
    "model_orders": 6,
    "delivered": 5,
@@ -138,17 +165,27 @@
    "ai_cost_cents": 3.0319,
    "net_cents": -3.0319,
    "breakeven_usd_per_zec": 6.06
+  },
+  "main": {
+   "orders": 1,
+   "model_orders": 1,
+   "delivered": 1,
+   "template": 0,
+   "received_zat": 100000,
+   "ai_cost_cents": 0.4466,
+   "net_cents": null,
+   "breakeven_usd_per_zec": 4.47
   }
- ],
- "totals": {
-  "orders": 5,
-  "model_orders": 6,
-  "delivered": 5,
-  "template": 1,
-  "received_zat": 500000,
-  "ai_cost_cents": 3.0319,
-  "net_cents": -3.0319,
-  "breakeven_usd_per_zec": 6.06
  },
- "record": "Public testnet, 19 Dec 2026: the service's book (4 paid orders) plus two orders recorded in docs/OVERPAY.md whose book file was not kept (the ZCG review, and one report ordered again by mistake with no new payment)."
+ "totals": {
+  "orders": 6,
+  "model_orders": 7,
+  "delivered": 6,
+  "template": 1,
+  "received_zat": 600000,
+  "ai_cost_cents": 3.4785,
+  "net_cents": null,
+  "breakeven_usd_per_zec": 5.8
+ },
+ "record": "19 Dec 2026: the testnet book of the service (4 paid orders); two testnet orders recorded in docs/OVERPAY.md whose book file was not kept (the ZCG review, and one report ordered again by mistake with no new payment); the first mainnet sale (block 3693463), recorded by hand from the mainnet service."
 }

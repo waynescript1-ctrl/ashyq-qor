@@ -416,6 +416,9 @@ def public_books(book: dict[str, Any], *, cap_cents: float | None = None, usd_pe
             "orders": rows,
             "products": {k: _stats([x for x in rows if x["product"] == k], usd_per_zec) for k in pr.PRODUCTS},
             "days": [dict(day=d, **_stats([x for x in rows if x["day"] == d], usd_per_zec)) for d in days],
+            # testnet coins and mainnet ZEC never add up to one amount: each network on its own as well
+            "by_network": {n: _stats([x for x in rows if x["network"] == n], usd_per_zec)
+                           for n in ("test", "main") if any(x["network"] == n for x in rows)},
             "totals": _stats(rows, usd_per_zec)}
 
 
