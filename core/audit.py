@@ -41,7 +41,7 @@ from pathlib import Path
 from typing import Any, Iterable
 
 from .explorer import tx_template, tx_url
-from .governance import VoteRule, load_proposal, tally_all
+from .governance import ReviewDrawRule, VoteRule, load_proposal, tally_all
 from .memo import MemoError, normalize_donor_code, parse_memo
 from .models import POOL_NOTE, LedgerTx, Proposal, ZAT_PER_ZEC
 from .sync import classify_tx
@@ -130,6 +130,7 @@ class Audit:
     campaigns: dict[str, Totals]
     tallies: dict[int, dict[str, Any]]
     checks: list[tuple[str, bool, str]] = field(default_factory=list)
+    reviews: dict[int, dict[str, Any]] = field(default_factory=dict)  # rule review_draw (core/draw.py)
 
     @property
     def ok(self) -> bool:
@@ -138,7 +139,8 @@ class Audit:
 
 def audit(txs: Iterable[LedgerTx], slugs: Iterable[str], proposals: Iterable[Proposal], as_of: int,
           *, require_anchor: bool = False, vote_rules: dict[str, VoteRule] | None = None,
-          seal_rules: dict[str, Any] | None = None) -> Audit:
+          seal_rules: dict[str, Any] | None = None, review_rules: dict[str, ReviewDrawRule] | None = None,
+          block_hashes: dict[int, str] | None = None) -> Audit:
     """Recompute totals and tallies at height ``as_of`` and check the invariants that need no server.
 
     ``vote_rules``: the campaigns' optional :class:`core.governance.VoteRule` (abstain, conflicts, delegation,
@@ -147,6 +149,10 @@ def audit(txs: Iterable[LedgerTx], slugs: Iterable[str], proposals: Iterable[Pro
     ``seal_rules``: ``{slug: core.audit_seal.MorSeals}``, the rule ``milestone_needs_seal``: a milestone payout of
     that campaign counts only after a verified Mör seal of its report, and each of its proposals gets the line
     "milestone reports sealed". Campaigns without it: no new line.
+    ``review_rules``: ``{slug: ReviewDrawRule}``, the rule ``review_draw`` (core/draw.py): reviewers drawn from the
+    hash of a block after the proposal's pin, ``block_hashes`` ``{height: hash}`` supplying it. Each proposal of such a
+    campaign gets the lines "reviewers drawn from block hash" and "review opinions only from drawn reviewers" (and
+    "sealed opinions revealed after the commit phase" with ``review_commit_reveal``). Campaigns without it: no new line.
     """
     slugs = sorted(set(slugs))
     rows = sorted(classify_all(at_height(txs, as_of), set(slugs)), key=_order)
@@ -156,6 +162,10 @@ def audit(txs: Iterable[LedgerTx], slugs: Iterable[str], proposals: Iterable[Pro
     a = Audit(as_of=as_of, slugs=slugs, rows=rows, fund=totals(rows),
               campaigns={s: totals(rows, s) for s in slugs},
               tallies={pid: res[pid].to_dict() for pid in sorted(res)})
+    if review_rules:
+        from .draw import review_all
+
+        a.reviews = review_all(props, rows, as_of, review_rules, block_hashes)
 
     def check(name: str, ok: bool, detail: str) -> None:
         a.checks.append((name, bool(ok), detail))
@@ -208,6 +218,11 @@ def audit(txs: Iterable[LedgerTx], slugs: Iterable[str], proposals: Iterable[Pro
             from .audit_seal import seal_check_line
 
             check(*seal_check_line(pid, t))
+        if pid in a.reviews:
+            from .draw import check_lines
+
+            for line in check_lines(pid, a.reviews[pid]):
+                check(*line)
     ps = pool_summary(rows)
     # Informational: a pool name is never a reason to fail (Orchard and Ironwood are both the fund's money).
     check("incoming pools are counted, none dropped", True,
@@ -270,6 +285,17 @@ def vote_rules_of(campaigns: Iterable[dict[str, Any]]) -> dict[str, VoteRule]:
 def load_vote_rules(path: str | Path) -> dict[str, VoteRule]:
     doc = json.loads(Path(path).read_text(encoding="utf-8"))
     return vote_rules_of(doc.get("campaigns", [])) if isinstance(doc, dict) else {}
+
+
+def review_rules_of(campaigns: Iterable[dict[str, Any]]) -> dict[str, ReviewDrawRule]:
+    """``{slug: ReviewDrawRule}`` for the campaigns of a fund file that declare ``review_draw``."""
+    return {str(c.get("slug")): ReviewDrawRule.from_dict(c["review_draw"], f"campaign {c.get('slug')!r}: review_draw")
+            for c in campaigns if isinstance(c, dict) and c.get("review_draw") is not None}
+
+
+def load_review_rules(path: str | Path) -> dict[str, ReviewDrawRule]:
+    doc = json.loads(Path(path).read_text(encoding="utf-8"))
+    return review_rules_of(doc.get("campaigns", [])) if isinstance(doc, dict) else {}
 
 
 # --- comparing with the app --------------------------------------------------
@@ -530,11 +556,14 @@ _ROW_FIELDS = ("txid", "direction", "amount_zat", "memo_raw", "block_height", "s
 
 def export_doc(txs: Iterable[LedgerTx], tip: int, slugs: Iterable[str], proposals: Iterable[Proposal], network: str,
                app: tuple[dict[str, Any], list[dict[str, Any]]] | None = None,
-               vote_rules: dict[str, VoteRule] | None = None) -> dict[str, Any]:
+               vote_rules: dict[str, VoteRule] | None = None, review_rules: dict[str, ReviewDrawRule] | None = None,
+               block_hashes: dict[int, str] | None = None) -> dict[str, Any]:
     """Everything an audit needs, in one file: the raw chain rows (only what a viewing key shows; campaign,
     donor code and kind are re-derived from the memo on import), the published campaigns and proposals,
     and optionally the app's own answers to compare with. ``rows_sha256`` lets two people check they
-    hold the same snapshot."""
+    hold the same snapshot. ``review_rules`` and ``block_hashes`` (``{height: hash}``, the blocks the reviewer draws
+    use) are written only when a campaign has the rule ``review_draw``, so other exports keep their bytes. Block
+    hashes are public: anyone checks them against any node or explorer."""
     rows = sorted(({**{k: getattr(t, k) for k in _ROW_FIELDS}, **({"pool": t.pool} if t.pool else {})} for t in txs),
                   key=lambda r: (r["block_height"] if r["block_height"] is not None else 1 << 62, r["txid"], r["direction"]))
     doc: dict[str, Any] = {
@@ -544,6 +573,9 @@ def export_doc(txs: Iterable[LedgerTx], tip: int, slugs: Iterable[str], proposal
     }
     if vote_rules:  # only when a campaign has a rule: exports without one keep their bytes
         doc["vote_rules"] = {s: r.to_dict() for s, r in sorted(vote_rules.items())}
+    if review_rules:
+        doc["review_rules"] = {s: r.to_dict() for s, r in sorted(review_rules.items())}
+        doc["block_hashes"] = {str(h): v for h, v in sorted((block_hashes or {}).items())}
     if app is not None:
         doc["app"] = {"campaigns": app[0], "proposals": app[1]}
     return doc
@@ -561,6 +593,26 @@ class ExportChain:
 
     def tip_height(self) -> int:
         return int(self.doc["tip_height"])
+
+    def block_hashes(self) -> dict[int, str]:
+        """``{height: hash}`` stored for reviewer draws (empty in exports without the rule ``review_draw``)."""
+        from .draw import check_block_hash
+
+        raw = self.doc.get("block_hashes") or {}
+        if not isinstance(raw, dict):
+            raise ValueError("block_hashes must be an object {height: hash}")
+        out = {}
+        for h, v in raw.items():
+            if not str(h).isdigit():
+                raise ValueError(f"block_hashes: bad height {str(h)[:12]!r}")
+            out[int(h)] = check_block_hash(v)
+        return out
+
+    def review_rules(self) -> dict[str, ReviewDrawRule]:
+        raw = self.doc.get("review_rules") or {}
+        if not isinstance(raw, dict):
+            raise ValueError("review_rules must be an object")
+        return {s: ReviewDrawRule.from_dict(r, f"review_rules.{s}") for s, r in raw.items()}
 
     def list_transactions(self) -> list[LedgerTx]:
         out = []
@@ -622,6 +674,15 @@ def _vote_rules(a: argparse.Namespace, chain: Any) -> dict[str, VoteRule]:
     if a.mock:
         return {}
     return load_vote_rules(a.fund)
+
+
+def _review_rules(a: argparse.Namespace, chain: Any) -> dict[str, ReviewDrawRule]:
+    """The campaigns' ``review_draw`` rules: from the export, or from the fund file (the demo chain has none)."""
+    if getattr(a, "from_export", None):
+        return chain.review_rules()
+    if a.mock:
+        return {}
+    return load_review_rules(a.fund)
 
 
 def _seal_rules(a: argparse.Namespace) -> dict[str, Any]:
@@ -717,6 +778,7 @@ def main(argv: list[str] | None = None) -> int:
     try:
         chain, slugs, props, network = _source(a)
         a.vote_rules = _vote_rules(a, chain)
+        a.review_rules = _review_rules(a, chain)
         a.seal_rules = _seal_rules(a)
     except Exception as e:  # zecd unreachable, docker missing, bad key: say what, no traceback
         print(f"FAIL: cannot read the chain: {e}", file=sys.stderr)
@@ -791,18 +853,25 @@ def _run(a: argparse.Namespace, chain: Any, slugs: list[str], props: list[Propos
             print(f"note: the app is at {app_tip}, your wallet at {as_of}: wait for your wallet to sync",
                   file=sys.stderr)
     txs = chain.list_transactions()
+    hashes: dict[int, str] = {}
+    if getattr(a, "review_rules", None):  # the blocks the reviewer draws use: from the export or the node
+        from .draw import draw_heights, fetch_block_hashes
+
+        hashes = fetch_block_hashes(chain, draw_heights(props, at_height(txs, as_of), as_of, a.review_rules))
     if a.cmd == "export":
         app = None
         if a.api or a.mock:
             app = api_snapshot(a.api, slugs) if a.api else inprocess_snapshot(slugs)
-        doc = export_doc(txs, as_of, slugs, props, network, app, getattr(a, "vote_rules", None))
+        doc = export_doc(txs, as_of, slugs, props, network, app, getattr(a, "vote_rules", None),
+                         getattr(a, "review_rules", None), hashes)
         Path(a.out).write_bytes(canonical_json(doc))
         print(f"{a.out}: {len(doc['rows'])} rows at block {as_of}, rows sha256 {doc['rows_sha256']}"
               + (", with the app's answers" if app else "")
               + f"\ncheck it anywhere, offline: python -m core.audit verify --from-export {a.out}")
         return 0
     res = audit(txs, slugs, props, as_of, require_anchor=a.require_anchor, vote_rules=getattr(a, "vote_rules", None),
-                seal_rules=getattr(a, "seal_rules", None))
+                seal_rules=getattr(a, "seal_rules", None), review_rules=getattr(a, "review_rules", None),
+                block_hashes=hashes)
 
     if a.cmd == "receipt":
         doc = receipt(res, a.code)
@@ -821,7 +890,8 @@ def _run(a: argparse.Namespace, chain: Any, slugs: list[str], props: list[Propos
                 return 1
             start, end = hs
             res = audit(txs, slugs, props, min(end, as_of), require_anchor=a.require_anchor,
-                        vote_rules=getattr(a, "vote_rules", None), seal_rules=getattr(a, "seal_rules", None))
+                        vote_rules=getattr(a, "vote_rules", None), seal_rules=getattr(a, "seal_rules", None),
+                        review_rules=getattr(a, "review_rules", None), block_hashes=hashes)
         out = Path(a.out)
         out.mkdir(parents=True, exist_ok=True)
         for name, data in report_files(res, start, network).items():
