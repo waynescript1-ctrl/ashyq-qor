@@ -10,9 +10,19 @@ Python 3.12+, no Docker, no keys. In a fresh clone:
 
 ```bash
 pip install -r requirements-dev.txt
-python -m tools demo           # offline demo on a built-in chain, http://127.0.0.1:8000
+python -m tools snapshot --chain replay   # writes dist/snapshot-live2/, no server
+```
+
+1. **Replay of the real run (1 minute).** Open `dist/snapshot-live2/index.html` from disk. It shows the second live testnet run of 19 Dec 2026: six transactions with CipherScan links, the audit (8/8) and a spend after finality with no flag. The banner says "replay, not live". Open `#/verify`: it recomputes the auditor pack's hashes in your browser, and the tampered sample fails ([PUBLIC_DEMO.md](PUBLIC_DEMO.md#replay-of-the-second-live-run)).
+2. **Crosscheck (2 minutes).** `python -m tools crosscheck docs/runs/live-run-2.audit.json docs/runs/live-run-2.wallet-export.json` compares the audit's rows with a transaction list exported from a separate wallet, per txid. Expect `MATCH: 6 of 6 transactions agree` ([INDEPENDENT_VERIFICATION.md](INDEPENDENT_VERIFICATION.md)).
+3. **Offline demo (the rest).** On a built-in chain, to click through the donor path:
+
+```bash
+python -m tools demo           # offline demo, http://127.0.0.1:8000
 python -m tools check          # doctor, i18n, a11y, secret scan, independent audit, red team, tests
 ```
+
+What to look at in the demo:
 
 - **Home (`#/`)**: two campaigns, raised and spent, and the DEMO DATA banner. The numbers are not typed in; they come from chain rows.
 - **A campaign (`#/c/baspana-almaty`)**: the timeline lists every donation, proposal, vote and spend in block order. Find the spends with a flag (`before_finality`, `not_approved`): the rules mark them, they do not hide them.
@@ -28,7 +38,7 @@ python -m tools share          # read-only server on http://127.0.0.1:8787, prin
 
 In that mode the donor path still works, but inside a private in-memory copy for 15 minutes (the sandbox, `api/sandbox.py`); nothing shared changes. Details: [PUBLIC_DEMO.md](PUBLIC_DEMO.md).
 
-Two more commands, if you want them. `python -m tools crosscheck AUDIT WALLET` compares the audit's rows with a transaction list exported from a wallet you run yourself, per txid (steps: [INDEPENDENT_VERIFICATION.md](INDEPENDENT_VERIFICATION.md)). `python -m tools demo-capture` records the video clips and is not needed for review.
+To run the crosscheck on your own wallet instead of the committed export, follow the steps in [INDEPENDENT_VERIFICATION.md](INDEPENDENT_VERIFICATION.md). `python -m tools demo-capture` records the video clips and is not needed for review.
 
 ## 3. Where is what
 
@@ -64,7 +74,8 @@ The dotted arrows are outside the server: the wallets hold spending keys, and th
 ## 4. What is real today, and what is not
 
 - **Real:** two live runs on public Zcash testnet. Run 1 (17 Dec 2026, fund 1): six transactions, `AUDIT PASS`, its spend was too early and the rules now flag it, txids in [LIVE_RUN_1.md](LIVE_RUN_1.md). Run 2 (19 Dec 2026, fund 2, fresh key): six transactions, `AUDIT PASS` 8/8 with zero flagged spends, txids in [LIVE_RUN.md](LIVE_RUN.md), cross-checked against a second wallet in [INDEPENDENT_VERIFICATION.md](INDEPENDENT_VERIFICATION.md). The full flow also passes on a private regtest chain with real zecd wallets ([infra/README.md](../infra/README.md#works)).
-- **A mistake in that run:** the spend was paid before the result was final. The rules now flag it (`before_finality`) and `live.py spend` refuses to send early. The second run under that rule has not happened yet ([LIVE_RUN.md](LIVE_RUN.md)).
+- **A mistake in run 1:** the spend was paid before the result was final. The rules now flag it (`before_finality`) and `live.py spend` refuses to send early. Run 2 was made under that rule: its spend was mined at block 4,761,184, after finality at 4,761,181 ([LIVE_RUN.md](LIVE_RUN.md)).
+- **Not yet:** a hosted demo link, review by anyone outside the authors, main net, threshold custody.
 - **Not real:** the demo's chain is a mock and its addresses have no keys. Testnet only, no main net. Self-reviewed: the red team and the audit script are written by the authors ([SECURITY_REVIEW.md](SECURITY_REVIEW.md)). A vote is a public mandate, not a multisig: a spend that ignores it is flagged, not blocked.
 - Current numbers (tests, attacks, benchmark) are generated: [numbers.json](numbers.json).
 
