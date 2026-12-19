@@ -1,0 +1,30 @@
+{
+  "format": "mor-seals/1",
+  "network": "test",
+  "exported_at": "2026-12-19T11:26:49+00:00",
+  "viewing_key_sha256": "cd34007cf666d89c",
+  "seals": [
+    {
+      "txid": "dacf40f5e30d0ce08d5f9e69baa09e75bdd70ccfcfd6cdc9946b7ba0bf2773b4",
+      "height": 4762100,
+      "time": "2026-12-19T10:34:10+00:00",
+      "confirmations": 122,
+      "kind": "file",
+      "digest": "1ae63081a6af993b5c00de78206e36655cfdc60b7dd872c8cbcb59a6d36a0e4d",
+      "old": null,
+      "leaves": null,
+      "memo": "MOR1|1ae63081a6af993b5c00de78206e36655cfdc60b7dd872c8cbcb59a6d36a0e4d"
+    },
+    {
+      "txid": "975cd7e78cebe229555c619bd58ead0fc3c041286228846aee5b51a67562c080",
+      "height": 4762217,
+      "time": "2026-12-19T11:24:25+00:00",
+      "confirmations": 5,
+      "kind": "batch",
+      "digest": "a18fde3559484d5bfd7c31fab8ecf8b073c3b7120d560d55d3ae0638e5ae9f84",
+      "old": null,
+      "leaves": 5,
+      "memo": "MOR1|a18fde3559484d5bfd7c31fab8ecf8b073c3b7120d560d55d3ae0638e5ae9f84|B5"
+    }
+  ]
+}
