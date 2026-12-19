@@ -90,7 +90,22 @@ def freeze(chain: str = "mock") -> dict[str, dict]:
         get("/api/report")
         for name in REPORT_FILES:
             get(f"/api/report/{name}")
+    books = public_books()
+    if books is not None:
+        data[BOOKS_KEY] = {"status": 200, "body": json.dumps(books, ensure_ascii=False), "type": "application/json"}
     return data
+
+
+BOOKS_KEY = "/api/paid-reports/ledger"  # what #/books reads; only the static snapshot answers it
+
+
+def public_books() -> dict | None:
+    """The paid AI service's public accounts (#/books) from the committed testnet record
+    (docs/runs/paid-report-books.public.json, written by python -m tools paidreport books --json --public),
+    cleaned again on the way in: no nonce, no campaign, no text, no key."""
+    from tools.paidreport import PUBLIC_RECORD, load_public
+
+    return load_public(PUBLIC_RECORD)
 
 
 def build(out: Path, chain: str = "mock") -> dict:
