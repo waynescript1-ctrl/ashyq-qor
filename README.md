@@ -81,14 +81,14 @@ Donors want three things that normally conflict: the fund's books are public, th
 
 | Pain point | Here | Check it |
 |---|---|---|
-| Nothing on chain ties a payout to its vote | Solved at fund scale: pinned proposal hash, spend memo names proposal and milestone, flags | `python -m tools club ccf --lang en` |
+| Nothing on chain ties a payout to its vote | Solved at fund scale: pinned proposal hash, spend memo names proposal and milestone, flags; run live in a quarterly round, and applied to 40 real ZCG grants from public data | [LIVE_ROUND.md](docs/LIVE_ROUND.md), [zcg_replay/REPORT.md](docs/zcg_replay/REPORT.md) |
 | Milestones and reports have no format | Solved: milestones in the pinned hash, report memos, `paid_without_report`, `milestone_overdue` | [GOVERNANCE_FIT.md](docs/GOVERNANCE_FIT.md) |
 | Voters lack time to review | Solved: paid proposal brief, facts computed, run live on testnet | [OVERPAY.md](docs/OVERPAY.md) |
 | Trust in whoever counts | Solved: anyone recounts with the viewing key | `python -m tools quarterly --mock` |
 | Voting needs a separate app | Solved: a vote is a ZIP-321 payment from any wallet with memos | [Contributing back](#contributing-back-to-the-ecosystem) |
-| Self-dealing hidden by privacy | Partly: conflict disclosure is pinned; a recipient can still vote | [THREAT_MODEL.md](docs/THREAT_MODEL.md) |
-| Results are not binding | Partly: a spend against the result is public evidence; the network does not block it | [THREAT_MODEL.md](docs/THREAT_MODEL.md) |
-| Large holders dominate | Partly: weight is money, named as such; no cap yet | [GOVERNANCE_FIT.md](docs/GOVERNANCE_FIT.md) |
+| Self-dealing hidden by privacy | Mostly: a proposal pins its recipient's codes; their votes are flagged `self_vote` and summed apart, and the `exclude_self_votes` rule stops them counting. A recipient with an undeclared code is not caught | `python -m tools myvote CODE`, [GOVERNANCE_FIT.md](docs/GOVERNANCE_FIT.md) |
+| Results are not binding | Partly: a spend against the result is public evidence, and the live round's script refused the vetoed proposal's spend; the network itself does not block it | [LIVE_ROUND.md](docs/LIVE_ROUND.md) |
+| Large holders dominate | Partly: weight is money, named as such; the optional `weight_cap_zat` caps what one donor code can give, but one person can hold many codes | [GOVERNANCE_FIT.md](docs/GOVERNANCE_FIT.md) |
 | Ballot secrecy vs. verifiability | Not solved: votes are pseudonymous, not secret | [THREAT_MODEL.md](docs/THREAT_MODEL.md) |
 
 ### Who is it for?
