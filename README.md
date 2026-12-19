@@ -71,6 +71,7 @@ The site is a static replay of recorded testnet data, marked as a replay: no liv
 </div>
 
 The future this builds toward, step by step: [FUTURE.md](docs/FUTURE.md); what an adopter gets, pays and earns: [ADOPTER_VALUE.md](docs/ADOPTER_VALUE.md).
+Compared row by row with six projects of the same week, and where they are stronger: [PRIOR_ART.md](docs/PRIOR_ART.md#projects-of-the-same-week-read-20-dec-2026); who it fits in Kazakhstan: [WHO_IT_IS_FOR.md](docs/WHO_IT_IS_FOR.md).
 
 ## At a glance
 
