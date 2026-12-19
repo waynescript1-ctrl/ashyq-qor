@@ -255,3 +255,68 @@ fund file had been reset since, so the new anchor was ignored (first anchor wins
 `anchor_mismatch`, `before_deadline` and `amount_over_balance`. The chain kept the first proposal, as
 designed; `infra/live.py propose` now refuses an id already anchored on chain, whatever the fund file says.
 
+
+## Credits from earned ZEC
+
+The reports are paid in ZEC, the inference is paid from prepaid Overpay credits. `python -m tools treasury`
+turns the first into the second without the server ever holding a spending key: it writes a reload
+*request*, a person pays it.
+
+**What Overpay offers (its OpenAPI file, `https://overpay.com/api/v1/docs`, read 19 Dec 2026).**
+
+| Call | What it does | Used here |
+|---|---|---|
+| `GET /api/v1/merchant_credits` | credit rows; the row with `core: true` is what inference spends (`balance_cents`) | yes, read-only (`--live`) |
+| `GET /api/v1/merchant_credits/allowance_address` | the account's standing ZEC address: `coin`, `address`, `payment_uri`, `required_confirmations`, `balance_cents`, `created_at`; whatever arrives there is credited | yes, read-only (`--live`) |
+| `GET /api/v1/merchant_credits/transactions` | the ledger: `type` load, spend or refund, `amount_cents`, balance before and after | not yet |
+| `POST /api/v1/merchant_credits/load/zcash` | `{amount_cents}` creates a load order with a fresh address, `amount_zec`, `expires_at` | no: it creates an order |
+
+None of these takes a memo; Overpay credits what arrives (at least $1, after `required_confirmations`, 3 on
+the live account). Credits cannot be withdrawn. Read live with the existing capped key on 19 Dec 2026:
+core balance 4993.85 cents, allowance address present, 3 confirmations; nothing was paid or ordered.
+
+**The policy** (`core/treasury.py`, every rule tested in `tests/test_treasury.py`):
+
+* reload only below `--threshold-cents` (200); the balance is read live, or taken as the last live reading
+  minus the AI charged since (a lower bound), or given with `--balance-cents`; unknown: no request;
+* at most `--reload-zec` (0.05) per request, `--day-cap-zec` (0.1) and `--day-cap-count` (1) per UTC day;
+* never more than earned: all requests, open and paid, stay within the ZEC the book received on that
+  network; one open request at a time;
+* idempotent: the request id is a hash of network, day, amount and address, so a second run the same day
+  returns the same request and writes nothing;
+* below Overpay's $1 minimum at `--usd-per-zec`, or on testnet (TAZ buys no credits): computed, not written.
+
+The request is a ledger row `reload_requested` in `data/treasury.json` with a ZIP 321 link
+(`zcash:<allowance address>?amount=...&memo=...`, memo `AQ1 RELOAD <id>`), built by zip321-kit when its
+checkout sits next to this one and compared with `core/zip321.py` (a difference is an error).
+
+    python -m tools treasury --live --usd-per-zec 40           # decide; writes the request if one is due
+    python -m tools treasury --confirm <txid>                   # after the treasurer paid the link
+    python -m tools treasury --public                           # the credits line of #/books
+
+**Who pays.** The server has a viewing key only (docs/MAINNET.md); it can neither sign nor send. The
+treasurer scans the link in their own wallet. If that wallet is the service's own (the one whose viewing
+key the watcher holds), `--confirm` finds the outgoing tx and checks it: outgoing, confirmed, at least the
+amount (the fee included), the request's memo; any mismatch is refused. If the treasurer paid from another
+wallet, or no wallet is reachable (`--offline`), the payment is recorded as `verified: false` with the
+reason, and the page says "not checked on chain". A txid confirms one request once; a txid that is an
+incoming sale is refused.
+
+**Threats and what stops them.**
+
+* A stolen server: no spending key there, so no ZEC can leave; the attacker can at most write a request.
+* A request to a swapped address: the address comes from Overpay over https with the key, or is given by
+  hand; it must be a mainnet shielded address. The treasurer still sees the address in the wallet before
+  paying; check it against overpay.com/credits/load.
+* Draining earnings by repeated runs: the never-more-than-earned sum, one open request at a time and the
+  daily caps.
+* Counting one payment twice: the txid replay check.
+* A false "paid": an unverified confirm still counts against the earnings (so it cannot unlock more
+  requests), and is shown as not checked.
+* Privacy: the memo names only the request id; the link and the address are not in the public line.
+  Paying from the service's own wallet links the reload to the service's earnings on the fund's own books,
+  which is the point; an outside observer sees shielded transactions only.
+
+Not done yet: no reload has been requested or paid on mainnet; the mainnet book holds 0.001 ZEC, under the
+$1 minimum. #/books shows the credits line only once the books export carries `credits`
+(`core.treasury.public_credits`).

@@ -2159,6 +2159,20 @@ python infra/live.py status</code></pre>
     return `<details class="bk-calls"><summary>${t("bk_calls_n", { n: num(r.attempts.length) })}</summary><ol>${items}</ol></details>`;
   }
 
+  // Overpay credits from earned ZEC (python -m tools treasury --public): where the balance comes from and the
+  // last reload request, only in known shapes; no address, memo or link is in the data or on the page.
+  const BK_CR_SRC = ["overpay", "books"], BK_CR_ST = ["unpaid", "paid_verified", "paid_unverified"];
+  function bkCredits(c) {
+    if (!c || typeof c !== "object") return t("bk_cr_none");
+    const src = t(BK_CR_SRC.includes(c.balance_source) ? `bk_cr_src_${c.balance_source}` : "bk_cr_src_none");
+    const l = c.last && typeof c.last === "object" ? c.last : null;
+    if (!l) return t("bk_cr_line0", { s: src });
+    const day = typeof l.day === "string" && /^\d{4}-\d{2}-\d{2}$/.test(l.day) ? l.day : t("zcg_unknown");
+    const st = BK_CR_ST.includes(l.status) ? t(`bk_cr_${l.status}`) : t("zcg_unknown");
+    const tx = l.status !== "unpaid" && /^[0-9a-f]{64}$/.test(String(l.txid ?? "")) ? ` ${bkTx(l.txid, "main")}` : "";
+    return t("bk_cr_line", { s: src, d: esc(day), z: bkZec(l.amount_zat, "main"), st }) + tx;
+  }
+
   async function renderBooks() {
     setTitle(t("bk_title"));
     if (!state.books) {
@@ -2225,6 +2239,7 @@ python infra/live.py status</code></pre>
           <li>${mainN === 0 ? t("bk_main_zero") : t("bk_main_n", { n: num(mainN), z: bkZec(mainS.received_zat, "main"), c: bkCents(mainS.ai_cost_cents) })}</li>
           <li>${isNum(tot.breakeven_usd_per_zec) ? t("bk_even_line", { p: num(tot.breakeven_usd_per_zec, 2) }) : t("bk_even_none")}</li>
           <li>${cap == null ? t("bk_cap_none") : t("bk_cap_line", { c: num(cap, 2) })}</li>
+          <li class="bk-credits">${bkCredits(d.credits)}</li>
         </ul>
       </section>
       <section class="cmp-sec" aria-labelledby="bk-tot-h">
