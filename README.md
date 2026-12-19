@@ -298,11 +298,11 @@ Speed on one laptop core (<!--n:bench_os-->Windows 11<!--/n-->, Python <!--n:ben
 
 | Works today | Not yet |
 |---|---|
-| Donation, vote, Compare, audit and AI report pages in kk / ru / en, light and dark | A hosted demo link (the replay and the demo run from your machine) |
+| Donation, vote, Compare, audit and AI report pages in kk / ru / en, light and dark; a hosted static copy with frozen testnet data at [ashyq-qor.pages.dev](https://ashyq-qor.pages.dev) (path, books, ZCG replay) | A hosted live app with a wallet behind it (the full app and the demo run from your machine) |
 | Two live runs on public testnet; run 2 passes the audit with a spend after finality | Review by anyone outside the authors |
-| Paid AI reports: three live testnet payments delivered with Overpay inference, one by the server on its own | A paid report bought through the page against the live wallet (the page is tested on a fake wallet); turning earned ZEC into Overpay credits (manual, main net) |
+| Paid AI reports: three live testnet payments delivered with Overpay inference, one by the server on its own; the first mainnet sale (19 Dec 2026, tx `5161a2d6…7a2a`), delivered by the receive-only service in 15 s ([MAINNET.md](docs/MAINNET.md)) | A paid report bought through the page against the live wallet (the page is tested on a fake wallet); more than one mainnet buyer; turning earned ZEC into Overpay credits (a manual step) |
 | Club voting and a participatory budget round | Both on DEMO DATA only; the budget split is computed, not enforced on chain |
-| Detect, tally, flag and recount from the viewing key alone | Main net; threshold (multisig) custody: a spend against a vote is flagged, not blocked |
+| Detect, tally, flag and recount from the viewing key alone | A fund on main net (only the paid-report service runs there, receive-only); threshold (multisig) custody: a spend against a vote is flagged, not blocked |
 
 - Incomplete features:
   - Two live testnet runs so far. Run 1 ([docs/LIVE_RUN_1.md](docs/LIVE_RUN_1.md)): its spend was mined before the vote result was final, which the current rules flag. Run 2 ([docs/LIVE_RUN.md](docs/LIVE_RUN.md)) was made under the finality rule and cross-checked against the same watch-only wallet's own list, not a second wallet.
@@ -311,8 +311,8 @@ Speed on one laptop core (<!--n:bench_os-->Windows 11<!--/n-->, Python <!--n:ben
   - A vote is a public mandate, not a multisig. Threshold (FROST) custody is future work ([design note](docs/FUTURE_FROST.md)).
   - The check that an address belongs to the key needs the auditor's own zecd.
 - Known issues and trust limits (details in [docs/THREAT_MODEL.md](docs/THREAT_MODEL.md)):
-  - **Network upgrades ([docs/NETWORK_UPGRADES.md](docs/NETWORK_UPGRADES.md)).** Testnet is on NU8; zecd 0.11.0-rc1 is a pre-release, and that it works with NU8 and Ironwood is verified only by our own live runs. Main net was not tested.
-  - **Testnet only, no third-party audit.** Internal review: [docs/SECURITY_REVIEW.md](docs/SECURITY_REVIEW.md). Reporting: [SECURITY.md](SECURITY.md).
+  - **Network upgrades ([docs/NETWORK_UPGRADES.md](docs/NETWORK_UPGRADES.md)).** Testnet is on NU8; zecd 0.11.0-rc1 is a pre-release, and that it works with NU8 and Ironwood is verified only by our own live runs. No fund has run on main net; there, only the receive-only paid-report service has run, with one sale so far ([MAINNET.md](docs/MAINNET.md)).
+  - **The fund runs on testnet only; no third-party audit.** Internal review: [docs/SECURITY_REVIEW.md](docs/SECURITY_REVIEW.md). Reporting: [SECURITY.md](SECURITY.md).
   - **The UFVK is permanent and all-or-nothing. Spend receipts are self-reported.**
   - **Votes are pseudonymous, not secret**, cost 0.0001 ZEC plus the fee, and a donor can prove their vote to a buyer. Vote keys are bearer secrets: losing one loses the vote, not the donation.
   - **Linkability.** A donor who reuses a code or writes identifying text links their own donations. With few donors, timing alone can identify someone.
