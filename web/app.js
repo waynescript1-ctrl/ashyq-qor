@@ -237,6 +237,11 @@
           </form>
         </div>
       </section>
+      <a class="pt-home" href="#/path">
+        <span class="pt-home-dots" aria-hidden="true"><i></i><i class="sep"></i><i class="sep"></i><i></i><i></i></span>
+        <span class="pt-home-txt"><b>${t("pt_title")}</b> <span>${t("pt_home")}</span></span>
+        <span class="pt-home-go" aria-hidden="true">→</span>
+      </a>
       <section class="intro">
         <h2 class="intro-h">${t("hero")}</h2>
         <p>${t("hero_sub")}</p>
@@ -2166,8 +2171,87 @@ python infra/live.py status</code></pre>
       <p class="hint">${t("bk_repro")}</p>`;
   }
 
+  // ------------------------------------------------------------ #/path: one donation through the five tools
+  // Data: /api/path (python -m tools path --json, frozen in the static snapshot by tools/snapshot.py path_page;
+  // the API does not serve it). Every string is escaped; a txid is a link only if it is 64 hex characters, a
+  // file only if it is a plain repository path under docs/, a repository only if it is owner/name.
+  const PT_STATUS = ["PASS", "FAIL", "SKIP", "SEPARATE"];
+  const PT_KEYS = ["link", "wallet", "name", "fund", "seal"];
+  const ptRepo = (d) => (typeof d?.repo_url === "string" && /^https:\/\/github\.com\/[\w.-]+\/[\w.-]+$/.test(d.repo_url) ? d.repo_url : "");
+  const ptFile = (d, f) => {
+    const s = String(f ?? ""), base = ptRepo(d);
+    if (!base || !/^docs\/[A-Za-z0-9_./-]+$/.test(s) || s.includes("..")) return `<code>${esc(s.slice(0, 120))}</code>`;
+    return `<a class="ext pt-file" href="${esc(`${base}/blob/main/${s}`)}" target="_blank" rel="noopener noreferrer"><code>${esc(s)}</code><span aria-hidden="true"> ↗</span></a>`;
+  };
+  const ptBadge = (s) => {
+    const k = PT_STATUS.includes(s) ? s : "unknown";
+    return `<span class="pt-badge pt-b-${k.toLowerCase()}">${k === "SEPARATE" ? t("pt_separate") : k === "unknown" ? esc(String(s ?? "?").slice(0, 20)) : k}</span>`;
+  };
+  function ptLine(d, l) {
+    const st = PT_STATUS.includes(l?.status) ? l.status : "";
+    const tx = (Array.isArray(l?.txids) ? l.txids : []).map((x) => bkTx(x, "test", d));
+    const blocks = (Array.isArray(l?.blocks) ? l.blocks : []).filter(isNum).map((b) => `<span class="pt-chip">${t("pt_block", { b: esc(String(b)) })}</span>`);
+    const files = (Array.isArray(l?.files) ? l.files : []).map((f) => ptFile(d, f));
+    const refs = [...tx, ...blocks, ...files];
+    return `<li class="pt-ev${st ? ` pt-ev-${st.toLowerCase()}` : ""}">${st ? `<b class="pt-ev-st">${st}</b> ` : ""}<span lang="en">${esc(l?.text ?? "")}</span>
+      ${refs.length ? `<span class="pt-refs">${refs.join(" ")}</span>` : ""}</li>`;
+  }
+  function ptStep(d, s, i) {
+    const key = PT_KEYS.includes(s?.key) ? s.key : null, n = i + 1;
+    const sep = s?.status === "SEPARATE";
+    const repo = typeof s?.repo === "string" && /^[\w.-]+\/[\w.-]+$/.test(s.repo) ? s.repo : "";
+    const lines = Array.isArray(s?.lines) ? s.lines : [];
+    const head = key ? t(`pt_${key}_t`) : esc(s?.title ?? "");
+    return `<li class="pt-step${sep ? " pt-sep" : ""} pt-st-${PT_STATUS.includes(s?.status) ? s.status.toLowerCase() : "unknown"}" aria-labelledby="pt-s${n}">
+      <span class="pt-dot" aria-hidden="true">${n}</span>
+      <div class="pt-body">
+        <h3 id="pt-s${n}">${head} ${ptBadge(s?.status)}</h3>
+        ${key ? `<p class="pt-proves"><span class="pt-k">${t("pt_proves")}</span> ${t(`pt_${key}_p`)}</p>` : ""}
+        ${sep ? `<p class="pt-sepnote">${t("pt_sep_note")}${repo ? ` <a class="ext" href="https://github.com/${esc(repo)}" target="_blank" rel="noopener noreferrer"><code>${esc(repo)}</code><span aria-hidden="true"> ↗</span></a>` : ""}</p>` : ""}
+        ${lines.length ? `<ul class="pt-evs" aria-label="${t("pt_ev")}">${lines.map((l) => ptLine(d, l)).join("")}</ul>` : ""}
+      </div></li>`;
+  }
+
+  async function renderPath() {
+    setTitle(t("pt_title"));
+    if (!state.path) {
+      main.innerHTML = `<p class="loading">…</p>`;
+      try { state.path = await api("/api/path"); } catch (e) {
+        if (e.status !== 404) return renderError();
+        main.innerHTML = `<div class="void"><h1>${t("pt_title")}</h1><p>${t("pt_missing")}</p><p><code>python -m tools path</code></p></div>`;
+        return;
+      }
+    }
+    const d = state.path, steps = Array.isArray(d.steps) ? d.steps : [], sale = d.first_sale;
+    const saleHtml = sale && typeof sale === "object" ? `
+      <section class="panel pt-sale" aria-labelledby="pt-sale-h">
+        <h2 id="pt-sale-h">${t("pt_sale_h")}</h2>
+        <p>${t("pt_sale", { s: nOr(sale.delivered_s), c: bkCents(sale.ai_cost_cents) })}</p>
+        <p class="pt-refs">${bkTx(sale.txid, "main", d)} ${isNum(sale.block) ? `<span class="pt-chip">${t("pt_block", { b: esc(String(sale.block)) })}</span>` : ""}</p>
+        <p class="hint">${t("pt_sale_note")} <a href="#/books">${t("bk_link")}</a></p>
+      </section>` : "";
+    const repo = ptRepo(d);
+    main.innerHTML = `
+      <nav class="crumbs"><a href="#/">${t("all")}</a></nav>
+      <h1 class="camp-title">${t("pt_title")}</h1>
+      <p class="audit-lead pt-story">${t("pt_story")}</p>
+      <p class="pt-privacy">${t("pt_privacy")}</p>
+      ${saleHtml}
+      <section class="cmp-sec" aria-labelledby="pt-steps-h">
+        <h2 id="pt-steps-h">${t("pt_steps_h")}</h2>
+        <p class="hint">${t("pt_sum", { p: nOr(d.passed), f: nOr(d.failed), s: nOr(d.skipped), x: nOr(d.sep) })} ${t("pt_ev_en")}</p>
+        <ol class="pt-line">${steps.map((s, i) => ptStep(d, s, i)).join("")}</ol>
+      </section>
+      <section class="panel pt-check" aria-labelledby="pt-check-h">
+        <h2 id="pt-check-h">${t("pt_check_h")}</h2>
+        <p><code class="pt-cmd">python -m tools path</code></p>
+        <p class="hint">${t("pt_check")}${repo ? ` <a class="ext" href="${esc(`${repo}/blob/main/docs/PATH.md`)}" target="_blank" rel="noopener noreferrer">${t("pt_more")}<span aria-hidden="true"> ↗</span></a>` : ""}</p>
+      </section>`;
+  }
+
   function route() {
     if (location.hash !== "#/ai") stopAiPoll();
+    if (location.hash === "#/path") { stopPoll(); return renderPath(); }
     if (location.hash === "#/books") { stopPoll(); return renderBooks(); }
     if (location.hash === "#/zcg") { stopPoll(); return renderZcg(); }
     if (location.hash === "#/ai") { stopPoll(); return renderAi(); }
