@@ -1,0 +1,12 @@
+section,block_height,txid,campaign,proposal,milestone,amount_zat,status,flag,detail
+incoming,,,auyl-mektep,,,1400000,,,2 donations
+incoming,,,auyl-mektep,,,40000,,,4 votes
+decision,4762215,,auyl-mektep,P2,,1000000,approved,,yes 1000000 no 400000 abstain 0 quorum 500000
+decision,4762215,,auyl-mektep,P3,,1000000,vetoed,,yes 1000000 no 0 abstain 0 quorum 500000 veto 0217fd7571fc1fafedc4f1ffee86b4c0dc0c776fed6e1eb6aa52bd03f07f4584
+payout,4762191,cb7259d4312dbfa51e10735d7d3ab6eafeadaf63ec28630abdace1897c147e4c,auyl-mektep,P2,,10000,counted,,anchor
+payout,4762191,f64f68f81a43ae9d963a8ca87959049ecfcd77ecfd18092a7c64822d4b1e22fe,auyl-mektep,P3,,10000,counted,,anchor
+payout,4762206,6725d53544a9d15c503c8039ab250bb05849656dabb4a44aa1d6c507e0407ea0,auyl-mektep,P3,,10000,counted,,veto
+payout,4762234,f2c258be6e43920475ad4f39f5b7f05a56fffca407da894d4d70f070c9e106ca,auyl-mektep,P2,M1,520000,counted,,grant
+payout,4762235,f0d23c28b8387b72c64508c57c916a2334d58e4d6f06bedc9afd3a5084d294ea,auyl-mektep,P2,M1,10000,counted,,report
+milestone,4762235,,,P2,M1,520000,ok,,due 4762275 report ed10624dce1519e7480aa8ac32835fe400203f08223ebbccb3512a2067424664
+flag,,,auyl-mektep,P2,,,,voted_before_review_end,
