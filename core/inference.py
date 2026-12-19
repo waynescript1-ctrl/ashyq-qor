@@ -31,6 +31,8 @@ Every call that reaches a model is counted in ``INFERENCE_DATA_DIR`` (default
 
 from __future__ import annotations
 
+import hashlib
+import http.client
 import json
 import logging
 import math
@@ -42,11 +44,13 @@ import urllib.error
 import urllib.parse
 import urllib.request
 import uuid
+from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any, Callable, Iterator
 
 from . import explain as ex
 from . import fact_guard as fg
@@ -252,6 +256,55 @@ OVERPAY_FAILED = ("failed", "cancelled", "rejected")
 OVERPAY_MAX_CENTS = 5  # authorization_cents per call: the cap one call may hold
 
 
+# --- paid once: the same paid order always maps to the same Overpay idempotency key -------------
+#
+# A random key per POST meant that a connection dropped after Overpay accepted the order (or a service
+# restarted before the book was saved) ordered and paid a second time on the next try. The key is now
+# derived from the payment the order is for: the network, the first txid that paid it, its nonce and
+# which call of the fact-guard loop it is ("first", or "retry1" for the deliberate second call after a
+# refusal). The same key with the same body returns the order Overpay already made (standard
+# Idempotency-Key semantics), so a resend is never a second charge. Overpay's order API as this code
+# uses it has no client reference field and no lookup by key, so the key itself is the safeguard; it is
+# recorded in the book with each call (it is not secret: a one-way hash of public-to-the-buyer values).
+
+_PAID_ORDER: ContextVar["tuple[str, str, str] | None"] = ContextVar("paid_order", default=None)
+_ATTEMPT: ContextVar[str] = ContextVar("attempt_kind", default="first")
+OVERPAY_RESENDS = 2  # resends of one POST after a transport failure, always with the same key
+
+
+def idempotency_key(network: str, txid: str, nonce: str, attempt_kind: str = "first") -> str:
+    """sha256("ashyq-qor|network|txid|nonce|attempt_kind"), the first 16 bytes shaped as a UUID
+    (version 8, custom) like the random key it replaces. Deterministic: one paid call, one key."""
+    d = hashlib.sha256("|".join(("ashyq-qor", network, txid, nonce, attempt_kind)).encode()).digest()[:16]
+    n = int.from_bytes(d, "big")
+    n = (n & ~(0xF << 76)) | (0x8 << 76)  # version 8
+    n = (n & ~(0x3 << 62)) | (0x2 << 62)  # RFC 4122 variant
+    return str(uuid.UUID(int=n))
+
+
+@contextmanager
+def paid_order(network: str, txid: str, nonce: str) -> Iterator[None]:
+    """Every model call inside is for this paid order: its idempotency keys derive from it."""
+    token = _PAID_ORDER.set((network or "", txid or "", nonce or ""))
+    try:
+        yield
+    finally:
+        _PAID_ORDER.reset(token)
+
+
+def current_key() -> str | None:
+    """The idempotency key of the call about to be made, None outside :func:`paid_order`."""
+    ref = _PAID_ORDER.get()
+    return idempotency_key(*ref, _ATTEMPT.get()) if ref else None
+
+
+def _transient(e: BaseException) -> bool:
+    """A failure where the order may or may not exist: no answer, a cut connection, a 5xx."""
+    if isinstance(e, urllib.error.HTTPError):
+        return e.code >= 500
+    return isinstance(e, (urllib.error.URLError, ConnectionError, TimeoutError, http.client.HTTPException))
+
+
 class ProviderError(Exception):
     """A provider's own failure code (never its message text, which may echo a request)."""
 
@@ -290,7 +343,17 @@ def _overpay_backend(env: dict[str, str]) -> Backend:
                                 "buyer_note": json.dumps({"model": model, "prompt": prompt}),
                                 "authorization_cents": cap}  # the most one call may hold; the unused part is refunded
         deadline = time.monotonic() + timeout
-        order = _json_request(opener, api, key, timeout, body, {"Idempotency-Key": str(uuid.uuid4())})["data"]
+        idem = current_key() or str(uuid.uuid4())  # outside a paid order: random, but one per call
+        for resend in range(OVERPAY_RESENDS + 1):
+            try:
+                order = _json_request(opener, api, key, max(deadline - time.monotonic(), 1.0), body,
+                                      {"Idempotency-Key": idem})["data"]
+                break
+            except Exception as e:  # noqa: BLE001 - only a transport failure is resent, with the same key
+                if not _transient(e) or resend == OVERPAY_RESENDS or deadline - time.monotonic() <= 0:
+                    raise
+                log.info("overpay order: %s, resent with the same idempotency key", type(e).__name__)
+                time.sleep(min(poll, max(deadline - time.monotonic(), 0)))
         oid = str(order["id"])
         if not re.fullmatch(r"[A-Za-z0-9_-]{1,100}", oid):
             raise ValueError("odd order id")
@@ -301,7 +364,11 @@ def _overpay_backend(env: dict[str, str]) -> Backend:
             if left <= 0:
                 raise TimeoutError("order not delivered in time")
             time.sleep(min(poll, left))
-            order = _json_request(opener, f"{api}/{oid}", key, max(left, 1.0))["data"]
+            try:
+                order = _json_request(opener, f"{api}/{oid}", key, max(left, 1.0))["data"]
+            except Exception as e:  # noqa: BLE001 - a failed read orders nothing; read again until the deadline
+                if not _transient(e):
+                    raise
         out = json.loads(order["delivered_content"])
         if out.get("error"):
             raise ProviderError("delivery error " + re.sub(r"[^a-z0-9_]", "", str(out.get("reason_code") or ""))[:40])
@@ -318,7 +385,7 @@ def _overpay_backend(env: dict[str, str]) -> Backend:
         authorized = cents(order.get("authorized_cents"))
         return text, usage | {"charged_cents": charged if charged is not None else 0,
                               "authorized_cents": authorized if authorized is not None else cap,
-                              "order_id": oid}
+                              "order_id": oid, "idempotency_key": idem}
 
     return Backend("overpay", call, f"Overpay AI Inference ({model}) at {urllib.parse.urlsplit(base).hostname}",
                    remote=True)
@@ -503,7 +570,8 @@ def build_prompt(text: str, lang: str, reasons: list[str] | None = None) -> str:
 
 
 def _charge(usage: dict[str, Any] | None) -> dict[str, Any]:
-    return {k: (usage or {})[k] for k in ("charged_cents", "authorized_cents", "order_id") if k in (usage or {})}
+    return {k: (usage or {})[k] for k in ("charged_cents", "authorized_cents", "order_id", "idempotency_key")
+            if k in (usage or {})}
 
 
 def rephrase_result(text: str, lang: str, backend: Backend | None = None, *,
@@ -543,6 +611,8 @@ def rephrase_result(text: str, lang: str, backend: Backend | None = None, *,
         if b.remote and n and outbound_problem(prompt.replace(text, " ")):
             note = "; no retry (the reasons hold a token that must not leave the machine)"
             break
+        kind_token = _ATTEMPT.set(f"retry{n}" if n else "first")  # the fact-guard retry is its own order
+        key = current_key()
         try:
             raw, usage = b.call(prompt)
         except Exception as e:  # noqa: BLE001 - a model failure never breaks the explainer; no message text (it may echo a header)
@@ -550,11 +620,13 @@ def rephrase_result(text: str, lang: str, backend: Backend | None = None, *,
                     else f"ProviderError: {e}" if isinstance(e, ProviderError) else type(e).__name__)
             log.info("inference %s failed: %s", b.name, kind)
             record(usage_path, b.name, "failed", prompt, "", None)
-            attempts.append({"guard": "failed", "reasons": [kind]})
+            attempts.append({"guard": "failed", "reasons": [kind]} | ({"idempotency_key": key} if key else {}))
             if not n:
                 return res | {"note": f"model failed ({kind}): template text"}
             note = f"; the retry failed ({kind})"
             break
+        finally:
+            _ATTEMPT.reset(kind_token)
         out = ex._strip_think(raw)
         ok, why = guard(text, out, lang)
         record(usage_path, b.name, "accepted" if ok else "rejected", prompt, raw, usage)

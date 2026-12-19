@@ -491,21 +491,25 @@ def process(book: dict[str, Any], txs: Iterable[LedgerTx], *, campaigns: set[str
             r["held"] = "daily_cap"
             continue
         r.pop("held", None)
-        events.append(_deliver(r, make_report, now, make_brief, make_zcg))
+        events.append(_deliver(r, make_report, now, make_brief, make_zcg, network=network or book_network(book)))
     return events
 
 
 def _deliver(r: dict[str, Any], make_report: MakeReport, now: Callable[[], str],
-             make_brief: MakeBrief | None = None, make_zcg: MakeZcg | None = None) -> Event:
-    try:
-        if r.get("kind") == "zcg":
-            out = (make_zcg or zcg_maker(zcg_source(), None))(r["lang"])
-        elif r.get("kind") == "brief":
-            if make_brief is None:
-                raise LookupError("no brief maker")
-            out = make_brief(r["campaign"], int(r["proposal"]), r["lang"])
-        else:
-            out = make_report(r["campaign"], r["lang"])
+             make_brief: MakeBrief | None = None, make_zcg: MakeZcg | None = None, *,
+             network: str | None = None) -> Event:
+    from .inference import paid_order
+
+    try:  # every model call of this order gets an idempotency key derived from the payment (paid once)
+        with paid_order(network or "", (r.get("txids") or [""])[0], r["nonce"]):
+            if r.get("kind") == "zcg":
+                out = (make_zcg or zcg_maker(zcg_source(), None))(r["lang"])
+            elif r.get("kind") == "brief":
+                if make_brief is None:
+                    raise LookupError("no brief maker")
+                out = make_brief(r["campaign"], int(r["proposal"]), r["lang"])
+            else:
+                out = make_report(r["campaign"], r["lang"])
     except Exception as e:  # noqa: BLE001 - the payment stays "paid" and is tried again next pass
         r["last_error"] = type(e).__name__
         return Event("error", r["nonce"], "", f"report not built ({type(e).__name__}); retried next pass")
@@ -519,7 +523,8 @@ def _deliver(r: dict[str, Any], make_report: MakeReport, now: Callable[[], str],
               "authorized_cents": cents(charge.get("authorized_cents")) or 0.0,
               "order_id": str(charge.get("order_id") or ""),
               # each model call of this report (a refused answer and its retry are both paid for)
-              "attempts": [{k: a[k] for k in ("guard", "charged_cents", "order_id", "reasons") if k in a}
+              "attempts": [{k: a[k] for k in ("guard", "charged_cents", "order_id", "idempotency_key", "reasons")
+                            if k in a}
                            for a in out.get("attempts") or []],
               "guard_reasons": list(out.get("guard_reasons") or [])})
     if out.get("as_of"):
