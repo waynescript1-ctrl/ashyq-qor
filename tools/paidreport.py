@@ -469,12 +469,6 @@ def load_public(path: Path = PUBLIC_RECORD) -> dict[str, Any] | None:
         out["ai_input"] = ai_input()
     except Exception:  # noqa: BLE001 - the books stand without it; the page then says it is not available
         pass
-    try:  # the credits line of #/books: last reload request, paid or not (no address, memo or link)
-        from core import treasury
-
-        out["credits"] = treasury.public_credits(treasury.load_ledger(treasury.ledger_path()))
-    except Exception:  # noqa: BLE001 - no treasury ledger yet: the page says no reload was requested
-        pass
     return out
 
 
