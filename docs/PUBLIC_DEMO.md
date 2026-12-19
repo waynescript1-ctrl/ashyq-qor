@@ -16,6 +16,20 @@ data or on the offline demo data; it is never connected to a wallet that can spe
    books (`snapshot-data.json`: campaigns with ledgers, proposals, the audit report files). Open `index.html` from a file or
    upload the folder to any static host. Routes are hash routes (`#/c/<slug>`), so no rewrite rule is needed.
 
+## Replay of the second live run
+
+`CHAIN=replay` (or `python -m tools share --chain replay`) serves the real run of 19 Dec 2026 from its committed files, with no
+wallet, Docker or network: rows from [runs/live-run-2.audit.json](runs/live-run-2.audit.json) (checked against its `rows_sha256`),
+campaigns and P1 from [runs/live-run-2.fund.json](runs/live-run-2.fund.json), fund 2's viewing key `infra/fund2.ufvk.txt`,
+addresses from [runs/live-run-2.wallet-export.json](runs/live-run-2.wallet-export.json). The page shows the same numbers as
+[LIVE_RUN.md](LIVE_RUN.md) (raised 0.0502, spent 0.0302, balance 0.02 ZEC; P1 approved 0.03 / 0.02; 8/8 audit checks), a CipherScan
+link per txid, and the banner "Recorded from the public testnet run of 19 Dec 2026 — replay, not live" (kk/ru/en). It is a replay of a
+real run, not a live chain: the tip stays at 4761185. It is always the read-only public mode in memory; the donor sandbox gets a
+private copy of the run per visitor (its pretend payments have no txid, so no explorer link).
+`python -m tools snapshot --chain replay` writes `dist/snapshot-live2/` (about 0.7 MB, opens from `file://`); its `#/verify` page
+checks the auditor pack exported from the replay, and the tampered sample changes the first donation by one zat.
+Tests: `tests/test_replay.py` (numbers equal the record and the audit snapshot, read-only, banner, no absolute paths in the folder).
+
 ## What stays open, and why (`PUBLIC_DEMO=1`)
 
 | Open | Why |
