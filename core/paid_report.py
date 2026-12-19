@@ -40,6 +40,14 @@ recipient, the disclosure, the milestone titles, the flags and the commands are 
 reworded. A report memo (``AQ1 RPT``) reads exactly as before; a book row of a brief carries
 ``kind: brief`` and ``proposal``, a report row has no ``kind`` (old books read unchanged).
 
+ZCG review (same price, same book, same rules): the memo ``AQ1 ZCG <lang> <nonce>`` buys a plain-language review of
+the public Zcash Community Grants replay (tools/zcg_replay.py on docs/zcg_replay/grants.json). Every number is
+computed by the replay; the model only rewords the summary behind the same fact guard and retry, and a summary that
+names a grant falls back to the template. The questions, the caveats (a report post not found is not a missing
+report; tracker dates are estimates; our rules are a model; questions, not findings about any grantee) and the
+sources are appended verbatim. No grant and no person is named. A book row carries ``kind: zcg`` and the
+campaign ``zcg``; it needs no campaign of this fund.
+
 Network (docs/MAINNET.md): ``ZCASH_NETWORK`` (test|main, default test) is the one setting. A quote to an
 address of the other network is refused, a book written on one network is never read on the other, and
 :func:`receive_only` wraps the wallet so that no spend or send RPC can leave the service, on any network.
@@ -72,9 +80,13 @@ LANGS = ("kk", "ru", "en")
 BOOK_FILE = "paid_reports.json"
 MARK = "AQ1 RPT"
 MARK_BRIEF = "AQ1 BRF"
-KINDS = ("report", "brief")
+MARK_ZCG = "AQ1 ZCG"
+ZCG_TARGET = "zcg"           # the book's "campaign" of a ZCG review (it describes no campaign of this fund)
+KINDS = ("report", "brief")     # what the page quotes (api/paidreports.py)
+PRODUCTS = KINDS + ("zcg",)   # every memo kind the service sells (quote, serve, books)
 MAX_PROPOSAL_ID = 999_999_999
 _MEMO_RE = re.compile(rf"^AQ1[ \t]+(RPT|BRF)[ \t]+(\S+)[ \t]+(\S+)[ \t]+(\S+)$", re.I)
+_ZCG_RE = re.compile(r"^AQ1[ \t]+ZCG[ \t]+(\S+)[ \t]+(\S+)$", re.I)
 _TARGET_RE = re.compile(r"^([a-z0-9-]+):[pP]?([1-9][0-9]{0,8})$")
 _NONCE_RE = re.compile(rf"^[{CROCKFORD}]{{{NONCE_LEN}}}$")
 _FIX = str.maketrans({"I": "1", "L": "1", "O": "0"})
@@ -237,15 +249,30 @@ def brief_memo(slug: str, proposal: int, lang: str, nonce: str) -> str:
     return f"{MARK_BRIEF} {slug}:P{proposal} {lang} {n}"
 
 
+def zcg_memo(lang: str, nonce: str) -> str:
+    """``AQ1 ZCG <lang> <nonce>``: a plain-language review of the public ZCG grants replay."""
+    n = normalize_nonce(nonce)
+    if lang not in LANGS or n is None:
+        raise ValueError("ZCG review memo needs kk|ru|en and a nonce")
+    return f"{MARK_ZCG} {lang} {n}"
+
+
 def parse_paid_memo(memo: str | bytes | None) -> dict[str, Any] | None:
-    """{"kind": "report"|"brief", "campaign", "proposal" (None for a report), "lang", "nonce"} of
-    ``AQ1 RPT <slug> <lang> <nonce>`` or ``AQ1 BRF <slug>:P<id> <lang> <nonce>``, else None. Never raises."""
+    """{"kind": "report"|"brief"|"zcg", "campaign", "proposal" (None unless a brief), "lang", "nonce"} of
+    ``AQ1 RPT <slug> <lang> <nonce>``, ``AQ1 BRF <slug>:P<id> <lang> <nonce>`` or ``AQ1 ZCG <lang> <nonce>``
+    (campaign ``zcg``), else None. Never raises."""
     try:
         text = memo_to_text(memo).strip()
     except Exception:  # noqa: BLE001 - a memo from any wallet must not break the service
         return None
     if not text.isascii() or len(text) > 120:
         return None
+    z = _ZCG_RE.match(text)
+    if z:
+        lang, nonce = z.group(1).lower(), normalize_nonce(z.group(2))
+        if lang not in LANGS or nonce is None:
+            return None
+        return {"kind": "zcg", "campaign": ZCG_TARGET, "proposal": None, "lang": lang, "nonce": nonce}
     m = _MEMO_RE.match(text)
     if not m:
         return None
@@ -271,9 +298,10 @@ def parse_report_memo(memo: str | bytes | None) -> tuple[str, str, str] | None:
 
 
 def quote(slug: str, lang: str, address: str, price_zat: int = PRICE_ZAT, nonce: str | None = None,
-          network: str | None = None, proposal: int | None = None) -> dict[str, Any]:
+          network: str | None = None, proposal: int | None = None, kind: str | None = None) -> dict[str, Any]:
     """What the buyer pays: address, amount, memo and the ZIP 321 link (for a QR or a wallet).
-    With ``proposal`` the memo buys a pre-vote brief of that proposal instead of the campaign report.
+    With ``proposal`` the memo buys a pre-vote brief of that proposal instead of the campaign report; with
+    ``kind="zcg"`` a review of the public ZCG grants replay (``slug`` is ignored, the campaign is ``zcg``).
 
     The address must take memos on ``network`` (default: :func:`payment_network`, test): NetworkError
     otherwise, so a testnet address is never offered for mainnet ZEC, nor the other way round."""
@@ -284,10 +312,17 @@ def quote(slug: str, lang: str, address: str, price_zat: int = PRICE_ZAT, nonce:
     n = normalize_nonce(nonce) if nonce else new_nonce()
     if n is None:
         raise ValueError("bad nonce")
-    memo = report_memo(slug, lang, n) if proposal is None else brief_memo(slug, proposal, lang, n)
+    if kind == "zcg":
+        if proposal is not None:
+            raise ValueError("a ZCG review has no proposal")
+        slug, memo = ZCG_TARGET, zcg_memo(lang, n)
+    elif kind not in (None, "report", "brief"):
+        raise ValueError(f"kind must be one of {PRODUCTS}")
+    else:
+        memo = report_memo(slug, lang, n) if proposal is None else brief_memo(slug, proposal, lang, n)
+        kind = "report" if proposal is None else "brief"
     out = {"nonce": n, "campaign": slug, "lang": lang, "amount_zat": price_zat, "address": address,
-           "memo": memo, "uri": payment_uri(address, price_zat, memo), "network": network,
-           "kind": "report" if proposal is None else "brief"}
+           "memo": memo, "uri": payment_uri(address, price_zat, memo), "network": network, "kind": kind}
     if proposal is not None:
         out["proposal"] = proposal
     return out
@@ -354,6 +389,8 @@ def _now() -> str:
 MakeReport = Callable[[str, str], "dict[str, Any]"]
 # make_brief(slug, proposal_id, lang) -> the same shape, for one proposal
 MakeBrief = Callable[[str, int, str], "dict[str, Any]"]
+# make_zcg(lang) -> the same shape, a review of the public ZCG grants replay
+MakeZcg = Callable[[str], "dict[str, Any]"]
 
 
 def _what(r: dict[str, Any]) -> tuple[str, str, str, int | None]:
@@ -363,7 +400,7 @@ def _what(r: dict[str, Any]) -> tuple[str, str, str, int | None]:
 
 def _label(r: dict[str, Any]) -> str:
     kind, slug, lang, pid = _what(r)
-    return f"{slug} {lang}" if kind == "report" else f"brief {slug}:P{pid} {lang}"
+    return {"report": f"{slug} {lang}", "zcg": f"ZCG review {lang}"}.get(kind, f"brief {slug}:P{pid} {lang}")
 
 
 @dataclass
@@ -381,12 +418,14 @@ class Event:
 def process(book: dict[str, Any], txs: Iterable[LedgerTx], *, campaigns: set[str], make_report: MakeReport,
             min_conf: int = MIN_CONF, now: Callable[[], str] = _now,
             can_order: Callable[[], bool] | None = None, network: str | None = None,
-            proposals: dict[int, str] | None = None, make_brief: MakeBrief | None = None) -> list[Event]:
+            proposals: dict[int, str] | None = None, make_brief: MakeBrief | None = None,
+            make_zcg: MakeZcg | None = None) -> list[Event]:
     """Read incoming report and brief payments into ``book`` and deliver every nonce that is fully paid.
 
     ``proposals`` maps proposal id -> campaign slug; a brief for a proposal not in it (or of another
     campaign) is kept as ``unknown_proposal``, no model call. ``make_brief`` builds a brief (without it a
-    paid brief waits with ``last_error``).
+    paid brief waits with ``last_error``). ``make_zcg`` builds a ZCG review (default: :func:`zcg_maker` on
+    docs/zcg_replay/grants.json with the model of INFERENCE_BACKEND); it needs no campaign of this fund.
 
     ``can_order`` (optional) is asked before each model order; False holds the paid report (status stays
     ``paid``, ``held: daily_cap``) until a later pass, e.g. when a daily AI spend cap is reached.
@@ -403,7 +442,8 @@ def process(book: dict[str, Any], txs: Iterable[LedgerTx], *, campaigns: set[str
         if parsed is None:
             continue
         slug, lang, nonce, pid = parsed["campaign"], parsed["lang"], parsed["nonce"], parsed["proposal"]
-        brief = {"kind": "brief", "proposal": pid} if parsed["kind"] == "brief" else {}
+        brief = ({"kind": "brief", "proposal": pid} if parsed["kind"] == "brief"
+                 else {"kind": "zcg"} if parsed["kind"] == "zcg" else {})
         if tx.block_height is None or tx.confirmations < min_conf:
             waiting[nonce] = {"campaign": slug, "lang": lang, "amount_zat": tx.amount_zat,
                               "confirmations": max(tx.confirmations, 0), "needs": min_conf} | brief
@@ -428,10 +468,10 @@ def process(book: dict[str, Any], txs: Iterable[LedgerTx], *, campaigns: set[str
             r["paid_zat"] += tx.amount_zat
             r["confirmations"] = tx.confirmations
             r["txids"].append(tx.txid)
-            if slug not in campaigns:
+            if parsed["kind"] != "zcg" and slug not in campaigns:
                 r["status"] = "unknown_campaign"
                 events.append(Event("unknown_campaign", nonce, tx.txid, slug))
-            elif brief and (proposals or {}).get(pid) != slug:
+            elif parsed["kind"] == "brief" and (proposals or {}).get(pid) != slug:
                 r["status"] = "unknown_proposal"  # no such proposal in that campaign: kept, no model call
                 events.append(Event("unknown_proposal", nonce, tx.txid, f"{slug}:P{pid}"))
             elif r["paid_zat"] < price:
@@ -451,14 +491,16 @@ def process(book: dict[str, Any], txs: Iterable[LedgerTx], *, campaigns: set[str
             r["held"] = "daily_cap"
             continue
         r.pop("held", None)
-        events.append(_deliver(r, make_report, now, make_brief))
+        events.append(_deliver(r, make_report, now, make_brief, make_zcg))
     return events
 
 
 def _deliver(r: dict[str, Any], make_report: MakeReport, now: Callable[[], str],
-             make_brief: MakeBrief | None = None) -> Event:
+             make_brief: MakeBrief | None = None, make_zcg: MakeZcg | None = None) -> Event:
     try:
-        if r.get("kind") == "brief":
+        if r.get("kind") == "zcg":
+            out = (make_zcg or zcg_maker(zcg_source(), None))(r["lang"])
+        elif r.get("kind") == "brief":
             if make_brief is None:
                 raise LookupError("no brief maker")
             out = make_brief(r["campaign"], int(r["proposal"]), r["lang"])
@@ -480,6 +522,8 @@ def _deliver(r: dict[str, Any], make_report: MakeReport, now: Callable[[], str],
               "attempts": [{k: a[k] for k in ("guard", "charged_cents", "order_id", "reasons") if k in a}
                            for a in out.get("attempts") or []],
               "guard_reasons": list(out.get("guard_reasons") or [])})
+    if out.get("as_of"):
+        r["as_of"] = out["as_of"]  # a ZCG review: the day of the public data it read
     r.pop("last_error", None)
     calls = len(r["attempts"])
     return Event("delivered", r["nonce"], "", f"{r['source']} via {r['backend'] or 'none'}, "
@@ -518,6 +562,8 @@ def public_view(book: dict[str, Any], nonce: str) -> dict[str, Any] | None:
     if r["status"] == "delivered":
         out |= {k: r.get(k) for k in ("text", "source", "note", "backend", "as_of_height", "delivered_at",
                                       "charged_cents")}
+        if out["kind"] == "zcg" and r.get("as_of"):
+            out["as_of"] = r["as_of"]
     return out
 
 
@@ -541,6 +587,8 @@ def books(book: dict[str, Any], usd_per_zec: float | None = None) -> dict[str, A
         cost = add_cents(cost, x["charged_cents"])
     out: dict[str, Any] = {"reports": len(rows), "delivered": sum(x["status"] == "delivered" for x in rows),
                            "briefs": sum(x["kind"] == "brief" for x in rows),
+                           "zcg_reviews": sum(x["kind"] == "zcg" for x in rows),
+                           "by_kind": {k: _kind_stats([x for x in rows if x["kind"] == k]) for k in PRODUCTS},
                            "revenue_zat": revenue, "ai_cost_cents": cost, "rows": rows,
                            "usd_per_zec": usd_per_zec, "revenue_cents": None, "margin_cents": None,
                            "self_funding": "unknown", "network": book_network(book)}
@@ -554,6 +602,17 @@ def books(book: dict[str, Any], usd_per_zec: float | None = None) -> dict[str, A
 
 
 SOURCES = ("model", "model_retry", "template")
+
+
+def _kind_stats(rows: list[dict[str, Any]]) -> dict[str, Any]:
+    """One product's count, deliveries, ZEC received and AI cost (the books per product)."""
+    from .inference import add_cents
+
+    cost = 0.0
+    for x in rows:
+        cost = add_cents(cost, x["charged_cents"])
+    return {"count": len(rows), "delivered": sum(x["status"] == "delivered" for x in rows),
+            "revenue_zat": sum(x["received_zat"] for x in rows), "ai_cost_cents": cost}
 
 
 def source_stats(rows: list[dict[str, Any]]) -> dict[str, Any]:
@@ -772,6 +831,227 @@ def brief_maker(source: Callable[[str, int, str], "dict[str, Any]"], ai: Any,
         res = inf.rephrase_result(" ".join(data["sentences"]), lang, ai, env=env, may_retry=may_retry)
         return res | {"text": res["text"] + "\n\n" + "\n".join(data["tail"]), "summary": res["text"],
                       "as_of_height": data["as_of_height"]}
+    return make
+
+
+# --- the ZCG review: facts from the public grants replay, a summary the model may reword, the rest verbatim ------
+
+ZCG_T: dict[str, dict[str, str]] = {
+    "grants": {
+        "en": "ZCG public grant tracker as of {d}: {n} grants approved; open {o}, completed {c}, cancelled {x}{other}.",
+        "ru": "Открытый трекер грантов ZCG на {d}: {n} грантов одобрено; открыто {o}, завершено {c}, отменено {x}{other}.",
+        "kk": "ZCG гранттарының ашық трекері, {d}: {n} грант мақұлданды; ашық {o}, аяқталған {c}, тоқтатылған {x}{other}.",
+    },
+    "other": {"en": ", other {k}", "ru": ", прочих {k}", "kk": ", басқа {k}"},
+    "paid": {
+        "en": "Milestones: {ms}, of them paid {pm}; milestone amounts {a} USD, paid {p} USD, and the tracker shows "
+              "{z} ZEC sent.",
+        "ru": "Этапов: {ms}, из них оплачено {pm}; суммы этапов {a} USD, оплачено {p} USD, по трекеру отправлено {z} ZEC.",
+        "kk": "Кезеңдер: {ms}, оның {pm} төленді; кезең сомалары {a} USD, төленгені {p} USD, трекер бойынша {z} ZEC "
+              "жіберілген.",
+    },
+    "forum": {
+        "en": "Forum threads read: {r} of {n}; report posts found: {k}, in {g} grants.",
+        "ru": "Прочитано тем на форуме: {r} из {n}; найдено постов-отчётов: {k}, в {g} грантах.",
+        "kk": "Форумдағы {n} тақырыптың {r} оқылды; есеп жазбалары табылды: {k}, {g} грантта.",
+    },
+    "pwr": {
+        "en": "Of {c} payout days we could check, {d} days in {g} grants have no report post found in the grant's "
+              "thread since the previous payout.",
+        "ru": "Из {c} дней выплат, которые удалось проверить, в {d} днях по {g} грантам не найден пост-отчёт в теме "
+              "гранта после предыдущей выплаты.",
+        "kk": "Тексеруге болатын {c} төлем күнінің {d} күнінде, {g} грантта, алдыңғы төлемнен бері грант тақырыбында "
+              "есеп жазбасы табылмады.",
+    },
+    "overdue": {
+        "en": "{m} unpaid milestones in {g} open grants ({u} USD) are past the tracker's estimated date, with no "
+              "report post found.",
+        "ru": "{m} неоплаченных этапов в {g} открытых грантах ({u} USD) прошли оценочную дату трекера, пост-отчёт "
+              "не найден.",
+        "kk": "{g} ашық гранттағы {m} төленбеген кезең ({u} USD) трекердегі болжамды күннен өтті, есеп жазбасы табылмады.",
+    },
+    "decision": {
+        "en": "{e} of {n} decisions came in under 30 days from submission; median {m} days.",
+        "ru": "{e} из {n} решений приняты меньше чем за 30 дней от подачи; медиана в днях: {m}.",
+        "kk": "{n} шешімнің {e} шешімі өтінімнен кейін 30 күннен аз уақытта шықты; медианасы {m} күн.",
+    },
+    "size": {
+        "en": "The largest grant is {b} ZEC at the tracker's price, far below the 420000 ZEC a coinholder vote "
+              "must reach.",
+        "ru": "Самый крупный грант — {b} ZEC по цене трекера, намного меньше 420000 ZEC, которые должно набрать "
+              "голосование держателей монет.",
+        "kk": "Ең ірі грант трекер бағасымен {b} ZEC, бұл монета ұстаушылар дауысы жетуге тиіс 420000 ZEC-тен "
+              "әлдеқайда аз.",
+    },
+    "fit": {
+        "en": "Grants that do not fit our milestone model as is: {f}.",
+        "ru": "Грантов, которые не укладываются в нашу модель этапов как есть: {f}.",
+        "kk": "Біздің кезең моделімізге сол күйінде сай келмейтін гранттар: {f}.",
+    },
+    # the part below is never sent to a model and never reworded
+    "h_q": {"en": "Questions to ask, not findings", "ru": "Вопросы, а не выводы", "kk": "Сұрақтар, қорытынды емес"},
+    "q1": {"en": "Where are the reports for the payouts with no report post found: another thread, GitHub, a call, "
+                 "a teammate's account?",
+           "ru": "Где отчёты по выплатам, для которых пост-отчёт не найден: в другой теме, на GitHub, на созвоне, "
+                 "с аккаунта коллеги?",
+           "kk": "Есеп жазбасы табылмаған төлемдердің есебі қайда: басқа тақырыпта, GitHub-та, қоңырауда, "
+                 "әріптестің аккаунтында ма?"},
+    "q2": {"en": "Are the tracker's estimated dates still the plan, or were they simply not updated?",
+           "ru": "Оценочные даты в трекере всё ещё план или их просто не обновили?",
+           "kk": "Трекердегі болжамды күндер әлі де жоспар ма, әлде жай жаңартылмаған ба?"},
+    "q3": {"en": "Would a 30-day public review, as in ZIP 1016, fit the committee's process?",
+           "ru": "Подошло бы процессу комитета 30-дневное публичное обсуждение, как в ZIP 1016?",
+           "kk": "ZIP 1016-дағыдай 30 күндік ашық талқылау комитет процесіне сай келер ме еді?"},
+    "h_c": {"en": "Caveats", "ru": "Оговорки", "kk": "Ескертпелер"},
+    "c1": {"en": "A report post our search did not find is not a missing report: it may be in another thread, on "
+                 "GitHub or from another account.",
+           "ru": "Пост-отчёт, который наш поиск не нашёл, — не пропавший отчёт: он может быть в другой теме, на GitHub "
+                 "или с другого аккаунта.",
+           "kk": "Іздеуіміз таппаған есеп жазбасы жоқ есеп дегенді білдірмейді: ол басқа тақырыпта, GitHub-та немесе "
+                 "басқа аккаунтта болуы мүмкін."},
+    "c2": {"en": "Dates in the tracker are estimates: a plan, not a deadline a grantee agreed to.",
+           "ru": "Даты в трекере — оценки: план, а не срок, на который согласился грантополучатель.",
+           "kk": "Трекердегі күндер — болжам: грант алушы келіскен мерзім емес, жоспар."},
+    "c3": {"en": "Our rules are a model, not ZCG's process: ZCG is a committee that approves grants and pays "
+                 "milestones on its own terms.",
+           "ru": "Наши правила — модель, а не процесс ZCG: ZCG — комитет, который одобряет гранты и платит за этапы "
+                 "на своих условиях.",
+           "kk": "Біздің ережелер — модель, ZCG процесі емес: ZCG — гранттарды мақұлдап, кезеңдерді өз шарттарымен "
+                 "төлейтін комитет."},
+    "c4": {"en": "These are questions about the process, not findings about any grantee; no grant and no person is "
+                 "named here.",
+           "ru": "Это вопросы о процессе, а не выводы о каком-либо грантополучателе; ни грант, ни человек здесь не "
+                 "названы.",
+           "kk": "Бұл процесс туралы сұрақтар, ешбір грант алушы туралы қорытынды емес; мұнда ешбір грант пен адам "
+                 "аталмайды."},
+    "h_src": {"en": "Sources", "ru": "Источники", "kk": "Дереккөздер"},
+    "src": {"en": "the ZCG public grant tracker {t}, the grant threads on {f}, every value with its row in "
+                  "docs/zcg_replay/grants.json",
+            "ru": "открытый трекер грантов ZCG {t}, темы грантов на {f}, каждое значение со ссылкой на строку в "
+                  "docs/zcg_replay/grants.json",
+            "kk": "ZCG гранттарының ашық трекері {t}, {f} форумындағы грант тақырыптары, әр мән жолымен бірге "
+                  "docs/zcg_replay/grants.json ішінде"},
+    "h_check": {"en": "Check it yourself", "ru": "Проверьте сами", "kk": "Өзіңіз тексеріңіз"},
+    "check": {"en": "python -m tools zcg-replay (writes docs/zcg_replay/REPORT.md from the same data)",
+              "ru": "python -m tools zcg-replay (пишет docs/zcg_replay/REPORT.md из тех же данных)",
+              "kk": "python -m tools zcg-replay (сол деректерден docs/zcg_replay/REPORT.md жазады)"},
+}
+ZCG_STATUSES = ("Open", "Completed", "Cancelled")
+
+
+def _zt(key: str, lang: str, **kw: Any) -> str:
+    return ZCG_T[key][lang].format(**kw)
+
+
+def _num(x: float, lang: str, places: int = 2) -> str:
+    """12.50 -> "12.5" (en) / "12,5" (kk, ru); no thousands separators, so the guard reads one number."""
+    s = f"{round(float(x), places):.{places}f}".rstrip("0").rstrip(".") if places else str(round(x))
+    return s.replace(".", ",") if lang in ("kk", "ru") else s
+
+
+def zcg_facts(data: dict[str, Any], as_of: str | None = None) -> dict[str, Any]:
+    """The aggregate numbers of the public ZCG replay: ``tools.zcg_replay.replay`` on ``data`` (grants.json),
+    summed the way its REPORT.md sums them. Counts and sums only: no grant, no person."""
+    from tools import zcg_replay as z
+
+    r = z.replay(data, as_of)
+    rows = r["rows"]
+    status: dict[str, int] = {}
+    for g, _ in rows:
+        k = g["status"]["value"] or "unknown"
+        status[k] = status.get(k, 0) + 1
+    pwr = [(g, c) for g, c in rows if c["paid_without_report"]]
+    od = [c for _, c in rows if c["milestone_overdue"]]
+    sizes = [c["size_zec"] for _, c in rows if c["size_zec"]]
+    days = r["decision_days"]
+    return {
+        "as_of": r["as_of"], "grants": len(rows), "status": status,
+        "milestones": sum(len(g["milestones"]) for g, _ in rows),
+        "paid_milestones": sum(c["paid_milestones"] for _, c in rows),
+        "approved_usd_cents": sum(g["approved_usd_cents"]["value"] or 0 for g, _ in rows),
+        "paid_usd_cents": sum(c["paid_usd_cents"] for _, c in rows),
+        "paid_zec": round(sum(c["paid_zec"] for _, c in rows), 2),
+        "threads_read": sum(1 for _, c in rows if c["reports_found"] is not None),
+        "report_posts": sum(c["reports_found"] or 0 for _, c in rows),
+        "grants_with_posts": sum(1 for _, c in rows if c["reports_found"]),
+        "payouts_checked": sum(c["payouts_checked"] for _, c in rows),
+        "payout_days_no_post": sum(len({m["paid"] for m in g["milestones"]
+                                        if z.label(m) in c["paid_without_report"] and m["paid"]}) for g, c in pwr),
+        "grants_no_post": len(pwr),
+        "overdue_milestones": sum(len(c["milestone_overdue"]) for c in od), "overdue_grants": len(od),
+        "overdue_usd_cents": sum(o["amount_usd_cents"] or 0 for c in od for o in c["milestone_overdue"]),
+        "early_decisions": sum(1 for _, c in rows if c["early_decision"]),
+        "median_days": z._median(days), "largest_zec": max(sizes) if sizes else None,
+        "model_misfit": sum(1 for _, c in rows if c["model_fit"]),
+        "names": sorted({g["project"] for g, _ in rows if g.get("project")}),
+        "sources": data.get("sources") or {},
+    }
+
+
+def zcg_parts(f: dict[str, Any], lang: str) -> dict[str, Any]:
+    """The ZCG review from :func:`zcg_facts`: ``sentences`` (the summary a model may reword), ``tail``
+    (questions, caveats, sources and the command: shown verbatim) and ``as_of``. No model, no I/O."""
+    if lang not in LANGS:
+        raise ValueError(f"lang must be one of {LANGS}")
+    usd = (lambda c: str(round(int(c) / 100)))
+    y, m, d = str(f["as_of"]).split("-")
+    st = f["status"]
+    other = sum(v for k, v in st.items() if k not in ZCG_STATUSES)
+    out = [_zt("grants", lang, d=f"{d}.{m}.{y}", n=f["grants"], o=st.get("Open", 0), c=st.get("Completed", 0),
+               x=st.get("Cancelled", 0), other=_zt("other", lang, k=other) if other else ""),
+           _zt("paid", lang, ms=f["milestones"], pm=f["paid_milestones"], a=usd(f["approved_usd_cents"]),
+               p=usd(f["paid_usd_cents"]), z=_num(f["paid_zec"], lang)),
+           _zt("forum", lang, r=f["threads_read"], n=f["grants"], k=f["report_posts"], g=f["grants_with_posts"]),
+           _zt("pwr", lang, c=f["payouts_checked"], d=f["payout_days_no_post"], g=f["grants_no_post"]),
+           _zt("overdue", lang, m=f["overdue_milestones"], g=f["overdue_grants"], u=usd(f["overdue_usd_cents"])),
+           _zt("decision", lang, e=f["early_decisions"], n=f["grants"], m=_num(f["median_days"] or 0, lang, 1))]
+    if f["largest_zec"]:
+        out.append(_zt("size", lang, b=_num(f["largest_zec"], lang, 1)))
+    out.append(_zt("fit", lang, f=f["model_misfit"]))
+    s = f.get("sources") or {}
+    tail = [f"{_zt('h_q', lang)}:"] + [f"  - {_zt(k, lang)}" for k in ("q1", "q2", "q3")]
+    tail += [f"{_zt('h_c', lang)}:"] + [f"  - {_zt(k, lang)}" for k in ("c1", "c2", "c3", "c4")]
+    tail += [f"{_zt('h_src', lang)}: " + _zt("src", lang, t=s.get("tracker", "(tracker)"),
+                                             f=s.get("forum", "forum.zcashcommunity.com")),
+             f"{_zt('h_check', lang)}: {_zt('check', lang)}"]
+    return {"sentences": out, "tail": tail, "as_of": f["as_of"]}
+
+
+def zcg_source(path: str | Path | None = None, as_of: str | None = None) -> Callable[[str], "dict[str, Any]"]:
+    """lang -> :func:`zcg_parts` of the replay of ``path`` (default docs/zcg_replay/grants.json), read at each call,
+    plus ``names`` (the grants' titles, which a reworded summary must not contain)."""
+    def source(lang: str) -> dict[str, Any]:
+        from tools import zcg_replay as z
+
+        data = json.loads(Path(path or z.DATA).read_text(encoding="utf-8"))
+        f = zcg_facts(data, as_of)
+        return zcg_parts(f, lang) | {"names": f["names"]}
+    return source
+
+
+def _names_in(text: str, names: Iterable[str]) -> list[str]:
+    low = text.casefold()
+    return [n for n in names if len(n.strip()) >= 4 and n.casefold().strip() in low]
+
+
+def zcg_maker(source: Callable[[str], "dict[str, Any]"], ai: Any, env: dict[str, str] | None = None,
+              may_retry: Callable[[float], bool] | None = None) -> MakeZcg:
+    """lang -> ZCG review: the summary reworded by ``ai`` (None: the model of INFERENCE_BACKEND) behind the
+    strict fact guard and its one retry, else the template sentences; a reworded summary that names a grant is
+    refused too. Then the verbatim questions, caveats, sources and command. Only the summary leaves the machine."""
+    from . import inference as inf
+
+    def make(lang: str) -> dict[str, Any]:
+        data = source(lang)
+        template = " ".join(data["sentences"])
+        res = inf.rephrase_result(template, lang, ai, env=env, may_retry=may_retry)
+        named = _names_in(res["text"], data.get("names") or []) if res["source"] != "template" else []
+        if named:  # the facts are aggregates: a summary that singles out a grant is not published
+            res = res | {"text": template, "source": "template",
+                         "guard_reasons": list(res.get("guard_reasons") or []) + ["named a grant"],
+                         "note": "model output named a grant: template text"}
+        return res | {"text": res["text"] + "\n\n" + "\n".join(data["tail"]), "summary": res["text"],
+                      "as_of": data["as_of"], "as_of_height": None}
     return make
 
 
