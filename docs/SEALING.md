@@ -39,6 +39,22 @@ python -m tools seal --verify
 
 Zcash testnet, sealed by Mör's dedicated sealer wallet (not a fund or donor wallet; its public viewing key is Mör's `proof/sealer.ufvk.txt`). Each file can also be checked with Mör alone: `mor verify FILE --proof PROOF`, the file from `documents/` and its proof from `proofs/`.
 
+## Payouts cite the last seal
+
+A seal nobody depends on can be skipped. The optional campaign rule `payout_needs_period_seal` ties the fund's money to it: once a reporting period has ended, the fund cannot pay (without a flag) until that period's public outputs are sealed, and every payout says which seal it stands on.
+
+- **Periods.** The fund declares them per campaign, with the block heights its quarterly report covers (`python -m tools quarterly --from H --to H`, which writes `quarterly-<from>-<to>.md`): `"payout_needs_period_seal": {"periods": [{"period": "2026-Q4", "from": 4762185, "to": 4762252}]}` in the fund file, or `--period 2026-Q4:4762185:4762252`. The label is the folder under `docs/seals/`. Periods are declared, not read from the seals, so a period that was never sealed still ends.
+- **The memo.** Every spend of the campaign mined above a period's `to` ends its receipt with the seal of the last ended period, `SEAL:<seal txid>:<manifest root>` in lower-case hex, for example `AQ1|slug|OUT|P3|M1|invoice 7 SEAL:85baacf9...f89d:48a672f3...c662` (`core.memo.spend_memo(..., period_seal=(txid, root))`; grammar and vectors in [ZIP_DRAFT_PUBLIC_FUND_MEMOS.md](ZIP_DRAFT_PUBLIC_FUND_MEMOS.md)). The word costs 135 of the memo's 512 bytes; when a receipt is cut to fit, the word is kept.
+- **The check** (offline, `core.audit_seal.PeriodSeals`, the same file checks as `--verify`): the txid and root are those of the period's `manifest.json`; every file of the manifest matches its bytes and its Mör proof rebuilds the root, and `quarterly-<from>-<to>.md` is among them; the manifest's seal list holds the txid with the memo `MOR1|<root>|B<n>`, mined at the manifest's block, after the period ended; the seal was mined below the payout; and every earlier period is sealed the same way. A spend before the first period ends needs nothing.
+- **Failing it** flags the payout `paid_without_period_seal`, with the reason: `no_reference`, `sealed_after_payment` (paid before the seal was mined), `other_period`, `wrong_seal`, `root_mismatch`, `file_changed` (a forged manifest or an edited file), `report_not_sealed`, `root_not_in_memo`, `seal_tx_unknown`, `no_manifest`, `earlier_period_unsealed`. A payout under a proposal is then not counted; every spend of the campaign, with or without a proposal, is listed on the audit line `<slug>: payouts cite the last period seal`.
+
+```
+python -m core.audit verify --from-export E.json --payout-needs-period-seal SLUG \
+    --period 2026-Q4:4762185:4762252 [--seals-dir docs/seals]
+```
+
+Off by default: no campaign of this repository declares it yet, so every existing audit gives the same lines. Tests: [tests/test_period_seal.py](../tests/test_period_seal.py), the positive case on the real 2026-Q4 seal above; the attacks (no reference, seal mined after the payout, another period's seal, wrong root, a manifest with a changed file hash, an edited report, a period never sealed) on copies.
+
 ## What it shows and what it does not
 
 - It shows that these exact files were committed under this root, and that the root sits in the sealer's exported seal list at that block, so they existed unchanged no later than that block.
