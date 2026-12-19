@@ -79,3 +79,39 @@ Invariants (chain rows only):
 PASS: 8/8 checks
 AUDIT PASS
 ```
+
+## The same wallet today: one re-pin flag
+
+The fund2 wallet was reused after this run: a later attempt re-proposed P1 for `baspana-almaty` with a later deadline and sent a second anchor for it, `AQ1|baspana-almaty|PROP|P1|602a6f34…` (tx `4881dd5f61bb…`, block 4762011), then ran a round on `auyl-mektep` (P2, P3). The rule is that the **first** anchor of a proposal id binds its text and the deadline inside it (`370c3387…` at 4760906, the text above); a later anchor with the same id is a re-pin, ignored and reported on its own line. So an audit of the live wallet today, with the run-2 text of P1 and the later P2 and P3, shows one FAIL, the re-pin, and nothing else. A fund file that publishes the re-pinned P1 text instead also fails "P1 text pinned on chain" (it is not the text donors voted on) and flags the run-2 spend as `before_deadline` against the re-pinned deadline: the audit does not accept the later text.
+
+```
+$ python -m tools verify --zecd --fund <run-2 P1 text + P2, P3 of the later round>
+Ashyq Qor audit, testnet, as of block 4762899: 23 rows from the viewing key
+  fund: raised 0.06960000 ZEC, spent 0.03590000 ZEC, balance 0.03370000 ZEC, 9 donations
+  auyl-mektep: raised 0.01440000, spent 0.00540000, balance 0.00900000
+  baspana-almaty: raised 0.05020000, spent 0.03030000, balance 0.01990000
+  P1 [approved] yes 0.03000000 (1) no 0.02000000 (1) spent 0.03010000
+  P2 [approved] yes 0.01000000 (1) no 0.00400000 (1) spent 0.00520000
+  P3 [approved] yes 0.01000000 (1) no 0.00000000 (0) spent 0.00000000
+
+Invariants (chain rows only):
+  PASS  rows are unique (txid, direction): 23 rows
+  PASS  fund raised = campaigns + unassigned: 6960000 = 6960000 zat
+  PASS  balance = raised - spent: 6960000 - 3590000 = 3370000 zat
+  PASS  P1 tally = sum of counted votes: yes 3000000 no 2000000 zat
+  PASS  P1 one counted vote per donor code: 2 counted
+  PASS  P1 spends backed by the vote: none flagged
+  PASS  P1 text pinned on chain: anchor at 4760906
+  FAIL  P1 pinned once: P1 re-pinned with different text at block 4762011 (4881dd5f61bb): ignored, the first pin binds
+  PASS  P2 tally = sum of counted votes: yes 1000000 no 400000 zat
+  PASS  P2 one counted vote per donor code: 2 counted
+  PASS  P2 spends backed by the vote: none flagged
+  PASS  P2 text pinned on chain: anchor at 4762191
+  PASS  P3 tally = sum of counted votes: yes 1000000 no 0 zat
+  PASS  P3 one counted vote per donor code: 1 counted
+  PASS  P3 spends backed by the vote: none flagged
+  PASS  P3 text pinned on chain: anchor at 4762191
+  PASS  incoming pools are counted, none dropped: ironwood 6960000 zat
+
+FAIL: 16/17 checks
+```
