@@ -305,7 +305,11 @@ Speed on one laptop core (<!--n:bench_os-->Windows 11<!--/n-->, Python <!--n:ben
 ## 8. Demo
 
 - Link to your video presentation: will be added with the submission (script: [docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md))
-- Link to your application (if available): not hosted; it runs locally in one command (`python -m tools quickstart`, or `docker compose up --build` on testnet)
+- Link to your application (if available): a static copy of the page with frozen testnet data, [ashyq-qor.pages.dev](https://ashyq-qor.pages.dev) (read-only: no wallet, no payments, no live AI); the full app runs locally in one command (`python -m tools quickstart`, or `docker compose up --build` on testnet)
+
+## Existing work and AI assistance
+
+Two parts below: what existed before the event and what was built during it ([Work before the event and during it](#work-before-the-event-and-during-it)), and how AI tools were used ([Use of AI tools](#use-of-ai-tools)).
 
 ## Work before the event and during it
 

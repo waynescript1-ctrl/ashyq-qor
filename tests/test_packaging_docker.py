@@ -67,5 +67,7 @@ def test_compose_config_resolves_with_every_profile():
                        timeout=60)
     if r.returncode and "docker" in r.stderr.lower() and "compose" in r.stderr.lower() and "unknown" in r.stderr:
         pytest.skip("docker compose plugin missing")
+    if r.returncode and ("could not be found" in r.stderr or "Cannot connect to the Docker daemon" in r.stderr):
+        pytest.skip("Docker CLI present but not usable here (e.g. a WSL stub without Docker Desktop)")
     assert r.returncode == 0, r.stderr
     assert set(r.stdout.split()) == {"app", "zecd-watch", "bot"}
