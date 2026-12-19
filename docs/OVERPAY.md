@@ -119,3 +119,15 @@ Hands-off check, same day: `python -m api` with `PAID_REPORTS=1` against watch2,
 `POST /api/paid-reports/quote` (K61H86KKC9, baspana-almaty, en), paid 0.001 TAZ in txid
 49354f1e336c2571755a37576fc3d92117a3ca4b8f358190f5d7b3ef5aee3a66; the server delivered the report by
 itself (0.2793 cents); `GET /api/paid-reports/books`: 3 reports, 3 delivered, self-funding yes at $500/ZEC.
+
+Proposal brief, live on testnet the same day: proposal P1 of baspana-almaty (120 kg of dry food, 0.2 ZEC) was
+anchored in txid 4881dd5f61bb68e08ccb11710c02ae6f8e48cf12d59891c05aa8642e51786c6d; a brief was bought with
+memo `AQ1 BRF baspana-almaty:P1 ru JGNWWJB83H`, paid in txid
+250b124d9946bb4c2122232083407d3aadea4409846c9f80c7bc87573bccc4b8 and delivered by `paidreport serve` 9 s after one
+confirmation (Overpay charged 0.1912 cents). The model's text dropped the block height, so the fact guard
+rejected it and the brief went out as the template text: the guard did its job, and the model was paid anyway.
+The brief also showed a real mistake of ours: run 2 had already anchored a P1 for this campaign, and the
+fund file had been reset since, so the new anchor was ignored (first anchor wins) and the brief flagged
+`anchor_mismatch`, `before_deadline` and `amount_over_balance`. The chain kept the first proposal, as
+designed; `infra/live.py propose` now refuses an id already anchored on chain, whatever the fund file says.
+

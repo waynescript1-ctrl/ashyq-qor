@@ -474,9 +474,11 @@ class Live:
             raise Failed(f"no draft with id {a.draft} in {self.fund_file}")
         pid = int(draft["id"])
         ledger = self.ledger()
+        # The chain is the record: an id anchored before (even if the fund file was reset since)
+        # is taken. A second anchor would be ignored and flagged anchor_mismatch.
+        if any(k[1] == pid for k in anchors(ledger)):
+            raise Refused(f"P{pid} is already anchored on chain: give the draft a new id")
         if any(p.get("id") == pid for p in doc["proposals"]):
-            if any(k[1] == pid for k in anchors(ledger)):
-                raise Refused(f"P{pid} is already published and anchored on chain")
             if not a.replace:
                 raise Refused(propose_hint(doc, pid, self.fund_file.name))
         tip = self.tip()

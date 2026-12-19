@@ -198,3 +198,14 @@ def test_fund2_json_is_fund_json_with_no_proposals():
     f2 = json.loads((ROOT / "infra" / "fund2.json").read_text(encoding="utf-8"))
     assert f2["proposals"] == []  # P1 is free again in the fresh fund
     assert f2["campaigns"] == f1["campaigns"] and f2["drafts"] == f1["drafts"]
+
+
+def test_propose_refuses_an_id_already_anchored_after_the_fund_file_was_reset(tmp_path):
+    import argparse
+    world, lv, out = setup(tmp_path)
+    assert phase(lv, 1) == 0  # anchors a proposal on chain
+    pid = lv.load_fund()["proposals"][0]["id"]
+    shutil.copy(ROOT / "infra" / "fund.json", tmp_path / "fund.json")  # the file forgets it
+    a = argparse.Namespace(draft=pid, hours=2.0, blocks=30, replace=False, dry_run=True, no_wait=True)
+    with pytest.raises(lm.Refused, match=f"P{pid} is already anchored on chain"):
+        lv.cmd_propose(a)
