@@ -2,14 +2,14 @@
 
 ## What the network enforces and what you trust the operator for
 
-| Enforced by Zcash (no trust in us) | Trusted to the operator / app |
+| Enforced by Zcash, or by the open tally anyone reruns (no trust in us) | Trusted to the operator / app |
 |---|---|
 | Donors' addresses, balances and other transactions stay hidden | The published UFVK is the key of the account the QR codes pay into (check: import the key and find your own donation) |
 | Only the spending key can move the fund's money; the server cannot | Receipt texts are true (the chain proves the spend and its memo, not what was bought) |
 | A mined donation, vote or spend cannot be changed or deleted | The fund follows the vote: a spend that ignores it is **flagged**, not blocked (no multisig yet) |
 | Anyone with the UFVK decrypts the same rows; the tally is a pure function of them | The page shows the chain faithfully (check: recompute with your own wallet) |
 | Only the fund can send an anchor memo, so a proposal's text is pinned before voting | testnet.zec.rocks serves complete, current blocks (it cannot forge notes; your own node removes this trust) |
-| A vote needs the next key of the donor's hash chain; copies are ignored | The bot does not keep `chat ↔ code` longer than it says |
+| A vote needs the next key of the donor's hash chain; a copy in a later block is ignored (a copy mined first in the same block can win once, until the donor votes again: [THREAT_MODEL.md](THREAT_MODEL.md) G3) | The bot does not keep `chat ↔ code` longer than it says |
 
 ## The cost of transparency
 
