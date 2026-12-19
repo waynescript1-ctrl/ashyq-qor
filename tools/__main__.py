@@ -6,6 +6,7 @@
   verify    independent audit: recompute totals and tally from chain rows, compare with the app
   newfund   set up your own open fund (charity, club, grant round): a config folder, no keys, no network (docs/ADOPT.md)
   club      student club voting on DEMO DATA: club demo|budget|ccf [--members N] [--lang kk|ru|en] (docs/CLUB_VOTING.md)
+  frost     2-of-3 FROST authorization of payouts: frost build | frost demo [--lang kk|ru|en] (docs/FROST.md)
   quarterly  quarterly transparency report (incoming, decisions, payouts, flags) as md + csv: quarterly --from H --to H
   seal      the fund seals its public outputs with Mör (one batch per period, docs/seals/); --verify: offline check
   zcg-replay  public Zcash Community Grants data read by our milestone rules (no chain): docs/zcg_replay/REPORT.md; fetch: refresh the data
@@ -108,6 +109,8 @@ def main(argv: list[str] | None = None) -> int:
         from .explain import main as run
     elif cmd == "paidreport":
         from .paidreport import main as run
+    elif cmd == "frost":
+        from .frost_cmd import main as run
     elif cmd == "treasury":
         from .treasury import main as run
     elif cmd == "export":
