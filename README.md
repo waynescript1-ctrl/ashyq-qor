@@ -10,6 +10,8 @@ Let not your left hand know what your right hand gives.
 
 <sub><i>«Адамның баласы — бауырың.»<br>A human being's child is your brother. (Abai, Qara sözder, Word 37; translation ours)</i></sub>
 
+**Accountable privacy:** people stay private; what must be accountable can be proven. [The idea behind this fund and its three sister tools](docs/ACCOUNTABLE_PRIVACY.md).
+
 <table>
 <tr>
 <td align="center"><img src="docs/img/hero-dark.png" width="420" alt="Home page, dark theme"><br><sub>Dark theme</sub></td>
