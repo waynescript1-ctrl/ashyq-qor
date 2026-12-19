@@ -18,7 +18,7 @@ Let not your left hand know what your right hand gives.
 </table>
 
 [![CI](https://github.com/waynescript1-ctrl/ashyq-qor/actions/workflows/ci.yml/badge.svg)](.github/workflows/ci.yml)
-![tests: 1190 passed](https://img.shields.io/badge/tests-1190%20passed-2ea44f)
+![tests: 1203 passed](https://img.shields.io/badge/tests-1203%20passed-2ea44f)
 ![own red team: 0 of 41 attacks accepted](https://img.shields.io/badge/own%20red%20team-0%20of%2041%20accepted-2ea44f)
 ![network: Zcash testnet](https://img.shields.io/badge/network-Zcash%20testnet-f4b728)
 ![Python 3.12+](https://img.shields.io/badge/python-3.12%2B-3776ab)
@@ -34,7 +34,7 @@ Let not your left hand know what your right hand gives.
 | How is Zcash used? | Shielded payments, encrypted memos (donor code, vote, receipt, proposal anchor), one published unified full viewing key (ZIP-316), ZIP-321 payment links, optional Zcash names | [3. Zcash Integration](#3-zcash-integration) |
 | Who benefits, what is new? | Small funds and volunteer collections, their donors and anyone who checks them. New: hidden givers, open books and donor voting at once | [2. Project Description](#2-project-description) |
 | What stays private, how? | Who gave and voted (a random donor code, no name or address), the donor's wallet, and the spending key (never on the server). Amounts, votes and spends are public by choice | [What information remains private](#what-information-remains-private) |
-| Can I run and test it from this page? | Yes: offline demo in about five minutes, <!--n:tests_passed-->1190<!--/n--> tests, a static replay of run 2 | [4. Installation](#4-installation), [6. Testing](#6-testing) |
+| Can I run and test it from this page? | Yes: offline demo in about five minutes, <!--n:tests_passed-->1203<!--/n--> tests, a static replay of run 2 | [4. Installation](#4-installation), [6. Testing](#6-testing) |
 
 Most of the project was built before the event, which the rules allow; [what was built when](#work-before-the-event-and-during-it).
 
@@ -94,7 +94,7 @@ Real run on public Zcash testnet, 19 Dec 2026, on a fresh fund ([record and txid
 - **The wallet's own list agrees:** `python -m tools crosscheck` matched 6 of 6 transactions (direction, amount, height, memo start) between our audit and the watch-only wallet's own transaction list ([MATCH 6/6](docs/INDEPENDENT_VERIFICATION.md)). Both come from the same wallet, so this checks our parsing, not a second node; a check with another wallet is still to do.
 - **Run 1 (17 Dec 2026) found a mistake:** its spend was paid before the result was final and its audit still passed. The rules now flag such a spend and the script refuses to send it ([LIVE_RUN_1.md](docs/LIVE_RUN_1.md), [details below](#live-testnet-run)).
 
-Offline: <!--n:tests_passed-->1190<!--/n--> tests pass; the authors' red team tries <!--n:redteam_total-->41<!--/n--> attacks and <!--n:redteam_accepted-->0<!--/n--> are accepted; the recount on the demo chain ends <!--n:audit_mock-->PASS: 40/40 checks<!--/n-->. The red team and the audit script are written by the authors: this is self-review.
+Offline: <!--n:tests_passed-->1203<!--/n--> tests pass; the authors' red team tries <!--n:redteam_total-->41<!--/n--> attacks and <!--n:redteam_accepted-->0<!--/n--> are accepted; the recount on the demo chain ends <!--n:audit_mock-->PASS: 40/40 checks<!--/n-->. The red team and the audit script are written by the authors: this is self-review.
 
 ### Three ways to see it
 
@@ -248,9 +248,9 @@ python infra/regtest/run_regtest.py      # private regtest chain in Docker, abou
 python infra/regtest/run_live_regtest.py # the infra/live.py scenario on regtest, about 3 min
 ```
 
-- Expected results: <!--n:tests_passed-->1190<!--/n--> passed, <!--n:tests_skipped-->1<!--/n--> skipped (an optional QR decode test that needs `pyzbar`) when the browser extra is installed (`pip install playwright` and `python -m playwright install chromium`). A plain install from `requirements-dev.txt` skips those six browser tests too (and one more without `ffmpeg`), so it shows six or seven fewer passed and as many more skipped. A newcomer's measured run on Windows and Ubuntu: [docs/REVIEWER_RUN.md](docs/REVIEWER_RUN.md). The regtest run ends with `REGTEST E2E OK` after checking the API's tally and totals against the chain and both wallets' balances ([sample output](infra/README.md#works)); the live regtest run ends with `AUDIT PASS` and `LIVE REGTEST OK`. On the demo chain `python -m core.audit verify --mock` ends with <!--n:audit_mock-->PASS: 40/40 checks<!--/n-->.
+- Expected results: <!--n:tests_passed-->1203<!--/n--> passed, <!--n:tests_skipped-->1<!--/n--> skipped (an optional QR decode test that needs `pyzbar`) when the browser extra is installed (`pip install playwright` and `python -m playwright install chromium`). A plain install from `requirements-dev.txt` skips those six browser tests too (and one more without `ffmpeg`), so it shows six or seven fewer passed and as many more skipped. A newcomer's measured run on Windows and Ubuntu: [docs/REVIEWER_RUN.md](docs/REVIEWER_RUN.md). The regtest run ends with `REGTEST E2E OK` after checking the API's tally and totals against the chain and both wallets' balances ([sample output](infra/README.md#works)); the live regtest run ends with `AUDIT PASS` and `LIVE REGTEST OK`. On the demo chain `python -m core.audit verify --mock` ends with <!--n:audit_mock-->PASS: 40/40 checks<!--/n-->.
 
-Speed on one laptop core (<!--n:bench_os-->Windows 11<!--/n-->, Python <!--n:bench_python-->3.13<!--/n-->, `python -m tools bench`): syncing <!--n:bench_rows-->20,000<!--/n--> chain rows takes <!--n:bench_sync_s-->0.24<!--/n--> s. The page is <!--n:page_files-->10<!--/n--> files, <!--n:page_kb-->440<!--/n--> KB, with <!--n:page_third_party-->0<!--/n--> third-party requests. Every number in this README is regenerated by `python -m tools numbers`, and a test fails when one drifts. The full benchmark, the audit commands and a command per claim: [docs/VERIFY.md](docs/VERIFY.md).
+Speed on one laptop core (<!--n:bench_os-->Windows 11<!--/n-->, Python <!--n:bench_python-->3.13<!--/n-->, `python -m tools bench`): syncing <!--n:bench_rows-->20,000<!--/n--> chain rows takes <!--n:bench_sync_s-->0.24<!--/n--> s. The page is <!--n:page_files-->10<!--/n--> files, <!--n:page_kb-->468<!--/n--> KB, with <!--n:page_third_party-->0<!--/n--> third-party requests. Every number in this README is regenerated by `python -m tools numbers`, and a test fails when one drifts. The full benchmark, the audit commands and a command per claim: [docs/VERIFY.md](docs/VERIFY.md).
 
 ## 7. Project Limitations
 
