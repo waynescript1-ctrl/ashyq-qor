@@ -49,6 +49,7 @@ from pathlib import Path
 from typing import Any, Callable
 
 from . import explain as ex
+from . import fact_guard as fg
 from .memo import CROCKFORD
 from .models import ZAT_PER_ZEC
 
@@ -101,12 +102,18 @@ def tokens(text: str, lang: str) -> dict[str, set[str]]:
 
 
 def guard(template: str, rewritten: str, lang: str) -> tuple[bool, list[str]]:
-    """(ok, reasons): the rewording keeps every fact token of the template and adds none."""
+    """(ok, reasons): the rewording keeps every fact token of the template and adds none, and
+    (core/fact_guard.py) keeps each key number next to its own label, adds no unit, hedge, fraction,
+    percentage, claim or hash-like token. Numbers written as words count as digits."""
     if not rewritten.strip():
         return False, ["empty answer"]
     if len(rewritten) > MAX_OUTPUT_CHARS:
         return False, [f"answer longer than {MAX_OUTPUT_CHARS} characters"]
-    a, b = tokens(template, lang), tokens(rewritten, lang)
+    if lang not in ex.LANGS:
+        return False, [f"unknown language {lang}"]
+    t_txt = fg.words_to_digits(template, lang)
+    r_txt = fg.words_to_digits(rewritten, lang)
+    a, b = tokens(t_txt, lang), tokens(r_txt, lang)
     why = []
     for kind in a:
         lost, added = sorted(a[kind] - b[kind]), sorted(b[kind] - a[kind])
@@ -114,6 +121,8 @@ def guard(template: str, rewritten: str, lang: str) -> tuple[bool, list[str]]:
             why.append(f"lost {kind} " + ", ".join(lost))
         if added:
             why.append(f"added {kind} " + ", ".join(added))
+    strip = lambda s: DONOR_CODE.sub(" ", TXID.sub(" ", s))  # noqa: E731
+    why += fg.problems(strip(t_txt), strip(r_txt), lang)
     return not why, why
 
 
