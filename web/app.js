@@ -1807,6 +1807,10 @@ python infra/live.py status</code></pre>
     const off = { public_demo: "ai_off_demo", snapshot: "ai_off_snapshot" }[o.why_off] || "ai_off";
     const body = !o.enabled
       ? `<section class="panel" aria-labelledby="ai-off-h"><h2 id="ai-off-h">${t("ai_off_h")}</h2><p>${t(off)}</p></section>
+         <section class="panel" aria-labelledby="ai-try-h"><h2 id="ai-try-h">${t("ai_try_h")}</h2><p>${t("ai_try_p")}</p>
+           <ul><li>${t("ai_try_sim")}<br><code>python -m tools trylive</code></li>
+           <li>${t("ai_try_test")}<br><code>python -m tools trylive --testnet</code></li></ul>
+           <p class="hint">${t("ai_try_nohost")} <code>docs/TRY_IT.md</code></p></section>
          ${o.recorded ? `${aiRecordedHtml(state.aiRecorded)}<div id="ai-books">${aiBooksHtml(state.aiBooks)}</div>` : ""}`
       : `<section class="panel ai-buy" aria-labelledby="ai-buy-h"><h2 id="ai-buy-h">${t("ai_buy_h")}</h2>${aiBuyHtml(o)}</section>
          <div id="ai-report">${aiReportHtml(state.aiView)}</div>

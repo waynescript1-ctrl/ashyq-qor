@@ -3,6 +3,7 @@
   quickstart  from a fresh clone: .venv, the main feature end to end, run-2 evidence, quick tests, demo on a free port
   doctor    is this machine ready (Python, deps, Docker, zecd, ports, keys, secrets)
   demo      offline demo with seeded DEMO DATA on the MockChain
+  trylive   the paid AI report service on this computer in about 2 minutes: simulated chain (DEMO DATA), or --testnet with a watch-only wallet
   verify    independent audit: recompute totals and tally from chain rows, compare with the app
   newfund   set up your own open fund (charity, club, grant round): a config folder, no keys, no network (docs/ADOPT.md)
   club      student club voting on DEMO DATA: club demo|budget|ccf [--members N] [--lang kk|ru|en] (docs/CLUB_VOTING.md)
@@ -85,6 +86,8 @@ def main(argv: list[str] | None = None) -> int:
         from .doctor import main as run
     elif cmd == "demo":
         from .demo import main as run
+    elif cmd == "trylive":
+        from .trylive import main as run
     elif cmd == "newfund":
         from .newfund import main as run
     elif cmd == "club":
