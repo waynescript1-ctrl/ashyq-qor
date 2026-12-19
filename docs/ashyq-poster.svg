@@ -1,0 +1,87 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080" width="1920" height="1080" font-family="system-ui, 'Segoe UI', Roboto, Arial, sans-serif">
+<title>Ashyq Qor: a public fund on Zcash</title>
+<desc>Ashyq Qor is a public fund on Zcash: donors stay private, and anyone can check where the money went. The path of one donation in five steps: payment link checked (zip321-kit), paid from a wallet (Unstoppable KZ), recipient name verified (Zingo x ZNS), fund books, votes and audit (Ashyq Qor), documents sealed (Mor). Three numbers: first mainnet sale of a paid AI report, tx 5161a2d6...7a2a, delivered in 15 seconds for 0.4466 cents of AI; a live quarterly round on testnet, AUDIT PASS 14/14; 40 Zcash Community Grants read by the same rules. Site: ashyq-qor.pages.dev.</desc>
+<rect width="1920" height="1080" fill="#000000"/>
+<rect x="40" y="40" width="1840" height="1000" fill="none" stroke="#26262A" stroke-width="3"/>
+
+<!-- title -->
+<g font-family="Georgia, 'Times New Roman', serif">
+  <text x="100" y="170" font-size="96" font-weight="700" fill="#EDEDEF">Ashyq Qor</text>
+  <text x="660" y="170" font-size="48" fill="#A9A9AE">Ашық қор · the open fund</text>
+</g>
+<text x="100" y="240" font-size="42" fill="#EDEDEF">A public fund on Zcash: donors stay private, <tspan fill="#FFD36A" font-weight="700">anyone can check where the money went.</tspan></text>
+<line x1="100" y1="285" x2="1820" y2="285" stroke="#26262A" stroke-width="2"/>
+
+<!-- path -->
+<text x="100" y="345" font-size="28" font-weight="700" fill="#A9A9AE" letter-spacing="3">THE PATH OF ONE DONATION</text>
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#8A8A8F"/></marker></defs>
+<g>
+  <rect x="100" y="370" width="300" height="230" rx="14" fill="#0B0B0C" stroke="#3A3A3F" stroke-width="2"/>
+  <text x="130" y="418" font-size="24" font-weight="700" fill="#8A8A8F">1 · LINK</text>
+  <text x="130" y="462" font-size="32" font-weight="700" fill="#EDEDEF">zip321-kit</text>
+  <text x="130" y="512" font-size="25" fill="#A9A9AE">The payment link</text>
+  <text x="130" y="545" font-size="25" fill="#A9A9AE">means what it says</text>
+
+  <line x1="404" y1="485" x2="444" y2="485" stroke="#8A8A8F" stroke-width="3" marker-end="url(#a)"/>
+
+  <rect x="450" y="370" width="300" height="230" rx="14" fill="#0B0B0C" stroke="#3A3A3F" stroke-width="2"/>
+  <text x="480" y="418" font-size="24" font-weight="700" fill="#8A8A8F">2 · WALLET</text>
+  <text x="480" y="462" font-size="32" font-weight="700" fill="#EDEDEF">Unstoppable KZ</text>
+  <text x="480" y="512" font-size="25" fill="#A9A9AE">Paid shielded,</text>
+  <text x="480" y="545" font-size="25" fill="#A9A9AE">in tenge terms</text>
+  <text x="480" y="580" font-size="20" fill="#8A8A8F">separate submission</text>
+
+  <line x1="754" y1="485" x2="794" y2="485" stroke="#8A8A8F" stroke-width="3" marker-end="url(#a)"/>
+
+  <rect x="800" y="370" width="300" height="230" rx="14" fill="#0B0B0C" stroke="#3A3A3F" stroke-width="2"/>
+  <text x="830" y="418" font-size="24" font-weight="700" fill="#8A8A8F">3 · NAME</text>
+  <text x="830" y="462" font-size="32" font-weight="700" fill="#EDEDEF">Zingo × ZNS</text>
+  <text x="830" y="512" font-size="25" fill="#A9A9AE">The recipient's name</text>
+  <text x="830" y="545" font-size="25" fill="#A9A9AE">checked before paying</text>
+  <text x="830" y="580" font-size="20" fill="#8A8A8F">separate submission</text>
+
+  <line x1="1104" y1="485" x2="1144" y2="485" stroke="#8A8A8F" stroke-width="3" marker-end="url(#a)"/>
+
+  <rect x="1150" y="370" width="320" height="230" rx="14" fill="#16140D" stroke="#FFD36A" stroke-width="4"/>
+  <text x="1180" y="418" font-size="24" font-weight="700" fill="#FFD36A">4 · FUND</text>
+  <text x="1180" y="462" font-size="32" font-weight="700" fill="#FFD36A">Ashyq Qor</text>
+  <text x="1180" y="512" font-size="25" fill="#EDEDEF">Books, votes, audit</text>
+  <text x="1180" y="545" font-size="25" fill="#EDEDEF">and a paid AI report</text>
+  <text x="1180" y="580" font-size="20" fill="#FFD36A">this repository</text>
+
+  <line x1="1474" y1="485" x2="1514" y2="485" stroke="#8A8A8F" stroke-width="3" marker-end="url(#a)"/>
+
+  <rect x="1520" y="370" width="300" height="230" rx="14" fill="#0B0B0C" stroke="#3A3A3F" stroke-width="2"/>
+  <text x="1550" y="418" font-size="24" font-weight="700" fill="#8A8A8F">5 · SEAL</text>
+  <text x="1550" y="462" font-size="32" font-weight="700" fill="#EDEDEF">Mör</text>
+  <text x="1550" y="512" font-size="25" fill="#A9A9AE">Reports sealed,</text>
+  <text x="1550" y="545" font-size="25" fill="#A9A9AE">proven unchanged</text>
+</g>
+
+<!-- three numbers -->
+<g>
+  <text x="100" y="690" font-size="28" font-weight="700" fill="#A9A9AE" letter-spacing="3">THREE NUMBERS, EACH CHECKABLE</text>
+
+  <rect x="100" y="715" width="560" height="210" fill="#0B0B0C" stroke="#FFD36A" stroke-width="3"/>
+  <text x="130" y="785" font-size="52" font-weight="700" fill="#FFD36A">1 mainnet sale</text>
+  <text x="130" y="832" font-size="26" fill="#EDEDEF">paid AI report, delivered in 15 s</text>
+  <text x="130" y="868" font-size="26" fill="#EDEDEF">for 0.4466 cents of Overpay AI</text>
+  <text x="130" y="905" font-size="22" font-family="Consolas, 'Courier New', monospace" fill="#A9A9AE">tx 5161a2d6…7a2a</text>
+
+  <rect x="680" y="715" width="560" height="210" fill="#0B0B0C" stroke="#3A3A3F" stroke-width="2"/>
+  <text x="710" y="785" font-size="52" font-weight="700" fill="#EDEDEF">AUDIT 14/14</text>
+  <text x="710" y="832" font-size="26" fill="#EDEDEF">a live quarterly round on testnet:</text>
+  <text x="710" y="868" font-size="26" fill="#EDEDEF">votes, a veto, a milestone payout</text>
+  <text x="710" y="905" font-size="22" fill="#A9A9AE">11 transactions, recounted from the viewing key</text>
+
+  <rect x="1260" y="715" width="560" height="210" fill="#0B0B0C" stroke="#3A3A3F" stroke-width="2"/>
+  <text x="1290" y="785" font-size="52" font-weight="700" fill="#EDEDEF">40 ZCG grants</text>
+  <text x="1290" y="832" font-size="26" fill="#EDEDEF">Zcash Community Grants, public</text>
+  <text x="1290" y="868" font-size="26" fill="#EDEDEF">data, read by the same rules</text>
+  <text x="1290" y="905" font-size="22" fill="#A9A9AE">questions to check, not findings</text>
+</g>
+
+<line x1="100" y1="965" x2="1820" y2="965" stroke="#26262A" stroke-width="2"/>
+<text x="100" y="1010" font-size="34" font-weight="700" fill="#FFD36A">ashyq-qor.pages.dev</text>
+<text x="1820" y="1010" text-anchor="end" font-size="26" fill="#8A8A8F">Votes are pseudonymous, not secret; testnet coins have no value.</text>
+</svg>
