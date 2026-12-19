@@ -128,6 +128,12 @@ reporting period (block heights ``from``..``to``, as ``python -m tools quarterly
 payout mined above ``to`` must end its receipt with ``SEAL:<seal txid>:<manifest root>`` (core.memo.period_seal_word),
 the Mör seal of that period's public outputs, mined before the payout. Otherwise the spend is flagged
 ``paid_without_period_seal`` and not counted; the entry carries ``period_seal`` with the reason. Docs: docs/SEALING.md.
+
+Sealed votes (optional campaign rule ``secret_ballot``, :class:`SecretBallotRule`, passed to :func:`tally_all` as
+``ballot_rules={slug: rule}``; memos and audit lines in core/ballot.py): donors commit ``VCOMMIT`` (sha256 of the
+choice and a salt) until the deadline and open it with ``VREVEAL`` in the ``reveal_blocks`` after it; only opened
+commitments count, plain votes are ``unsealed``, and the proposal stays open until the reveal window closes. Nobody
+sees a choice or the running tally before the deadline. Without the rule nothing changes.
 """
 
 from __future__ import annotations
@@ -140,6 +146,8 @@ from dataclasses import dataclass, field
 from typing import Any, Iterable
 
 from . import votekey
+from .ballot import REVEAL_FLAGS, REVEALED, SECRET_BALLOT, commitment as ballot_commitment, parse_commit_memo, \
+    parse_reveal_memo
 from .memo import (CHOICE_ALIASES, MemoError, anchor_memo, normalize_donor_code, parse_dispute_memo, parse_memo,
                    parse_period_seal, vote_memo)
 from .models import Campaign, LedgerTx, Proposal
@@ -158,6 +166,7 @@ VOTED_EARLY, ABSTAIN_IGNORED = "voted_before_review_end", "abstain_ignored"  # v
 VETOED = "vetoed"  # proposal status and spend flag
 PAID_WITHOUT_REPORT, MILESTONE_OVERDUE = "paid_without_report", "milestone_overdue"  # flags
 ZIP1016_ONLY = (VOTED_EARLY, ABSTAIN_IGNORED, VETOED, PAID_WITHOUT_REPORT, MILESTONE_OVERDUE)
+SEALED, NOT_REVEALED, UNSEALED = "sealed", "not_revealed", "unsealed"  # vote statuses under secret_ballot only
 SELF_VOTE = "self_vote"  # vote status under VoteRule(exclude_self_votes=True), and the row flag of any self vote
 CONFLICT = "conflict"  # vote status under VoteRule(exclude_conflicted=True), and the row flag of a conflicted voter
 MAX_RECIPIENT_CODES = 50
@@ -397,6 +406,35 @@ class PeriodSealRule:
             raise ValueError(f"{where}: {e}") from None
 
 
+@dataclass(frozen=True)
+class SecretBallotRule:
+    """Optional campaign rule ``secret_ballot`` (off by default; core/ballot.py, docs/GOVERNANCE_FIT.md).
+
+    ``reveal_blocks``: reveals count in blocks deadline+1 .. deadline+``reveal_blocks``; the proposal's result (and
+    any payout) waits for the window to close.
+    """
+
+    reveal_blocks: int
+
+    def __post_init__(self) -> None:
+        v = self.reveal_blocks
+        if isinstance(v, bool) or not isinstance(v, int) or not 1 <= v <= DISPUTE_MAX_BLOCKS:
+            raise ValueError(f"reveal_blocks must be an integer from 1 to {DISPUTE_MAX_BLOCKS}")
+
+    def to_dict(self) -> dict[str, Any]:
+        return {"reveal_blocks": self.reveal_blocks}
+
+    @classmethod
+    def from_dict(cls, raw: Any, where: str = SECRET_BALLOT) -> "SecretBallotRule":
+        """From a fund file or an export: ``{"reveal_blocks": n}``."""
+        if not isinstance(raw, dict) or set(raw) != {"reveal_blocks"}:
+            raise ValueError(f"{where} must be an object with reveal_blocks")
+        try:
+            return cls(reveal_blocks=raw["reveal_blocks"])
+        except (TypeError, ValueError) as e:
+            raise ValueError(f"{where}: {e}") from None
+
+
 REVIEW_DRAW = "review_draw"  # campaign rule name (fund file, export, docs/REVIEW_DRAW.md)
 REVIEW_COMMIT_REVEAL = "review_commit_reveal"  # its optional sealed-opinion part
 REVIEW_DRAW_MAX_K = 25
@@ -478,11 +516,12 @@ class VoteRow:
     conflict: bool = False  # the code is one of the proposal's declared conflicted_codes
     delegated_zat: int = 0  # part of weight_zat that delegators handed to this code (VoteRule.delegation)
     delegators: int = 0  # how many codes' weight that is
+    ballot: bool = False  # a sealed vote (VCOMMIT) under the rule secret_ballot; choice "sealed" until opened
 
     def to_dict(self) -> dict[str, Any]:
         d = self.__dict__.copy()
         # the optional keys appear only when used, so older outputs stay byte-identical
-        for k in ("self_vote", "capped_from_zat", "conflict", "delegated_zat", "delegators"):
+        for k in ("self_vote", "capped_from_zat", "conflict", "delegated_zat", "delegators", "ballot"):
             if not d[k]:
                 d.pop(k)
         return d
@@ -517,6 +556,7 @@ class Tally:
     conflicts: dict[str, Any] | None = None  # votes of the declared conflicted codes, when the proposal has any
     delegation: dict[str, Any] | None = None  # under VoteRule.delegation: what each active delegation did
     disputes: dict[str, Any] | None = None  # under the campaign rule dispute_window (core/disputes.py)
+    ballot: dict[str, Any] | None = None  # under the campaign rule secret_ballot (core/ballot.py)
 
     def to_dict(self) -> dict[str, Any]:
         d = self._base_dict()
@@ -539,6 +579,8 @@ class Tally:
             d["repins"] = self.repins
         if self.disputes is not None:
             d["disputes"] = self.disputes
+        if self.ballot is not None:
+            d["ballot"] = self.ballot
         return d
 
     def _base_dict(self) -> dict[str, Any]:
@@ -617,8 +659,8 @@ def weights(ledger: Iterable[LedgerTx], campaign_slug: str, max_height: int | No
 
 
 def _vote_txs(ledger: Iterable[LedgerTx]) -> list[tuple[LedgerTx, Any]]:
-    """Incoming memos that reveal a vote key: votes, delegations, disputes and resolutions (all raise the code's key
-    level, so a key revealed in any of them can never be reused in another)."""
+    """Incoming memos that reveal a vote key: votes, delegations, disputes, resolutions and sealed votes (VCOMMIT) (all
+    raise the code's key level, so a key revealed in any of them can never be reused in another)."""
     out = []
     for t in ledger:
         if t.direction != "in":
@@ -627,7 +669,7 @@ def _vote_txs(ledger: Iterable[LedgerTx]) -> list[tuple[LedgerTx, Any]]:
         if pm.kind in ("vote", "deleg"):
             out.append((t, pm))
         elif pm.kind == "foreign" and pm.campaign_slug is not None:
-            dm = parse_dispute_memo(t.memo_raw)
+            dm = parse_dispute_memo(t.memo_raw) or parse_commit_memo(t.memo_raw)
             if dm is not None:
                 out.append((t, dm))
     out.sort(key=lambda x: _order(x[0]))
@@ -751,6 +793,7 @@ def tally_all(
     rules: dict[str, Zip1016Rule] | None = None, vote_rules: dict[str, VoteRule] | None = None,
     seal_rules: dict[str, Any] | None = None, dispute_rules: dict[str, DisputeRule] | None = None,
     dispute_seal: Any = None, period_seals: dict[str, Any] | None = None,
+    ballot_rules: dict[str, SecretBallotRule] | None = None,
 ) -> dict[int, Tally]:
     """Tally every proposal at once from the fund's ledger (all campaigns, all rows, each txid once).
 
@@ -766,8 +809,11 @@ def tally_all(
     gets the receipt's :func:`core.memo.parse_period_seal` (or None) and the spend's height; it returns None when no
     period has ended below that height, else a dict with ``ok`` and ``why``; without ``ok`` the payout is
     ``paid_without_period_seal``.
+    ``ballot_rules``: optional ``{campaign_slug: SecretBallotRule}``, the rule ``secret_ballot`` (core/ballot.py): only
+    commitments opened after the deadline count, and the proposal stays open until its reveal window closes.
     """
     ledger = unique_rows(ledger)
+    ballot_rules = ballot_rules or {}
     rules = rules or {}
     vote_rules = vote_rules or {}
     seal_rules = seal_rules or {}
@@ -786,8 +832,14 @@ def tally_all(
             w_cache[k] = weights(ledger, p.campaign_slug, p.deadline_height)
         return w_cache[k]
 
+    def close_height(p: Proposal) -> int:
+        """The block that closes the vote: the deadline, or the end of the reveal window under secret_ballot."""
+        b = ballot_rules.get(p.campaign_slug)
+        return p.deadline_height + (b.reveal_blocks if b is not None else 0)
+
     for p in props.values():
-        open_ = tip_height < p.deadline_height
+        close = close_height(p)
+        open_ = tip_height < close
         eligible = weights(ledger, p.campaign_slug, min(tip_height, p.deadline_height))
         vr = vote_rules.get(p.campaign_slug)
         if vr is not None:  # the weight that can count under the rule: capped, without excluded self / conflicted votes
@@ -798,15 +850,18 @@ def tally_all(
             proposal=p,
             tip_height=tip_height,
             status="open" if open_ else "no_votes",
-            blocks_left=max(0, p.deadline_height - tip_height),
+            blocks_left=max(0, close - tip_height),
             eligible_zat=sum(eligible.values()),
-            finalized=tip_height >= p.deadline_height + FINALITY_DEPTH,
+            finalized=tip_height >= close + FINALITY_DEPTH,
             rule=rules.get(p.campaign_slug),
             vote_rule=vr,
         )
         if recipient_codes(p):
             r.self_votes = {"recipient_codes": len(recipient_codes(p)), "excluded": bool(vr and vr.exclude_self_votes),
                             "yes_zat": 0, "no_zat": 0, "abstain_zat": 0, "voters": 0}
+        if p.campaign_slug in ballot_rules:
+            r.ballot = {"rule": ballot_rules[p.campaign_slug].to_dict(), "reveal_until": close, "commits": [],
+                        "reveals": []}
         if conflicted_codes(p):
             r.conflicts = {"conflicted_codes": len(conflicted_codes(p)),
                            "excluded": bool(vr and vr.exclude_conflicted),
@@ -845,15 +900,48 @@ def tally_all(
         if vr is not None and vr.delegation:
             active[p.id] = _active_delegations(delegs, p.campaign_slug, p.deadline_height)
     last: dict[tuple[int, str], VoteRow] = {}
+
+    def judge(row: VoteRow, p: Proposal, code: str, choice: str) -> None:
+        """A vote (or an opened sealed vote) that passed the key, proposal and deadline checks: weight and rules."""
+        pid, rule = p.id, results[p.id].rule
+        if choice == "abstain" and rule is not None and not rule.abstain:
+            row.status = ABSTAIN_IGNORED
+            return
+        vr = results[pid].vote_rule
+        row.weight_zat = weight_map(p).get(code, 0)
+        if vr is not None and vr.cap(row.weight_zat) < row.weight_zat:
+            row.capped_from_zat, row.weight_zat = row.weight_zat, vr.cap(row.weight_zat)
+        if row.weight_zat <= 0 and code not in active.get(pid, {}).values():
+            row.status = "no_weight"  # (a delegate with no weight of its own waits for its delegators)
+        else:
+            excluded = row.self_vote and vr is not None and vr.exclude_self_votes
+            stepped_aside = row.conflict and vr is not None and vr.exclude_conflicted
+            row.status = SELF_VOTE if excluded else CONFLICT if stepped_aside else "counted"
+            prev = last.get((pid, code))
+            if prev is not None:
+                prev.status = "replaced"
+            last[(pid, code)] = row
+
+    sealed: dict[tuple[int, str], tuple[VoteRow, Any]] = {}  # (proposal, code) -> binding commit (secret_ballot)
     for t, pm, row in keyed:
-        if pm.kind != "vote":
+        if pm.kind not in ("vote", "vcommit"):
             continue  # a DELEG, DISPUTE or RESOLVE key raised the code's level above; what it does is applied below
         pid, code = pm.proposal_id, pm.donor_code
         p = props.get(pid)
+        if pm.kind == "vcommit":
+            if p is None or p.campaign_slug not in ballot_rules:
+                continue  # a sealed vote where the campaign has no secret ballot: its key raised the level, no more
+            row.choice, row.ballot = "sealed", True
+        elif p is not None and p.campaign_slug in ballot_rules and not row.status:
+            row.status = UNSEALED  # a plain vote where the campaign asks for a sealed one: its choice is out, not counted
+            row.self_vote, row.conflict = code in recipient_codes(p), code in conflicted_codes(p)
+            results[pid].votes.append(row)
+            continue
         rule = results[pid].rule if p is not None else None
         row.self_vote = p is not None and code in recipient_codes(p)
         row.conflict = p is not None and code in conflicted_codes(p)
-        if pm.choice == "abstain" and rule is None and not (p is not None and _abstains(results[pid].vote_rule)):
+        if (pm.kind == "vote" and pm.choice == "abstain" and rule is None
+                and not (p is not None and _abstains(results[pid].vote_rule))):
             continue  # without a rule that counts abstain it is no vote (as before the rules existed); its key still counts
         if not row.status:  # the one vote of its code that the key rules let through in its block
             if p is None:
@@ -866,25 +954,21 @@ def tally_all(
                 row.status = VOTED_EARLY  # cast during the public review window
                 if VOTED_EARLY not in results[pid].flags:
                     results[pid].flags.append(VOTED_EARLY)
-            elif pm.choice == "abstain" and rule is not None and not rule.abstain:
-                row.status = ABSTAIN_IGNORED
+            elif pm.kind == "vcommit":
+                row.status = SEALED  # the choice is opened after the deadline (below); the last commit binds
+                prev_c = sealed.get((pid, code))
+                if prev_c is not None:
+                    prev_c[0].status = "replaced"
+                sealed[(pid, code)] = (row, pm)
             else:
-                vr = results[pid].vote_rule
-                row.weight_zat = weight_map(p).get(code, 0)
-                if vr is not None and vr.cap(row.weight_zat) < row.weight_zat:
-                    row.capped_from_zat, row.weight_zat = row.weight_zat, vr.cap(row.weight_zat)
-                if row.weight_zat <= 0 and code not in active.get(pid, {}).values():
-                    row.status = "no_weight"  # (a delegate with no weight of its own waits for its delegators)
-                else:
-                    excluded = row.self_vote and vr is not None and vr.exclude_self_votes
-                    stepped_aside = row.conflict and vr is not None and vr.exclude_conflicted
-                    row.status = SELF_VOTE if excluded else CONFLICT if stepped_aside else "counted"
-                    prev = last.get((pid, code))
-                    if prev is not None:
-                        prev.status = "replaced"
-                    last[(pid, code)] = row
+                judge(row, p, code, pm.choice)
         if p is not None:
             results[pid].votes.append(row)
+        if pm.kind == "vcommit" and p is not None:
+            results[pid].ballot["commits"].append({"txid": t.txid, "code": code, "digest": pm.text})
+
+    if ballot_rules:
+        _open_ballots(results, ledger, ballot_rules, sealed, tip_height, judge)
 
     for pid, act in active.items():
         _apply_delegations(results[pid], act, last, weight_map(results[pid].proposal))
@@ -947,7 +1031,7 @@ def tally_all(
             entry["note"] = ms.group(2).strip()
         # a pending spend can land no earlier than the next block
         h = t.block_height if _confirmed(t) else tip_height + 1
-        dl = r.proposal.deadline_height
+        dl = close_height(r.proposal)  # the deadline, or the end of the reveal window under secret_ballot
         if pm.campaign_slug != r.proposal.campaign_slug:
             entry["flag"] = "wrong_campaign"
         elif ms and entry["milestone"] > len(r.milestones):
@@ -998,6 +1082,62 @@ def tally_all(
         if r.status == "approved" and any(m.get("overdue") for m in r.milestones):
             r.flags.append(MILESTONE_OVERDUE)  # ZIP 1016: a missed milestone can trigger a new vote
     return results
+
+
+def _open_ballots(results: dict[int, Tally], ledger: list[LedgerTx], ballot_rules: dict[str, SecretBallotRule],
+                  sealed: dict[tuple[int, str], tuple[VoteRow, Any]], tip_height: int, judge: Any) -> None:
+    """Rule secret_ballot: judge each VREVEAL of a ballot proposal in chain order, then count the opened commitments.
+
+    A reveal carries no key (only the salt's holder can open a commitment), so a reveal that does not count is listed
+    with its reason and fails nothing. The binding commit of a code (its last valid one) is the only one it can open."""
+    found: dict[tuple[str, int], list[tuple[LedgerTx, Any]]] = {}
+    for t in sorted(ledger, key=_order):
+        if t.direction == "in":
+            rm = parse_reveal_memo(t.memo_raw)
+            if rm is not None:
+                found.setdefault((rm.campaign_slug, rm.proposal_id), []).append((t, rm))
+    for pid, r in results.items():
+        p = r.proposal
+        if r.ballot is None:
+            continue
+        dl, until = p.deadline_height, r.ballot["reveal_until"]
+        opened: dict[str, str] = {}
+        for t, rm in found.get((p.campaign_slug, pid), []):
+            code = rm.donor_code
+            e = {"txid": t.txid, "block_height": t.block_height, "code": code, "choice": rm.choice, "salt": rm.text}
+            c = sealed.get((pid, code))
+            if not _confirmed(t):
+                e["status"] = "pending"
+            elif c is None:
+                e["status"] = "reveal_without_commit"
+            elif t.block_height <= dl:
+                e["status"] = "reveal_early"  # made public while voting was open: does not count
+            elif t.block_height > until:
+                e["status"] = "reveal_late"
+            elif ballot_commitment(p.campaign_slug, pid, code, rm.choice, rm.text) != c[1].text:
+                e["status"] = "reveal_mismatch"
+            elif code in opened:
+                e["status"] = "duplicate"
+            else:
+                e["status"] = REVEALED
+                opened[code] = rm.choice
+            r.ballot["reveals"].append(e)
+        for (spid, code), (row, _pm) in sealed.items():
+            if spid != pid:
+                continue
+            if code in opened:
+                row.choice = opened[code]
+                if row.choice == "abstain" and r.rule is None and not _abstains(r.vote_rule):
+                    row.status = ABSTAIN_IGNORED  # no rule that counts abstain: opened, but no vote
+                else:
+                    judge(row, p, code, row.choice)
+            elif tip_height >= until:  # block `until` is mined: no reveal can still count
+                row.status = NOT_REVEALED
+        if tip_height >= until:
+            r.ballot["not_revealed"] = sorted(c for (spid, c), (row, _) in sealed.items()
+                                              if spid == pid and row.status == NOT_REVEALED)
+        r.ballot["flags"] = sorted({e["status"] for e in r.ballot["reveals"] if e["status"] in REVEAL_FLAGS}
+                                   | ({UNSEALED} if any(v.status == UNSEALED for v in r.votes) else set()))
 
 
 def _active_delegations(delegs: list[tuple[LedgerTx, Any]], slug: str, deadline: int) -> dict[str, str]:
