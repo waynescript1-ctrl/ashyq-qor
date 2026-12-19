@@ -3,6 +3,7 @@
     python -m tools path                 # one line per step: PASS, FAIL, SKIP or separate submission
     python -m tools path --json          # the same, machine-readable
     python -m tools path --lang kk       # titles in kk / ru / en (evidence lines stay in English)
+    python -m tools path --live docs/runs/path-live.json   # the live path: a donation paid by scanning the link (PATH_LIVE.md)
 
 One command follows one real testnet donation through the five tools of [FUTURE.md](FUTURE.md) and
 [ACCOUNTABLE_PRIVACY.md](ACCOUNTABLE_PRIVACY.md). It reads only records committed to this repository, opens

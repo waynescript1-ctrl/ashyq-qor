@@ -1,0 +1,64 @@
+{
+  "format": "ashyq-qor-seals/1",
+  "period": "2026-Q4-path-live",
+  "made_at": "2026-12-19T17:23:17+00:00",
+  "made_with": "python -m mor (repository mor/)",
+  "memo": "MOR1|0ce9dd237bffebce5318714b8d5a2e3b85689635b3b569c585d1c902931f2573|B4",
+  "root": "0ce9dd237bffebce5318714b8d5a2e3b85689635b3b569c585d1c902931f2573",
+  "leaves": 4,
+  "txid": "664ba365f4461601a49533c48dd9bf7a53108103ee2dc1b126cd7dd050a64bc7",
+  "block": 4763093,
+  "network": "test",
+  "batch": "documents.mor-batch.json",
+  "seal_list": "seals.json",
+  "files": [
+    {
+      "file": "documents/quarterly-4762253-4763084.md",
+      "source": "docs/runs/path-live/quarterly-4762253-4763084.md",
+      "sha256": "e97cd5df72f54f4685117b94a4c0bf1c98537da1f167a3962dcf6092838a25b4",
+      "commitment": "ed3c565420fd0628e2fdfb82b9acdc6e201c5c8dba91c19db5405b87d5c3771c",
+      "leaf": 4,
+      "leaves": 4,
+      "root": "0ce9dd237bffebce5318714b8d5a2e3b85689635b3b569c585d1c902931f2573",
+      "txid": "664ba365f4461601a49533c48dd9bf7a53108103ee2dc1b126cd7dd050a64bc7",
+      "block": 4763093,
+      "proof": "proofs/quarterly-4762253-4763084.md.mor-proof.json"
+    },
+    {
+      "file": "documents/quarterly-4762253-4763084.csv",
+      "source": "docs/runs/path-live/quarterly-4762253-4763084.csv",
+      "sha256": "dc65b1e4c0cb5228a4bab138ce218c86f18f0b88d67a324f65439ce6183ea173",
+      "commitment": "06abacde03506b8ce88e78a00f255bfc4889b39797c07742f49b7cc8b6d727c6",
+      "leaf": 3,
+      "leaves": 4,
+      "root": "0ce9dd237bffebce5318714b8d5a2e3b85689635b3b569c585d1c902931f2573",
+      "txid": "664ba365f4461601a49533c48dd9bf7a53108103ee2dc1b126cd7dd050a64bc7",
+      "block": 4763093,
+      "proof": "proofs/quarterly-4762253-4763084.csv.mor-proof.json"
+    },
+    {
+      "file": "documents/path-live.audit.json",
+      "source": "docs/runs/path-live.audit.json",
+      "sha256": "022d4a071462f396150e9b073d9c37621ce45f40e71c3534e71c2c1ae60bf038",
+      "commitment": "487d8785a0d256ec3563254934bf172b6e5213bd8f2bccce78861a546384f091",
+      "leaf": 1,
+      "leaves": 4,
+      "root": "0ce9dd237bffebce5318714b8d5a2e3b85689635b3b569c585d1c902931f2573",
+      "txid": "664ba365f4461601a49533c48dd9bf7a53108103ee2dc1b126cd7dd050a64bc7",
+      "block": 4763093,
+      "proof": "proofs/path-live.audit.json.mor-proof.json"
+    },
+    {
+      "file": "documents/path-live.audit.txt",
+      "source": "docs/runs/path-live.audit.txt",
+      "sha256": "b424a6efa7e1abd2508cd4c8a42190006aa6558ed39f6fda8607680408e6d06f",
+      "commitment": "baa34601bffb4debd69dedd6c09705dcc8b605d833aa7fbf2fc2865a216788ec",
+      "leaf": 2,
+      "leaves": 4,
+      "root": "0ce9dd237bffebce5318714b8d5a2e3b85689635b3b569c585d1c902931f2573",
+      "txid": "664ba365f4461601a49533c48dd9bf7a53108103ee2dc1b126cd7dd050a64bc7",
+      "block": 4763093,
+      "proof": "proofs/path-live.audit.txt.mor-proof.json"
+    }
+  ]
+}
