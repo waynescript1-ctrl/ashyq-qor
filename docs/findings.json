@@ -151,7 +151,7 @@
       "id": "U10", "project": "unstoppable", "severity": "spec", "found_by": "zip321", "status": "fixed_fork", "top": 2,
       "where": "Unstoppable Wallet Android, payment-link parser",
       "what": "17 of the 147 zip321-kit vectors are accepted although a MUST of ZIP 321 forbids them (U1 is 4 of them): zcash://…, no or empty address, address.= / .a / .-1, names 1abc and a_b, raw / and #, a Sprout address.",
-      "before": "17 ZIP 321 MUST violations (100/147 agree)",
+      "before": "17 ZIP 321 MUST violations (100/147 agree), measured on our fork before the fix (13327a9)",
       "after": "0 MUST violations in our fork: 127/147 agree, 8 refused on purpose, 11 address-only checks left to the SDK, 1 draft tutest1 mismatch (Zip321ConformanceTest); issue drafted",
       "evidence": [
         {"label": "CONFORMANCE: Unstoppable", "url": "https://github.com/waynescript1-ctrl/zip321-kit/blob/main/docs/CONFORMANCE.md#unstoppable-wallet-addressuriparser-100147"},
@@ -421,7 +421,7 @@
     }
   ],
   "conformance": [
-    {"parser": "Unstoppable Wallet AddressUriParser (upstream)", "agree": 100, "must": 17, "ours": "0 in our fork"},
+    {"parser": "Unstoppable Wallet AddressUriParser (fork at 13327a9, before the fix)", "agree": 100, "must": 17, "ours": "127/147, 0 MUST at 56ff1d4a5"},
     {"parser": "@z-labs/zip321 0.1.1 (npm)", "agree": 83, "must": 39, "ours": ""},
     {"parser": "zip321 crate 0.11.0 (Rust)", "agree": 132, "must": 3, "ours": ""},
     {"parser": "zcash-devtool inspect @8bb1378", "agree": 132, "must": 3, "ours": ""},

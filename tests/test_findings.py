@@ -90,12 +90,12 @@ def test_readme_numbers_come_from_the_json():
 
 def test_conformance_matches_zip321_kit_when_it_is_next_to_us():
     rows = {r["parser"]: r for r in F.load()["conformance"]}
-    assert rows["Unstoppable Wallet AddressUriParser (upstream)"]["must"] == 17
+    assert rows["Unstoppable Wallet AddressUriParser (fork at 13327a9, before the fix)"]["must"] == 17
     for base in (ROOT.parent, *ROOT.parents):
         doc = base / "zip321-kit" / "docs" / "CONFORMANCE.md"
         if doc.is_file():
             text = doc.read_text(encoding="utf-8")
-            assert "| Unstoppable Wallet AddressUriParser | 100/147 | 17 |" in text
+            assert "| Unstoppable Wallet AddressUriParser (fork at `13327a9`, before the fix) | 100/147 | 17 |" in text
             assert "| @z-labs/zip321 0.1.1 (npm) | 83/147 | 39 |" in text
             assert "| zip321 crate 0.11.0 (Rust) | 132/147 | 3 |" in text
             break

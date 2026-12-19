@@ -21,7 +21,7 @@ Our five tools made <!--n:findings_total-->37<!--/n--> findings in <!--n:finding
 | # | Where | Before → after | Evidence |
 |---|---|---|---|
 | U1 | Unstoppable Wallet | `amount=1%30` prefilled **10 ZEC** → refused | [PR #10080](https://github.com/horizontalsystems/unstoppable-wallet-android/pull/10080) (open) |
-| U10 | Unstoppable Wallet | **17** ZIP 321 MUST violations (147 vectors) → **0** in our fork | [CONFORMANCE.md](https://github.com/waynescript1-ctrl/zip321-kit/blob/main/docs/CONFORMANCE.md#unstoppable-wallet-addressuriparser-100147), fork `Zip321ConformanceTest` |
+| U10 | Unstoppable Wallet | **17** ZIP 321 MUST violations (147 vectors, fork before the fix) → **0** after it | [CONFORMANCE.md](https://github.com/waynescript1-ctrl/zip321-kit/blob/main/docs/CONFORMANCE.md#unstoppable-wallet-addressuriparser-100147), fork `Zip321ConformanceTest` |
 | S1 | ZIP 321 text | multi-asset example decodes to 198 800 units, not 250 000 → corrected value | [zcash/zips#1604](https://github.com/zcash/zips/pull/1604) (open) |
 | Z8 | Zingo Mobile | a ZNS answer with a testnet address replaced the recipient → refused | [upstream code](https://github.com/zingolabs/zingo-mobile/blob/93dc58abb778860cd6a7ed445042fa42e44ad86f/app/uris/resolveZnsName.ts#L104), fork commit `1f8d646` |
 | U5 | Unstoppable Wallet | the ZIP 321 memo of a link was dropped → filled and checked | [PR #10080](https://github.com/horizontalsystems/unstoppable-wallet-android/pull/10080) (screenshots) |
