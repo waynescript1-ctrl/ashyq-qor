@@ -1,6 +1,6 @@
 # Public demo
 
-A judge opens a URL, no install. The demo is **read-only** and runs on the Zcash testnet fund's
+A visitor opens a URL, no install. The demo is **read-only** and runs on the Zcash testnet fund's
 data or on the offline demo data; it is never connected to a wallet that can spend, to Telegram, or to mainnet.
 
 ## Three ways to host it
@@ -75,7 +75,7 @@ donation is visible only to you" next to the form and the result.
 `Ctrl+C` in the `share` window (tunnel and server stop together); or close the cloudflared window; on a host, stop the service.
 A quick tunnel has no account: once it is closed the address is dead. Delete `dist/snapshot` from a static host the same way you put it there.
 
-## What a judge will see (honestly)
+## What a visitor will see (honestly)
 
 The real page with a banner "Demo on Zcash testnet: no real money" (kk/ru/en), live books and the audit they can download and recompute
 (`python -m core.audit verify` on their own machine). On the demo data they can create a test payment link and vote in their own sandbox (see above); on the testnet fund they cannot:
