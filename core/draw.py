@@ -47,7 +47,7 @@ from typing import Any, Iterable
 from . import votekey
 from .governance import REVIEW_COMMIT_REVEAL, ReviewDrawRule, anchors, conflicted_codes, recipient_codes
 from .memo import (CROCKFORD, MEMO_MAX_BYTES, PREFIX, SEP, SLUG_RE, MemoError, memo_to_text, normalize_donor_code,
-                   normalize_vote_key, parse_memo, parse_proposal_id, validate_slug)
+                   normalize_vote_key, parse_dispute_memo, parse_memo, parse_proposal_id, validate_slug)
 from .models import LedgerTx, Proposal
 
 DRAW_TAG = "ashyq-qor/review-draw/1"
@@ -222,9 +222,11 @@ def _key_rules(ledger: list[LedgerTx], codes: frozenset[str]) -> dict[str, str]:
                 items.append((t, rm.code, rm.level, rm.key, rm.content(), True))
             continue
         pm = parse_memo(t.memo_raw)
-        if pm.kind in ("vote", "deleg") and pm.donor_code in codes:
+        if pm.kind == "foreign" and pm.campaign_slug is not None:  # DISPUTE / RESOLVE reveal keys of the same chain
+            pm = parse_dispute_memo(t.memo_raw) or pm
+        if pm.kind in ("vote", "deleg", "dispute", "resolve") and pm.donor_code in codes:
             items.append((t, pm.donor_code, pm.vote_level, pm.vote_key,
-                          (pm.kind, pm.campaign_slug, pm.proposal_id, pm.choice, pm.delegate_code), False))
+                          (pm.kind, pm.campaign_slug, pm.proposal_id, pm.choice, pm.delegate_code, pm.text), False))
     items.sort(key=lambda x: _order(x[0]))
     out: dict[str, str] = {}
     blocks: dict[int, dict[str, list]] = {}
