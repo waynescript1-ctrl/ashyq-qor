@@ -1,4 +1,5 @@
 """The paid AI report inside the web server (docs/OVERPAY.md): quotes, status, books, and the watcher.
+A quote with a ``proposal`` sells a pre-vote brief of that proposal instead (same price, book, cap, watcher).
 
 Off unless ``PAID_REPORTS=1``. Then one ``python -m api`` takes quotes from the page, watches the service's
 wallet in the background (the same ChainAdapter the API syncs: zecd watch-only, or the MockChain) and
@@ -96,7 +97,7 @@ class PaidReports:
 
     def offer(self) -> dict[str, Any]:
         out: dict[str, Any] = {"enabled": self.enabled, "demo": self.demo, "why_off": self.why_off,
-                               "price_zat": pr.PRICE_ZAT, "langs": list(pr.LANGS)}
+                               "price_zat": pr.PRICE_ZAT, "langs": list(pr.LANGS), "kinds": list(pr.KINDS)}
         if self.enabled:
             book = self._book()
             out |= {"price_zat": int(book.get("price_zat") or pr.PRICE_ZAT), "min_conf": self.min_conf,
@@ -111,11 +112,15 @@ class PaidReports:
             if now > q["expires"] + 86_400:
                 del self.quotes[n]
 
-    def quote(self, slug: str, lang: str, client: str) -> dict[str, Any]:
+    def quote(self, slug: str, lang: str, client: str, proposal: int | None = None) -> dict[str, Any]:
         if not self.enabled:
             raise BackendError(404, "paid_reports_off")
         if self.backend.store.get_campaign(slug) is None:
             raise BackendError(404, "campaign_not_found")
+        if proposal is not None:
+            p = self.backend.store.get_proposal(proposal)
+            if p is None or p.campaign_slug != slug:
+                raise BackendError(404, "proposal_not_found")
         now = self.clock()
         book = self._book()  # written atomically by the watcher: a read needs no lock
         with self.lock:
@@ -130,9 +135,10 @@ class PaidReports:
             if len(self.quotes) >= MAX_QUOTES:
                 raise BackendError(503, "busy")
             address = self._address()
-            q = pr.quote(slug, lang, address, int(book.get("price_zat") or pr.PRICE_ZAT))
+            q = pr.quote(slug, lang, address, int(book.get("price_zat") or pr.PRICE_ZAT), proposal=proposal)
             self.quotes[q["nonce"]] = {"campaign": slug, "lang": lang, "address": address, "memo": q["memo"],
-                                       "amount_zat": q["amount_zat"], "client": client, "expires": now + self.ttl}
+                                       "amount_zat": q["amount_zat"], "client": client, "expires": now + self.ttl,
+                                       "kind": q["kind"], "proposal": proposal}
         return q | {"expires_in_s": int(self.ttl), "demo": self.demo, "min_conf": self.min_conf}
 
     def _address(self) -> str:
@@ -152,8 +158,10 @@ class PaidReports:
         if v is None and q is not None:
             expired = self.clock() > q["expires"]
             v = {"nonce": n, "status": "expired" if expired else "quoted", "campaign": q["campaign"],
-                 "lang": q["lang"], "price_zat": q["amount_zat"],
+                 "lang": q["lang"], "price_zat": q["amount_zat"], "kind": q.get("kind", "report"),
                  "expires_in_s": max(0, int(q["expires"] - self.clock()))}
+            if q.get("proposal") is not None:
+                v["proposal"] = q["proposal"]
         if v is None:
             return None
         if v["status"] == "paid" and v.get("held") is None and self.cap_reached():
@@ -197,9 +205,12 @@ class PaidReports:
         with self.book_lock:
             book = self._book()
             can = None if self.cap_cents is None else (lambda: pr.spent_on(book, pr.utc_day()) < self.cap_cents)
+            proposals = {p.id: p.campaign_slug for p in self.backend.store.list_proposals()}
+            source = pr.brief_source(self.backend)
             events = pr.process(book, txs, campaigns=campaigns,
                                 make_report=pr.report_maker(self.backend.explain, self.ai, self.env),
-                                min_conf=self.min_conf, can_order=can)
+                                min_conf=self.min_conf, can_order=can, proposals=proposals,
+                                make_brief=pr.brief_maker(source, self.ai, self.env))
             pr.save_book(self.path, book)
         if self.demo and any(e.kind == "waiting" for e in events):
             with self.backend._lock:  # DEMO DATA: the next block arrives at once

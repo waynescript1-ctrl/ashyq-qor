@@ -1,13 +1,16 @@
 """python -m tools paidreport quote|serve|show|books|pay: the paid AI report (docs/OVERPAY.md).
 
   quote <slug> [--lang ru]          a nonce, the memo, the price and the address to pay (ZIP 321 link)
+        [--proposal P1]             ... for a pre-vote brief of one proposal instead (memo AQ1 BRF <slug>:P1 ...)
   serve [--once] [--min-conf N]     watch the service's wallet, order a report for every paid nonce
         [--daily-cap-cents C]       (python -m api with PAID_REPORTS=1 does the same inside the web server)
   show <nonce>                      the report (or its status) as GET /api/reports/<nonce> returns it
   books [--usd-per-zec X]           ZEC received vs AI cost per report and in total: self-funding yes/no
   pay --wallet-url URL --to ADDR --memo M   send the price from a spending zecd wallet (the buyer's side;
                                     testnet only, refused when ZCASH_NETWORK=main)
-  demo [slug]                       the whole flow on the MockChain (DEMO DATA, nothing is paid)
+  buy <slug> [--proposal P1] --wallet-url URL   quote + pay from a spending testnet wallet + wait for the
+                                    watcher (serve, or python -m api with PAID_REPORTS=1) + print it
+  demo [slug] [--proposal P1]       the whole flow on the MockChain (DEMO DATA, nothing is paid)
   preflight [--network main]        is the configuration complete for that network (no network calls)
 
 The chain is CHAIN=mock (DEMO DATA) or CHAIN=zecd (ZECD_URL, ZECD_RPC_PASSWORD, FUND_FILE, as the API).
@@ -94,6 +97,16 @@ def daily_cap(value: float | None = None) -> float | None:
     return value if value > 0 else None
 
 
+def brief_maker(backend, ai: inf.Backend, env: dict[str, str] | None = None):
+    """(slug, proposal id, lang) -> brief: the facts from the recomputed tally, the summary reworded behind the guard."""
+    return pr.brief_maker(pr.brief_source(backend), ai, env)
+
+
+def proposal_map(backend) -> dict[int, str]:
+    """proposal id -> campaign slug, for the briefs a payment may buy."""
+    return {p.id: p.campaign_slug for p in backend.store.list_proposals()}
+
+
 def serve_once(backend, ai: inf.Backend, path: Path, *, min_conf: int, env: dict[str, str] | None = None,
                cap_cents: float | None = None, network: str | None = None) -> list[pr.Event]:
     backend.sync()
@@ -102,31 +115,44 @@ def serve_once(backend, ai: inf.Backend, path: Path, *, min_conf: int, env: dict
     book = pr.load_book(path)
     can = None if cap_cents is None else (lambda: pr.spent_on(book, pr.utc_day()) < cap_cents)
     events = pr.process(book, txs, campaigns=campaigns, make_report=report_maker(backend, ai, env), min_conf=min_conf,
-                        can_order=can, network=network)
+                        can_order=can, network=network, proposals=proposal_map(backend),
+                        make_brief=brief_maker(backend, ai, env))
     pr.save_book(path, book)
     return events
+
+
+def proposal_id(value: str | None) -> int | None:
+    """``P3``, ``p3`` or ``3`` -> 3 (argparse type); None stays None."""
+    if value is None:
+        return None
+    v = str(value).strip().lstrip("Pp")
+    if not v.isdigit() or not 1 <= int(v) <= pr.MAX_PROPOSAL_ID:
+        raise argparse.ArgumentTypeError("a proposal id such as P1")
+    return int(v)
+
+
+def service_address(network: str) -> str:
+    """A fresh address of the service's wallet (CHAIN=zecd), else the MockChain's placeholder (DEMO DATA)."""
+    if os.environ.get("CHAIN", "mock").strip().lower() == "zecd":
+        from core.chain_zecd import ZecdChain
+
+        chain = pr.receive_only(ZecdChain.from_env())
+        pr.require_network(network, wallet_network=chain.wallet_network())
+        return chain.new_address()  # a fresh diversified address of the service's wallet
+    from core.chain_mock import demo_address
+
+    return demo_address("paid-report")  # DEMO DATA: not backed by a key, never pay it
 
 
 def cmd_quote(a: argparse.Namespace) -> int:
     try:
         network = pr.service_network()
-        if a.address:
-            address = a.address
-        elif os.environ.get("CHAIN", "mock").strip().lower() == "zecd":
-            from core.chain_zecd import ZecdChain
-
-            chain = pr.receive_only(ZecdChain.from_env())
-            pr.require_network(network, wallet_network=chain.wallet_network())
-            address = chain.new_address()  # a fresh diversified address of the service's wallet
-        else:
-            from core.chain_mock import demo_address
-
-            address = demo_address("paid-report")  # DEMO DATA: not backed by a key, never pay it
-        q = pr.quote(a.slug, a.lang, address, network=network)
+        address = a.address or service_address(network)
+        q = pr.quote(a.slug, a.lang, address, network=network, proposal=a.proposal)
     except pr.NetworkError as e:
         print(f"no quote: {e}", file=sys.stderr)
         return 2
-    print(f"network: {pr.network_label(network)}")
+    print(f"network: {pr.network_label(network)}" + (f"\nbrief:   P{a.proposal} of {a.slug}" if a.proposal else ""))
     print(f"nonce:   {q['nonce']}\namount:  {zec(q['amount_zat'])} {pr.coin_name(network)}\naddress: {q['address']}\n"
           f"memo:    {q['memo']}\nlink:    {q['uri']}")
     print(f"then: python -m tools paidreport show {q['nonce']}  (or GET /api/reports/{q['nonce']})")
@@ -236,8 +262,9 @@ def cmd_pay(a: argparse.Namespace) -> int:
         print("refused: pay spends from a wallet; on mainnet the buyer pays from their own wallet "
               "(the service is receive-only)", file=sys.stderr)
         return 2
-    if pr.parse_report_memo(a.memo) is None:
-        print("the memo must be 'AQ1 RPT <slug> <lang> <nonce>' (python -m tools paidreport quote)", file=sys.stderr)
+    if pr.parse_paid_memo(a.memo) is None:
+        print("the memo must be 'AQ1 RPT <slug> <lang> <nonce>' or 'AQ1 BRF <slug>:P<id> <lang> <nonce>' "
+              "(python -m tools paidreport quote)", file=sys.stderr)
         return 2
     pw = os.environ.get("ZECD_RPC_PASSWORD") or _read_env_file(INFRA_DIR / ".env").get("ZECD_RPC_PASSWORD")
     if not pw:
@@ -247,6 +274,43 @@ def cmd_pay(a: argparse.Namespace) -> int:
     txid = send_with_memo(rpc, a.to, a.amount_zat, a.memo)
     print(f"sent {zec(a.amount_zat)} ZEC, txid {txid}")
     return 0
+
+
+def wait_and_show(nonce: str, timeout: float, interval: float = 10.0, *, sleep=time.sleep, clock=time.monotonic) -> int:
+    """Read the book until ``nonce`` is delivered (or ``timeout`` seconds pass), then print it as show does."""
+    end, last = clock() + timeout, None
+    while True:
+        v = pr.public_view(pr.load_book(pr.book_path()), nonce)
+        st = (v or {}).get("status", "not seen yet")
+        if st != last:
+            print(f"status: {st}", flush=True)
+            last = st
+        if v is not None and st in ("delivered", "duplicate", "conflict", "unknown_campaign", "unknown_proposal"):
+            return cmd_show(argparse.Namespace(nonce=nonce))
+        if clock() >= end:
+            print(f"not delivered within {timeout:g} s; is the watcher running? python -m tools paidreport show {nonce}",
+                  file=sys.stderr)
+            return 1
+        sleep(interval)
+
+
+def cmd_buy(a: argparse.Namespace) -> int:
+    """The buyer's whole side on testnet: quote, pay with the memo, wait for the watcher, print the result."""
+    try:
+        network = pr.service_network()
+        if network == "main":
+            print("refused: buy spends from a wallet; on mainnet the buyer pays from their own wallet", file=sys.stderr)
+            return 2
+        q = pr.quote(a.slug, a.lang, a.address or service_address(network), network=network, proposal=a.proposal)
+    except pr.NetworkError as e:
+        print(f"no quote: {e}", file=sys.stderr)
+        return 2
+    print(f"quote: {q['memo']} for {zec(q['amount_zat'])} {pr.coin_name(network)} to {q['address']}")
+    rc = cmd_pay(argparse.Namespace(wallet_url=a.wallet_url, to=q["address"], memo=q["memo"],
+                                    amount_zat=q["amount_zat"]))
+    if rc:
+        return rc
+    return wait_and_show(q["nonce"], a.wait)
 
 
 def cmd_demo(a: argparse.Namespace) -> int:
@@ -260,7 +324,10 @@ def cmd_demo(a: argparse.Namespace) -> int:
         path = Path(tmp) / pr.BOOK_FILE
         ai = inf.get_backend(a.backend)
         backend = make_backend(chain, ":memory:")
-        q = pr.quote(a.slug, a.lang, chain.campaigns[0].address)
+        if a.proposal is not None and a.slug == "auyl-mektep":
+            props = proposal_map(backend)
+            a.slug = props.get(a.proposal, a.slug)
+        q = pr.quote(a.slug, a.lang, chain.campaigns[0].address, proposal=a.proposal)
         print(f"[DEMO DATA, MockChain] quote: {q['memo']} for {zec(q['amount_zat'])} ZEC")
         chain.add_tx("in", q["amount_zat"], q["memo"])
         for e in serve_once(backend, ai, path, min_conf=1):
@@ -432,6 +499,7 @@ def main(argv: list[str] | None = None) -> int:
     q.add_argument("slug")
     q.add_argument("--lang", choices=pr.LANGS, default="en")
     q.add_argument("--address", help="pay to this address (default: a fresh one from the service's wallet)")
+    q.add_argument("--proposal", type=proposal_id, help="a pre-vote brief of this proposal (P1) instead of the report")
     s = sub.add_parser("serve", help="watch the wallet and deliver paid reports")
     s.add_argument("--once", action="store_true", help="one pass, then exit")
     s.add_argument("--interval", type=float, default=20.0)
@@ -449,8 +517,16 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--to", required=True)
     p.add_argument("--memo", required=True)
     p.add_argument("--amount-zat", type=int, default=pr.PRICE_ZAT)
+    by = sub.add_parser("buy", help="quote + pay from a spending testnet wallet + wait + show (live run)")
+    by.add_argument("slug")
+    by.add_argument("--proposal", type=proposal_id, help="a pre-vote brief of this proposal (P1)")
+    by.add_argument("--lang", choices=pr.LANGS, default="en")
+    by.add_argument("--wallet-url", required=True, help="the buyer's spending zecd RPC, e.g. http://127.0.0.1:18242/")
+    by.add_argument("--address", help="pay to this address (default: a fresh one from the service's wallet)")
+    by.add_argument("--wait", type=float, default=900.0, help="seconds to wait for delivery (default 900)")
     d = sub.add_parser("demo", help="the whole flow on the MockChain (DEMO DATA)")
     d.add_argument("slug", nargs="?", default="auyl-mektep")
+    d.add_argument("--proposal", type=proposal_id, help="a brief of this proposal (its campaign by default)")
     d.add_argument("--lang", choices=pr.LANGS, default="en")
     d.add_argument("--backend", choices=inf.BACKENDS)
     pf = sub.add_parser("preflight", help="is the configuration complete for a network (no network calls)")
@@ -459,7 +535,7 @@ def main(argv: list[str] | None = None) -> int:
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     return {"quote": cmd_quote, "serve": cmd_serve, "show": cmd_show, "books": cmd_books, "pay": cmd_pay,
-            "demo": cmd_demo, "preflight": cmd_preflight}[a.cmd](a)
+            "buy": cmd_buy, "demo": cmd_demo, "preflight": cmd_preflight}[a.cmd](a)
 
 
 if __name__ == "__main__":  # pragma: no cover
