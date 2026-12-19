@@ -1,0 +1,104 @@
+$ python -m core.audit verify --zecd --fund docs/runs/live-run-4.fund.json --require-anchor   # watch2, voting open: two sealed votes, one plain vote
+Ashyq Qor audit, testnet, as of block 4763352: 49 rows from the viewing key
+  fund: raised 0.09165911 ZEC, spent 0.03875000 ZEC, balance 0.05290911 ZEC, 28 donations
+  auyl-mektep: raised 0.01640000, spent 0.00540000, balance 0.01100000
+  baspana-almaty: raised 0.05020000, spent 0.03030000, balance 0.01990000
+  kitaphana-r3: raised 0.00680000, spent 0.00275000, balance 0.00405000
+  oqu-zaly-r4: raised 0.00630000, spent 0.00010000, balance 0.00620000
+  P5 [open] yes 0.00000000 (0) no 0.00000000 (0) spent 0.00000000
+
+Invariants (chain rows only):
+  PASS  rows are unique (txid, direction): 49 rows
+  PASS  fund raised = campaigns + unassigned: 9165911 = 9165911 zat
+  PASS  balance = raised - spent: 9165911 - 3875000 = 5290911 zat
+  PASS  P5 tally = sum of counted votes: yes 0 no 0 zat
+  PASS  P5 one counted vote per donor code: 0 counted
+  PASS  P5 spends backed by the vote: none flagged
+  PASS  P5 text pinned on chain: anchor at 4763342
+  PASS  P5 sealed ballots: no choice public before the deadline: 2 sealed so far, reveals from block 4763371; WARNING 1 voters made their choice public early (unsealed): not counted
+  PASS  P5 counted ballots open their commitments: 0 counted, each re-hashed to its commitment
+  PASS  incoming pools are counted, none dropped: ironwood 9165911 zat
+
+PASS: 10/10 checks
+
+$ python -m core.audit verify --zecd --fund docs/runs/live-run-4.fund.json --require-anchor   # watch2, reveal window: the forged reveal and both openings mined
+Ashyq Qor audit, testnet, as of block 4763393: 54 rows from the viewing key
+  fund: raised 0.09324373 ZEC, spent 0.03875000 ZEC, balance 0.05449373 ZEC, 33 donations
+  auyl-mektep: raised 0.01640000, spent 0.00540000, balance 0.01100000
+  baspana-almaty: raised 0.05020000, spent 0.03030000, balance 0.01990000
+  kitaphana-r3: raised 0.00680000, spent 0.00275000, balance 0.00405000
+  oqu-zaly-r4: raised 0.00660000, spent 0.00010000, balance 0.00650000
+  P5 [open] yes 0.00300000 (1) no 0.00200000 (1) spent 0.00000000
+
+Invariants (chain rows only):
+  PASS  rows are unique (txid, direction): 54 rows
+  PASS  fund raised = campaigns + unassigned: 9324373 = 9324373 zat
+  PASS  balance = raised - spent: 9324373 - 3875000 = 5449373 zat
+  PASS  P5 tally = sum of counted votes: yes 300000 no 200000 zat
+  PASS  P5 one counted vote per donor code: 2 counted
+  PASS  P5 spends backed by the vote: none flagged
+  PASS  P5 text pinned on chain: anchor at 4763342
+  PASS  P5 sealed ballots: no choice public before the deadline: 2 sealed, 2 revealed in blocks 4763371..4763400, 0 not revealed; WARNING 1 voters made their choice public early (unsealed): not counted
+  PASS  P5 counted ballots open their commitments: 2 counted, each re-hashed to its commitment; ignored reveals: reveal_mismatch 1
+  PASS  incoming pools are counted, none dropped: ironwood 9324373 zat
+
+PASS: 10/10 checks
+
+$ python infra/live.py --wallet-set run2 --api none --fund-file docs/runs/live-run-4.fund.json spend --proposal 5 --receipt "invoice 41: 4 desk lamps" --amount-zat 150000   # still in the reveal window
+P5 at tip 4763393: open, yes 300000 no 200000, quorum 0 (met), finalized False, anchor matches
+REFUSED spend refused: status is open (7 blocks until the vote closes) (--force overrides)
+
+$ python infra/live.py --wallet-set run2 --api none --fund-file docs/runs/live-run-4.fund.json spend --proposal 5 --receipt "invoice 41: 4 desk lamps" --amount-zat 150000   # after the window and 10 blocks
+P5 at tip 4763410: approved, yes 300000 no 200000, quorum 0 (met), finalized True, anchor matches
+fund -> utest1l82g88hxyyfgjr9wrj.. 0.00150000 ZEC, memo 'AQ1|oqu-zaly-r4|OUT|P5|invoice 41: 4 desk lamps'
+  txid 9901037c7dd8021c921790b672d1767dedeaff9ca95a74e688af2e68b34dbe79
+  watch-only wallet: out 9901037c7dd8021c.. mined at 4763412, 160000 zat, memo 'AQ1|oqu-zaly-r4|OUT|P5|invoice 41: 4 desk lamps'
+
+$ python -m core.audit verify --zecd --fund docs/runs/live-run-4.fund.json --require-anchor   # watch2, after the payout
+Ashyq Qor audit, testnet, as of block 4763414: 55 rows from the viewing key
+  fund: raised 0.09324373 ZEC, spent 0.04035000 ZEC, balance 0.05289373 ZEC, 33 donations
+  auyl-mektep: raised 0.01640000, spent 0.00540000, balance 0.01100000
+  baspana-almaty: raised 0.05020000, spent 0.03030000, balance 0.01990000
+  kitaphana-r3: raised 0.00680000, spent 0.00275000, balance 0.00405000
+  oqu-zaly-r4: raised 0.00660000, spent 0.00170000, balance 0.00490000
+  P5 [approved] yes 0.00300000 (1) no 0.00200000 (1) spent 0.00160000
+
+Invariants (chain rows only):
+  PASS  rows are unique (txid, direction): 55 rows
+  PASS  fund raised = campaigns + unassigned: 9324373 = 9324373 zat
+  PASS  balance = raised - spent: 9324373 - 4035000 = 5289373 zat
+  PASS  P5 tally = sum of counted votes: yes 300000 no 200000 zat
+  PASS  P5 one counted vote per donor code: 2 counted
+  PASS  P5 spends backed by the vote: none flagged
+  PASS  P5 text pinned on chain: anchor at 4763342
+  PASS  P5 sealed ballots: no choice public before the deadline: 2 sealed, 2 revealed in blocks 4763371..4763400, 0 not revealed; WARNING 1 voters made their choice public early (unsealed): not counted
+  PASS  P5 counted ballots open their commitments: 2 counted, each re-hashed to its commitment; ignored reveals: reveal_mismatch 1
+  PASS  incoming pools are counted, none dropped: ironwood 9324373 zat
+
+PASS: 10/10 checks
+
+$ python -m core.audit verify --from-export docs/runs/live-run-4.export.json --require-anchor   # offline
+Ashyq Qor audit, testnet, as of block 4763414: 55 rows from the viewing key
+  fund: raised 0.09324373 ZEC, spent 0.04035000 ZEC, balance 0.05289373 ZEC, 33 donations
+  auyl-mektep: raised 0.01640000, spent 0.00540000, balance 0.01100000
+  baspana-almaty: raised 0.05020000, spent 0.03030000, balance 0.01990000
+  kitaphana-r3: raised 0.00680000, spent 0.00275000, balance 0.00405000
+  oqu-zaly-r4: raised 0.00660000, spent 0.00170000, balance 0.00490000
+  P5 [approved] yes 0.00300000 (1) no 0.00200000 (1) spent 0.00160000
+
+Invariants (chain rows only):
+  PASS  rows are unique (txid, direction): 55 rows
+  PASS  fund raised = campaigns + unassigned: 9324373 = 9324373 zat
+  PASS  balance = raised - spent: 9324373 - 4035000 = 5289373 zat
+  PASS  P5 tally = sum of counted votes: yes 300000 no 200000 zat
+  PASS  P5 one counted vote per donor code: 2 counted
+  PASS  P5 spends backed by the vote: none flagged
+  PASS  P5 text pinned on chain: anchor at 4763342
+  PASS  P5 sealed ballots: no choice public before the deadline: 2 sealed, 2 revealed in blocks 4763371..4763400, 0 not revealed; WARNING 1 voters made their choice public early (unsealed): not counted
+  PASS  P5 counted ballots open their commitments: 2 counted, each re-hashed to its commitment; ignored reveals: reveal_mismatch 1
+  PASS  incoming pools are counted, none dropped: ironwood 9324373 zat
+offline: export of testnet at block 4763414, rows sha256 5756d9422813cdbf62d4db70dd50b40982dbfcf13db2aafec7703548b173ea39
+
+the export holds no app answers: only the invariants were checked
+
+PASS: 10/10 checks

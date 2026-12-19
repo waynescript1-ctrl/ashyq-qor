@@ -1,0 +1,64 @@
+{
+ "_comment": "Fund file of live run 4 (docs/LIVE_RUN_4.md): a copy of infra/fund2.json (same fund2 wallet and viewing key) with one new campaign, oqu-zaly-r4, that declares the rule secret_ballot (sealed donor votes: VCOMMIT before the deadline, VREVEAL in the 30 blocks after it), and the draft P5 published by 'python infra/live.py propose --draft 5'. kitaphana-r3 is listed without its rules: its P4 and their audit are in docs/runs/live-run-3.fund.json. No keys: donor key-chain seeds and the salts before the reveal stay in the gitignored infra/secrets.",
+ "campaigns": [
+  {
+   "slug": "baspana-almaty",
+   "title_kk": "Алматыдағы жануарлар баспанасына азық",
+   "title_ru": "Корм для приюта животных в Алматы",
+   "title_en": "Food for an animal shelter in Almaty",
+   "address": "auto",
+   "goal_zat": 500000000
+  },
+  {
+   "slug": "auyl-mektep",
+   "title_kk": "Ауыл мектебіне кітаптар",
+   "title_ru": "Книги для сельской школы",
+   "title_en": "Books for a village school",
+   "address": "auto",
+   "goal_zat": 300000000
+  },
+  {
+   "slug": "kitaphana-r3",
+   "title_kk": "Аудандық кітапханаға кітаптар (3-сынақ)",
+   "title_ru": "Книги для районной библиотеки (прогон 3)",
+   "title_en": "Books for a district library (run 3)",
+   "address": "auto",
+   "goal_zat": 1000000
+  },
+  {
+   "slug": "oqu-zaly-r4",
+   "title_kk": "Ауыл кітапханасының оқу залы (4-сынақ)",
+   "title_ru": "Читальный зал сельской библиотеки (прогон 4)",
+   "title_en": "Reading room of a village library (run 4)",
+   "address": "auto",
+   "goal_zat": 1000000,
+   "secret_ballot": {
+    "reveal_blocks": 30
+   }
+  }
+ ],
+ "proposals": [
+  {
+   "id": 5,
+   "campaign_slug": "oqu-zaly-r4",
+   "title_kk": "Оқу залына 4 үстел шамы",
+   "title_ru": "4 настольные лампы для читального зала",
+   "title_en": "4 desk lamps for the reading room",
+   "amount_zat": 200000,
+   "recipient": "«Жарық» дүкені",
+   "deadline_height": 4763370,
+   "created_at": "2026-12-19T19:13:16+00:00"
+  }
+ ],
+ "drafts": [
+  {
+   "id": 5,
+   "campaign_slug": "oqu-zaly-r4",
+   "title_kk": "Оқу залына 4 үстел шамы",
+   "title_ru": "4 настольные лампы для читального зала",
+   "title_en": "4 desk lamps for the reading room",
+   "amount_zat": 200000,
+   "recipient": "«Жарық» дүкені"
+  }
+ ]
+}
