@@ -188,6 +188,20 @@ if that fails too, the template still goes out. Both calls are paid, counted aga
 in the book (`attempts`, `source`: `model`, `model_retry` or `template`, `guard_reasons`); `paidreport books`
 shows the share of model text and the average cost. Offline numbers and limits: [AI_HELPER.md](AI_HELPER.md#retry-after-a-refusal).
 
+## Paid once
+
+Each Overpay order carries an `Idempotency-Key` derived from the payment it is for, not a random one:
+sha256 of `ashyq-qor|<network>|<first txid>|<nonce>|<call>` shaped as a UUID, where `<call>` is `first`
+or `retry1` (the deliberate second call after the fact guard refused the first). The same paid call always
+sends the same key, so if the connection drops after Overpay accepted the order, the order is resent at
+once with that key; if the service stops before it saves the book, the next start finds the report still
+`paid` and orders again with that key. Either way Overpay returns the order it already made: one order,
+one charge. The retry is a separate key, so it is a separate, paid order on purpose. The order API as used
+here has no client reference field and no lookup by key, so the key itself is the safeguard; we rely on
+Overpay honouring it as the header promises. The key is written in the book with each call (`attempts`,
+`idempotency_key`, also for a call that failed) to match it with the account's orders; it is not secret
+and does not reveal the txid or the nonce. Tested against a fake order API (`tests/test_paid_once.py`).
+
 ## Live record, 19 Dec 2026 (public testnet)
 
 Two payments of 0.001 TAZ from the donor wallet to fresh addresses of the fund2 watch-only wallet, one
