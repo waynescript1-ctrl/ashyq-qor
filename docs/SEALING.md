@@ -25,7 +25,7 @@ python -m tools seal --verify
 ```
 
 1. The documents are copied into `docs/seals/<period>/documents/` (`.gitattributes` there keeps every byte).
-2. Mör seals them as one batch: `mor batch documents --salt --proofs proofs` sends one shielded self-send with the memo `MOR1|<Merkle root>|B<n>` from Mör's dedicated sealer wallet and writes one proof per file. Mör is called as a library when `import mor` works, otherwise as `python -m mor` from its repository: `--mor DIR`, `MOR_REPO`, or a folder `mor` next to this repository. If Mör is not found the command stops with an error and writes nothing; it never makes up a seal.
+2. Mör seals them as one batch: `mor batch documents --salt --proofs proofs` sends one shielded self-send with the memo `MOR1|<Merkle root>|B<n>` from Mör's dedicated sealer wallet and writes one proof per file. Mör is called as a library when `import mor` works, otherwise as a subprocess, Mör's own command line run from its repository: `--mor DIR`, `MOR_REPO`, or a folder `mor` next to this repository. If Mör is not found the command stops with an error and writes nothing; it never makes up a seal.
 3. Once the seal is mined, `mor proofs --ufvk-file` records its txid and block in every proof and `mor export` writes the sealer's seal list (`seals.json`). Not mined within `--wait` seconds: run `python -m tools seal --anchor --period P ...` later.
 4. `manifest.json` (`ashyq-qor-seals/1`) lists every file: `file`, `source` (its path in this repository), `sha256`, `commitment`, `leaf` of `leaves`, `root`, `txid`, `block`, and its `proof`.
 
@@ -37,7 +37,7 @@ python -m tools seal --verify
 |---|---|---|---|---|
 | [2026-Q4](seals/2026-Q4/manifest.json) | 7 | `48a672f3bfc8798e1b4ac874f34ef88670e4b81575c814324d3c9fe66a9ac662` | `85baacf915970db92a149750a0feb67757f2c200747417d6b3a4a8f0b369f89d` | 4762782 (15:10:11 UTC, 19 Dec 2026) |
 
-Zcash testnet, sealed by Mör's dedicated sealer wallet (not a fund or donor wallet; its public viewing key is Mör's `proof/sealer.ufvk.txt`). Each file can also be checked with Mör alone: `python -m mor verify docs/seals/2026-Q4/documents/REPORT.md --proof docs/seals/2026-Q4/proofs/REPORT.md.mor-proof.json`.
+Zcash testnet, sealed by Mör's dedicated sealer wallet (not a fund or donor wallet; its public viewing key is Mör's `proof/sealer.ufvk.txt`). Each file can also be checked with Mör alone: `mor verify FILE --proof PROOF`, the file from `documents/` and its proof from `proofs/`.
 
 ## What it shows and what it does not
 
