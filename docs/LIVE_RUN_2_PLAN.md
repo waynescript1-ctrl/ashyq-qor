@@ -26,5 +26,5 @@ of it), and the old wallets stay as they are. The fresh fund starts empty, so P1
     python infra/live.py --wallet-set run2 run --phase 2 --wait
 
 The local app must read the new fund: `CHAIN=zecd ZECD_URL=http://127.0.0.1:18272/ FUND_FILE=infra/fund2.json`
-(plus `ZECD_RPC_PASSWORD` from `infra/.env`), then start the API as in the README.
+(plus `ZECD_RPC_PASSWORD` from the infra/.env file), then start the API as in the README.
 Phase 2 writes `docs/LIVE_RUN.md` only on AUDIT PASS with zero flagged spends.
