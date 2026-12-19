@@ -1,0 +1,278 @@
+{
+ "demo": true,
+ "source": "python -m tools club page",
+ "chain": "MockChain",
+ "slug": "student-club",
+ "club": {
+  "title_kk": "Робототехника студенттік клубы",
+  "title_ru": "Студенческий клуб робототехники",
+  "title_en": "Student robotics club"
+ },
+ "dues_zat": 1000000,
+ "raised_zat": 6000000,
+ "budget_zat": 4200000,
+ "members": [
+  {
+   "name": "Aruzhan",
+   "code": "7JCPBZ5H",
+   "dues_zat": 1000000
+  },
+  {
+   "name": "Daniyar",
+   "code": "J5B9N07G",
+   "dues_zat": 2000000
+  },
+  {
+   "name": "Madina",
+   "code": "QRN0Y738",
+   "dues_zat": 1000000
+  },
+  {
+   "name": "Nurlan",
+   "code": "4CQ4PJ0D",
+   "dues_zat": 1000000
+  },
+  {
+   "name": "Saule",
+   "code": "QE7Q0Z15",
+   "dues_zat": 1000000
+  },
+  {
+   "name": "Timur",
+   "code": "FG6WWC4C",
+   "dues_zat": 0
+  }
+ ],
+ "proposals": [
+  {
+   "id": 1,
+   "title_kk": "Робот жинағы",
+   "title_ru": "Набор для робота",
+   "title_en": "Robot kit",
+   "amount_zat": 2400000,
+   "status": "approved",
+   "yes_zat": 5000000,
+   "no_zat": 1000000,
+   "yes_heads": 4,
+   "no_heads": 1,
+   "heads_status": "approved"
+  },
+  {
+   "id": 2,
+   "title_kk": "Хакатонға жол ақысы",
+   "title_ru": "Поездка на хакатон",
+   "title_en": "Trip to a hackathon",
+   "amount_zat": 2100000,
+   "status": "approved",
+   "yes_zat": 4000000,
+   "no_zat": 2000000,
+   "yes_heads": 3,
+   "no_heads": 2,
+   "heads_status": "approved"
+  },
+  {
+   "id": 3,
+   "title_kk": "Клуб футболкалары",
+   "title_ru": "Футболки клуба",
+   "title_en": "Club T-shirts",
+   "amount_zat": 1200000,
+   "status": "approved",
+   "yes_zat": 3000000,
+   "no_zat": 2000000,
+   "yes_heads": 2,
+   "no_heads": 2,
+   "heads_status": "rejected"
+  }
+ ],
+ "ballots": [
+  {
+   "proposal": 1,
+   "name": "Aruzhan",
+   "code": "7JCPBZ5H",
+   "choice": "yes",
+   "weight_zat": 1000000,
+   "status": "counted"
+  },
+  {
+   "proposal": 1,
+   "name": "Daniyar",
+   "code": "J5B9N07G",
+   "choice": "yes",
+   "weight_zat": 2000000,
+   "status": "counted"
+  },
+  {
+   "proposal": 1,
+   "name": "Madina",
+   "code": "QRN0Y738",
+   "choice": "no",
+   "weight_zat": 1000000,
+   "status": "counted"
+  },
+  {
+   "proposal": 1,
+   "name": "Nurlan",
+   "code": "4CQ4PJ0D",
+   "choice": "yes",
+   "weight_zat": 1000000,
+   "status": "counted"
+  },
+  {
+   "proposal": 1,
+   "name": "Saule",
+   "code": "QE7Q0Z15",
+   "choice": "yes",
+   "weight_zat": 1000000,
+   "status": "counted"
+  },
+  {
+   "proposal": 2,
+   "name": "Aruzhan",
+   "code": "7JCPBZ5H",
+   "choice": "no",
+   "weight_zat": 1000000,
+   "status": "counted"
+  },
+  {
+   "proposal": 2,
+   "name": "Daniyar",
+   "code": "J5B9N07G",
+   "choice": "yes",
+   "weight_zat": 2000000,
+   "status": "counted"
+  },
+  {
+   "proposal": 2,
+   "name": "Madina",
+   "code": "QRN0Y738",
+   "choice": "yes",
+   "weight_zat": 1000000,
+   "status": "counted"
+  },
+  {
+   "proposal": 2,
+   "name": "Nurlan",
+   "code": "4CQ4PJ0D",
+   "choice": "no",
+   "weight_zat": 1000000,
+   "status": "counted"
+  },
+  {
+   "proposal": 2,
+   "name": "Saule",
+   "code": "QE7Q0Z15",
+   "choice": "yes",
+   "weight_zat": 1000000,
+   "status": "counted"
+  },
+  {
+   "proposal": 3,
+   "name": "Aruzhan",
+   "code": "7JCPBZ5H",
+   "choice": "yes",
+   "weight_zat": 1000000,
+   "status": "counted"
+  },
+  {
+   "proposal": 3,
+   "name": "Daniyar",
+   "code": "J5B9N07G",
+   "choice": "yes",
+   "weight_zat": 2000000,
+   "status": "counted"
+  },
+  {
+   "proposal": 3,
+   "name": "Madina",
+   "code": "QRN0Y738",
+   "choice": "no",
+   "weight_zat": 1000000,
+   "status": "counted"
+  },
+  {
+   "proposal": 3,
+   "name": "Nurlan",
+   "code": "4CQ4PJ0D",
+   "choice": "no",
+   "weight_zat": 1000000,
+   "status": "counted"
+  }
+ ],
+ "allocation": {
+  "budget_zat": 4200000,
+  "rows": [
+   {
+    "id": 1,
+    "amount_zat": 2400000,
+    "yes_zat": 5000000,
+    "no_zat": 1000000,
+    "status": "approved",
+    "result": "funded",
+    "left_zat": 1800000
+   },
+   {
+    "id": 2,
+    "amount_zat": 2100000,
+    "yes_zat": 4000000,
+    "no_zat": 2000000,
+    "status": "approved",
+    "result": "does_not_fit",
+    "left_zat": 1800000
+   },
+   {
+    "id": 3,
+    "amount_zat": 1200000,
+    "yes_zat": 3000000,
+    "no_zat": 2000000,
+    "status": "approved",
+    "result": "funded",
+    "left_zat": 600000
+   }
+  ],
+  "funded": [
+   1,
+   3
+  ],
+  "left_zat": 600000
+ },
+ "allocation_heads": {
+  "budget_zat": 4200000,
+  "rows": [
+   {
+    "id": 1,
+    "amount_zat": 2400000,
+    "status": "approved",
+    "result": "funded",
+    "left_zat": 1800000,
+    "yes_heads": 4,
+    "no_heads": 1
+   },
+   {
+    "id": 2,
+    "amount_zat": 2100000,
+    "status": "approved",
+    "result": "does_not_fit",
+    "left_zat": 1800000,
+    "yes_heads": 3,
+    "no_heads": 2
+   },
+   {
+    "id": 3,
+    "amount_zat": 1200000,
+    "status": "rejected",
+    "result": "not_approved",
+    "left_zat": 1800000,
+    "yes_heads": 2,
+    "no_heads": 2
+   }
+  ],
+  "funded": [
+   1
+  ],
+  "left_zat": 1800000
+ },
+ "audit": {
+  "passed": 32,
+  "checks": 32
+ }
+}

@@ -28,6 +28,10 @@ Both run on a fresh MockChain (no real coins, no network) and print every step i
 
 In the demo P1 is funded, P2 does not fit what is left, P3 is funded. The allocation is computed by the tool and printed; the chain enforces nothing about the budget, but each spend is still checked against its own proposal and the audit passes.
 
+### The page `#/club`
+
+`python -m tools club page` runs the same budget round and writes [club/page.json](club/page.json) (`--check` compares only); the app serves it at `GET /api/club` and the static snapshot freezes it. The page (header link "Club vote", kk / ru / en, labelled DEMO DATA) shows the members with their dues, every ballot and whether it counted, each proposal counted two ways (by weight in ZEC, as the fund counts, and one member one vote over the same counted ballots), and the budget split under either count with a switch. In the demo they disagree on P3: by weight 0.03 against 0.02 ZEC (one member paid two months), by heads 2 against 2, a tie, so rejected; the weighted split funds P1 and P3, the head count only P1. Every number on the page comes from that file. Tests: `tests/test_club_page.py`.
+
 ## A quarterly round after ZIP 1016
 
 ```bash

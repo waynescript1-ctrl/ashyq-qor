@@ -7,6 +7,8 @@ collected, the tally is read, the spend waits for the result to be final, and th
 ``budget``: participatory budgeting. Three proposals compete for one budget; the approved ones are funded
 from the top by weighted "yes" votes until the budget runs out (rule: :func:`allocate`).
 
+``page``: the budget round as data for the page ``#/club`` (docs/club/page.json).
+
 ``ccf``: a quarterly round after ZIP 1016 (Coinholder-Controlled Fund): four proposals, a public review
 window, an absolute quorum, one veto by the fund and one overdue milestone report (:class:`CcfRound`).
 
@@ -448,7 +450,9 @@ def run_budget(members: int = 6, lang: str = "en", out=print) -> dict[str, Any]:
             club.spend(pid, p.amount_zat, f"receipt for P{pid}: {p.title_en}")
         out("")
         k, n = club.audit()
-        return {"plan": plan, "tallies": [club.tally(p.id) for p in props], "passed": k, "checks": n, "ok": k == n}
+        return {"plan": plan, "tallies": [club.tally(p.id) for p in props], "passed": k, "checks": n, "ok": k == n,
+                "budget_zat": budget, "raised_zat": raised,
+                "members": [{"name": m.name, "code": m.code, "dues_zat": DUES_ZAT * m.dues} for m in club.members]}
     finally:
         club.close()
 
@@ -689,10 +693,64 @@ def run_ccf(lang: str = "en", out=print) -> dict[str, Any]:
     return CcfRound(lang, out).run()
 
 
+# --- the page #/club: the budget round as data, one member one vote next to the weighted count ---------
+
+PAGE = Path(__file__).resolve().parent.parent / "docs" / "club" / "page.json"
+
+
+def page_json(members: int = 6) -> dict[str, Any]:
+    """What the page #/club shows (served at /api/club, frozen into the static snapshot): the budget round of
+    ``run_budget`` on DEMO DATA, each ballot, the weighted tally and the same ballots counted one member one vote,
+    and the budget split by :func:`allocate` under both counts. Values only; the sentences are in web/i18n.js."""
+    r = run_budget(members, "en", out=lambda *_: None)
+    names = {m["code"]: m["name"] for m in r["members"]}
+    props, ballots, by_heads = [], [], []
+    for t in r["tallies"]:
+        p = t["proposal"]
+        counted = [v for v in t["votes"] if v["status"] == "counted"]
+        yes_h = sum(1 for v in counted if v["choice"] == "yes")
+        no_h = sum(1 for v in counted if v["choice"] == "no")
+        heads_status = "approved" if yes_h > no_h else "rejected"
+        props.append({"id": p["id"], "title_kk": p["title_kk"], "title_ru": p["title_ru"], "title_en": p["title_en"],
+                      "amount_zat": p["amount_zat"], "status": t["status"], "yes_zat": t["yes_zat"], "no_zat": t["no_zat"],
+                      "yes_heads": yes_h, "no_heads": no_h, "heads_status": heads_status})
+        by_heads.append({"proposal": {"id": p["id"], "amount_zat": p["amount_zat"]}, "yes_zat": yes_h, "no_zat": no_h,
+                         "status": heads_status})
+        ballots += [{"proposal": p["id"], "name": names.get(v["donor_code"], "?"), "code": v["donor_code"],
+                     "choice": v["choice"], "weight_zat": v["weight_zat"], "status": v["status"]} for v in t["votes"]]
+    heads = allocate(by_heads, r["budget_zat"])
+    for row in heads["rows"]:
+        row["yes_heads"], row["no_heads"] = row.pop("yes_zat"), row.pop("no_zat")
+    return {
+        "demo": True, "source": "python -m tools club page", "chain": "MockChain", "slug": SLUG,
+        "club": {"title_kk": CLUB.title_kk, "title_ru": CLUB.title_ru, "title_en": CLUB.title_en},
+        "dues_zat": DUES_ZAT, "raised_zat": r["raised_zat"], "budget_zat": r["budget_zat"],
+        "members": r["members"], "proposals": props, "ballots": ballots,
+        "allocation": r["plan"], "allocation_heads": heads,
+        "audit": {"passed": r["passed"], "checks": r["checks"]},
+    }
+
+
+def write_page(check: bool = False) -> int:
+    import json
+
+    text = json.dumps(page_json(), ensure_ascii=False, indent=1) + "\n"
+    if check:
+        same = PAGE.is_file() and PAGE.read_text(encoding="utf-8") == text
+        print(f"{PAGE}: {'up to date' if same else 'out of date (run python -m tools club page)'}")
+        return 0 if same else 1
+    PAGE.parent.mkdir(parents=True, exist_ok=True)
+    PAGE.write_text(text, encoding="utf-8", newline="\n")
+    print(f"{PAGE}: written")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="python -m tools club", description=__doc__.split("\n\n")[0])
-    ap.add_argument("what", choices=("demo", "budget", "ccf"),
-                    help="demo: one proposal end to end; budget: three compete; ccf: a ZIP 1016 quarterly round")
+    ap.add_argument("what", choices=("demo", "budget", "ccf", "page"),
+                    help="demo: one proposal end to end; budget: three compete; ccf: a ZIP 1016 quarterly round; "
+                         "page: write docs/club/page.json for the page #/club (--check: compare only)")
+    ap.add_argument("--check", action="store_true", help="page: only say whether docs/club/page.json is up to date")
     ap.add_argument("--members", type=int, default=6, help="club size, 3 to 40 (default 6; the last one has not paid)")
     ap.add_argument("--lang", choices=("kk", "ru", "en"), default="en")
     a = ap.parse_args(argv)
@@ -701,6 +759,8 @@ def main(argv: list[str] | None = None) -> int:
     from .report import safe_stdout
 
     safe_stdout()
+    if a.what == "page":
+        return write_page(a.check)
     if a.what == "ccf":
         r = run_ccf(a.lang)
         sys.stdout.flush()

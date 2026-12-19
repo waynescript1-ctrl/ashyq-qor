@@ -1063,3 +1063,17 @@ th[aria-sort="ascending"] .zcg-sort, th[aria-sort="descending"] .zcg-sort { colo
   .mn-table td { display: block; padding: 2px 0; border: 0; }
   .mn-table td[data-l]::before { content: attr(data-l) ": "; color: var(--ink-2); font-size: 13px; }
 }
+
+/* #/club: membership voting and the budget, DEMO DATA */
+.cl-demo { margin: 0 0 12px; padding: 8px 12px; font-size: 14px; color: var(--ink); background: var(--altyn-wash); border: 1.5px dashed var(--altyn); border-radius: 6px; }
+.cl-table { min-width: 640px; font-size: 14.5px; }
+.cl-table td.num, .cl-table th.num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.cl-table th[scope="row"] { text-align: left; font-weight: 500; padding: 10px 10px 10px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+.cl-table td { padding: 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+.cl-differ { background: var(--altyn-wash); }
+.cl-flag { display: inline-block; font-size: 13px; font-weight: 600; color: var(--ink); }
+.cl-views { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 12px; }
+.cl-views .btn[aria-pressed="true"] { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+.cl-res { font-weight: 600; }
+.cl-res-funded { text-decoration: underline; text-underline-offset: 3px; }
+@media (max-width: 480px) { .top .nav-club { display: none; } }

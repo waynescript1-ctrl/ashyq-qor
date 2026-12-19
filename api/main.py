@@ -45,6 +45,7 @@ from .ratelimit import RateLimiter
 WEB_DIR = Path(__file__).resolve().parent.parent / "web"
 ZCG_DATA = Path(__file__).resolve().parent.parent / "docs" / "zcg_replay" / "grants.json"
 _zcg_cache: dict = {}
+CLUB_PAGE = Path(__file__).resolve().parent.parent / "docs" / "club" / "page.json"
 
 
 def zcg_page() -> dict | None:
@@ -579,6 +580,13 @@ def create_app(settings: Settings | None = None, *, run_sync_loop: bool = True, 
         if d is None:
             raise HTTPException(404, "not_found")
         return d
+
+    @app.get("/api/club", dependencies=[limit("report")])
+    def club():
+        """The student club's budget round for the page #/club: DEMO DATA from python -m tools club page."""
+        if not CLUB_PAGE.is_file():
+            raise HTTPException(404, "not_found")
+        return json.loads(CLUB_PAGE.read_text(encoding="utf-8"))
 
     def _qr(data: str) -> Response:
         if not data.startswith("zcash:"):
