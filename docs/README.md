@@ -31,7 +31,8 @@ Start with the [project README](../README.md). Everything below is reference.
 | [GOVERNANCE_FIT.md](GOVERNANCE_FIT.md) | see how governance ideas (disclosure, milestones, membership voting, budgeting, FROST) map onto the code, and what votes do and do not hide |
 | [PHILOSOPHY.md](PHILOSOPHY.md) | why the project carries two lines of Abai |
 | [TRUST.md](TRUST.md) | see what the network enforces, what you trust the operator for, and what publishing a viewing key costs |
-| [PRIOR_ART.md](PRIOR_ART.md) | compare with ECC's viewing-key blog, zecdonations, Monero General Fund and others |
+| [PRIOR_ART.md](PRIOR_ART.md) | compare with ECC's viewing-key blog, zecdonations, Monero General Fund and others; projects of the same week, row by row |
+| [WHO_IT_IS_FOR.md](WHO_IT_IS_FOR.md) | real organisations in Kazakhstan this format fits, with sources (examples, not partners) |
 | [DATA.md](DATA.md) | see what is stored where, for how long, and how to delete it |
 | [ECOSYSTEM_FINDINGS.md](ECOSYSTEM_FINDINGS.md) | read what we hit while building on Zcash (10 findings with evidence) |
 | [UNSTOPPABLE_FIXES.md](UNSTOPPABLE_FIXES.md) | see the Unstoppable Wallet ZIP-321 fixes with before and after screenshots; two are open upstream as [#10080](https://github.com/horizontalsystems/unstoppable-wallet-android/pull/10080) and [#10081](https://github.com/horizontalsystems/unstoppable-wallet-android/pull/10081) |
