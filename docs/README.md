@@ -4,6 +4,8 @@ Start with the [project README](../README.md). Everything below is reference.
 
 | Read this | When you want to |
 |---|---|
+| [BUILD_LOG.md](BUILD_LOG.md) | see what was built before the event and what during it, the boundary commit, third-party code and AI use |
+| [SUBMISSION.md](SUBMISSION.md) | copy the submission form text, get the final commit hash, run the checklist |
 | [FOR_REVIEWERS.md](FOR_REVIEWERS.md) | review the project in five minutes: replay snapshot, crosscheck, demo, code map, what is real, FAQ |
 | [TRY_IT.md](TRY_IT.md) | click through the page in two minutes |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | see the modules, the data flow and the trust boundary |
