@@ -42,7 +42,7 @@ from typing import Any, Iterable
 
 from .explorer import tx_template, tx_url
 from .governance import DisputeRule, ReviewDrawRule, VoteRule, load_proposal, tally_all
-from .memo import MemoError, normalize_donor_code, parse_memo
+from .memo import MemoError, normalize_donor_code, parse_memo, parse_period_seal
 from .models import POOL_NOTE, LedgerTx, Proposal, ZAT_PER_ZEC
 from .sync import classify_tx
 
@@ -141,7 +141,7 @@ def audit(txs: Iterable[LedgerTx], slugs: Iterable[str], proposals: Iterable[Pro
           *, require_anchor: bool = False, vote_rules: dict[str, VoteRule] | None = None,
           seal_rules: dict[str, Any] | None = None, review_rules: dict[str, ReviewDrawRule] | None = None,
           block_hashes: dict[int, str] | None = None, dispute_rules: dict[str, DisputeRule] | None = None,
-          dispute_seal: Any = None) -> Audit:
+          dispute_seal: Any = None, period_seals: dict[str, Any] | None = None) -> Audit:
     """Recompute totals and tallies at height ``as_of`` and check the invariants that need no server.
 
     ``vote_rules``: the campaigns' optional :class:`core.governance.VoteRule` (abstain, conflicts, delegation,
@@ -157,12 +157,17 @@ def audit(txs: Iterable[LedgerTx], slugs: Iterable[str], proposals: Iterable[Pro
     ``dispute_rules``: ``{slug: DisputeRule}``, the rule ``dispute_window`` (core/disputes.py, docs/DISPUTES.md), with
     ``dispute_seal`` (a ``core.audit_seal.MorSeals``) to check the seal each resolution names. Each proposal of such a
     campaign gets the lines "payouts held while disputed" and "dispute resolutions sealed". Others: no new line.
+    ``period_seals``: ``{slug: core.audit_seal.PeriodSeals}``, the rule ``payout_needs_period_seal`` (docs/SEALING.md):
+    every spend of that campaign mined after a reporting period ended (under a proposal or not) must cite the Mör
+    seal of that period's outputs; a proposal's payout without it is ``paid_without_period_seal``, and the campaign
+    gets the line "payouts cite the last period seal". Campaigns without it: no new line.
     """
     slugs = sorted(set(slugs))
     rows = sorted(classify_all(at_height(txs, as_of), set(slugs)), key=_order)
     props = list(proposals)
     res = tally_all(props, rows, as_of, require_anchor=require_anchor, vote_rules=vote_rules or None,
-                    seal_rules=seal_rules or None, dispute_rules=dispute_rules or None, dispute_seal=dispute_seal)
+                    seal_rules=seal_rules or None, dispute_rules=dispute_rules or None, dispute_seal=dispute_seal,
+                    period_seals=period_seals or None)
     a = Audit(as_of=as_of, slugs=slugs, rows=rows, fund=totals(rows),
               campaigns={s: totals(rows, s) for s in slugs},
               tallies={pid: res[pid].to_dict() for pid in sorted(res)})
@@ -244,12 +249,35 @@ def audit(txs: Iterable[LedgerTx], slugs: Iterable[str], proposals: Iterable[Pro
 
             for line in dispute_lines(pid, t):
                 check(*line)
+    for slug in sorted(period_seals or {}):
+        check(*period_seal_payouts(slug, period_seals[slug], rows, a.tallies, as_of))
     ps = pool_summary(rows)
     # Informational: a pool name is never a reason to fail (Orchard and Ironwood are both the fund's money).
     check("incoming pools are counted, none dropped", True,
           (", ".join(f"{k} {v} zat" for k, v in ps["in_zat"].items()) or "no incoming rows")
           + (f"; WARNING unexpected pool names: {', '.join(ps['unknown'])}" if ps["unknown"] else ""))
     return a
+
+
+def period_seal_payouts(slug: str, check: Any, rows: Iterable[LedgerTx], tallies: dict[int, dict[str, Any]],
+                        as_of: int) -> tuple[str, bool, str]:
+    """Rule ``payout_needs_period_seal`` for one campaign: its proposals' payouts as the tally judged them, plus its
+    spends without a proposal (``AQ1|slug|OUT|receipt``), checked here with the same ``check``."""
+    from .audit_seal import period_seal_line
+
+    checked = [{"txid": s["txid"], "period_seal": s["period_seal"]} for t in tallies.values()
+               if t["proposal"]["campaign_slug"] == slug for s in t["spends"] if "period_seal" in s]
+    for r in rows:
+        if r.direction != "out":
+            continue
+        pm = parse_memo(r.memo_raw)
+        if pm.kind != "spend" or pm.campaign_slug != slug or pm.proposal_id is not None:
+            continue
+        h = r.block_height if r.confirmations > 0 and r.block_height is not None else as_of + 1
+        res = check(parse_period_seal(pm.text), h)
+        if res is not None:
+            checked.append({"txid": r.txid, "period_seal": res})
+    return period_seal_line(slug, checked)
 
 
 def quorum_check(t: dict[str, Any]) -> tuple[bool, str] | None:
@@ -317,6 +345,17 @@ def review_rules_of(campaigns: Iterable[dict[str, Any]]) -> dict[str, ReviewDraw
 def load_review_rules(path: str | Path) -> dict[str, ReviewDrawRule]:
     doc = json.loads(Path(path).read_text(encoding="utf-8"))
     return review_rules_of(doc.get("campaigns", [])) if isinstance(doc, dict) else {}
+
+
+def load_period_seal_rules(path: str | Path) -> dict[str, Any]:
+    """``{slug: PeriodSealRule}`` for the campaigns of a fund file that declare ``payout_needs_period_seal``."""
+    from .governance import PAYOUT_NEEDS_PERIOD_SEAL, PeriodSealRule
+
+    doc = json.loads(Path(path).read_text(encoding="utf-8"))
+    camps = doc.get("campaigns", []) if isinstance(doc, dict) else []
+    return {str(c.get("slug")): PeriodSealRule.from_dict(c[PAYOUT_NEEDS_PERIOD_SEAL],
+                                                         f"campaign {c.get('slug')!r}: {PAYOUT_NEEDS_PERIOD_SEAL}")
+            for c in camps if isinstance(c, dict) and c.get(PAYOUT_NEEDS_PERIOD_SEAL) is not None}
 
 
 def load_dispute_rules(path: str | Path) -> dict[str, DisputeRule]:
@@ -753,6 +792,41 @@ def _seal_rules(a: argparse.Namespace) -> dict[str, Any]:
     return {s: ev for s in a.milestone_needs_seal}
 
 
+def parse_period_arg(text: str) -> tuple[str, int, int]:
+    """``LABEL:FROM:TO`` -> (label, from, to)."""
+    parts = text.split(":")
+    try:
+        if len(parts) != 3:
+            raise ValueError
+        return parts[0], int(parts[1]), int(parts[2])
+    except ValueError:
+        raise ValueError(f"--period must be LABEL:FROM:TO, e.g. 2026-Q4:4762185:4762252 (got {text!r})") from None
+
+
+def _period_seals(a: argparse.Namespace) -> dict[str, Any]:
+    """``{slug: PeriodSeals}``: campaigns named by ``--payout-needs-period-seal`` (periods from ``--period``, else the
+    fund file's rule of that campaign) and, reading a wallet (not the demo chain or an export), campaigns whose
+    fund-file entry declares ``payout_needs_period_seal``."""
+    from .audit_seal import load_period_seals
+    from .governance import PeriodSealRule
+
+    declared: dict[str, PeriodSealRule] = {}
+    if not (getattr(a, "from_export", None) or a.mock) and a.fund and Path(a.fund).is_file():
+        declared = load_period_seal_rules(a.fund)
+    rules = dict(declared)
+    if a.payout_needs_period_seal:
+        if a.period:
+            rule = PeriodSealRule(periods=tuple(parse_period_arg(p) for p in a.period))
+            rules.update({s: rule for s in a.payout_needs_period_seal})
+        missing = [s for s in a.payout_needs_period_seal if s not in rules]
+        if missing:
+            raise ValueError(f"--payout-needs-period-seal {missing[0]}: give --period LABEL:FROM:TO "
+                             "(or declare the rule in the fund file)")
+    elif a.period:
+        raise ValueError("--period needs --payout-needs-period-seal SLUG")
+    return load_period_seals(rules, a.seals_dir) if rules else {}
+
+
 def _print_checks(title: str, lines: list[tuple[str, bool, str]]) -> None:
     print(f"\n{title}")
     for name, ok, detail in lines:
@@ -804,6 +878,13 @@ def main(argv: list[str] | None = None) -> int:
                        help="a Mör proof file (*.mor-proof.json) or a directory of them; repeatable")
         p.add_argument("--mor-seals", metavar="FILE", help="the sealer's seal transactions: Mör's mor-seals/1 list "
                                                           "or an ashyq-qor-export/1 file of the sealer's wallet")
+        p.add_argument("--payout-needs-period-seal", metavar="SLUG", action="append", default=[],
+                       help="campaign rule: a payout after a reporting period ended must cite that period's Mör seal "
+                            "(SEAL:<txid>:<root>; periods from --period or the fund file; docs/SEALING.md)")
+        p.add_argument("--period", metavar="LABEL:FROM:TO", action="append", default=[],
+                       help="a reporting period for --payout-needs-period-seal, e.g. 2026-Q4:4762185:4762252")
+        p.add_argument("--seals-dir", default=str(Path(__file__).resolve().parent.parent / "docs" / "seals"),
+                       help="sealed periods, one folder each with manifest.json (default docs/seals)")
 
     v = sub.add_parser("verify", help="recompute everything and compare with the app (PASS/FAIL)")
     common(v)
@@ -838,6 +919,7 @@ def main(argv: list[str] | None = None) -> int:
         a.seal_rules = _seal_rules(a)
         a.dispute_rules = _dispute_rules(a, chain)
         a.dispute_seal = _dispute_seal(a)
+        a.period_seals = _period_seals(a)
     except Exception as e:  # zecd unreachable, docker missing, bad key: say what, no traceback
         print(f"FAIL: cannot read the chain: {e}", file=sys.stderr)
         return 2
@@ -930,7 +1012,7 @@ def _run(a: argparse.Namespace, chain: Any, slugs: list[str], props: list[Propos
     res = audit(txs, slugs, props, as_of, require_anchor=a.require_anchor, vote_rules=getattr(a, "vote_rules", None),
                 seal_rules=getattr(a, "seal_rules", None), review_rules=getattr(a, "review_rules", None),
                 block_hashes=hashes, dispute_rules=getattr(a, "dispute_rules", None),
-                dispute_seal=getattr(a, "dispute_seal", None))
+                dispute_seal=getattr(a, "dispute_seal", None), period_seals=getattr(a, "period_seals", None))
 
     if a.cmd == "receipt":
         doc = receipt(res, a.code)
@@ -951,7 +1033,8 @@ def _run(a: argparse.Namespace, chain: Any, slugs: list[str], props: list[Propos
             res = audit(txs, slugs, props, min(end, as_of), require_anchor=a.require_anchor,
                         vote_rules=getattr(a, "vote_rules", None), seal_rules=getattr(a, "seal_rules", None),
                         review_rules=getattr(a, "review_rules", None), block_hashes=hashes,
-                        dispute_rules=getattr(a, "dispute_rules", None), dispute_seal=getattr(a, "dispute_seal", None))
+                        dispute_rules=getattr(a, "dispute_rules", None), dispute_seal=getattr(a, "dispute_seal", None),
+                        period_seals=getattr(a, "period_seals", None))
         out = Path(a.out)
         out.mkdir(parents=True, exist_ok=True)
         for name, data in report_files(res, start, network).items():

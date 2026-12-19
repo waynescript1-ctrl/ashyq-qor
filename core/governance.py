@@ -121,6 +121,13 @@ Disputing weight that reaches the threshold marks the payout ``disputed``; the p
 naming a verified Mör seal of the written reasoning; after ``reverse`` they stay held (``paid_after_reverse``). The
 approval and the votes are never changed: disputes and resolutions are added next to them. DISPUTE and RESOLVE memos
 reveal keys, so they raise the code's key level for votes and delegations too (a copied key cannot become a vote).
+
+Payouts cite the last seal (optional campaign rule ``payout_needs_period_seal``, :class:`PeriodSealRule`, passed to
+:func:`tally_all` as ``period_seals={slug: check}``, in practice :class:`core.audit_seal.PeriodSeals`): once a
+reporting period (block heights ``from``..``to``, as ``python -m tools quarterly --from --to``) has ended, every
+payout mined above ``to`` must end its receipt with ``SEAL:<seal txid>:<manifest root>`` (core.memo.period_seal_word),
+the Mör seal of that period's public outputs, mined before the payout. Otherwise the spend is flagged
+``paid_without_period_seal`` and not counted; the entry carries ``period_seal`` with the reason. Docs: docs/SEALING.md.
 """
 
 from __future__ import annotations
@@ -134,7 +141,7 @@ from typing import Any, Iterable
 
 from . import votekey
 from .memo import (CHOICE_ALIASES, MemoError, anchor_memo, normalize_donor_code, parse_dispute_memo, parse_memo,
-                   vote_memo)
+                   parse_period_seal, vote_memo)
 from .models import Campaign, LedgerTx, Proposal
 from .zip321 import payment_uri
 
@@ -162,6 +169,9 @@ DISPUTED = "disputed"  # proposal flag: a payout's disputing weight reached the 
 PAID_DURING_DISPUTE = "paid_during_dispute"  # spend flag: paid while a dispute of an earlier payout was open
 PAID_AFTER_REVERSE = "paid_after_reverse"  # spend flag: paid after the committee reversed an earlier payout
 DISPUTE_MAX_BLOCKS = 100_000
+PAYOUT_NEEDS_PERIOD_SEAL = "payout_needs_period_seal"  # the campaign rule's name (fund file, CLI, docs/SEALING.md)
+PAID_WITHOUT_PERIOD_SEAL = "paid_without_period_seal"  # spend flag under it
+_PERIOD_LABEL_RE = re.compile(r"^[0-9A-Za-z][0-9A-Za-z._-]{0,31}$")
 
 
 def seal_reference(note: str) -> tuple[str, str] | None:
@@ -326,6 +336,63 @@ class DisputeRule:
         try:
             return cls(blocks=raw.get("blocks"), committee=tuple(raw["committee"]),
                        threshold_bps=raw.get("threshold_bps", 0), threshold_zat=raw.get("threshold_zat", 0))
+        except (TypeError, ValueError) as e:
+            raise ValueError(f"{where}: {e}") from None
+
+
+@dataclass(frozen=True)
+class PeriodSealRule:
+    """Optional campaign rule ``payout_needs_period_seal`` (off by default; docs/SEALING.md, logic core/audit_seal.py).
+
+    ``periods``: the reporting periods ``(label, from_height, to_height)``, boundaries inclusive as
+    ``python -m tools quarterly --from H --to H`` takes them; ``label`` is the folder of the period's seal under
+    ``docs/seals/`` (e.g. ``2026-Q4``). Periods do not overlap. A payout mined above a period's ``to`` must cite
+    the seal of the last such period; the periods are declared here, not read from the seals, so a period the
+    fund never sealed still counts as ended.
+    """
+
+    periods: tuple[tuple[str, int, int], ...]
+
+    def __post_init__(self) -> None:
+        out = []
+        for p in self.periods:
+            if not isinstance(p, (tuple, list)) or len(p) != 3:
+                raise ValueError("a period is (label, from_height, to_height)")
+            label, lo, hi = p
+            if not isinstance(label, str) or not _PERIOD_LABEL_RE.match(label):
+                raise ValueError(f"period label {label!r}: 1-32 characters of A-Z a-z 0-9 . _ -")
+            if any(isinstance(v, bool) or not isinstance(v, int) for v in (lo, hi)) or not 0 <= lo <= hi:
+                raise ValueError(f"period {label}: from and to must be block heights with from <= to")
+            out.append((label, lo, hi))
+        if not out:
+            raise ValueError("periods must list at least one period")
+        out.sort(key=lambda p: p[1])
+        if len({p[0] for p in out}) != len(out):
+            raise ValueError("two periods with the same label")
+        for a, b in zip(out, out[1:]):
+            if b[1] <= a[2]:
+                raise ValueError(f"periods {a[0]} and {b[0]} overlap")
+        object.__setattr__(self, "periods", tuple(out))
+
+    def ended(self, height: int) -> list[tuple[str, int, int]]:
+        """The periods that ended below ``height`` (their ``to`` < height), oldest first."""
+        return [p for p in self.periods if p[2] < height]
+
+    def to_dict(self) -> dict[str, Any]:
+        return {"periods": [{"period": lb, "from": lo, "to": hi} for lb, lo, hi in self.periods]}
+
+    @classmethod
+    def from_dict(cls, raw: Any, where: str = PAYOUT_NEEDS_PERIOD_SEAL) -> "PeriodSealRule":
+        """From a fund file: ``{"periods": [{"period": "2026-Q4", "from": H1, "to": H2}, ...]}``."""
+        if not isinstance(raw, dict) or set(raw) != {"periods"} or not isinstance(raw["periods"], list):
+            raise ValueError(f"{where} must be an object with a list periods")
+        try:
+            rows = []
+            for p in raw["periods"]:
+                if not isinstance(p, dict) or set(p) != {"period", "from", "to"}:
+                    raise ValueError("each period is {period, from, to}")
+                rows.append((p["period"], p["from"], p["to"]))
+            return cls(periods=tuple(rows))
         except (TypeError, ValueError) as e:
             raise ValueError(f"{where}: {e}") from None
 
@@ -683,7 +750,7 @@ def tally_all(
     proposals: Iterable[Proposal], ledger: Iterable[LedgerTx], tip_height: int, *, require_anchor: bool = False,
     rules: dict[str, Zip1016Rule] | None = None, vote_rules: dict[str, VoteRule] | None = None,
     seal_rules: dict[str, Any] | None = None, dispute_rules: dict[str, DisputeRule] | None = None,
-    dispute_seal: Any = None,
+    dispute_seal: Any = None, period_seals: dict[str, Any] | None = None,
 ) -> dict[int, Tally]:
     """Tally every proposal at once from the fund's ledger (all campaigns, all rows, each txid once).
 
@@ -695,11 +762,16 @@ def tally_all(
     ``dispute_rules``: optional ``{campaign_slug: DisputeRule}`` (rule ``dispute_window``); ``dispute_seal`` checks the
     seal a resolution names (in practice :class:`core.audit_seal.MorSeals`: its ``verify(ref, height)``; or a callable
     with those arguments). Without it every resolution is unsealed.
+    ``period_seals``: optional ``{campaign_slug: check}``, the rule ``payout_needs_period_seal``. ``check(ref, height)``
+    gets the receipt's :func:`core.memo.parse_period_seal` (or None) and the spend's height; it returns None when no
+    period has ended below that height, else a dict with ``ok`` and ``why``; without ``ok`` the payout is
+    ``paid_without_period_seal``.
     """
     ledger = unique_rows(ledger)
     rules = rules or {}
     vote_rules = vote_rules or {}
     seal_rules = seal_rules or {}
+    period_seals = period_seals or {}
     props = {p.id: p for p in proposals}
     results: dict[int, Tally] = {}
     w_cache: dict[tuple[str, int], dict[str, int]] = {}
@@ -895,6 +967,13 @@ def tally_all(
             entry["seal"] = seal_check(r.proposal.id, entry["milestone"], seal_reference(entry["note"]), h)
             if not entry["seal"].get("ok"):
                 entry["flag"] = PAID_WITHOUT_SEAL  # the milestone's report was not sealed (or the seal does not check)
+        period_check = period_seals.get(r.proposal.campaign_slug)
+        if period_check is not None and "flag" not in entry:
+            res = period_check(parse_period_seal(pm.text), h)
+            if res is not None:  # a reporting period ended below this payout
+                entry["period_seal"] = res
+                if not res.get("ok"):
+                    entry["flag"] = PAID_WITHOUT_PERIOD_SEAL  # the last period's outputs were not sealed first
         r.spends.append(entry)
         if _confirmed(t) and "flag" not in entry:
             r.spent_zat += t.amount_zat

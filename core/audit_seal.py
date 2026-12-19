@@ -209,6 +209,176 @@ def load_mor(proof_paths: Iterable[str | Path], seals_path: str | Path) -> MorSe
     return MorSeals(load_proofs(proof_paths), seal_txs_from_doc(json.loads(Path(seals_path).read_text(encoding="utf-8"))))
 
 
+# --- payouts cite the last period seal (rule payout_needs_period_seal) ------------------------------------------
+
+SEALS_MANIFEST_FORMAT = "ashyq-qor-seals/1"  # tools/seal.py writes it: docs/seals/<period>/manifest.json
+MANIFEST_NAME = "manifest.json"
+
+PERIOD_WHY = {
+    "no_reference": "the receipt does not end with SEAL:<seal txid>:<manifest root>",
+    "no_manifest": "the period has no readable seal manifest",
+    "manifest_other_period": "the manifest is not this period's",
+    "report_not_sealed": "the period's quarterly report is not in the sealed manifest",
+    "file_changed": "a sealed file does not match its manifest and Mör proof",
+    "no_seal_list": "the manifest has no readable seal list",
+    "seal_tx_unknown": "the seal transaction is not in the sealer's exported seal list",
+    "root_not_in_memo": "the seal transaction's memo does not commit to the manifest root",
+    "seal_not_mined": "the seal transaction is not mined",
+    "block_mismatch": "the seal list and the manifest name different blocks",
+    "sealed_before_period_end": "the seal was mined before the period ended",
+    "other_period": "the receipt cites the seal of another period",
+    "wrong_seal": "the receipt cites a seal transaction that is not the period's",
+    "root_mismatch": "the receipt's root is not the manifest root",
+    "sealed_after_payment": "the seal was mined in the payout's block or later",
+    "earlier_period_unsealed": "an earlier ended period has no verified seal before the payout",
+}
+
+
+def _commit(data: bytes, salt: str | None) -> str:
+    """Mör's commitment: sha256(salt || bytes), or sha256(bytes) unsalted (mor/hashing.py)."""
+    h = hashlib.sha256()
+    if salt:
+        h.update(bytes.fromhex(salt))
+    h.update(data)
+    return h.hexdigest()
+
+
+def sealed_file_problem(sealdir: Path, f: dict[str, Any], root: str | None, txid: str) -> str:
+    """One file of a seal manifest against its bytes and Mör proof: '' when it checks, else why not."""
+    p = sealdir / str(f.get("file", ""))
+    if not p.is_file():
+        return "file missing"
+    data = p.read_bytes()
+    if hashlib.sha256(data).hexdigest() != f.get("sha256"):
+        return "changed since it was sealed (sha256 differs from the manifest)"
+    try:
+        proof = json.loads((sealdir / str(f.get("proof", ""))).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return "proof missing or unreadable"
+    try:
+        c = _commit(data, proof.get("salt"))
+    except ValueError:
+        return "proof salt is not hex"
+    if c != proof.get("commitment") or c != f.get("commitment"):
+        return "the file does not match its proof's commitment"
+    try:
+        r = root_from_path(c, int(proof["index"]), int(proof["size"]), list(proof["path"]))
+    except (KeyError, TypeError, ValueError):
+        r = None
+    if r is None or r != proof.get("root") or r != root:
+        return "the proof's Merkle path does not rebuild the manifest's root"
+    if int(proof["index"]) + 1 != f.get("leaf") or int(proof["size"]) != f.get("leaves"):
+        return "leaf position differs from the manifest"
+    if txid and proof_txid(proof) != txid:
+        return "the proof names another seal transaction"
+    return ""
+
+
+def quarterly_report_name(from_height: int, to_height: int) -> str:
+    """The file name ``python -m tools quarterly --from H --to H`` writes (tools/quarterly.py ``write``)."""
+    return f"quarterly-{from_height}-{to_height}.md"
+
+
+class PeriodSeals:
+    """The check of rule ``payout_needs_period_seal`` for one campaign: ``check(ref, height)`` for ``tally_all``.
+
+    ``rule``: a :class:`core.governance.PeriodSealRule` (the declared periods). ``seals_dir``: the folder holding one
+    sealed period per sub-folder, ``<label>/manifest.json`` as ``python -m tools seal`` writes it (docs/seals/).
+    Offline: the manifest's files, their Mör proofs and the exported seal list ``seals.json`` beside them.
+    """
+
+    def __init__(self, rule: Any, seals_dir: str | Path):
+        self.rule = rule
+        self.dir = Path(seals_dir)
+        self._ev: dict[str, dict[str, Any]] = {}
+
+    def evidence(self, label: str, lo: int, hi: int) -> dict[str, Any]:
+        """Is period ``label`` (blocks lo..hi) sealed: its manifest intact, holding its quarterly report, and its
+        root in the memo of a mined seal transaction above ``hi``? Cached per period."""
+        if label not in self._ev:
+            self._ev[label] = dict(self._evidence(label, lo, hi), period=label)
+        return self._ev[label]
+
+    def _evidence(self, label: str, lo: int, hi: int) -> dict[str, Any]:
+        sealdir = self.dir / label
+        try:
+            m = json.loads((sealdir / MANIFEST_NAME).read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return {"ok": False, "why": "no_manifest"}
+        if not isinstance(m, dict) or m.get("format") != SEALS_MANIFEST_FORMAT or m.get("period") != label:
+            return {"ok": False, "why": "manifest_other_period"}
+        root, txid = str(m.get("root") or ""), str(m.get("txid") or "").lower()
+        out: dict[str, Any] = {"ok": False, "txid": txid, "root": root}
+        files = [f for f in m.get("files") or [] if isinstance(f, dict)]
+        want = quarterly_report_name(lo, hi)
+        if not any(str(f.get("file", "")).rsplit("/", 1)[-1] == want for f in files):
+            return dict(out, why="report_not_sealed", detail=want)
+        for f in files:  # every sealed file, the report among them
+            problem = sealed_file_problem(sealdir, f, root, txid)
+            if problem:
+                return dict(out, why="file_changed", detail=f"{f.get('file')}: {problem}")
+        try:
+            txs = seal_txs_from_doc(json.loads((sealdir / str(m.get("seal_list") or "")).read_text(encoding="utf-8")))
+        except (OSError, ValueError):
+            return dict(out, why="no_seal_list")
+        tx = txs.get(txid)
+        if not _HEX64.match(txid) or tx is None:
+            return dict(out, why="seal_tx_unknown")
+        if seal_memo_root(str(tx.get("memo") or "")) != (root, int(m.get("leaves") or 0)):
+            return dict(out, why="root_not_in_memo")
+        h = tx.get("height")
+        if not isinstance(h, int):
+            return dict(out, why="seal_not_mined")
+        if h != m.get("block"):
+            return dict(out, why="block_mismatch", seal_height=h)
+        if h <= hi:
+            return dict(out, why="sealed_before_period_end", seal_height=h)
+        return dict(out, ok=True, why="", seal_height=h)
+
+    def __call__(self, ref: tuple[str, str] | None, height: int) -> dict[str, Any] | None:
+        ended = self.rule.ended(height)
+        if not ended:
+            return None  # no period has ended below this payout: nothing to cite yet
+        label, lo, hi = ended[-1]
+        ev = self.evidence(label, lo, hi)
+        base = {"ok": False, "period": label}
+        if ref is None:
+            return dict(base, why="no_reference")
+        txid, root = ref
+        base.update(txid=txid, root=root)
+        if ev.get("txid") is not None and txid != ev["txid"]:
+            others = [p for p in ended[:-1] if self.evidence(*p).get("txid") == txid]
+            return dict(base, why="other_period" if others else "wrong_seal")
+        if not ev["ok"]:
+            return dict(base, why=ev["why"], **({"detail": ev["detail"]} if "detail" in ev else {}))
+        if root != ev["root"]:
+            return dict(base, why="root_mismatch")
+        if ev["seal_height"] >= height:
+            return dict(base, why="sealed_after_payment", seal_height=ev["seal_height"])
+        for p in ended[:-1]:  # the periods before it: each sealed before this payout too
+            e = self.evidence(*p)
+            if not e["ok"] or e["seal_height"] >= height:
+                return dict(base, why="earlier_period_unsealed", detail=p[0])
+        return dict(base, ok=True, why="", seal_height=ev["seal_height"])
+
+
+def load_period_seals(rules: dict[str, Any], seals_dir: str | Path) -> dict[str, PeriodSeals]:
+    """``{slug: PeriodSeals}`` from ``{slug: PeriodSealRule}``, all reading one seals folder."""
+    return {s: PeriodSeals(r, seals_dir) for s, r in rules.items()}
+
+
+def period_seal_line(slug: str, checked: list[dict[str, Any]]) -> tuple[str, bool, str]:
+    """The audit line of one campaign under the rule: every payout after an ended period cites its verified seal.
+    ``checked``: ``{"txid", "period_seal"}`` per payout that needed a seal."""
+    bad = [c for c in checked if not c["period_seal"].get("ok")]
+    name = f"{slug}: payouts cite the last period seal"
+    if not bad:
+        return (name, True, f"{len(checked)} payout(s) after an ended period, each citing its verified seal"
+                if checked else "no payout after an ended period")
+    return (name, False, "paid without the period seal: " + ", ".join(
+        f"{c['txid'][:12]} {c['period_seal'].get('period')} ({c['period_seal']['why']})" for c in bad))
+
+
 def seal_check_line(pid: int, t: dict[str, Any]) -> tuple[str, bool, str]:
     """The audit line of one proposal under the rule: every milestone payout has a verified seal."""
     sealed = [s for s in t["spends"] if "seal" in s]

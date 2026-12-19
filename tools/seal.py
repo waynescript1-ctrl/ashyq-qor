@@ -36,7 +36,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable
 
-from core.audit_seal import root_from_path, seal_memo_root, seal_txs_from_doc
+from core.audit_seal import seal_memo_root, seal_txs_from_doc, sealed_file_problem
 
 ROOT = Path(__file__).resolve().parent.parent
 SEALS_DIR = ROOT / "docs" / "seals"
@@ -326,34 +326,14 @@ def verify_period(sealdir: Path) -> tuple[bool, list[str]]:
 
 
 def _check_file(sealdir: Path, f: dict[str, Any], root: str | None, txid: str) -> str:
-    p = sealdir / str(f.get("file", ""))
-    if not p.is_file():
-        return "file missing"
-    data = p.read_bytes()
-    if hashlib.sha256(data).hexdigest() != f.get("sha256"):
-        return "changed since it was sealed (sha256 differs from the manifest)"
-    try:
-        proof = json.loads((sealdir / str(f.get("proof", ""))).read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return "proof missing or unreadable"
-    try:
-        c = _commit(data, proof.get("salt"))
-    except ValueError:
-        return "proof salt is not hex"
-    if c != proof.get("commitment") or c != f.get("commitment"):
-        return "the file does not match its proof's commitment"
-    try:
-        r = root_from_path(c, int(proof["index"]), int(proof["size"]), list(proof["path"]))
-    except (KeyError, TypeError, ValueError):
-        r = None
-    if r is None or r != proof.get("root") or r != root:
-        return "the proof's Merkle path does not rebuild the manifest's root"
-    if int(proof["index"]) + 1 != f.get("leaf") or int(proof["size"]) != f.get("leaves"):
-        return "leaf position differs from the manifest"
-    ptx = str(proof.get("txid") or (proof.get("sealed") or {}).get("txid") or "").lower()
-    if txid and ptx != txid:
-        return "the proof names another seal transaction"
-    return ""
+    """One manifest file against its bytes and proof ('' when it checks); shared with the rule
+    ``payout_needs_period_seal`` (core/audit_seal.py)."""
+    return sealed_file_problem(sealdir, f, root, txid)
+
+
+def load_manifest(period: str, base: Path = SEALS_DIR) -> dict[str, Any]:
+    """Read helper: the manifest of one sealed period (``docs/seals/<period>/manifest.json``)."""
+    return json.loads((Path(base) / period / MANIFEST).read_text(encoding="utf-8"))
 
 
 def cmd_verify(a: argparse.Namespace) -> int:

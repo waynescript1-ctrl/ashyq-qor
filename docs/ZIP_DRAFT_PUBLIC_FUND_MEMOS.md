@@ -197,6 +197,21 @@ Readers take them with the same tolerance as votes (spaces and tabs around field
 prefix, marker, slug, code, reason, decision, `MOR1`, hex and key); hex is compared in lower case.
 A `resolve` with `none` is a valid memo that names no seal. Anything else is not a dispute memo.
 
+A spend's receipt MAY end with the seal of the last reporting period's public outputs (optional
+campaign rule `payout_needs_period_seal`, below). It is the receipt's last word, written by the sender
+in lower-case hex; it is part of `text` for every other reader:
+
+```abnf
+sealed-text  = [ text SP ] period-seal               ; the receipt of a spend that cites a period seal
+period-seal  = %s"SEAL:" 64HEXLC ":" 64HEXLC          ; Mör seal txid : Merkle root of the period's manifest
+```
+
+A reader takes the reference only from the last word of the receipt (after a space, a tab, or the `|`
+that ends a `milestone-ref`), case-sensitive (`SEAL` upper-case, hex lower-case), with trailing spaces
+ignored; a `SEAL:` word anywhere else, in upper-case hex, or of the wrong length is ordinary text. It
+takes 135 bytes (with its space), so a spend under a proposal that cites it still has at least 309
+bytes for the receipt. A sender that cuts a long receipt cuts the text before it, never the seal word.
+
 Size bounds that follow from the grammar, with a 48-character slug and a 9-digit proposal id:
 a vote memo is at most 102 bytes (106 with `abstain`), a delegation 97 bytes, an anchor 133 bytes,
 a dispute 117 bytes, a resolution 244 bytes; a donation leaves at least 450 bytes for
@@ -481,6 +496,27 @@ resolution by a committee code in the proposal's `conflicted_codes` or `recipien
 votes and earlier payouts are never changed by disputes; they are added next to them. Reference:
 `core/disputes.py`, [DISPUTES.md](DISPUTES.md).
 
+**Payouts cite the last period seal (optional campaign rule `payout_needs_period_seal`).** A fund MAY
+publish, per campaign, its reporting periods: a label and the block heights `from`..`to` (inclusive,
+not overlapping) that its quarterly report covers, the report being named
+`quarterly-<from>-<to>.md`. At the end of a period the fund seals the period's public outputs as one
+Mör batch (one memo `MOR1|<root>|B<n>`) and publishes a manifest: each file's SHA-256, salted
+commitment, Merkle proof, the root, the seal txid and its block, plus the sealer's exported seal
+list. Under the rule every spend of the campaign (under a proposal or not) mined at a height h above
+the `to` of some period MUST end its receipt with `SEAL:<seal txid>:<root>` of the last period
+whose `to` is below h, and a reader MUST flag it `paid_without_period_seal` (a spend under a proposal
+is then not counted; the check comes after `paid_without_sealed_report`) unless: the txid and root are
+those of that period's manifest (another period's seal is `other_period`, a seal of no period
+`wrong_seal`, another root `root_mismatch`); every file of the manifest matches its bytes and its
+proof rebuilds the root, and the period's quarterly report is among them; the seal list holds that
+txid with the memo `MOR1|<root>|B<leaves>`, mined at the manifest's block, above `to`; the seal was
+mined below h (`sealed_after_payment`); and every earlier period is sealed the same way below h
+(`earlier_period_unsealed`). A spend at or below the first period's `to` needs no seal. The periods
+are declared by the fund, not read from the seals, so a period that was never sealed still ends.
+Without the rule the word is ordinary receipt text. The seal list is the sealer's export; a reader
+who does not trust it confirms the txid and height with the sealer's viewing key. Reference:
+`core/audit_seal.py` (`PeriodSeals`), [SEALING.md](SEALING.md#payouts-cite-the-last-seal).
+
 **Vote payment.** A vote is a shielded payment to a fund address with the vote memo. The
 reference implementation asks for 10 000 zatoshi. The tally does not depend on the vote's
 amount; its coins are part of what the fund received.
@@ -677,6 +713,12 @@ code's score. Checked by `tests/test_review_draw.py`.
 memo; `word`: the reason or the decision; `seal`: the seal field). An AQ1 fund reader gets `foreign`
 for every one of them. Checked by `tests/test_disputes.py`.
 
+`memo-period-seal-encode` and `memo-period-seal`: spends that cite the seal of the last period
+(`spend_memo(..., period_seal=[txid, root])`) and what a reader takes as the reference (`seal` null:
+the receipt cites no period seal; the memo is an ordinary spend either way). The seal is the fund's
+real 2026-Q4 seal ([seals/2026-Q4/manifest.json](seals/2026-Q4/manifest.json)). Checked by
+`tests/test_period_seal.py`.
+
 `memo-service-encode` and `memo-service`: service memos as the sender writes them, and what a
 service reader gets (`result` null: not a service memo; `aq1_kind`: what an AQ1 fund reader gets for
 the same text). Checked by `tests/test_memo_vectors.py`.
@@ -852,6 +894,22 @@ the same text). Checked by `tests/test_memo_vectors.py`.
 {"memo": "AQ1 BRF auyl-mektep ru 7KQ2M9XDAB", "result": null, "aq1_kind": "foreign"}
 {"memo": "AQ1 RPT auyl-mektep:P2 ru 7KQ2M9XDAB", "result": null, "aq1_kind": "foreign"}
 {"memo": "AQ1|auyl-mektep|7KQ2M9XD|", "result": null, "aq1_kind": "donation"}
+```
+
+```json memo-period-seal-encode
+{"args": ["grants-q1", "invoice 7, first tranche"], "kwargs": {"proposal_id": 3, "milestone": 1, "period_seal": ["85baacf915970db92a149750a0feb67757f2c200747417d6b3a4a8f0b369f89d", "48a672f3bfc8798e1b4ac874f34ef88670e4b81575c814324d3c9fe66a9ac662"]}, "memo": "AQ1|grants-q1|OUT|P3|M1|invoice 7, first tranche SEAL:85baacf915970db92a149750a0feb67757f2c200747417d6b3a4a8f0b369f89d:48a672f3bfc8798e1b4ac874f34ef88670e4b81575c814324d3c9fe66a9ac662", "bytes": 183}
+{"args": ["grants-q1", "rent, December"], "kwargs": {"period_seal": ["85baacf915970db92a149750a0feb67757f2c200747417d6b3a4a8f0b369f89d", "48a672f3bfc8798e1b4ac874f34ef88670e4b81575c814324d3c9fe66a9ac662"]}, "memo": "AQ1|grants-q1|OUT|rent, December SEAL:85baacf915970db92a149750a0feb67757f2c200747417d6b3a4a8f0b369f89d:48a672f3bfc8798e1b4ac874f34ef88670e4b81575c814324d3c9fe66a9ac662", "bytes": 167}
+```
+
+```json memo-period-seal
+{"memo": "AQ1|grants-q1|OUT|P3|M1|invoice 7 SEAL:85baacf915970db92a149750a0feb67757f2c200747417d6b3a4a8f0b369f89d:48a672f3bfc8798e1b4ac874f34ef88670e4b81575c814324d3c9fe66a9ac662", "kind": "spend", "seal": "SEAL:85baacf915970db92a149750a0feb67757f2c200747417d6b3a4a8f0b369f89d:48a672f3bfc8798e1b4ac874f34ef88670e4b81575c814324d3c9fe66a9ac662"}
+{"memo": "AQ1|grants-q1|OUT|rent SEAL:85baacf915970db92a149750a0feb67757f2c200747417d6b3a4a8f0b369f89d:48a672f3bfc8798e1b4ac874f34ef88670e4b81575c814324d3c9fe66a9ac662  ", "kind": "spend", "seal": "SEAL:85baacf915970db92a149750a0feb67757f2c200747417d6b3a4a8f0b369f89d:48a672f3bfc8798e1b4ac874f34ef88670e4b81575c814324d3c9fe66a9ac662"}
+{"memo": "AQ1|grants-q1|OUT|P3|M2|SEAL:85baacf915970db92a149750a0feb67757f2c200747417d6b3a4a8f0b369f89d:48a672f3bfc8798e1b4ac874f34ef88670e4b81575c814324d3c9fe66a9ac662", "kind": "spend", "seal": "SEAL:85baacf915970db92a149750a0feb67757f2c200747417d6b3a4a8f0b369f89d:48a672f3bfc8798e1b4ac874f34ef88670e4b81575c814324d3c9fe66a9ac662"}
+{"memo": "AQ1|grants-q1|OUT|P3|SEAL:85baacf915970db92a149750a0feb67757f2c200747417d6b3a4a8f0b369f89d:48a672f3bfc8798e1b4ac874f34ef88670e4b81575c814324d3c9fe66a9ac662 invoice 7", "kind": "spend", "seal": null}
+{"memo": "AQ1|grants-q1|OUT|P3|invoice 7 SEAL:85BAACF915970DB92A149750A0FEB67757F2C200747417D6B3A4A8F0B369F89D:48a672f3bfc8798e1b4ac874f34ef88670e4b81575c814324d3c9fe66a9ac662", "kind": "spend", "seal": null}
+{"memo": "AQ1|grants-q1|OUT|P3|invoice 7 seal:85baacf915970db92a149750a0feb67757f2c200747417d6b3a4a8f0b369f89d:48a672f3bfc8798e1b4ac874f34ef88670e4b81575c814324d3c9fe66a9ac662", "kind": "spend", "seal": null}
+{"memo": "AQ1|grants-q1|OUT|P3|invoice 7 SEAL:85baacf915970db92a149750a0feb67757f2c200747417d6b3a4a8f0b369f89d", "kind": "spend", "seal": null}
+{"memo": "AQ1|grants-q1|OUT|P3|invoice 7 xSEAL:85baacf915970db92a149750a0feb67757f2c200747417d6b3a4a8f0b369f89d:48a672f3bfc8798e1b4ac874f34ef88670e4b81575c814324d3c9fe66a9ac662", "kind": "spend", "seal": null}
 ```
 
 ## Open questions
