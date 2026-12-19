@@ -400,12 +400,16 @@ def test_guard_rejection_publishes_the_template(tmp_path):
 
 
 def test_guard_limits_are_the_documented_ones():
-    """What the guard does NOT catch (docs/THREAT_MODEL.md, "What we do not protect against"):
-    it compares sets of tokens, so swapping two numbers that are both in the text, or a number written
-    in words, passes. The numbers stay recomputable: the template and the audit are published with it."""
-    swapped = TEMPLATE.replace("yes 1.95", "yes @@").replace("no 0.15", "no 1.95").replace("@@", "0.15")
-    assert inf.guard(TEMPLATE, swapped, "en")[0]
-    assert inf.guard(TEMPLATE, TEMPLATE + " Fifty people helped.", "en")[0]
+    """What the guard does NOT catch (docs/THREAT_MODEL.md, "What we do not protect against"; the full
+    list is in docs/AI_HELPER.md): two numbers swapped between places that have no key word of their own
+    (voter counts), a negation, vague quantity words. Swapped amounts next to yes / no, raised / spent /
+    balance, and numbers in words are caught. The template and the audit are published with every report."""
+    swapped_amounts = TEMPLATE.replace("yes 1.95", "yes @@").replace("no 0.15", "no 1.95").replace("@@", "0.15")
+    assert not inf.guard(TEMPLATE, swapped_amounts, "en")[0]
+    assert not inf.guard(TEMPLATE, TEMPLATE + " Fifty people helped.", "en")[0]
+    swapped_voters = TEMPLATE.replace("voters: 3", "voters: @").replace("voters: 1", "voters: 3").replace("@", "1")
+    assert inf.guard(TEMPLATE, swapped_voters, "en")[0]
+    assert inf.guard(TEMPLATE, TEMPLATE + " A few donors gave more than once.", "en")[0]
 
 
 # --- what leaves the machine for a model (Overpay) -----------------------------------------------
