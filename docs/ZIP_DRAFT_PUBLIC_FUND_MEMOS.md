@@ -33,7 +33,8 @@ described in BCP 14 [RFC 2119, RFC 8174] when, and only when, they appear in all
 ## Abstract
 
 This proposal defines a text format for Zcash memos sent to and from a fund that publishes its
-viewing key: donations, spends (optionally under a proposal), votes and proposal anchors. It
+viewing key: donations, spends (optionally under a proposal and one of its milestones), votes and
+proposal anchors, plus two service memos that buy a plain-language report or a pre-vote brief. It
 defines how donor codes are derived from a secret vote key so that public codes cannot be used to
 vote by anyone else, and how anyone holding the viewing key computes the same tally. It gives
 wallet recommendations for ZIP 321 payment links that carry such memos, privacy and security
@@ -52,6 +53,19 @@ explorer label rows, and lets two independent auditors get the same totals and t
 result from the same chain data. Voting needs one more piece: donor codes are public to every key
 holder, so a vote must prove knowledge of something that is not public. A hash chain over a
 secret seed does this without any new cryptography on chain.
+
+Zcash's own development funding shows the same gap at a larger scale. ZIP 1014
+(https://zips.z.cash/zip-1014) asks Dev Fund recipients for quarterly reports and conflict-of-interest
+disclosure, but gives them no on-chain format. ZIP 2001 (https://zips.z.cash/zip-2001) created the
+lockbox as a value pool with no way to withdraw, and ZIP 1015 (https://zips.z.cash/zip-1015) directs
+12% of the block subsidy into it while stating that no disbursement mechanism is defined. ZIP 1016
+(https://zips.z.cash/zip-1016) proposes a coinholder-controlled fund with votes, a review period, a
+quorum, a key-holder veto and milestone payments, and ZIP 271 (https://zips.z.cash/zip-0271) moves the
+lockbox balance to a 2-of-3 multisig. In all of them the link from a decision to a payment, and from a
+payment to its milestone, is kept off chain. This draft is a small, memo-level piece of that link that
+any fund can use today: a proposal's text pinned by hash, votes that anyone can recount, and spends
+that name the proposal and the milestone they pay. It does not replace coinholder voting or
+multisig custody.
 
 The format is implemented in the Ashyq Qor project and exercised end to end on a private regtest
 chain with real zecd wallets. Its known problems and open choices are listed under Open questions.
@@ -97,7 +111,7 @@ exactly this form.
 aq1-memo     = donation / spend / vote / anchor
 
 donation     = prefix SEP slug SEP donor-code SEP [ text ]
-spend        = prefix SEP slug SEP %s"OUT" SEP [ proposal-ref SEP ] text
+spend        = prefix SEP slug SEP %s"OUT" SEP [ proposal-ref SEP [ milestone-ref SEP ] ] text
 vote         = prefix SEP slug SEP %s"VOTE" SEP proposal-ref SEP donor-code SEP choice SEP level "." vote-key
 anchor       = prefix SEP slug SEP %s"PROP" SEP proposal-ref SEP digest
 
@@ -116,6 +130,7 @@ crockford    = DIGIT / %x41-48 / %x4A-4B / %x4D-4E / %x50-54 / %x56-5A
 
 proposal-ref = %s"P" proposal-id
 proposal-id  = %x31-39 0*8DIGIT                      ; 1 .. 999999999, no leading zero
+milestone-ref = %s"M" %x31-39 [ DIGIT ]              ; M1 .. M99, only after a proposal-ref
 
 choice       = %s"yes" / %s"no"
 level        = "0" / ( %x31-39 0*2DIGIT )            ; no leading zero; valid levels are 0..64
@@ -171,7 +186,8 @@ U+0020 and U+0009 only; "Unicode trim" means removing leading and trailing chara
 8. **Spend.** If the marker upper-cased is `OUT`: if the rest matches
    `[Pp] proposal-id *(SP/HTAB) "|" *(SP/HTAB) receipt`, the result is a spend under that
    proposal with that receipt (Unicode-trimmed); otherwise a spend with the rest as receipt
-   (which MAY be empty when read).
+   (which MAY be empty when read). A milestone is not a separate field for this step: it stays at
+   the start of the receipt and is read by the tally (Spends under a proposal).
 9. **Vote.** If the marker upper-cased is `VOTE`: the rest MUST be ASCII and split at every `|`
    into exactly four trimmed fields: a proposal id with an optional `P`/`p`; a donor code
    (normalised as in step 11); `yes` or `no` in any case; and, after upper-casing,
@@ -230,11 +246,14 @@ service that builds vote links needs only the key being revealed. The seed MAY b
 
 A proposal has the fields `id` (positive integer), `campaign_slug`, `title_kk`, `title_ru`,
 `title_en`, `amount_zat`, `recipient`, `deadline_height`, `created_at`, and optionally
-`quorum_bps` (0..10000). The title fields are the reference implementation's three languages; a
+`quorum_bps` (0..10000), `disclosure_kk`, `disclosure_ru`, `disclosure_en` (a conflict-of-interest
+statement, at most 600 characters each) and `milestones` (a list of at most 12 objects with
+`title_kk`, `title_ru`, `title_en` and `amount_zat`, adding up to `amount_zat`). The title fields are the reference implementation's three languages; a
 different deployment would change the field set, and with it every digest (Open questions).
 
 Its digest is the lower-case hex SHA-256 of the UTF-8 bytes of its canonical JSON: all fields
-except `created_at`, and without `quorum_bps` when it is 0; keys sorted; separators `", "` and
+except `created_at`, and without each of `quorum_bps`, `disclosure_*` and `milestones` when it is 0
+or empty (so digests of proposals written before these fields existed do not change); keys sorted; separators `", "` and
 `": "`; non-ASCII characters written as themselves, not escaped. (This is Python's
 `json.dumps(doc, sort_keys=True, ensure_ascii=False)`.)
 
@@ -311,7 +330,15 @@ ended in any status other than `approved`. A spend under an approved proposal is
 `before_deadline` if mined at or below `deadline_height`, and `before_finality` if mined at or
 below `deadline_height + 10` (an unmined spend counts as mined at tip + 1): it was paid before
 the result was final. Unflagged confirmed spends add up to `spent_zat`;
-if `spent_zat > amount_zat` the proposal is flagged `over_amount`. Flags record what happened;
+if `spent_zat > amount_zat` the proposal is flagged `over_amount`.
+
+**Milestones.** If the receipt of a spend under a proposal matches
+`[Mm] %x31-39 [DIGIT] *(SP/HTAB) "|" *(SP/HTAB) note`, the spend names milestone `n` and its note is
+the rest. A milestone number above the proposal's number of milestones is flagged
+`unknown_milestone` and not counted (this check comes right after `wrong_campaign`). An unflagged
+confirmed spend adds to its milestone's `spent_zat` as well; if any milestone's `spent_zat` exceeds
+its `amount_zat` the proposal is flagged `over_milestone`. `M0`, three digits, or `M<n>|` without a
+proposal reference are not milestones: they stay part of the receipt. Flags record what happened;
 the chain cannot stop a fund from spending.
 
 **Vote payment.** A vote is a shielded payment to a fund address with the vote memo. The
@@ -339,6 +366,30 @@ These are recommendations for any wallet; they are not specific to AQ1.
 7. **Senders of links** SHOULD use one recipient, lower-case parameter names, a canonical amount,
    unpadded base64url, and no empty `label=`/`message=`, since some wallets refuse these even
    where ZIP 321 allows them.
+
+### Service memos: paid report and pre-vote brief
+
+A service that sells a plain-language report of a fund's books (or a brief of one proposal before a
+vote) is paid to its own shielded address with one of these memos. They are not AQ1 fund memos:
+they contain no `|`, so an AQ1 reader classifies them as `foreign` and they never count as a
+donation or a vote of any campaign.
+
+```abnf
+service-memo = report / brief
+report       = %s"AQ1" SP %s"RPT" SP slug SP lang SP nonce
+brief        = %s"AQ1" SP %s"BRF" SP slug ":" proposal-ref SP lang SP nonce
+lang         = %s"kk" / %s"ru" / %s"en"
+nonce        = 10crockford                           ; 50 random bits, one per quote
+```
+
+Reading: decode the memo field as in step 1 above and Unicode-trim it. The text MUST be ASCII and
+at most 120 characters, and MUST match, case-insensitively, `AQ1`, the word `RPT` or `BRF`, and
+three more fields, all separated by one or more spaces or tabs. Then: the target is lower-cased; for
+`BRF` it MUST be `slug ":" ["P"/"p"] proposal-id`, for `RPT` it MUST be a `slug`; the language is
+lower-cased and MUST be `kk`, `ru` or `en`; the nonce is upper-cased with `I` and `L` mapped to `1` and
+`O` to `0` and MUST then be 10 Crockford characters. Anything else is not a service memo. The amount
+asked for in the reference implementation is 100 000 zatoshi; how underpayment, top-ups and repeats
+of a nonce are handled is service policy, not part of this format.
 
 ## Privacy considerations
 
@@ -410,11 +461,15 @@ In this repository (MIT):
 | Row classification by direction | `core/sync.py` (`classify_tx`), `core/chain_zecd.py` (self-transfers) |
 | ZIP 321 links, base64url memo, wallet compatibility checks | `core/zip321.py` |
 | Independent audit from viewing-key rows | `core/audit.py` |
+| Milestones of a spend under a proposal | `core/governance.py` (`_MILESTONE_RE`, `tally_all`) |
+| Service memos (paid report, pre-vote brief) | `core/paid_report.py` (`report_memo`, `brief_memo`, `parse_paid_memo`) |
+| A new fund's configuration (campaign, presets) | `tools/newfund.py` ([ADOPT.md](ADOPT.md)) |
 
 Commands:
 
 ```bash
-pytest tests/test_zip_draft_vectors.py          # the vectors on this page, against core/
+pytest tests/test_zip_draft_vectors.py          # the aq1-* vectors on this page, against core/
+pytest tests/test_memo_vectors.py               # the memo-* vectors (milestones, service memos)
 pytest tests/unit/test_memo.py tests/unit/test_governance.py tests/unit/test_zip321.py
 python -m tools redteam                          # forged, replayed, late, confusable and oversized memos
 python -m core.audit verify --mock               # recompute totals and tallies from rows only
@@ -438,6 +493,14 @@ N times `x`.
 `aq1-digest`: a proposal, its digest and its anchor memo.
 
 `aq1-check-symbol`: Crockford check symbols.
+
+`memo-milestone`: a spend memo, what an AQ1 reader gets, and the milestone the tally reads from its
+receipt (`milestone` absent: not a milestone; `note`: the receipt without the milestone label).
+Checked by `tests/test_memo_vectors.py`.
+
+`memo-service-encode` and `memo-service`: service memos as the sender writes them, and what a
+service reader gets (`result` null: not a service memo; `aq1_kind`: what an AQ1 fund reader gets for
+the same text). Checked by `tests/test_memo_vectors.py`.
 
 ```json aq1-encode
 {"fn": "donation_memo", "args": ["baspana-almaty", "7kq2-m9xd", ""], "kwargs": {}, "memo": "AQ1|baspana-almaty|7KQ2M9XD|", "bytes": 28, "zip321_memo": "QVExfGJhc3BhbmEtYWxtYXR5fDdLUTJNOVhEfA"}
@@ -511,6 +574,34 @@ N times `x`.
 {"code": "00000000", "check": "0"}
 ```
 
+```json memo-milestone
+{"memo": "AQ1|grants-q1|OUT|P3|M1|invoice 7, first tranche", "kind": "spend", "slug": "grants-q1", "proposal": 3, "text": "M1|invoice 7, first tranche", "milestone": 1, "note": "invoice 7, first tranche"}
+{"memo": "AQ1|grants-q1|OUT|P3|m2 | final report", "kind": "spend", "slug": "grants-q1", "proposal": 3, "text": "m2 | final report", "milestone": 2, "note": "final report"}
+{"memo": "AQ1|grants-q1|OUT|P3|M0|x", "kind": "spend", "slug": "grants-q1", "proposal": 3, "text": "M0|x"}
+{"memo": "AQ1|grants-q1|OUT|P3|M100|x", "kind": "spend", "slug": "grants-q1", "proposal": 3, "text": "M100|x"}
+{"memo": "AQ1|grants-q1|OUT|M1|x", "kind": "spend", "slug": "grants-q1", "text": "M1|x"}
+```
+
+```json memo-service-encode
+{"fn": "report_memo", "args": ["auyl-mektep", "ru", "7kq2m9xdab"], "memo": "AQ1 RPT auyl-mektep ru 7KQ2M9XDAB"}
+{"fn": "brief_memo", "args": ["auyl-mektep", 2, "kk", "7KQ2M9XDAB"], "memo": "AQ1 BRF auyl-mektep:P2 kk 7KQ2M9XDAB"}
+```
+
+```json memo-service
+{"memo": "AQ1 RPT auyl-mektep ru 7KQ2M9XDAB", "result": {"kind": "report", "campaign": "auyl-mektep", "proposal": null, "lang": "ru", "nonce": "7KQ2M9XDAB"}, "aq1_kind": "foreign"}
+{"memo": "aq1  rpt  Auyl-Mektep  RU  7kq2m9xdab", "result": {"kind": "report", "campaign": "auyl-mektep", "proposal": null, "lang": "ru", "nonce": "7KQ2M9XDAB"}, "aq1_kind": "foreign"}
+{"memo": "AQ1 RPT auyl-mektep ru OKQ2M9XDAB", "result": {"kind": "report", "campaign": "auyl-mektep", "proposal": null, "lang": "ru", "nonce": "0KQ2M9XDAB"}, "aq1_kind": "foreign"}
+{"memo": "AQ1 BRF auyl-mektep:P2 kk 7KQ2M9XDAB", "result": {"kind": "brief", "campaign": "auyl-mektep", "proposal": 2, "lang": "kk", "nonce": "7KQ2M9XDAB"}, "aq1_kind": "foreign"}
+{"memo": "AQ1 BRF auyl-mektep:2 en 7KQ2M9XDAB", "result": {"kind": "brief", "campaign": "auyl-mektep", "proposal": 2, "lang": "en", "nonce": "7KQ2M9XDAB"}, "aq1_kind": "foreign"}
+{"memo": "AQ1 RPT auyl-mektep de 7KQ2M9XDAB", "result": null, "aq1_kind": "foreign"}
+{"memo": "AQ1 RPT auyl-mektep ru 7KQ2M9XDA", "result": null, "aq1_kind": "foreign"}
+{"memo": "AQ1 RPT auyl-mektep ru 7KQ2M9XDAU", "result": null, "aq1_kind": "foreign"}
+{"memo": "AQ1 BRF auyl-mektep:P0 kk 7KQ2M9XDAB", "result": null, "aq1_kind": "foreign"}
+{"memo": "AQ1 BRF auyl-mektep ru 7KQ2M9XDAB", "result": null, "aq1_kind": "foreign"}
+{"memo": "AQ1 RPT auyl-mektep:P2 ru 7KQ2M9XDAB", "result": null, "aq1_kind": "foreign"}
+{"memo": "AQ1|auyl-mektep|7KQ2M9XD|", "result": null, "aq1_kind": "donation"}
+```
+
 ## Open questions
 
 1. **Prefix.** `AQ1` is this project's name. If other funds adopt the format, a neutral prefix
@@ -530,12 +621,21 @@ N times `x`.
    value depends on the network's current finality guarantees.
 7. **Vote cost.** Each vote is a separate transaction with a fee. Batching or a cheaper signal
    would need a different design.
-8. **Ordering inside a block.** Txid order lets a mempool copier win once (Security
+8. **Review period and veto.** ZIP 1016 has a review period before voting and a key-holder veto.
+   Neither is a field of a proposal here yet; a fund can only lengthen the voting time. TODO: add
+   both as optional proposal fields (entering the digest only when set) once the reference
+   implementation reads them, with vectors.
+9. **Ordering inside a block.** Txid order lets a mempool copier win once (Security
    considerations). An order based on the transaction's position in the block would remove
    that, but light-client APIs do not always expose it.
 
 ## References
 
+- ZIP 1014 (the 2020 Dev Fund, recipient reports and disclosure), https://zips.z.cash/zip-1014
+- ZIP 1015 (NU6 allocation to the lockbox and to community grants), https://zips.z.cash/zip-1015
+- ZIP 1016 (coinholder-controlled fund: votes, quorum, veto, milestones), https://zips.z.cash/zip-1016
+- ZIP 2001 (the lockbox value pool), https://zips.z.cash/zip-2001
+- ZIP 271 (lockbox balance to a 2-of-3 multisig), https://zips.z.cash/zip-0271
 - ZIP 302: Standardized Memo Field Format, https://zips.z.cash/zip-0302
 - ZIP 316: Unified Addresses and Unified Viewing Keys, https://zips.z.cash/zip-0316
 - ZIP 317: Proportional Transfer Fee Mechanism, https://zips.z.cash/zip-0317
