@@ -102,9 +102,16 @@ class RequestIn(StrictModel):
 
 
 class VoteIn(StrictModel):
-    choice: Literal["yes", "no"]
+    choice: Literal["yes", "no", "abstain"]  # abstain only where the campaign's rule counts it (409 abstain_off)
     vote_key: str | None = Field(default=None, max_length=24)
     level: int | None = Field(default=None, ge=0, le=999)
+    lang: Lang = "kk"
+
+
+class DelegateIn(StrictModel):
+    delegate_code: str | None = Field(max_length=12)  # null: revoke the delegation
+    vote_key: str = Field(max_length=24)
+    level: int = Field(ge=0, le=999)
     lang: Lang = "kk"
 
 
@@ -390,6 +397,20 @@ def create_app(settings: Settings | None = None, *, run_sync_loop: bool = True, 
         if v is None:
             raise HTTPException(404, "proposal_not_found")
         return v
+
+    @app.post("/api/campaigns/{slug}/delegate", dependencies=[limit("vote")])
+    def delegate(slug: str, body: DelegateIn, request: Request, response: Response):
+        """A DELEG memo link (one level, revocable); only where the campaign's rule allows delegation."""
+        if not SLUG_RE.match(slug):
+            raise HTTPException(404, "campaign_not_found")
+        b = write_backend(request, response)
+        try:
+            d = b.delegate_request(slug, body.delegate_code, vote_key=body.vote_key, level=body.level, lang=body.lang)
+        except BackendError as e:
+            fail(e)
+        if d is None:
+            raise HTTPException(404, "campaign_not_found")
+        return d
 
     def _voting(raw: str, request: Request):
         code = normalize_code(raw)
