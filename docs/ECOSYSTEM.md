@@ -9,11 +9,11 @@ repositories; this page names them and does not claim their work. On the site: `
 
 | # | Tool | What it proves | Where |
 |---|---|---|---|
-| 1 | **zip321-kit**: a strict ZIP 321 payment-link toolkit (library, CLI, offline page, 147 conformance vectors) | A `zcash:` link means exactly the amount, memo and recipient shown, before anyone pays | [waynescript1-ctrl/zip321-kit](https://github.com/waynescript1-ctrl/zip321-kit) (sister repository) |
+| 1 | **zip321-kit**: a strict ZIP 321 payment-link toolkit (library, CLI, offline page, 147 conformance vectors) | A `zcash:` link means exactly the amount, memo and recipient shown, before anyone pays | [waynescript1-ctrl/zip321-kit](https://github.com/waynescript1-ctrl/zip321-kit) (sister repository; page: [zip321-kit.pages.dev](https://zip321-kit.pages.dev/)) |
 | 2 | **Unstoppable KZ**: Unstoppable Wallet, Kazakhstan edition (Android fork) | A wallet can show a Kazakh interface and tenge prices, and its Receive screen builds a ZIP 321 request with an AQ1 memo | [waynescript1-ctrl/unstoppable-kazakhstan](https://github.com/waynescript1-ctrl/unstoppable-kazakhstan) (separate submission) |
 | 3 | **Zingo × ZNS**: Zingo with a name check | Before a payment to a Zcash name, the wallet shows that name's public Zcash.me profile and whether it is verified (unit-tested, not run on a device) | [waynescript1-ctrl/zingo-zns-profile](https://github.com/waynescript1-ctrl/zingo-zns-profile) (separate submission) |
 | 4 | **Ashyq Qor**: this repository, a public fund with hidden givers, donor votes, an audit and paid AI reports | Every coin in and out, every vote and its rule, recomputed by anyone from a published viewing key; the paid service's own books | [README.md](../README.md), [LIVE_RUN.md](LIVE_RUN.md), [OVERPAY.md](OVERPAY.md) |
-| 5 | **Mör**: private file seals on Zcash | These exact bytes existed no later than a block, sealed by the holder of a published viewing key; one proof per document of a batch | [waynescript1-ctrl/mor](https://github.com/waynescript1-ctrl/mor) (sister repository) |
+| 5 | **Mör**: private file seals on Zcash | These exact bytes existed no later than a block, sealed by the holder of a published viewing key; one proof per document of a batch | [waynescript1-ctrl/mor](https://github.com/waynescript1-ctrl/mor) (sister repository; page: [mor-seal.pages.dev](https://mor-seal.pages.dev/)) |
 
 What each does **not** prove is on the same line of [PATH.md](PATH.md#the-steps).
 
