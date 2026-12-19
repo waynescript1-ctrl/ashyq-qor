@@ -276,7 +276,7 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="python -m tools quarterly", description=__doc__.split("\n\n")[0])
     ap.add_argument("--from", dest="from_h", type=int, help="first block height of the quarter (default: 0)")
     ap.add_argument("--to", dest="to_h", type=int, help="last block height (default: the tip)")
-    ap.add_argument("--out", default="reports/quarterly", help="output directory (default reports/quarterly)")
+    ap.add_argument("--out", default="dist/quarterly", help="output directory (default dist/quarterly)")
     src = ap.add_mutually_exclusive_group()
     src.add_argument("--mock", action="store_true", help="the app's demo chain (DEMO DATA)")
     src.add_argument("--from-export", metavar="FILE", help="an export file of python -m core.audit export")

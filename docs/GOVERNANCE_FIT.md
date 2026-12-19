@@ -20,6 +20,22 @@ How the governance ideas for Zcash voting map onto this repository. "Not yet" me
 3. **Collect votes.** The page turns the vote into a ZIP-321 QR (0.0001 ZEC with the vote memo); from a wallet script: `python infra/live.py vote --donor A --proposal 1 --choice yes`.
 4. **Tally.** The page shows it live; anyone recounts it with `python -m core.governance proposals.json` against their own import of the fund's viewing key (`--mock` for the demo chain), or `python -m tools verify`.
 
+## ZIP 1016 in small
+
+Zcash's Coinholder-Controlled Fund (ZIP 1016) runs grant rounds every quarter: a proposal is public for 30 days before voting, a vote needs an absolute quorum (420,000 ZEC on mainnet) and a simple majority, the Key-Holder Organizations can veto, and a missed milestone can trigger a new vote; ZIP 1014 asks grant recipients to report every quarter. The same rules, on one fund's memos, all optional (a tally that uses none of them is unchanged; the run-2 audit still gives `PASS: 8/8 checks`):
+
+| ZIP rule | Our rule | Where tested | What is different or not done |
+|---|---|---|---|
+| Quarterly rounds | `python -m tools club ccf` runs one round (DEMO DATA): four proposals, one deadline | [tests/test_quarterly.py](../tests/test_quarterly.py) | A round is a set of proposals with the same deadline; nothing schedules the next quarter |
+| 30-day public review before voting | Campaign rule `zip1016` with `review_until`: a vote mined at or below it is `voted_before_review_end`, not counted, and flags the proposal | [tests/test_zip1016_rules.py](../tests/test_zip1016_rules.py) `::test_votes_in_the_review_window_do_not_count` | The window is in blocks (8 in the demo), one per campaign, not per proposal |
+| Absolute quorum, 420,000 ZEC on mainnet | `Zip1016Rule(quorum_zat=...)`: yes + no + abstain weight must reach it, else `no_quorum`; replaces `quorum_bps` | `::test_absolute_quorum_and_simple_majority` | Weight is a donor code's donations to the campaign, not ZEC held; the demo quorum is 0.08 ZEC |
+| Simple majority | Yes weight above no weight (a tie is rejected); `abstain` counts only toward the quorum | same test | Without the rule an abstain vote is `abstain_ignored`; the page and the bot offer only yes / no |
+| Key-Holder Organizations can veto | The fund sends `AQ1\|slug\|VETO\|P<n>\|<sha256 of the reason>` (outgoing, visible with the viewing key): status `vetoed`; a spend mined after it is flagged `vetoed` and not counted | `::test_veto_from_the_fund_blocks_the_proposal_and_later_spends`, `::test_veto_only_counts_when_the_fund_sends_it` | One spending key vetoes, not several organizations (FROST plan: [FUTURE_FROST.md](FUTURE_FROST.md)); the reason text is published elsewhere, only its hash is on chain |
+| Milestones; a missed one can trigger a new vote | Milestone `due_height` inside the anchored text; the fund pins the recipient's report with `AQ1\|slug\|RPT\|P<n>\|M<k>\|<sha256 of the report>`. A spend for M(k+1) before a block with the report of Mk is `paid_without_report` (not counted); no report by the due height is `milestone_overdue` | `::test_payment_before_the_report_is_flagged`, `::test_missing_report_after_the_due_height_is_overdue` | The new vote is a new proposal, by hand; the report's content is not checked, only that its hash was pinned in time |
+| ZIP 1014: report every quarter | `python -m tools quarterly --from H --to H`: incoming, decisions, payouts, milestone reports, flags and the audit, as `.md` and `.csv`; the same rows give the same bytes | [tests/test_quarterly.py](../tests/test_quarterly.py) | Written by anyone with the viewing key, not by the recipient |
+
+Not done yet: the app (`/api/proposals`), the page, the bot and `python -m core.audit` use the default rules. The `zip1016` rule is passed to `core.governance.tally_all(..., rules={slug: Zip1016Rule(...)})` explicitly, as `tools/club.py` and `tools/quarterly.py` do. VETO and RPT rows are fees the fund pays itself; the app's sync does not assign them to a campaign, so they count in the fund's spent total, not the campaign's.
+
 ## Ballot secrecy, eligibility, double votes
 
 A shielded payment alone gives none of these. What this design gives, and what it does not:
