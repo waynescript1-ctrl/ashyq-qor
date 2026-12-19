@@ -15,6 +15,7 @@
     request: null,      // current payment request
     pollTimer: null,
     vote: null,         // {pid, stage: key|choose|pay, code, level, weight, result, error, busy}
+    deleg: null,        // the "delegate my vote" helper: {typed, to, busy, error, result}
     regions: {},        // lang -> /api/regions answer (where help comes from)
     mapSeen: {},        // region code -> radius of its light as last shown, so a growing light grows smoothly
   };
@@ -37,6 +38,10 @@
   const tn = (key, n) => t(n === 1 && dict()[`${key}_1`] ? `${key}_1` : key, { n: num(n) });
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const title = (c) => c[`title_${state.lang}`] || c.title_en;
+  // yes = for, no = against; abstain only where the campaign's rule counts it (core/governance.py VoteRule)
+  const choiceWord = (c) => t(c === "yes" ? "yes" : c === "abstain" ? "abstain" : "no");
+  // payments that carry a governance memo (a vote, or a delegation of a vote): not donations in the lists
+  const isGov = (tx) => tx.kind === "vote" || tx.kind === "deleg";
 
   // ------------------------------------------------------------ numbers
   function zec(zat, maxFrac = 4) {
@@ -473,11 +478,14 @@
 
   function ledgerIn(all) {
     // votes are listed per proposal in the cards; here they collapse into one summary row
-    const rows = all.filter((tx) => tx.kind !== "vote");
+    const rows = all.filter((tx) => !isGov(tx));
     const votes = all.filter((tx) => tx.kind === "vote");
+    const delegs = all.filter((tx) => tx.kind === "deleg");
     const vzat = votes.reduce((a, x) => a + x.amount_zat, 0);
-    const vsum = votes.length ? `
-      <tr class="vote-sum"><td colspan="5"><a href="#gov" data-goto-gov>${t("votes_sum", { n: num(votes.length), v: zec(vzat, 8) })} → ${t("gov_title")}</a></td></tr>` : "";
+    const vsum = (votes.length ? `
+      <tr class="vote-sum"><td colspan="5"><a href="#gov" data-goto-gov>${t("votes_sum", { n: num(votes.length), v: zec(vzat, 8) })} → ${t("gov_title")}</a></td></tr>` : "")
+      + (delegs.length ? `
+      <tr class="vote-sum"><td colspan="5"><a href="#gov" data-goto-gov>${t("delegs_sum", { n: num(delegs.length), v: zec(delegs.reduce((a, x) => a + x.amount_zat, 0), 8) })} → ${t("gov_title")}</a></td></tr>` : "");
     const body = (rows.length ? rows.map((tx) => `
       <tr id="tx-${esc(tx.txid)}" class="${tx.donor_code && tx.donor_code === state.highlight ? "mine" : ""}">
         <td class="amt" data-l="${t("col_amount")}"><b>${zec(tx.amount_zat)}</b> ZEC${kzt(tx.amount_zat) ? `<span class="kzt">${kzt(tx.amount_zat)}</span>` : ""}</td>
@@ -575,6 +583,7 @@ zecd run</code></pre>
     }
     box.innerHTML = `${head}
       <ol class="props">${props.map(propCard).join("")}</ol>
+      ${state.camp.vote_rule && state.camp.vote_rule.delegation ? delegHtml() : ""}
       <details class="recompute">
         <summary><span id="rc-h">${t("rc_title")}</span> · ${t("tech_more")}</summary>
         <ul>
@@ -627,12 +636,14 @@ zecd run</code></pre>
     const cf = r.conflicts;
     const conflictLine = cf ? `<p class="elig">${t(cf.excluded ? "p_conflicts_excluded" : "p_conflicts", { y: zec(cf.yes_zat), n: zec(cf.no_zat), c: num(cf.conflicted_codes) })}</p>` : "";
     const abstainLine = "abstain_zat" in r ? `<p class="elig">${t("p_abstain", { v: zec(r.abstain_zat), n: num(r.abstain_voters) })}</p>` : "";
+    const dg = r.delegation;
+    const delegLine = dg ? `<p class="elig">${t("p_delegated", { v: zec(dg.delegated_zat), n: num((dg.entries || []).filter((e) => e.status === "used").length) })}</p>` : "";
     const capLine = r.vote_rule && r.vote_rule.weight_cap_zat ? `<p class="elig">${t("p_weight_cap", { v: zec(r.vote_rule.weight_cap_zat) })}</p>` : "";
     const votes = r.votes.map((v) => `
       <li class="vs-${esc(v.status)}">
         <code>${mask(v.donor_code)}</code>
-        <span class="vc">${t(v.choice === "yes" ? "yes" : v.choice === "abstain" ? "abstain" : "no")}</span>
-        <span class="vw">${v.weight_zat ? `${zec(v.weight_zat)} ZEC` : ""}</span>
+        <span class="vc">${choiceWord(v.choice)}</span>
+        <span class="vw">${v.weight_zat ? `${zec(v.weight_zat)} ZEC` : ""}${v.delegated_zat ? ` · ${t("vs_delegated", { v: zec(v.delegated_zat), n: num(v.delegators || 0) })}` : ""}</span>
         <span class="vst">${t("vs_" + v.status)}${v.self_vote && v.status !== "self_vote" ? ` · ${t("vs_self_vote_flag")}` : ""}${v.conflict && v.status !== "conflict" ? ` · ${t("vs_conflict_flag")}` : ""}</span>
       </li>`).join("");
     const voteUi = r.status === "open"
@@ -652,7 +663,7 @@ zecd run</code></pre>
         ${bar("yes", r.yes_zat, scale, t("yes"), r.yes_voters)}
         ${bar("no", r.no_zat, scale, t("no"), r.no_voters)}
         <p class="elig">${t("eligible", { v: zec(r.eligible_zat) })}</p>
-        ${abstainLine}${quorum}${selfLine}${conflictLine}${capLine}
+        ${abstainLine}${quorum}${selfLine}${conflictLine}${delegLine}${capLine}
       </div>
       ${anchor}${anchorFlags ? `<p class="p-flags">${anchorFlags}</p>` : ""}
       ${spends || over ? `<div class="p-spends"><h4>${t("p_paid")}</h4><ul>${spends}</ul>${over}</div>` : ""}
@@ -681,14 +692,17 @@ zecd run</code></pre>
         <div class="row choose">
           <button class="btn yes" data-choice="yes" ${v.busy ? "disabled" : ""}>${t("vote_yes")}</button>
           <button class="btn no" data-choice="no" ${v.busy ? "disabled" : ""}>${t("vote_no")}</button>
+          ${r.vote_rule && r.vote_rule.abstain ? `<button class="btn ghost" data-choice="abstain" ${v.busy ? "disabled" : ""}>${t("vote_abstain")}</button>` : ""}
         </div>
+        ${r.vote_rule && r.vote_rule.abstain ? `<p class="hint">${t(r.vote_rule.abstain_in_quorum ? "vote_abstain_hint_q" : "vote_abstain_hint")}</p>` : ""}
+        ${r.delegation && (r.delegation.entries || []).some((e) => e.from === v.code) ? `<p class="hint">${t("vote_overrides_deleg")}</p>` : ""}
         ${err}
         <button type="button" class="btn ghost" data-vote-cancel>${t("cancel")}</button>
       </div>`;
     const x = v.result;
     return `
       <div class="vote-flow paid">
-        <h4>${t("vote_pay", { c: t(x.choice === "yes" ? "yes" : "no") })}</h4>
+        <h4>${t("vote_pay", { c: choiceWord(x.choice) })}</h4>
         <p class="hint">${t("vote_pay_hint")}</p>
         <div class="qr"><img data-qr="${esc(x.uri)}" alt="QR: ${esc(x.uri)}" width="200" height="200"></div>
         <div class="uri-row">
@@ -706,7 +720,8 @@ zecd run</code></pre>
   }
 
   function voteError(e) {
-    const known = ["voting_closed", "stale_level", "no_weight", "bad_key", "vote_keys_used_up", "demo_read_only"];
+    const known = ["voting_closed", "stale_level", "no_weight", "bad_key", "vote_keys_used_up", "demo_read_only",
+      "abstain_off", "delegation_off", "bad_delegate", "self_delegation"];
     return known.includes(e.detail) ? t("ve_" + e.detail) : t("load_error");
   }
 
@@ -735,6 +750,86 @@ zecd run</code></pre>
       Object.assign(v, { seed, code, weight: w, level: info.next_level, stage: "choose" });
     } catch (e) { v.busy = false; v.error = voteError(e); }
     refreshProp(v.pid);
+  }
+
+  // ------------------------------------------------------------ delegate my vote (VoteRule.delegation)
+  // The seed stays here, as for a vote: the page derives the donor code and the one key a DELEG memo
+  // reveals; the server builds the payment link. One level only, revocable, and a direct vote overrides it.
+  function delegHtml() {
+    const d = state.deleg || {};
+    const err = `<p class="msg" role="alert">${d.error ? esc(d.error) : ""}</p>`;
+    const warn = `<ul class="deleg-warn">
+        <li>${t("dg_w_what")}</li><li>${t("dg_w_override")}</li><li>${t("dg_w_one_level")}</li>
+        <li>${t("dg_w_key")}</li><li>${t("dg_w_public")}</li><li>${t("dg_w_deadline")}</li></ul>`;
+    const x = d.result;
+    const res = x ? `
+      <div class="vote-flow paid">
+        <h4>${x.delegate_code ? t("dg_pay", { to: esc(x.delegate_code) }) : t("dg_pay_revoke")}</h4>
+        <p class="hint">${t("vote_pay_hint")}</p>
+        <div class="qr"><img data-qr="${esc(x.uri)}" alt="QR: ${esc(x.uri)}" width="200" height="200"></div>
+        <div class="uri-row">
+          <a class="btn" href="${esc(x.uri)}">${t("open_wallet")}</a>
+          <button class="btn ghost" data-copy-text="${esc(x.uri)}">${t("copy")}</button>
+        </div>
+        <dl class="plain">
+          <dt>${t("address")}</dt><dd><code>${esc(x.address)}</code></dd>
+          <dt>${t("amount")}</dt><dd><code>${zec(x.amount_zat, 8)} ZEC</code></dd>
+          <dt>${t("memo")}</dt><dd><code>${esc(x.memo)}</code> <button class="mini-copy" data-copy-text="${esc(x.memo)}">${t("copy")}</button></dd>
+        </dl>
+        <p class="hint">${t("dg_after")}</p>
+        <button type="button" class="btn ghost" data-deleg-reset>${t("done")}</button>
+      </div>` : "";
+    return `<section class="panel deleg" aria-labelledby="dg-h">
+      <h3 id="dg-h">${t("dg_title")}</h3>
+      <p>${t("dg_lead")}</p>
+      ${warn}
+      ${x ? res : `<form id="deleg-form" class="vote-flow" autocomplete="off">
+        <label for="dg-seed">${t("vk_enter")}</label>
+        <input id="dg-seed" maxlength="24" spellcheck="false" autocapitalize="characters" placeholder="XXXX-XXXX-XXXX-XXXX" value="${esc(d.typed || "")}">
+        <label for="dg-to">${t("dg_to")}</label>
+        <input id="dg-to" maxlength="12" spellcheck="false" autocapitalize="characters" placeholder="A1B2C3D4" value="${esc(d.to || "")}">
+        <p class="hint">${t("dg_to_hint")}</p>
+        ${err}
+        <div class="row">
+          <button class="btn" data-deleg-act="give" ${d.busy ? "disabled" : ""}>${d.busy ? t("vk_checking") : t("dg_give")}</button>
+          <button class="btn ghost" data-deleg-act="revoke" ${d.busy ? "disabled" : ""}>${t("dg_revoke")}</button>
+        </div>
+      </form>`}
+    </section>`;
+  }
+
+  function refreshDeleg(focusId) {
+    renderGov();
+    document.getElementById(focusId || "dg-seed")?.focus?.();
+  }
+
+  async function submitDeleg(ev) {
+    ev.preventDefault();
+    const revoke = ev.submitter?.dataset?.delegAct === "revoke";
+    const d = state.deleg = state.deleg || {};
+    d.typed = document.getElementById("dg-seed").value;
+    d.to = document.getElementById("dg-to").value;
+    d.error = "";
+    const seed = VK && VK.normalize(d.typed);
+    if (!seed && looksLikeCode(d.typed)) { d.error = t("ve_is_code"); return refreshDeleg(); }
+    if (!seed) { d.error = t("ve_bad_seed"); return refreshDeleg(); }
+    const to = revoke ? null : normCode(d.to);
+    if (!revoke && !looksLikeCode(to)) { d.error = t("ve_bad_delegate"); return refreshDeleg("dg-to"); }
+    if (!VK.available()) { d.error = t("ve_no_crypto"); return refreshDeleg(); }
+    d.busy = true; refreshDeleg();
+    try {
+      const code = await VK.donorCode(seed);
+      const info = await postJson("/api/voting", { donor_code: code });
+      if (!info.weights[state.camp.campaign.slug]) throw { detail: "no_weight" };
+      if (info.next_level > info.chain_len) throw { detail: "vote_keys_used_up" };
+      const key = await VK.keyAt(seed, info.next_level);
+      d.result = await postJson(`/api/campaigns/${encodeURIComponent(state.camp.campaign.slug)}/delegate`,
+        { delegate_code: to, vote_key: key, level: info.next_level, lang: state.lang });
+      d.typed = "";  // the seed is not kept once the link is made
+    } catch (e) { d.error = voteError(e); }
+    d.busy = false;
+    renderGov();
+    document.getElementById("dg-h")?.scrollIntoView?.({ block: "start" });
   }
 
   async function chooseVote(choice) {
@@ -1163,7 +1258,7 @@ zecd run</code></pre>
     const el = document.getElementById("strip");
     if (!el || !state.camp) return;
     const d = state.camp;
-    el.innerHTML = strip({ ins: d.in.filter((x) => x.kind !== "vote").reverse(), outs: d.out.filter((x) => x.kind !== "anchor").reverse(), goal: d.campaign.goal_zat, width: el.clientWidth, highlight: state.highlight });
+    el.innerHTML = strip({ ins: d.in.filter((x) => !isGov(x)).reverse(), outs: d.out.filter((x) => x.kind !== "anchor").reverse(), goal: d.campaign.goal_zat, width: el.clientWidth, highlight: state.highlight });
   }
 
   function bindCampaign() {
@@ -1173,6 +1268,7 @@ zecd run</code></pre>
   main.addEventListener("submit", (ev) => {
     if (ev.target.id === "don-form") submitDonate(ev);
     else if (ev.target.id === "vote-key-form") submitVoteKey(ev);
+    else if (ev.target.id === "deleg-form") submitDeleg(ev);
     else if (ev.target.id === "rc-form") submitReceipt(ev);
     else if (ev.target.id === "mv-form") submitMyVote(ev);
     else if (ev.target.id === "ai-form") submitAi(ev);
@@ -1220,6 +1316,7 @@ zecd run</code></pre>
     if (ev.target.id === "ai-again") { stopAiPoll(); state.aiQuote = null; state.aiView = null; drawAi(); document.getElementById("ai-camp")?.focus(); return; }
     const vb = ev.target.closest("[data-vote]");
     if (vb) { state.vote = { pid: +vb.dataset.vote, stage: "key" }; refreshProp(state.vote.pid); return; }
+    if (ev.target.closest("[data-deleg-reset]")) { state.deleg = null; refreshDeleg(); return; }
     if (ev.target.closest("[data-vote-cancel]")) { const pid = state.vote?.pid; state.vote = null; renderGov(); if (pid) gotoProp(pid); return; }
     const ch = ev.target.closest("[data-choice]");
     if (ch && state.vote) { chooseVote(ch.dataset.choice); return; }
@@ -1274,7 +1371,7 @@ zecd run</code></pre>
     const at = (txid, dir) => seen.get(txid + dir)?.seen_at || null;
     const ev = [];
     for (const tx of d.in) {
-      if (tx.kind === "vote") continue;  // listed below with their proposal, weight and status
+      if (isGov(tx)) continue;  // votes are listed below with their proposal, weight and status
       ev.push({ h: tx.block_height, at: tx.seen_at, kind: tx.kind === "donation" ? "donation" : "other", tx });
     }
     for (const tx of d.out) {
@@ -1308,11 +1405,11 @@ zecd run</code></pre>
         <p class="hint">${e.offchain ? t("tl_not_anchored") : t("tl_anchored")} · ${t("tl_deadline", { h: num(e.r.proposal.deadline_height) })}</p>${txline(e.txid)}`;
     } else if (e.kind === "vote") {
       const v = e.v;
-      body = `<p>${pref(e.pid)} <code>${mask(v.donor_code)}</code> ${t(v.choice === "yes" ? "yes" : "no")}${v.weight_zat ? ` · ${zec(v.weight_zat)} ZEC` : ""} · <span class="vst">${t("vs_" + v.status)}</span></p>${txline(v.txid)}`;
+      body = `<p>${pref(e.pid)} <code>${mask(v.donor_code)}</code> ${choiceWord(v.choice)}${v.weight_zat ? ` · ${zec(v.weight_zat)} ZEC` : ""} · <span class="vst">${t("vs_" + v.status)}</span></p>${txline(v.txid)}`;
     } else if (e.kind === "decision") {
       const r = e.r;
       body = `<p>${pref(e.pid)} ${ptitle(r)}: <b>${t("ps_" + r.status)}</b></p>
-        <p class="hint">${t("yes")} ${zec(r.yes_zat)} ZEC · ${t("no")} ${zec(r.no_zat)} ZEC</p>`;
+        <p class="hint">${t("yes")} ${zec(r.yes_zat)} ZEC · ${t("no")} ${zec(r.no_zat)} ZEC${"abstain_zat" in r ? ` · ${t("abstain")} ${zec(r.abstain_zat)} ZEC` : ""}</p>`;
     }
     const place = e.h != null ? t("tl_block", { h: num(e.h) }) : e.offchain ? t("tl_offchain") : t("pending");
     return `<li class="tl tl-${e.kind}">
