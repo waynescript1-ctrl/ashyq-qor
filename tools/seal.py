@@ -135,7 +135,7 @@ def mor_runner(explicit: str | None = None) -> tuple[Runner, str]:
                            text=True, encoding="utf-8", errors="replace")
         return r.returncode, r.stdout + r.stderr
 
-    return run_sub, f"python -m mor ({repo})"
+    return run_sub, f"python -m mor (repository {repo.name}/)"  # no local path in a published manifest
 
 
 def _call(run: Runner, argv: list[str]) -> str:
