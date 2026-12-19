@@ -6,6 +6,8 @@
                                                                   #   anchor memo from the fund
     python infra/live.py vote --donor A --proposal 1 --choice yes # vote memo with the next vote key
     python infra/live.py spend --proposal 1 --receipt "invoice 12" # only once P1 is approved and final
+    python infra/live.py veto --proposal 3 --reason "..."         # fund -> itself, AQ1|slug|VETO|P3|<sha256>
+    python infra/live.py report --proposal 2 --milestone 1 --report "..."  # AQ1|slug|RPT|P2|M1|<sha256>
     python infra/live.py audit                                    # watch-only recount vs the API
     python infra/live.py record                                   # txids + explorer links -> docs/LIVE_RUN.md
     python infra/live.py run --phase 1                            # resumable: fund, donate, anchor, vote; prints the spend height
@@ -55,14 +57,17 @@ from core.governance import (  # noqa: E402
     FINALITY_DEPTH,
     VOTE_AMOUNT_ZAT,
     VoteError,
+    Zip1016Rule,
     anchors,
     build_vote,
     key_levels,
     load_proposal,
     proposal_digest,
+    reports,
     tally_all,
+    vetoes,
 )
-from core.memo import MEMO_MAX_BYTES, anchor_memo, parse_memo, spend_memo  # noqa: E402
+from core.memo import MEMO_MAX_BYTES, anchor_memo, parse_memo, report_memo, spend_memo, veto_memo  # noqa: E402
 from core.models import Campaign, LedgerTx, Proposal, ZAT_PER_ZEC  # noqa: E402
 from core.requests import create_payment_request  # noqa: E402
 from core.zip321 import parse_uri, parse_zec_amount, wallet_compat_issues  # noqa: E402
@@ -151,6 +156,28 @@ def resolve_password(net: Net, name: str = "watch") -> str:
             pass
     raise Failed("no RPC password: set ZECD_RPC_PASSWORD, create infra/.env (infra/setup_wallets.py) "
                  "or start the wallets with docker compose")
+
+
+def parse_zip1016(value: str | None) -> Zip1016Rule | None:
+    """``QUORUM_ZAT:REVIEW_UNTIL`` (as ``python -m tools quarterly --zip1016``) -> the rule, or None."""
+    if not value:
+        return None
+    try:
+        q, rv = (int(x) for x in str(value).split(":"))
+    except ValueError:
+        raise Refused(f"--zip1016 must be QUORUM_ZAT:REVIEW_UNTIL, got {value!r}") from None
+    if q < 0 or rv < 0:
+        raise Refused("--zip1016 values must not be negative")
+    return Zip1016Rule(quorum_zat=q, review_until=rv)
+
+
+def text_digest(text: str) -> str:
+    """sha256 hex of a published text (veto reason, milestone report), as the VETO / RPT memos pin it."""
+    import hashlib
+
+    if not text or not text.strip():
+        raise Refused("the text is empty: publish a reason or report and pin its hash")
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
 
 def propose_hint(doc: dict[str, Any], pid: int, fund_name: str) -> str:
@@ -482,7 +509,12 @@ class Live:
             if not a.replace:
                 raise Refused(propose_hint(doc, pid, self.fund_file.name))
         tip = self.tip()
-        if a.blocks:
+        if getattr(a, "deadline_height", None):
+            blocks = a.deadline_height - tip
+            if blocks < 1:
+                raise Refused(f"--deadline-height {a.deadline_height} is not above the tip {tip}")
+            how = f"height {a.deadline_height} given ({blocks} blocks)"
+        elif a.blocks:
             blocks = a.blocks
             how = f"{blocks} blocks (given)"
         else:
@@ -496,6 +528,14 @@ class Live:
         entry["deadline_height"] = tip + blocks
         entry["created_at"] = utc_now()
         prop = load_proposal(entry)
+        rule = None
+        if getattr(a, "review_until", None) is not None or getattr(a, "quorum_zat", None) is not None:
+            if a.review_until is None or a.quorum_zat is None:
+                raise Refused("a zip1016 round needs both --review-until and --quorum-zat")
+            if not tip < a.review_until < prop.deadline_height:
+                raise Refused(f"--review-until {a.review_until} must be above the tip {tip} and below the "
+                              f"deadline {prop.deadline_height}: votes mined at or below it do not count")
+            rule = Zip1016Rule(quorum_zat=a.quorum_zat, review_until=a.review_until)
         digest = proposal_digest(prop)
         memo = anchor_memo(prop.campaign_slug, prop.id, digest)
         pm = parse_memo(memo)
@@ -504,6 +544,9 @@ class Live:
         self.out(f"P{pid} {prop.campaign_slug} '{prop.title_en}' {zec(prop.amount_zat)} ZEC to {prop.recipient}")
         self.out(f"  tip {tip}, deadline {prop.deadline_height}: {how}")
         self.out(f"  sha256 {digest}")
+        if rule:
+            self.out(f"  rule zip1016 on {prop.campaign_slug}: quorum {rule.quorum_zat} zat, votes count above "
+                     f"height {rule.review_until} (public review), simple majority")
         self.out(f"  anchor memo {memo!r}")
         if a.dry_run:
             self.out("  dry run: nothing sent, fund file unchanged")
@@ -512,7 +555,8 @@ class Live:
         txid = self.send("fund", to, ANCHOR_ZAT, memo)
         doc["proposals"] = [p for p in doc["proposals"] if p.get("id") != pid] + [entry]
         self.write_fund(doc)
-        self.add_step("anchor", txid, 0, memo, proposal=pid, deadline_height=prop.deadline_height)
+        extra = {"rule": rule.to_dict()} if rule else {}
+        self.add_step("anchor", txid, 0, memo, proposal=pid, deadline_height=prop.deadline_height, **extra)
         self.out(f"  txid {txid}; {self.fund_file.name} now publishes P{pid} (the app reloads it)")
         if not a.no_wait:
             self.wait_seen(txid, "out")
@@ -566,7 +610,9 @@ class Live:
     def cmd_spend(self, a: argparse.Namespace) -> int:
         p = self.proposal(a.proposal)
         tip = self.tip()
-        r = tally_all(self.proposals(), self.ledger(), tip)[p.id]
+        rule = parse_zip1016(getattr(a, "zip1016", None))
+        rules = {p.campaign_slug: rule} if rule else None
+        r = tally_all(self.proposals(), self.ledger(), tip, rules=rules)[p.id]
         quorum_ok = r.yes_zat + r.no_zat >= r.quorum_zat
         self.out(f"P{p.id} at tip {tip}: {r.status}, yes {r.yes_zat} no {r.no_zat}, quorum "
                  f"{r.quorum_zat} ({'met' if quorum_ok else 'NOT met'}), finalized {r.finalized}, "
@@ -581,7 +627,10 @@ class Live:
             final_at = p.deadline_height + FINALITY_DEPTH
             problems.append(f"result not final until height {final_at} ({final_at - tip} blocks): "
                             "a reorg could still change it, and the tally flags such a spend before_finality")
-        if self.api is not None:
+        ms = getattr(a, "milestone", None)
+        if ms is not None and not 1 <= ms <= len(p.milestones):
+            problems.append(f"P{p.id} has no milestone M{ms} ({len(p.milestones)} in its anchored text)")
+        if self.api is not None and rule is None:  # the app tallies with the default rules
             try:
                 api_t = self.api_call("GET", f"/api/proposals/{p.id}")
                 if api_t["status"] != r.status:
@@ -592,22 +641,70 @@ class Live:
         if amount <= 0 or r.spent_zat + amount + 10_000 > p.amount_zat:
             problems.append(f"{amount} zat + fee would exceed the approved {p.amount_zat} zat "
                             f"({r.spent_zat} already spent)")
+        if ms is not None and 1 <= ms <= len(p.milestones):
+            m = r.milestones[ms - 1]
+            if m["spent_zat"] + amount > m["amount_zat"]:
+                problems.append(f"{amount} zat would exceed milestone M{ms} ({m['amount_zat']} zat, "
+                                f"{m['spent_zat']} already spent)")
         if problems:
             if not a.force:
                 raise Refused("spend refused: " + "; ".join(problems) + " (--force overrides)")
             self.out("  --force: spending anyway: " + "; ".join(problems))
         to = a.to or str(self.rpcs["donor"].call("getnewaddress", "", "orchard"))
-        memo = spend_memo(p.campaign_slug, a.receipt, proposal_id=p.id)
+        memo = spend_memo(p.campaign_slug, a.receipt, proposal_id=p.id, milestone=ms)
         pm = parse_memo(memo)
-        if pm.kind != "spend" or pm.proposal_id != p.id:
+        if pm.kind != "spend" or pm.proposal_id != p.id or (ms is not None and not pm.text.startswith(f"M{ms}|")):
             raise Failed(f"spend memo does not parse back: {memo!r}")
         self.out(f"fund -> {to[:24]}.. {zec(amount)} ZEC, memo {memo!r}")
         txid = self.send("fund", to, amount, memo)
-        self.add_step("spend", txid, amount, memo, proposal=p.id)
+        self.add_step("spend", txid, amount, memo, proposal=p.id, **({"milestone": ms} if ms else {}))
         self.out(f"  txid {txid}")
         if not a.no_wait:
             self.wait_seen(txid, "out")
         return 0
+
+    def _fund_note(self, step: str, memo: str, kind: str, dry_run: bool, no_wait: bool, **extra: Any) -> int:
+        """The fund sends ``memo`` to its own address (only the spending key can): VETO and RPT."""
+        pm = parse_memo(memo)
+        if pm.kind != kind:
+            raise Failed(f"{kind} memo does not parse back: {memo!r}")
+        self.out(f"  memo {memo!r}")
+        if dry_run:
+            self.out("  dry run: nothing sent")
+            return 0
+        to = str(self.rpcs["fund"].call("getnewaddress", "", "orchard"))
+        txid = self.send("fund", to, ANCHOR_ZAT, memo)
+        self.add_step(step, txid, 0, memo, **extra)
+        self.out(f"  txid {txid}")
+        if not no_wait:
+            self.wait_seen(txid, "out")
+        return 0
+
+    def cmd_veto(self, a: argparse.Namespace) -> int:
+        p = self.proposal(a.proposal)
+        ledger = self.ledger()
+        if not anchors(ledger).get((p.campaign_slug, p.id)):
+            raise Refused(f"P{p.id} is not anchored on chain yet: there is nothing to veto")
+        if vetoes(ledger).get((p.campaign_slug, p.id)):
+            raise Refused(f"P{p.id} is already vetoed on chain (the first veto counts)")
+        digest = text_digest(a.reason)
+        self.out(f"veto of P{p.id} {p.campaign_slug}: reason sha256 {digest} (publish the reason text itself)")
+        self.out("  counts only under the zip1016 rule of the campaign; spends mined after it are flagged vetoed")
+        return self._fund_note("veto", veto_memo(p.campaign_slug, p.id, digest), "veto", a.dry_run, a.no_wait,
+                               proposal=p.id, reason=a.reason)
+
+    def cmd_report(self, a: argparse.Namespace) -> int:
+        p = self.proposal(a.proposal)
+        if not 1 <= a.milestone <= len(p.milestones):
+            raise Refused(f"P{p.id} has no milestone M{a.milestone} ({len(p.milestones)} in its anchored text)")
+        if reports(self.ledger()).get((p.campaign_slug, p.id, a.milestone)):
+            raise Refused(f"the report of P{p.id} M{a.milestone} is already pinned on chain (the first counts)")
+        digest = text_digest(a.report)
+        due = p.milestones[a.milestone - 1].get("due_height")
+        self.out(f"report of P{p.id} M{a.milestone}: sha256 {digest}" + (f", due by height {due} (tip {self.tip()})"
+                                                                         if due else ""))
+        return self._fund_note("report", report_memo(p.campaign_slug, p.id, a.milestone, digest), "report",
+                               a.dry_run, a.no_wait, proposal=p.id, milestone=a.milestone, report=a.report)
 
     def audit_once(self) -> tuple[list[tuple[str, bool, str]], int]:
         api = self.api
@@ -1192,6 +1289,11 @@ def parser() -> argparse.ArgumentParser:
     p.add_argument("--draft", type=int, required=True, help="id of a draft in the fund file")
     p.add_argument("--hours", type=float, default=DEFAULT_HOURS, help="voting time (block time is measured)")
     p.add_argument("--blocks", type=int, default=None, help="voting time in blocks (overrides --hours)")
+    p.add_argument("--deadline-height", type=int, default=None, help="voting closes at this height (overrides "
+                   "--blocks; one round = proposals with the same deadline)")
+    p.add_argument("--review-until", type=int, default=None, help="zip1016: votes mined at or below this height "
+                   "do not count (public review); recorded with the anchor step")
+    p.add_argument("--quorum-zat", type=int, default=None, help="zip1016: absolute quorum (yes + no + abstain weight)")
     p.add_argument("--replace", action="store_true", help="re-publish a proposal that is not anchored yet")
     p.add_argument("--dry-run", action="store_true")
     p.add_argument("--no-wait", action="store_true")
@@ -1206,8 +1308,22 @@ def parser() -> argparse.ArgumentParser:
     s.add_argument("--to", default=None, help="recipient address (default: a fresh donor-wallet address)")
     s.add_argument("--amount-zat", type=int, default=None,
                    help=f"default: proposal amount - already spent - {FEE_RESERVE_ZAT} zat fee reserve")
+    s.add_argument("--milestone", type=int, default=None, help="pay this milestone (memo OUT|P<id>|M<n>|receipt)")
+    s.add_argument("--zip1016", default=None, metavar="QUORUM_ZAT:REVIEW_UNTIL",
+                   help="check the tally under the campaign's zip1016 rule (refuses vetoed, no_quorum)")
     s.add_argument("--force", action="store_true", help="spend even if the tally does not approve it")
     s.add_argument("--no-wait", action="store_true")
+    vt = sub.add_parser("veto", help="zip1016: the fund vetoes a proposal (VETO memo with the reason's sha256)")
+    vt.add_argument("--proposal", type=int, required=True)
+    vt.add_argument("--reason", required=True, help="the reason text; only its sha256 goes on chain")
+    vt.add_argument("--dry-run", action="store_true")
+    vt.add_argument("--no-wait", action="store_true")
+    rp = sub.add_parser("report", help="zip1016: the fund pins a milestone report (RPT memo with its sha256)")
+    rp.add_argument("--proposal", type=int, required=True)
+    rp.add_argument("--milestone", type=int, required=True)
+    rp.add_argument("--report", required=True, help="the report text; only its sha256 goes on chain")
+    rp.add_argument("--dry-run", action="store_true")
+    rp.add_argument("--no-wait", action="store_true")
     sub.add_parser("audit", help="recount from the watch-only wallet and compare with the app")
     r = sub.add_parser("record", help="append this run's txids and explorer links to docs/LIVE_RUN.md")
     r.add_argument("--note", default="")
