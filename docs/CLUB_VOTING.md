@@ -40,4 +40,4 @@ In the demo P1 is funded, P2 does not fit what is left, P3 is funded. The alloca
 
 ## One thing we found
 
-A donor code has one vote-key chain shared by all proposals. Two votes by the same member mined in the same block are ordered by txid, so the higher key level can be read first and the other vote becomes `stale_key`. `club budget` therefore mines one vote per block; a member voting on several proposals from a wallet should wait for each vote to be mined.
+A donor code has one vote-key chain shared by all proposals. Votes are read block by block, and a viewing key shows no order inside a block, so of one member's votes mined in the same block only the highest key level counts; the others become `stale_key`, whatever their txids. `club budget` therefore mines one vote per block; a member voting on several proposals from a wallet should wait for each vote to be mined.
