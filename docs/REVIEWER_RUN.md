@@ -2,6 +2,28 @@
 
 19 Dec 2026. A fresh `git clone` into a folder whose path has spaces and Cyrillic letters (`новичок клон`), no venv, then the README's commands copied as written. Two machines: Windows 11 (Git Bash and PowerShell 5.1, Python 3.13.5, Node 20) and Ubuntu 24.04 in WSL (Python 3.12.3, Node 18, no Docker). Times are wall clock on one laptop, the two runs partly overlapping.
 
+## 20 Dec: the README quick start, copied as written
+
+A fresh `git clone` in Ubuntu 24.04 under WSL (Python 3.12.3, Node 18, no Playwright, no `ffmpeg`, no `pyzbar`, Docker only as the Windows stub, `zip321-kit` and `mor` not next to the clone, pip cache warm), then the Ubuntu block of [Quick start](../README.md#quick-start) and the commands after it in one shell.
+
+| Step | Command | Time | Result |
+|---|---|---|---|
+| Clone | `git clone ...` (from a local path on the Windows drive) | 13.1 s | ok |
+| Virtual environment | `python3 -m venv .venv` then `. .venv/bin/activate` | 1.9 s | ok |
+| One command | `python -m tools quickstart --no-serve` | 14.2 s | PASS: walkthrough, crosscheck, replay, tests (26 passed) |
+| The demo server | `python -m tools quickstart --skip-tests` | 7.3 s to the printed URL | `open http://127.0.0.1:8000 (Ctrl+C to stop)`, `/api/health` 200, stopped with Ctrl+C |
+| Club vote | `python -m tools club demo --lang en` | 0.7 s | AUDIT PASS 16/16 |
+| Participatory budget | `python -m tools club budget --lang en` | 0.9 s | AUDIT PASS 32/32 |
+| Paid report | `python -m tools paidreport demo` | 0.2 s | template report, books printed |
+| Crosscheck run 2 | `python -m tools crosscheck ...` | 0.07 s | MATCH 6 of 6 |
+| Path of one donation | `python -m tools path` | 0.15 s | PATH PASS: 2 PASS, 1 SKIP (step 1 needs `zip321-kit` next to the clone), 2 separate submissions |
+| Recount | `python -m core.audit verify --mock` | 0.6 s | PASS 40/40 |
+| Full suite | `python -m pytest -q` | 3 min 34 s | 2163 passed, 18 skipped, 0 failed |
+
+The 18 skip lines: the browser tests (8 lines for 11 tests, one module counts once), `ffmpeg` 1, `pyzbar` 1, the opt-in packaging test 1, the Docker compose test 1 (the WSL stub prints "could not be found" on stdout; the test now reads stdout and stderr and skips), and 6 tests that need `zip321-kit` or `mor` next to the clone. With those in place and the browser extra installed, the README's count is what passes. Nothing was left behind in `git status` but the run's own log files.
+
+Fixed from the 20 Dec newcomer report: `docs/COMPARE_VOTEZ.md` carried a stale test count (three failures; `python -m tools numbers` rewrites it), the Docker compose test failed on the WSL stub, the commands after the quick start ran outside the venv (`python: command not found` or `No module named 'fastapi'`), the README said the quick start "opens" the demo, the opt-in packaging test was counted as passing, and the suite time and skip list were out of date.
+
 ## After the fixes
 
 | Step | Command | Windows 11 | Ubuntu 24.04 |

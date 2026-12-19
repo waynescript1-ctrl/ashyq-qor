@@ -8,6 +8,10 @@
     python infra/live.py spend --proposal 1 --receipt "invoice 12" # only once P1 is approved and final
     python infra/live.py veto --proposal 3 --reason "..."         # fund -> itself, AQ1|slug|VETO|P3|<sha256>
     python infra/live.py report --proposal 2 --milestone 1 --report "..."  # AQ1|slug|RPT|P2|M1|<sha256>
+    python infra/live.py vote --donor C --proposal 6 --choice yes --force   # a vote the tally will not count
+                                                                  #   (late, no_weight, wrong_campaign, ...)
+    python infra/live.py replay --txid <vote txid> --force        # the same vote memo again: stale_key
+    python infra/live.py votes --proposal 6                       # each vote memo with its tally status
     python infra/live.py vcommit --donor A --proposal 5 --choice yes   # secret_ballot: sealed vote, salt kept
     python infra/live.py vreveal --donor A --proposal 5           # ... opened after the deadline
     python infra/live.py member --label R1                        # committee member: key chain, prints its code
@@ -571,7 +575,73 @@ class Live:
             self.wait_seen(txid, "out")
         return 0
 
+    def vote_problems(self, a: argparse.Namespace, ledger: list[LedgerTx], tip: int) -> tuple[list[str], dict]:
+        """What the tally would do with this vote instead of counting it (the rules of core.governance), and the
+        parts of the memo: ``(problems, {slug, pid, code, seed, key_seed, p})``. No problems: an ordinary vote."""
+        from core.governance import weights
+
+        seed, code = self.key_owner(a.donor)
+        key_seed = seed
+        problems: list[str] = []
+        p = next((x for x in self.proposals() if x.id == a.proposal), None)
+        slug = getattr(a, "slug", None) or (p.campaign_slug if p else self.load_state()["donors"].get(
+            a.donor, {}).get("slug") or self.slugs()[0])
+        if p is None:
+            problems.append(f"P{a.proposal} is not published in {self.fund_file.name}: unknown_proposal, counted "
+                            "nowhere, and its key level is used up")
+        elif slug != p.campaign_slug:
+            problems.append(f"the memo names campaign {slug!r} but P{p.id} is in {p.campaign_slug!r}: wrong_campaign")
+        if getattr(a, "key_of", None):
+            key_seed, other = self.key_owner(a.key_of)
+            if other != code:
+                problems.append(f"the key comes from {a.key_of}'s chain ({other}), not from {code}'s: bad_key")
+        if not any(c == code for c in (pm.donor_code for t in ledger if t.direction == "in" and t.block_height
+                                       for pm in [parse_memo(t.memo_raw)] if pm.kind == "donation")):
+            problems.append(f"{a.donor} ({code}) never donated to this fund: no_weight")
+        elif p is not None and slug == p.campaign_slug and \
+                weights(ledger, p.campaign_slug, min(tip, p.deadline_height)).get(code, 0) <= 0:
+            problems.append(f"{a.donor} ({code}) gave nothing to {p.campaign_slug}: no_weight")
+        if p is not None and tip >= p.deadline_height:
+            problems.append(f"voting on P{p.id} closed at block {p.deadline_height} (tip {tip}): a vote mined now is "
+                            "late and does not count")
+        return problems, {"slug": slug, "code": code, "seed": seed, "key_seed": key_seed, "p": p}
+
+    def forced_vote(self, a: argparse.Namespace, problems: list[str], v: dict, ledger: list[LedgerTx]) -> int:
+        """A vote memo the tally will not count, built by core.memo and sent anyway (``vote --force``): the hostile
+        cases of docs/LIVE_RUN_5.md. A valid key raises the code's level like any vote; a bad key does not."""
+        from core.memo import vote_memo
+
+        code = v["code"]
+        level = self.next_level(code, ledger)
+        memo = vote_memo(v["slug"], a.proposal, code, a.choice, level, votekey.key_at(v["key_seed"], level))
+        pm = parse_memo(memo)
+        if pm.kind != "vote" or pm.proposal_id != a.proposal or pm.donor_code != code or pm.campaign_slug != v["slug"]:
+            raise Failed(f"vote memo does not parse back: {memo!r}")
+        good_key = votekey.verify(pm.vote_key, level, code)
+        self.out(f"  --force: sending a vote the tally will not count: " + "; ".join(problems))
+        self.out(f"{a.donor} ({code}) votes {a.choice} on P{a.proposal} in {v['slug']} with key level {level}"
+                 + ("" if good_key else " (a key of another chain)"))
+        addr = self.campaign(v["slug"]).address
+        txid = self.send("donor", addr, VOTE_AMOUNT_ZAT, memo)
+        st = self.load_state()
+        if good_key:  # a verified key raises the code's level, counted or not: never reuse it
+            st.setdefault("levels", {})[code] = max(level, int(st.get("levels", {}).get(code, -1)))
+            self.save_state(st)
+        self.add_step("vote", txid, VOTE_AMOUNT_ZAT, memo, donor=a.donor, proposal=a.proposal, code=code,
+                      forced="; ".join(problems))
+        self.out(f"  txid {txid}")
+        if not a.no_wait:
+            self.wait_seen(txid, "in")
+        return 0
+
     def cmd_vote(self, a: argparse.Namespace) -> int:
+        ledger, tip = self.ledger(), self.tip()
+        problems, v = self.vote_problems(a, ledger, tip)
+        if problems:
+            if not a.force:
+                raise Refused("vote refused: " + "; ".join(problems) + " (--force sends it anyway)")
+            if v["p"] is None or v["p"].campaign_slug not in self.ballot_rules():
+                return self.forced_vote(a, problems, v, ledger)
         st = self.load_state()
         d = st["donors"].get(a.donor)
         if d is None:
@@ -620,6 +690,61 @@ class Live:
         self.out(f"  txid {txid}")
         if not a.no_wait:
             self.wait_seen(txid, "in")
+        return 0
+
+    def cmd_replay(self, a: argparse.Namespace) -> int:
+        """Send a mined vote memo again, byte for byte, in a new transaction: what anyone who reads the memo can do.
+        Its key level is not above the code's, so the tally marks the copy stale_key and keeps the original."""
+        ledger = self.ledger()
+        row = next((t for t in ledger if t.txid == a.txid and t.direction == "in"), None)
+        if row is None:
+            raise Failed(f"{a.txid} is not an incoming row of the fund's watch-only wallet")
+        pm = parse_memo(row.memo_raw)
+        if pm.kind != "vote":
+            raise Refused(f"{a.txid[:16]}.. carries no vote memo ({pm.kind})")
+        if not row.block_height:
+            raise Refused(f"{a.txid[:16]}.. is not mined yet: a copy in the same block would cancel both")
+        if not a.force:
+            raise Refused(f"a copy of the vote memo of {a.txid[:16]}.. (level {pm.vote_level}) is stale_key: it counts "
+                          "for no one and the original keeps its place (--force sends it anyway)")
+        memo = row.memo_raw
+        self.out(f"  --force: replaying the vote memo of {a.txid[:16]}.. (mined at {row.block_height}): {memo!r}")
+        txid = self.send("donor", self.campaign(pm.campaign_slug).address, VOTE_AMOUNT_ZAT, memo)
+        self.add_step("replay", txid, VOTE_AMOUNT_ZAT, memo, proposal=pm.proposal_id, code=pm.donor_code,
+                      of=a.txid)
+        self.out(f"  txid {txid}")
+        if not a.no_wait:
+            self.wait_seen(txid, "in")
+        return 0
+
+    def cmd_votes(self, a: argparse.Namespace) -> int:
+        """Every vote memo the fund received, with the status the tally gives it (core.governance), and votes that
+        name a proposal the fund file does not publish (unknown_proposal: counted nowhere, the key level is used)."""
+        ledger, tip = self.ledger(), self.tip()
+        props = self.proposals()
+        res = tally_all(props, ledger, tip, ballot_rules=self.ballot_rules())
+        known = {p.id for p in props}
+        voting = {p.campaign_slug for p in props}  # older runs' campaigns publish their proposals in their own files
+        labels = {d["code"]: k for k, d in {**self.load_state()["donors"],
+                                             **self.load_state().get("members", {})}.items()}
+        for p in props:
+            if a.proposal is not None and p.id != a.proposal:
+                continue
+            r = res[p.id]
+            self.out(f"P{p.id} {p.campaign_slug}: {r.status}, deadline {p.deadline_height}, yes {r.yes_zat} no "
+                     f"{r.no_zat}, eligible {r.eligible_zat}, quorum {r.quorum_zat}"
+                     + (f", flags {r.flags}" if r.flags else ""))
+            for v in sorted(r.votes, key=lambda x: (x.block_height or 0, x.txid)):
+                self.out(f"  {v.txid[:16]}.. block {v.block_height} {v.donor_code} ({labels.get(v.donor_code, '?')}) "
+                         f"L{v.level} {v.choice:7} weight {v.weight_zat:>7}  {v.status}")
+        for t in sorted(ledger, key=lambda x: (x.block_height or 0, x.txid)):
+            pm = parse_memo(t.memo_raw)
+            if t.direction == "in" and pm.kind == "vote" and pm.proposal_id not in known and \
+                    pm.campaign_slug in voting and (a.proposal is None or pm.proposal_id == a.proposal):
+                ok = votekey.verify(pm.vote_key, pm.vote_level, pm.donor_code)
+                self.out(f"  {t.txid[:16]}.. block {t.block_height} {pm.donor_code} ({labels.get(pm.donor_code, '?')}) "
+                         f"L{pm.vote_level} {pm.choice:7} P{pm.proposal_id} {pm.campaign_slug}: unknown_proposal"
+                         + (f", key level {pm.vote_level} used up" if ok else ", bad key"))
         return 0
 
     def cmd_spend(self, a: argparse.Namespace) -> int:
@@ -1731,9 +1856,20 @@ def parser() -> argparse.ArgumentParser:
     v.add_argument("--donor", required=True)
     v.add_argument("--proposal", type=int, required=True)
     v.add_argument("--choice", choices=("yes", "no"), required=True)
-    v.add_argument("--force", action="store_true", help="send a plain vote even where the campaign has "
-                   "secret_ballot (it is flagged unsealed and not counted)")
+    v.add_argument("--force", action="store_true", help="send a vote the tally will not count: a plain vote under "
+                   "secret_ballot (unsealed), after the deadline (late), from a code that never donated (no_weight), "
+                   "for an unpublished proposal (unknown_proposal), naming another campaign (wrong_campaign), or "
+                   "with another chain's key (bad_key)")
+    v.add_argument("--slug", default=None, help="campaign the memo names (default: the proposal's)")
+    v.add_argument("--key-of", default=None, metavar="LABEL", help="sign with this donor's or member's key chain "
+                   "(another code's: bad_key, needs --force)")
     v.add_argument("--no-wait", action="store_true")
+    rpl = sub.add_parser("replay", help="send a mined vote memo again in a new tx (stale_key; needs --force)")
+    rpl.add_argument("--txid", required=True, help="the vote transaction to copy")
+    rpl.add_argument("--force", action="store_true")
+    rpl.add_argument("--no-wait", action="store_true")
+    vs = sub.add_parser("votes", help="every vote memo with the status the tally gives it")
+    vs.add_argument("--proposal", type=int, default=None)
     vc = sub.add_parser("vcommit", help="secret_ballot: a sealed vote, sha256(choice, salt), before the deadline")
     vc.add_argument("--donor", required=True)
     vc.add_argument("--proposal", type=int, required=True)

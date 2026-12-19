@@ -298,7 +298,15 @@ def build(out: Path, chain: str = "mock") -> dict:
     # a font preload with crossorigin is refused on file://; the stylesheet loads the same font anyway
     html = re.sub(r'\s*<link rel="preload"[^>]*>', "", html)
     (out / "index.html").write_text(html, encoding="utf-8")
+    # the installable page (docs/DEVICES.md): the worker sits next to index.html so its scope is the folder
+    missing = [f for f in PWA_FILES if not (out / f).is_file()]
+    if missing or 'rel="manifest" href="manifest.webmanifest"' not in html:
+        raise SystemExit(f"snapshot: the installable page is incomplete ({', '.join(missing) or 'manifest link'})")
     return data
+
+
+PWA_FILES = ("manifest.webmanifest", "sw.js", "pwa.js", "icon-192.png", "icon-512.png", "icon-maskable-512.png",
+             "apple-touch-icon.png")
 
 
 def main(argv: list[str] | None = None) -> int:

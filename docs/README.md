@@ -13,6 +13,7 @@ Start with the [project README](../README.md). Everything below is reference.
 | [OVERPAY.md](OVERPAY.md) | buy a paid AI report in ZEC (page `#/ai`, CLI, hands-off server), see the live testnet payments, the Overpay cost and the self-funding books |
 | [AI_HELPER.md](AI_HELPER.md) | see what the AI rewording does, the fact guard, what leaves the machine and who pays |
 | [TRY_IT.md](TRY_IT.md) | click through the page in two minutes |
+| [DEVICES.md](DEVICES.md) | install the page as an app on Android, iOS, Windows, macOS or Linux, run the app yourself, and see what was verified on which device |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | see the modules, the data flow and the trust boundary |
 | [NETWORK_UPGRADES.md](NETWORK_UPGRADES.md) | see which Zcash upgrades the fund runs on, how Orchard and Ironwood payments are counted, and what we have not verified |
 | [THREAT_MODEL.md](THREAT_MODEL.md) | see who sees what, what is not protected, and every privacy and security claim with its test |
@@ -39,7 +40,7 @@ Start with the [project README](../README.md). Everything below is reference.
 | [FORUM_POST_ZIP_DRAFT.md](FORUM_POST_ZIP_DRAFT.md) | read the draft forum post proposing the memo format (not posted) |
 | [ZIP_DRAFT_PUBLIC_FUND_MEMOS.md](ZIP_DRAFT_PUBLIC_FUND_MEMOS.md) | implement the memo format and tally rules, with test vectors |
 | [ASK.md](ASK.md) | ask about Zcash and the fund offline (kk, ru, en), see how it works and its measured accuracy |
-| [FUTURE_FROST.md](FUTURE_FROST.md) | read the design for threshold (2 of 3) custody; not implemented |
+| [FROST.md](FROST.md) | see how 2 of 3 treasurers authorize each payout with FROST (DEMO DATA), the commands, the tests, Konclave compared, and why the on-chain spend is still one key |
 | [USABILITY.md](USABILITY.md) | see the plain-words pass with before and after screenshots |
 | [UX_BACKLOG.md](UX_BACKLOG.md) | see the open usability items from a full walk of the demo |
 | [PERFORMANCE.md](PERFORMANCE.md) | see the page's measured first-load time |

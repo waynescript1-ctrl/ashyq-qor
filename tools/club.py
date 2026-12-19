@@ -541,6 +541,22 @@ TC: dict[str, dict[str, str]] = {
              "en": "Quarterly report: python -m tools quarterly --from {a} --to {b}"},
     "abstain": {"kk": "қалыс", "ru": "воздерж.", "en": "abstain"},
     "st_vetoed": {"kk": "вето", "ru": "вето", "en": "vetoed"},
+    "frost_keys": {"kk": "  Қазынашылар: 3, қол қою шегі 2 (FROST DKG, RedPallas), топ кілті {vk}…",
+                   "ru": "  Казначеи: 3, порог подписи 2 (FROST DKG, RedPallas), ключ группы {vk}…",
+                   "en": "  Treasurers: 3, signing threshold 2 (FROST DKG, RedPallas), group key {vk}…"},
+    "frost_ok": {"kk": "    {a}, {b} қазынашылар рұқсат берді (FROST 2/3, {aid}), тексерілді",
+                 "ru": "    Разрешили казначеи {a} и {b} (FROST 2 из 3, {aid}), проверено",
+                 "en": "    Authorized by treasurers {a} and {b} (FROST 2 of 3, {aid}), checked"},
+    "frost_c": {"kk": "10. Әр төлемнің FROST рұқсаты (2/3 қазынашы)",
+                "ru": "10. FROST-разрешение каждой выплаты (2 из 3 казначеев)",
+                "en": "10. FROST authorization of each payout (2 of 3 treasurers)"},
+    "frost_row": {"kk": "  P{id} M{n}, {amount} ZEC: {st}", "ru": "  P{id} M{n}, {amount} ZEC: {st}",
+                  "en": "  P{id} M{n}, {amount} ZEC: {st}"},
+    "frost_yes": {"kk": "{who} қазынашылар рұқсат берген, қолтаңба дұрыс", "ru": "разрешили казначеи {who}, подпись верна",
+                  "en": "authorized by treasurers {who}, signature valid"},
+    "frost_sum": {"kk": "FROST {k}/{n}: әр төлемге 3 қазынашының екеуі қол қойған. Транзакцияның өзіне қордың бір кілті қол қояды.",
+                  "ru": "FROST {k}/{n}: каждую выплату подписали двое из трёх казначеев. Саму транзакцию подписывает один ключ фонда.",
+                  "en": "FROST {k}/{n}: two of three treasurers signed each payout. The transaction itself is signed by the fund's one key."},
 }
 
 
@@ -549,10 +565,13 @@ class CcfRound:
     rule lives in core.governance and is passed to the tally explicitly (the app and core.audit do not
     apply it yet, docs/GOVERNANCE_FIT.md)."""
 
-    def __init__(self, lang: str = "en", out=None):
+    def __init__(self, lang: str = "en", out=None, treasurers: Any = None):
         from core.governance import Zip1016Rule
 
         self.lang, self.out = lang, out or (lambda *_: None)
+        # core.frost_auth.Treasurers: with them every payout needs 2 of 3 FROST signatures (docs/FROST.md)
+        self.treasurers = treasurers
+        self.auths: list[dict[str, Any]] = []
         self.chain = MockChain(tip=BASE_HEIGHT, fixtures=False)
         self.campaign = Campaign(slug=CCF_SLUG, title_kk="Қауымдастық қоры", title_ru="Фонд сообщества",
                                  title_en="Community fund", address=demo_address(CCF_SLUG), goal_zat=20_000_000,
@@ -652,6 +671,8 @@ class CcfRound:
         self.out("")
         self.say("c7")
         self.mine_to(final - 1)
+        if self.treasurers is not None:
+            self.say("frost_keys", vk=self.treasurers.group["group_vk"][:16])
         p1, p4 = self.proposals[0], self.proposals[3]
         self.pay(p1, 1)
         h = self.out_tx(ANCHOR_FEE_ZAT, report_memo(CCF_SLUG, 1, 1, hashlib.sha256(REPORT_TEXT.encode()).hexdigest()))
@@ -676,21 +697,60 @@ class CcfRound:
             self.out(f"  {'PASS' if ok else 'FAIL'}  {name}: {detail}")
         k = sum(1 for _, ok, _ in checks if ok)
         self.say("verdict_ok" if k == len(checks) else "verdict_bad", k=k, n=len(checks))
+        frost = self.frost_audit(res) if self.treasurers is not None else None
         self.say("next", a=self.start, b=self.tip)
-        return {"tallies": {pid: t.to_dict() for pid, t in res.items()}, "passed": k, "checks": len(checks),
-                "ok": k == len(checks), "tip": self.tip, "start": self.start}
+        out = {"tallies": {pid: t.to_dict() for pid, t in res.items()}, "passed": k, "checks": len(checks),
+               "ok": k == len(checks) and (frost is None or all(r["ok"] for r in frost)), "tip": self.tip,
+               "start": self.start}
+        if frost is not None:
+            out["frost"] = frost
+        return out
+
+    def frost_audit(self, res: dict[int, Any]) -> list[dict[str, Any]]:
+        """Every payout on the chain against the published authorizations (core.frost_auth.audit_payouts)."""
+        from core.frost_auth import audit_payouts
+
+        self.out("")
+        self.say("frost_c")
+        rows = audit_payouts(res, self.auths, self.treasurers.public_group(), network="mock")
+        for r in rows:
+            st = (TC["frost_yes"][self.lang].format(who=", ".join(map(str, r["signers"]))) if r["ok"]
+                  else "; ".join(r["reasons"]))
+            self.say("frost_row", id=r["proposal_id"], n=r["milestone"] or "-", amount=zec(r["amount_zat"]), st=st)
+        self.say("frost_sum", k=sum(r["ok"] for r in rows), n=len(rows))
+        return rows
 
     def pay(self, p: Proposal, n: int) -> None:
         amount = p.milestones[n - 1]["amount_zat"]
-        h = self.out_tx(amount, spend_memo(CCF_SLUG, f"grant P{p.id} M{n}", proposal_id=p.id, milestone=n))
+        receipt = f"grant P{p.id} M{n}"
+        ok_line = None
+        if self.treasurers is not None:
+            # the payout goes out only with two of the three treasurers' FROST signature over exactly this spend
+            from core.frost_auth import auth_id, auth_word, require_payout_authorization, spend_for
+
+            t = self.tallies()[p.id]
+            pair = FROST_PAIRS[len(self.auths) % len(FROST_PAIRS)]
+            auth = self.treasurers.sign(spend_for("mock", p, t, amount, p.recipient, n), pair)
+            chk = require_payout_authorization(auth, self.treasurers.public_group(), network="mock", proposal=p,
+                                               tally=t, amount_zat=amount, recipient=p.recipient, milestone=n,
+                                               used=[auth_id(a) for a in self.auths])
+            self.auths.append(auth)
+            receipt += " " + auth_word(auth)
+            ok_line = dict(a=chk.signers[0], b=chk.signers[1], aid=auth_word(auth))
+        h = self.out_tx(amount, spend_memo(CCF_SLUG, receipt, proposal_id=p.id, milestone=n))
         self.say("paid", h=h, id=p.id, n=n, amount=zec(amount))
+        if ok_line:
+            self.say("frost_ok", **ok_line)
 
     def status(self, st: str) -> str:
         return (TC.get("st_" + st) or T["st_" + st])[self.lang]
 
 
-def run_ccf(lang: str = "en", out=print) -> dict[str, Any]:
-    return CcfRound(lang, out).run()
+FROST_PAIRS = ((1, 2), (2, 3), (1, 3))  # any two of the three treasurers can authorize
+
+
+def run_ccf(lang: str = "en", out=print, treasurers: Any = None) -> dict[str, Any]:
+    return CcfRound(lang, out, treasurers).run()
 
 
 # --- the page #/club: the budget round as data, one member one vote next to the weighted count ---------
@@ -753,6 +813,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--check", action="store_true", help="page: only say whether docs/club/page.json is up to date")
     ap.add_argument("--members", type=int, default=6, help="club size, 3 to 40 (default 6; the last one has not paid)")
     ap.add_argument("--lang", choices=("kk", "ru", "en"), default="en")
+    ap.add_argument("--frost", action="store_true",
+                    help="ccf: every payout needs 2 of 3 treasurers' FROST signature (tools/frost, docs/FROST.md)")
     a = ap.parse_args(argv)
     if not 3 <= a.members <= 40:
         ap.error("--members must be between 3 and 40")
@@ -762,7 +824,17 @@ def main(argv: list[str] | None = None) -> int:
     if a.what == "page":
         return write_page(a.check)
     if a.what == "ccf":
-        r = run_ccf(a.lang)
+        if a.frost:
+            from core.frost_auth import Treasurers, build_signer
+
+            b = build_signer()
+            if b is None:
+                print("--frost needs the signer in tools/frost: install Rust (cargo), then python -m tools frost build")
+                return 2
+            with Treasurers(b) as tr:
+                r = run_ccf(a.lang, treasurers=tr)
+        else:
+            r = run_ccf(a.lang)
         sys.stdout.flush()
         return 0 if r["ok"] else 1
     r = (run_demo if a.what == "demo" else run_budget)(a.members, a.lang)

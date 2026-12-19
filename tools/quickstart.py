@@ -197,7 +197,7 @@ def main(argv: list[str] | None = None) -> int:
             return 1
         say(f"  continuing with {py}")
         return subprocess.call([str(py), "-m", "tools", "quickstart", *(argv if argv is not None else sys.argv[2:])],
-                               cwd=ROOT)
+                               cwd=ROOT, env={**os.environ, "ASHYQ_QUICKSTART_MADE_VENV": "1"})
     if not deps_ok():
         say("[1/5] installing requirements-dev.txt into this virtual environment ...")
         if subprocess.call([sys.executable, "-m", "pip", "install", "-q", "--disable-pip-version-check",
@@ -220,6 +220,9 @@ def main(argv: list[str] | None = None) -> int:
                                      "[4/5] quick test subset (the full suite: python -m pytest -q)", py)))
     failed = [n for n, good in results if not good]
     say(f"\n{'FAIL: ' + ', '.join(failed) if failed else 'PASS: ' + ', '.join(n for n, _ in results)}")
+    if not failed and os.environ.get("ASHYQ_QUICKSTART_MADE_VENV") == "1":
+        say("Your shell is not inside .venv yet. Before the next commands run:  "
+            + (r".venv\Scripts\activate" if os.name == "nt" else ". .venv/bin/activate"))
     if failed or a.no_serve:
         return 1 if failed else 0
 

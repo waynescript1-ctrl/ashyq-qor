@@ -99,7 +99,7 @@ quarterly command reruns offline from the committed export and gives the same by
 - The review window is 8 blocks and the quorum 0.005 ZEC, chosen so the round fits in an hour; ZIP 1016 asks
   for 30 days and 420,000 ZEC.
 - The rule's numbers are not on chain: they are recorded with the anchor steps and in this file.
-- One spending key vetoes, not several Key-Holder Organizations ([FUTURE_FROST.md](FUTURE_FROST.md)).
+- One spending key vetoes, not several Key-Holder Organizations ([FROST.md](FROST.md)).
 - The app, the page and the bot still tally with the default rules, so they show P3 as approved, not
   vetoed; the rule is applied by `tools/quarterly.py` and by `live.py spend --zip1016`.
 - Milestone M2 was not paid, and no missed milestone triggered a new vote.

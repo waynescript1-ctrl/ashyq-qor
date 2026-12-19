@@ -125,7 +125,7 @@ On 19 Dec 2026 run 2 repeated it on a fresh fund (fund 2, key `infra/fund2.ufvk.
 | **Pre-submission gate** and **one pipeline** with one verdict and an HTML report | `python -m tools submitcheck`; `python -m tools pipeline` |
 | **Three languages, accessible.** kk, ru, en checked for missing keys; contrast 4.5:1, labelled fields, skip link | `python -m tools i18n`; `python -m tools a11y` |
 | **Regression table**, data and privacy page, printable poster, sync health banner, explorer links, public demo with a per-visitor sandbox | [docs/REGRESSIONS.md](REGRESSIONS.md), [docs/DATA.md](DATA.md), `python -m tools poster baspana-almaty --url https://your.fund`, [docs/PUBLIC_DEMO.md](PUBLIC_DEMO.md) |
-| **CI** on Ubuntu and Windows: tests, audit, pip-audit, gitleaks | [.github/workflows/ci.yml](../.github/workflows/ci.yml) |
+| **CI** on Ubuntu, Windows and macOS: tests, audit, pip-audit, gitleaks | [.github/workflows/ci.yml](../.github/workflows/ci.yml) |
 
 </details>
 

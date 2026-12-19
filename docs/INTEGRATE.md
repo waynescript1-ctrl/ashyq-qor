@@ -217,7 +217,7 @@ Said plainly, so nobody finds out the hard way:
   amounts you could not lose until someone independent has read `core/`, `api/` and the memo spec.
 * **One spending key.** The vote is a public mandate, not a lock: the key holder can pay against it, and the
   payment is flagged, not stopped. Shared custody with FROST is a design note, not code
-  ([FUTURE_FROST.md](FUTURE_FROST.md)). The same key sends vetoes, so a ZIP 1016 veto here is one holder,
+  ([FROST.md](FROST.md)). The same key sends vetoes, so a ZIP 1016 veto here is one holder,
   not several organisations.
 * **No ballot secrecy.** Votes are pseudonymous and public with their donor code and weight; a voter can
   prove how they voted, so nothing resists coercion. Weight is money given to the fund, not coins held;

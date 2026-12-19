@@ -18,6 +18,7 @@ from __future__ import annotations
 import asyncio
 import dataclasses
 import json
+import mimetypes
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Literal
@@ -43,6 +44,8 @@ from .paidreports import SAMPLE as SAMPLE_402, PaidReports
 from .ratelimit import RateLimiter
 
 WEB_DIR = Path(__file__).resolve().parent.parent / "web"
+# the installable page's manifest (web/manifest.webmanifest): Python before 3.13 does not know the type
+mimetypes.add_type("application/manifest+json", ".webmanifest")
 ZCG_DATA = Path(__file__).resolve().parent.parent / "docs" / "zcg_replay" / "grants.json"
 _zcg_cache: dict = {}
 CLUB_PAGE = Path(__file__).resolve().parent.parent / "docs" / "club" / "page.json"
@@ -68,6 +71,7 @@ CSP = "; ".join([
     "font-src 'self'",
     "connect-src 'self'",
     "manifest-src 'self'",
+    "worker-src 'self'",  # web/sw.js, the offline copy of the page (docs/DEVICES.md)
     "base-uri 'none'",
     "form-action 'none'",
     "frame-ancestors 'none'",

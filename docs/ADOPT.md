@@ -77,7 +77,7 @@ A spend before the result is final, without approval, or over the amount is flag
 
 **The honest limit for a DAO:** one spending key signs. The vote is a public mandate that anyone can
 recount, not a lock: the key holder can still pay against it, and the payment shows as flagged. Shared
-custody (FROST threshold signing) is a plan, not built: [FUTURE_FROST.md](FUTURE_FROST.md).
+custody (FROST threshold signing of the spend itself) is not built; 2 of 3 treasurers authorizing each payout runs on demo data: [FROST.md](FROST.md).
 
 ## What stays private, what is public
 
