@@ -407,33 +407,85 @@ def _median(xs: list[int]) -> float | None:
     return float(xs[m]) if len(xs) % 2 else (xs[m - 1] + xs[m]) / 2
 
 
-def render(data: dict[str, Any], r: dict[str, Any]) -> str:
+def totals(r: dict[str, Any]) -> dict[str, Any]:
+    """The sums the report and the web page (#/zcg) both show."""
     rows = r["rows"]
-    n = len(rows)
-    ms_total = sum(len(g["milestones"]) for g, _ in rows)
-    paid_ms = sum(c["paid_milestones"] for _, c in rows)
-    approved = sum(g["approved_usd_cents"]["value"] or 0 for g, _ in rows)
-    paid_usd = sum(c["paid_usd_cents"] for _, c in rows)
-    paid_zec = sum(c["paid_zec"] for _, c in rows)
-    reps = sum(c["reports_found"] or 0 for _, c in rows)
-    read = sum(1 for _, c in rows if c["reports_found"] is not None)
-    with_reps = sum(1 for _, c in rows if c["reports_found"])
-    checked = sum(c["payouts_checked"] for _, c in rows)
     pwr = [(g, c) for g, c in rows if c["paid_without_report"]]
-    pwr_days = sum(len({m["paid"] for m in g["milestones"] if label(m) in c["paid_without_report"] and m["paid"]})
-                   for g, c in pwr)
-    usd_only = sum(1 for g, _ in rows for m in g["milestones"] if m["paid"] and not m["zec_disbursed"])
     od = [(g, c) for g, c in rows if c["milestone_overdue"]]
-    od_ms = sum(len(c["milestone_overdue"]) for _, c in od)
-    od_usd = sum(o["amount_usd_cents"] or 0 for _, c in od for o in c["milestone_overdue"])
     status: dict[str, int] = {}
     for g, _ in rows:
         status[g["status"]["value"] or "unknown"] = status.get(g["status"]["value"] or "unknown", 0) + 1
+    return {
+        "grants": len(rows),
+        "status": dict(sorted(status.items())),
+        "milestones": sum(len(g["milestones"]) for g, _ in rows),
+        "paid_milestones": sum(c["paid_milestones"] for _, c in rows),
+        "approved_usd_cents": sum(g["approved_usd_cents"]["value"] or 0 for g, _ in rows),
+        "paid_usd_cents": sum(c["paid_usd_cents"] for _, c in rows),
+        "paid_zec": sum(c["paid_zec"] for _, c in rows),
+        "report_posts": sum(c["reports_found"] or 0 for _, c in rows),
+        "threads_read": sum(1 for _, c in rows if c["reports_found"] is not None),
+        "grants_with_reports": sum(1 for _, c in rows if c["reports_found"]),
+        "payouts_checked": sum(c["payouts_checked"] for _, c in rows),
+        "pwr_grants": len(pwr),
+        "pwr_days": sum(len({m["paid"] for m in g["milestones"] if label(m) in c["paid_without_report"] and m["paid"]})
+                        for g, c in pwr),
+        "paid_usd_only": sum(1 for g, _ in rows for m in g["milestones"] if m["paid"] and not m["zec_disbursed"]),
+        "overdue_grants": len(od),
+        "overdue_milestones": sum(len(c["milestone_overdue"]) for _, c in od),
+        "overdue_usd_cents": sum(o["amount_usd_cents"] or 0 for _, c in od for o in c["milestone_overdue"]),
+        "early": sum(1 for _, c in rows if c["early_decision"]),
+        "fit_grants": sum(1 for _, c in rows if c["model_fit"]),
+        "zero_amount_milestones": sum(c["zero_amount_milestones"] for _, c in rows),
+        "sizes_zec": [c["size_zec"] for _, c in rows if c["size_zec"]],
+    }
+
+
+def page_json(data: dict[str, Any], as_of: str | None = None) -> dict[str, Any]:
+    """What the web page #/zcg shows (served at /api/zcg, frozen into the static snapshot): the totals, the rule
+    results and one row per grant. Values only; every sentence is in the page's own kk / ru / en strings."""
+    r = replay(data, as_of)
+    tot = totals(r)
     days = r["decision_days"]
-    early = sum(1 for _, c in rows if c["early_decision"])
-    fit = [(g, c) for g, c in rows if c["model_fit"]]
-    zero = sum(c["zero_amount_milestones"] for _, c in rows)
-    sizes = [c["size_zec"] for _, c in rows if c["size_zec"]]
+    sizes = tot.pop("sizes_zec")
+    grants = []
+    for g, c in r["rows"]:
+        flags = [f for f, on in (("milestone_overdue", c["milestone_overdue"]),
+                                 ("paid_without_report", c["paid_without_report"]),
+                                 ("early_decision", c["early_decision"]), ("model_fit", c["model_fit"])) if on]
+        grants.append({
+            "project": g["project"], "forum_url": g["forum_url"], "status": g["status"]["value"],
+            "approved": g["approved"]["value"], "decision_days": g["decision_days"]["value"],
+            "approved_usd_cents": g["approved_usd_cents"]["value"], "paid_usd_cents": c["paid_usd_cents"],
+            "milestones": len(g["milestones"]), "paid_milestones": c["paid_milestones"], "paid_zec": c["paid_zec"],
+            "report_posts": c["reports_found"], "size_zec": c["size_zec"], "flags": flags,
+            "overdue": [{"milestone": o["milestone"], "days_past": o["days_past"]} for o in c["milestone_overdue"]],
+            "paid_without_report": c["paid_without_report"], "model_fit": c["model_fit"][:1],
+        })
+    s = data.get("sources") or {}
+    return {
+        "as_of": r["as_of"], "tracker_block_time": data.get("tracker_block_time"),
+        "sources": {k: s.get(k) for k in ("site", "tracker", "forum", "zip_1016")},
+        "zec_usd_cents": r["price_cents"], "quorum_zec": QUORUM_ZEC, "review_days": REVIEW_DAYS,
+        "totals": {**tot, "decision_median": _median(days), "decision_min": days[0] if days else None,
+                   "decision_max": days[-1] if days else None,
+                   "size_min_zec": min(sizes) if sizes else None, "size_max_zec": max(sizes) if sizes else None},
+        "grants": grants,
+    }
+
+
+def render(data: dict[str, Any], r: dict[str, Any]) -> str:
+    rows = r["rows"]
+    tot = totals(r)
+    n = tot["grants"]
+    ms_total, paid_ms = tot["milestones"], tot["paid_milestones"]
+    approved, paid_usd, paid_zec = tot["approved_usd_cents"], tot["paid_usd_cents"], tot["paid_zec"]
+    reps, read, with_reps = tot["report_posts"], tot["threads_read"], tot["grants_with_reports"]
+    checked, pwr_days, usd_only = tot["payouts_checked"], tot["pwr_days"], tot["paid_usd_only"]
+    od_ms, od_usd = tot["overdue_milestones"], tot["overdue_usd_cents"]
+    status = tot["status"]
+    days = r["decision_days"]
+    early, zero, sizes = tot["early"], tot["zero_amount_milestones"], tot["sizes_zec"]
     price = r["price_cents"]
     s = data["sources"]
     out = [
@@ -471,11 +523,11 @@ def render(data: dict[str, Any], r: dict[str, Any]) -> str:
         "",
         "## What our rules would show",
         "",
-        f"- **milestone_overdue**: {od_ms} unpaid milestones in {len(od)} open grants ({_usd(od_usd)}) are past the "
+        f"- **milestone_overdue**: {od_ms} unpaid milestones in {tot['overdue_grants']} open grants ({_usd(od_usd)}) are past the "
         "estimated date in the tracker with no report post found since the last payout by that date. An estimate "
         "in the tracker is a plan, not a deadline the grantee agreed to, and it may simply not have been updated.",
         f"- **paid_without_report**: of {checked} payout days we could check (every payout day after a grant's "
-        f"first), {pwr_days} in {len(pwr)} grants had no report post in the grant's thread since the previous "
+        f"first), {pwr_days} in {tot['pwr_grants']} grants had no report post in the grant's thread since the previous "
         "payout day. This is what our rule would flag, and it is a limit of our search as much as of the record: "
         "the report may be in another thread, on GitHub, in a call or from a teammate's account.",
         f"- **review window**: {early} of {n} decisions came less than {REVIEW_DAYS} days after submission. Under "
@@ -485,7 +537,7 @@ def render(data: dict[str, Any], r: dict[str, Any]) -> str:
         f"(largest {max(sizes):,.1f} ZEC). A per-grant coinholder vote would ask many times the grant's size to "
         "take part; ZIP 1016 votes on a round of grants, not one at a time." if sizes else
         "- **size vs quorum**: unknown (no price).",
-        f"- **model fit**: {len(fit)} grants do not fit our milestone model as is ({zero} milestones carry $0 in the "
+        f"- **model fit**: {tot['fit_grants']} grants do not fit our milestone model as is ({zero} milestones carry $0 in the "
         "tracker, an amount not yet set; some grants have more than 12 monthly milestones). Nothing was paid "
         "against a $0 row; it means our model would need the amount fixed first.",
         "",

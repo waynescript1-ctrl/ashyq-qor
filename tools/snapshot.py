@@ -86,6 +86,7 @@ def freeze(chain: str = "mock") -> dict[str, dict]:
             get(f"/api/campaigns/{REPLAY_PACK}/export?format=json")
         for p in get("/api/proposals") or []:
             get(f"/api/proposals/{p['proposal']['id']}")
+        get("/api/zcg")  # the ZCG grants replay (#/zcg): tools/zcg_replay.py on docs/zcg_replay/grants.json
         get("/api/report")
         for name in REPORT_FILES:
             get(f"/api/report/{name}")

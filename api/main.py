@@ -43,6 +43,18 @@ from .paidreports import PaidReports
 from .ratelimit import RateLimiter
 
 WEB_DIR = Path(__file__).resolve().parent.parent / "web"
+ZCG_DATA = Path(__file__).resolve().parent.parent / "docs" / "zcg_replay" / "grants.json"
+_zcg_cache: dict = {}
+
+
+def zcg_page() -> dict | None:
+    """The ZCG grants replay for the page #/zcg (tools/zcg_replay.py on docs/zcg_replay/grants.json, no network);
+    None where the data file is not shipped (the Docker image carries no docs/)."""
+    if "page" not in _zcg_cache:
+        from tools.zcg_replay import page_json
+
+        _zcg_cache["page"] = page_json(json.loads(ZCG_DATA.read_text(encoding="utf-8"))) if ZCG_DATA.is_file() else None
+    return _zcg_cache["page"]
 Lang = Literal["kk", "ru", "en"]
 MAX_BODY_BYTES = 8 * 1024
 MAX_ID = 10**9
@@ -502,6 +514,14 @@ def create_app(settings: Settings | None = None, *, run_sync_loop: bool = True, 
                 "viewing_key_birthday": backend.birthday, "explorer_tx": backend.explorer_tx,
                 "public_demo": demo, "sandbox": sbx is not None, "sandbox_ttl_min": TTL_S // 60,
                 "sandbox_url": settings.sandbox_url if demo and sbx is None else ""}
+
+    @app.get("/api/zcg", dependencies=[limit("report")])
+    def zcg():
+        """Zcash Community Grants read by this fund's milestone rules: public data, a model, not ZCG's process."""
+        d = zcg_page()
+        if d is None:
+            raise HTTPException(404, "not_found")
+        return d
 
     def _qr(data: str) -> Response:
         if not data.startswith("zcash:"):
