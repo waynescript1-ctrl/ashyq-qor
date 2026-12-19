@@ -60,7 +60,7 @@
   "source": "docs/bench.json (Windows 11, Python 3.13.5)"
  },
  "campaign_json_kb": {
-  "text": "16",
+  "text": "17",
   "source": "python -m tools bench (page weight is deterministic)"
  },
  "live2_status": {
@@ -76,7 +76,7 @@
   "source": "python -m tools bench (page weight is deterministic)"
  },
  "page_kb": {
-  "text": "419",
+  "text": "421",
   "source": "python -m tools bench (page weight is deterministic)"
  },
  "page_third_party": {
@@ -92,7 +92,7 @@
   "source": "python -m tools redteam"
  },
  "tests_passed": {
-  "text": "1059",
+  "text": "1074",
   "source": "pytest --collect-only -q, minus tests that need optional extras"
  },
  "tests_skipped": {
@@ -100,7 +100,7 @@
   "source": "tools/project_numbers.py OPTIONAL_TESTS"
  },
  "tests_total": {
-  "text": "1060",
+  "text": "1075",
   "source": "pytest --collect-only -q"
  }
 }
