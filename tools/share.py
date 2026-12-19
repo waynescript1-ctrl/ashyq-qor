@@ -1,4 +1,4 @@
-"""Public demo from this PC: python -m tools share [--port 8787] [--chain mock|zecd] [--yes-publish]
+"""Public demo from this PC: python -m tools share [--port 8787] [--chain mock|zecd|replay] [--yes-publish]
 
 Starts the app in public-demo mode (PUBLIC_DEMO=1: read-only, strict limits, banner) bound to
 127.0.0.1 and prints the exact cloudflared quick-tunnel command. Nothing leaves this PC unless
@@ -31,7 +31,7 @@ def demo_env(db: Path, chain: str, port: int) -> dict[str, str]:
     env = {"PUBLIC_DEMO": "1", "CHAIN": chain, "ASHYQ_DB": str(db), "HOST": "127.0.0.1", "PORT": str(port),
            "TRUSTED_PROXIES": "127.0.0.1,::1",  # the tunnel connects from here; its X-Forwarded-For names the visitor
            "SYNC_INTERVAL": "20"}
-    if chain == "mock":
+    if chain in ("mock", "replay"):
         env["MOCK_AUTOPAY"] = ""  # no pretend payments: nothing in the demo moves
     return env
 
@@ -71,8 +71,9 @@ def _stop(proc: subprocess.Popen | None) -> None:
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="python -m tools share", description=__doc__.split("\n\n")[0])
     ap.add_argument("--port", type=int, default=8787)
-    ap.add_argument("--chain", choices=("mock", "zecd"), default="mock",
-                    help="mock: offline demo data; zecd: read-only watch-only view of the testnet fund (needs zecd-watch)")
+    ap.add_argument("--chain", choices=("mock", "zecd", "replay"), default="mock",
+                    help="mock: offline demo data; zecd: read-only watch-only view of the testnet fund (needs zecd-watch); "
+                         "replay: the recorded live testnet run of 19 Dec 2026 from its committed files (not live)")
     ap.add_argument("--yes-publish", action="store_true", help="also run the cloudflared tunnel (exposes the demo to the internet)")
     ap.add_argument("--cloudflared", help="path to cloudflared (default: PATH, then Program Files (x86))")
     ap.add_argument("--dry-run", action="store_true", help="print what would run, start nothing")
@@ -82,6 +83,8 @@ def main(argv: list[str] | None = None) -> int:
     cmd = tunnel_command(a.port, exe or "cloudflared")
     shown = subprocess.list2cmdline(cmd) if os.name == "nt" else " ".join(cmd)
     print(f"public demo ({a.chain}) on http://127.0.0.1:{a.port}  [PUBLIC_DEMO=1, bound to 127.0.0.1 only]")
+    if a.chain == "replay":
+        print("data: the recorded public testnet run of 19 Dec 2026 (docs/LIVE_RUN.md), replayed read-only; not a live chain")
     print(f"tunnel command (not run without --yes-publish):\n  {shown}")
     if exe is None:
         print("  cloudflared was not found; install it or pass --cloudflared <path>")

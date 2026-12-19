@@ -1,10 +1,12 @@
-"""Static fallback: python -m tools snapshot [--out dist/snapshot]
+"""Static fallback: python -m tools snapshot [--chain mock|replay] [--out dist/snapshot]
 
-Freezes the offline demo (MockChain, public-demo mode) into a folder that needs no server: open
+Freezes the offline demo (MockChain, public-demo mode), or with --chain replay the recorded second live
+testnet run of 19 Dec 2026 (api/replay.py; default folder dist/snapshot-live2), into a folder that needs no server: open
 index.html from a file or put the folder on any static host. The page is the real page; a small
 script (snapshot-shim.js) answers its /api/ reads from snapshot-data.js (the same data as
 snapshot-data.json: campaigns with their ledgers, proposals, the audit report files).
 Routes are hash routes (#/c/<slug>), so no server rewrite is needed. Writes are refused, as in the live demo.
+On the replay the #/verify page checks an auditor pack exported from the replay itself.
 Docs: docs/PUBLIC_DEMO.md
 """
 from __future__ import annotations
@@ -42,15 +44,23 @@ SHIM = """/* Answers the page's /api/ reads from the frozen snapshot; refuses ev
 """
 
 
-def freeze() -> dict[str, dict]:
-    """GET every read the page makes, from the offline demo app (own limiter off: this is one local run)."""
+REPLAY_PACK = "baspana-almaty"  # the campaign of the run: its pack is the #/verify sample of the replay snapshot
+REPLAY_TAMPER = (",3000000,", ",3000001,")  # the first donation of the run, one zat more
+
+
+def default_out(chain: str) -> Path:
+    return ROOT / "dist" / ("snapshot-live2" if chain == "replay" else "snapshot")
+
+
+def freeze(chain: str = "mock") -> dict[str, dict]:
+    """GET every read the page makes, from the offline app (own limiter off: this is one local run)."""
     from fastapi.testclient import TestClient
 
     from api.backend import Settings
     from api.main import create_app
 
     data: dict[str, dict] = {}
-    with TestClient(create_app(Settings(db_path=":memory:", chain="mock"), run_sync_loop=False)) as c:
+    with TestClient(create_app(Settings(db_path=":memory:", chain=chain, rate_limit=False), run_sync_loop=False)) as c:
         def get(path: str, key: str | None = None, patch=None) -> dict | None:
             r = c.get(path)
             if r.status_code != 200:
@@ -61,7 +71,7 @@ def freeze() -> dict[str, dict]:
             data[key or path] = {"status": 200, "body": text, "type": r.headers["content-type"].split(";")[0]}
             return r.json() if r.headers["content-type"].startswith("application/json") else None
 
-        get("/api/meta", patch=lambda m: {**m, "snapshot": True, "public_demo": True})
+        get("/api/meta", patch=lambda m: {**m, "snapshot": True, "public_demo": True, "sandbox": False})
         get("/api/health")
         campaigns = get("/api/campaigns") or []
         for item in campaigns:
@@ -70,6 +80,10 @@ def freeze() -> dict[str, dict]:
             get(f"/api/proposals?campaign={slug}", f"/api/proposals?campaign={slug}")
             for lang in LANGS:
                 get(f"/api/campaigns/{slug}/explain?lang={lang}")
+        for lang in LANGS:
+            get(f"/api/regions?lang={lang}")
+        if chain == "replay":
+            get(f"/api/campaigns/{REPLAY_PACK}/export?format=json")
         for p in get("/api/proposals") or []:
             get(f"/api/proposals/{p['proposal']['id']}")
         get("/api/report")
@@ -78,8 +92,8 @@ def freeze() -> dict[str, dict]:
     return data
 
 
-def build(out: Path) -> dict:
-    data = freeze()
+def build(out: Path, chain: str = "mock") -> dict:
+    data = freeze(chain)
     if out.exists():
         shutil.rmtree(out)
     (out / "fonts").mkdir(parents=True)
@@ -108,10 +122,18 @@ def build(out: Path) -> dict:
         elif key.startswith("/api/proposals/"):
             (api / f"proposal-{key.rsplit('/', 1)[1]}.json").write_text(v["body"], encoding="utf-8")
 
+    sample, tamper = (web / "sample-pack.json").read_text(encoding="utf-8").strip(), ""
+    pack = data.get(f"/api/campaigns/{REPLAY_PACK}/export?format=json")
+    if chain == "replay" and pack:  # the verify page checks the pack of the recorded run, not the demo sample
+        sample = pack["body"]
+        if REPLAY_TAMPER[0] not in json.loads(sample)["files"]["ledger.csv"]:
+            raise SystemExit("replay pack: the first donation moved; update REPLAY_TAMPER in tools/snapshot.py")
+        tamper = "window.__SAMPLE_TAMPER__ = " + json.dumps(list(REPLAY_TAMPER)) + ";\n"
+        (out / "sample-pack.json").write_text(sample, encoding="utf-8")
     (out / "snapshot-data.json").write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
     (out / "snapshot-data.js").write_text("window.__SNAPSHOT__ = " + json.dumps(data, ensure_ascii=False) + ";\n"
                                         # file:// forbids fetch of a sibling file: the verify page's sample travels in this script
-                                        + "window.__SAMPLE_PACK__ = " + (web / "sample-pack.json").read_text(encoding="utf-8").strip() + ";\n", encoding="utf-8")
+                                        + "window.__SAMPLE_PACK__ = " + sample + ";\n" + tamper, encoding="utf-8")
     (out / "snapshot-shim.js").write_text(SHIM, encoding="utf-8")
     html = (out / "index.html").read_text(encoding="utf-8")
     tag = '<script defer src="i18n.js"></script>'
@@ -126,10 +148,12 @@ def build(out: Path) -> dict:
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="python -m tools snapshot", description=__doc__.split("\n\n")[0])
-    ap.add_argument("--out", default=str(ROOT / "dist" / "snapshot"))
+    ap.add_argument("--chain", choices=("mock", "replay"), default="mock",
+                    help="mock: offline demo data; replay: the recorded live testnet run of 19 Dec 2026 (not live)")
+    ap.add_argument("--out", help="output folder (default dist/snapshot, or dist/snapshot-live2 with --chain replay)")
     a = ap.parse_args(argv)
-    out = Path(a.out)
-    data = build(out)
+    out = Path(a.out) if a.out else default_out(a.chain)
+    data = build(out, a.chain)
     size = sum(f.stat().st_size for f in out.rglob("*") if f.is_file())
     print(f"snapshot: {len(data)} frozen answers, {size // 1024} KB in {out}")
     print(f"open {out / 'index.html'} in a browser, or upload the folder to any static host")
