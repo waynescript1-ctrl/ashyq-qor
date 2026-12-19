@@ -258,6 +258,72 @@ class Zip1016Rule:
                 "abstain": self.abstain}
 
 
+REVIEW_DRAW = "review_draw"  # campaign rule name (fund file, export, docs/REVIEW_DRAW.md)
+REVIEW_COMMIT_REVEAL = "review_commit_reveal"  # its optional sealed-opinion part
+REVIEW_DRAW_MAX_K = 25
+
+
+@dataclass(frozen=True)
+class ReviewDrawRule:
+    """Optional campaign rule ``review_draw``: who may review a proposal is drawn from a future block hash.
+
+    ``committee``: the reviewers' codes (donor-code format; each reviewer authenticates with its vote-key chain).
+    ``k``: how many are drawn per proposal. ``delay``: the draw uses the hash of block H + delay, H being the block
+    of the proposal's first anchor (nobody knows that hash when the proposal is pinned). A code in the proposal's
+    ``conflicted_codes`` or ``recipient_codes`` is never drawn.
+    ``commit_blocks`` > 0 turns on ``review_commit_reveal``: reviewers first commit to sha256 of their opinion and a
+    salt (blocks H+delay+1 .. H+delay+commit_blocks), then reveal within ``reveal_blocks`` after the commit phase.
+    Logic and checks: core/draw.py; docs/REVIEW_DRAW.md.
+    """
+
+    committee: tuple[str, ...]
+    k: int
+    delay: int = 6
+    commit_blocks: int = 0
+    reveal_blocks: int = 0
+
+    def __post_init__(self) -> None:
+        codes = check_recipient_codes(list(self.committee), "committee")
+        if not codes:
+            raise ValueError("committee must list at least one code")
+        object.__setattr__(self, "committee", tuple(codes))
+        for name, lo in (("k", 1), ("delay", 1), ("commit_blocks", 0), ("reveal_blocks", 0)):
+            v = getattr(self, name)
+            if isinstance(v, bool) or not isinstance(v, int) or v < lo:
+                raise ValueError(f"{name} must be an integer >= {lo}")
+        if self.k > min(len(codes), REVIEW_DRAW_MAX_K):
+            raise ValueError(f"k must be at most the committee size and {REVIEW_DRAW_MAX_K}")
+        if bool(self.commit_blocks) != bool(self.reveal_blocks):
+            raise ValueError("review_commit_reveal needs both commit_blocks and reveal_blocks")
+
+    @property
+    def commit_reveal(self) -> bool:
+        return self.commit_blocks > 0
+
+    def to_dict(self) -> dict[str, Any]:
+        d: dict[str, Any] = {"committee": list(self.committee), "k": self.k, "delay": self.delay}
+        if self.commit_reveal:
+            d[REVIEW_COMMIT_REVEAL] = {"commit_blocks": self.commit_blocks, "reveal_blocks": self.reveal_blocks}
+        return d
+
+    @classmethod
+    def from_dict(cls, raw: Any, where: str = REVIEW_DRAW) -> "ReviewDrawRule":
+        """From a fund file or an export: ``{"committee": [...], "k": n, "delay": d,
+        "review_commit_reveal": {"commit_blocks": c, "reveal_blocks": r}}`` (the last key optional)."""
+        if not isinstance(raw, dict) or set(raw) - {"committee", "k", "delay", REVIEW_COMMIT_REVEAL}:
+            raise ValueError(f"{where} must be an object with committee, k, delay[, {REVIEW_COMMIT_REVEAL}]")
+        cr = raw.get(REVIEW_COMMIT_REVEAL) or {}
+        if not isinstance(cr, dict) or set(cr) - {"commit_blocks", "reveal_blocks"}:
+            raise ValueError(f"{where}.{REVIEW_COMMIT_REVEAL} must hold commit_blocks and reveal_blocks")
+        if not isinstance(raw.get("committee"), list):
+            raise ValueError(f"{where}.committee must be a list of codes")
+        try:
+            return cls(committee=tuple(raw["committee"]), k=raw.get("k"), delay=raw.get("delay", 6),
+                       commit_blocks=cr.get("commit_blocks", 0), reveal_blocks=cr.get("reveal_blocks", 0))
+        except (TypeError, ValueError) as e:
+            raise ValueError(f"{where}: {e}") from None
+
+
 @dataclass
 class VoteRow:
     txid: str
