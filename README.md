@@ -3,23 +3,50 @@
 # Ashyq Qor
 **Ашық қор: the open fund**
 
-A charity fund on Zcash where the giver stays hidden and every coin's path is public.
+A public fund on Zcash: donors stay private, and anyone can check where the money went.
+
+**Accountable privacy:** people stay private; what must be accountable can be proven ([the idea behind this fund and its sister tools](docs/ACCOUNTABLE_PRIVACY.md)).
 
 *«Оң қолың бергенді сол қолың білмесін»*<br>
 Let not your left hand know what your right hand gives.
 
 <sub><i>«Адамның баласы — бауырың.»<br>A human being's child is your brother. (Abai, Qara sözder, Word 37; translation ours)</i></sub>
 
-**Accountable privacy:** people stay private; what must be accountable can be proven. [The idea behind this fund and its three sister tools](docs/ACCOUNTABLE_PRIVACY.md); [the future it builds toward, step by step](docs/FUTURE.md); [what an adopter gets, pays and earns](docs/ADOPTER_VALUE.md).
+</div>
+
+## Quickstart (under a minute)
+
+1. **Open [ashyq-qor.pages.dev/#/path](https://ashyq-qor.pages.dev/#/path).** One real testnet donation, followed through five steps, each with its txid, what it proves and what it does not.
+2. **Open [ashyq-qor.pages.dev/#/books](https://ashyq-qor.pages.dev/#/books).** The public books of the paid AI service: every paid order with its txid and the cents of AI it cost, and the first mainnet sale.
+3. **Run `python -m tools quickstart`** in a fresh clone (`python3` on Ubuntu; offline, no keys). It builds `.venv`, walks donate, vote, spend and recount on a demo chain (PASS or FAIL per number), checks the run-2 evidence and opens the demo ([Quick start](#quick-start)). `python -m tools path` repeats step 1 offline from committed records ([PATH.md](docs/PATH.md)).
+
+The site is a static replay of recorded testnet data, marked as a replay: no live wallet behind it.
+
+![Ashyq Qor poster: a public fund on Zcash where donors stay private and anyone can check the money; the five-step path of one donation; first mainnet sale, quarterly audit PASS 14/14 on testnet, 40 Zcash Community Grants read by the same rules; ashyq-qor.pages.dev](docs/ashyq-poster.svg)
+
+## Two entries in one repository
+
+**Category IV, Governance & Coordination.** Money leaves the fund as donors voted, and anyone recounts it from one published viewing key.
+
+- **A live quarterly round on public testnet:** two proposals anchored on chain, four donor votes (one cast inside the review window and correctly not counted), a veto that blocked one proposal, a milestone payout after finality: 11 transactions with txids, quarterly audit `AUDIT PASS 14/14` ([LIVE_ROUND.md](docs/LIVE_ROUND.md); our own wallets, review window shortened to 8 blocks).
+- **Committee rules, as optional campaign rules:** votes for / against / abstain, declared conflicts of interest (flagged or excluded), revocable delegation, and a milestone payout that counts only if its report was sealed first with our sister tool Mör (`milestone_needs_seal`, checked offline against real Mör testnet proofs) ([GOVERNANCE_FIT.md](docs/GOVERNANCE_FIT.md), [SEALED_MILESTONES.md](docs/SEALED_MILESTONES.md)). Tested offline; not yet buttons on the page.
+- **Zcash's own grants, read by these rules:** 40 real Zcash Community Grants from the public tracker and forum, every value linked to its source; the output is questions a reader can check, not findings about any grantee ([zcg_replay/REPORT.md](docs/zcg_replay/REPORT.md), [#/zcg](https://ashyq-qor.pages.dev/#/zcg)).
+
+**Overpay challenge: ZEC in, inference out.** Pay 0.001 ZEC with the memo `AQ1 RPT <campaign> <lang> <nonce>`; the service sees the payment through a watch-only wallet, orders the plain-words report from Overpay's inference API and delivers it.
+
+- **First mainnet sale, 19 Dec 2026:** tx [`5161a2d6…7a2a`](https://cipherscan.app/tx/5161a2d699a5d9675fe9c0009a7040bcb2d60164bd5b2909ca93032aa58e7a2a), block 3,693,463; the receive-only service delivered the report 15 seconds later on its own, for 0.4466 cents of AI.
+- **Every number checked:** a fact guard keeps the model's wording only if it keeps every number, txid and verdict of the audit; otherwise the template text goes out ([OVERPAY.md](docs/OVERPAY.md)).
+- **Public books:** [#/books](https://ashyq-qor.pages.dev/#/books) compares ZEC in with cents of AI out, per order and per day; a report pays for its AI above about $5.60 per ZEC, the worst measured campaign report ([ADOPTER_VALUE.md](docs/ADOPTER_VALUE.md)).
+
+> **What is proven, and what is not.**
+> *Proven:* on public testnet, a fresh fund's books recount from its viewing key (<!--n:live2_status-->AUDIT PASS 8/8 on a fresh fund (19 Dec 2026)<!--/n-->, [LIVE_RUN.md](docs/LIVE_RUN.md)) and a quarterly round passes 14/14; on mainnet, one paid report was sold and delivered by the server on its own.
+> *Not proven:* testnet coins have no market value, so testnet "self-funding" is arithmetic; mainnet so far is one sale, and moving earned ZEC into Overpay credits is a manual step. Votes are pseudonymous, not secret. No real fund has adopted this yet: every live donor and vote came from our own wallets. Steps 2 and 3 of the path (Unstoppable KZ, Zingo × ZNS) are separate submissions, not claimed here.
+
+### The path of one donation
 
 ![Path of one donation: payment link checked (zip321-kit), paid from a wallet in tenge terms (Unstoppable KZ), recipient name verified (Zingo × ZNS), fund books, votes, audit and paid AI report (Ashyq Qor), documents sealed with a proof (Mör)](docs/path-of-money.svg)
 
-<table>
-<tr>
-<td align="center"><img src="docs/img/hero-dark.png" width="420" alt="Home page, dark theme"><br><sub>Dark theme</sub></td>
-<td align="center"><img src="docs/img/hero-light.png" width="420" alt="Home page, light theme"><br><sub>Light theme (the page follows your system, and has a switch)</sub></td>
-</tr>
-</table>
+<div align="center">
 
 [![CI](https://github.com/waynescript1-ctrl/ashyq-qor/actions/workflows/ci.yml/badge.svg)](.github/workflows/ci.yml)
 ![tests: 1805 passed](https://img.shields.io/badge/tests-1805%20passed-2ea44f)
@@ -30,29 +57,13 @@ Let not your left hand know what your right hand gives.
 
 </div>
 
-**What.** A donation fund on Zcash testnet. Donors pay shielded from their own wallet, vote on spends weighted by what they gave, and the fund publishes one viewing key, so anyone recounts every donation, vote and spend. The server holds no spending key.
-
-**For whom.** Small foundations, volunteer collections and student clubs; their donors; journalists and auditors who want to check them without trusting the operator.
-
-**The flow.** Donate (ZIP-321 QR, memo with an anonymous donor code) → the fund pins a spend proposal on chain → donors vote with a 0.0001 ZEC memo → the fund spends after the result is final, with a receipt in the memo → anyone recounts from the viewing key: PASS or FAIL per number.
-
-**Proof, public testnet, 19 Dec 2026.** Run 2 on a fresh fund: <!--n:live2_status-->AUDIT PASS 8/8 on a fresh fund (19 Dec 2026)<!--/n-->, the spend mined after finality, six txids in [LIVE_RUN.md](docs/LIVE_RUN.md), MATCH 6/6 against the watch-only wallet's own list. Three paid AI reports, each paid in TAZ and delivered with Overpay inference: [d545601f…](https://testnet.cipherscan.app/tx/d545601f44624023f624a58b2ccbcfcf58f5ad82ad4a58398f878d840d263bb2), [616df6ee…](https://testnet.cipherscan.app/tx/616df6ee3ff3932a86700bb6646906c71bf4132a521e93e7022c1df7f4b7d2ed), [49354f1e…](https://testnet.cipherscan.app/tx/49354f1e336c2571755a37576fc3d92117a3ca4b8f358190f5d7b3ef5aee3a66) (the last one delivered by the server on its own) ([OVERPAY.md](docs/OVERPAY.md#live-record-19-dec-2026-public-testnet)).
-
-**See it now:** [ashyq-qor.pages.dev](https://ashyq-qor.pages.dev/), the replay of testnet run 2 (a static copy, marked as a replay; no live wallet behind it).
-
-**Run it.** From a fresh clone, offline, no keys: `python -m tools quickstart` (`python3` on Ubuntu). It builds `.venv`, walks the whole flow on a demo chain, checks the run-2 evidence and opens the demo ([Quick start](#quick-start)).
-
-**The path of one donation:** [ashyq-qor.pages.dev/#/path](https://ashyq-qor.pages.dev/#/path) shows one testnet donation checked at every step, with txids; `python -m tools path` repeats it offline from committed records: PASS/FAIL per step, SKIP where a sister repository is absent, separate submissions named, not claimed ([PATH.md](docs/PATH.md)).
-
-**Overpay challenge: ZEC in, inference out.** The page `#/ai` (or `python -m tools paidreport`) sells a campaign's audit in plain words for 0.001 ZEC: the payment's memo names the report, the server sees it through its watch-only wallet, orders the rewording from Overpay's inference API, checks every number against the audit and delivers. Its books compare ZEC received with the cents Overpay charged (0.28 to 0.81 cents per order so far) and say "self-funding: yes" above about $5.60 per ZEC for a report ([ADOPTER_VALUE.md](docs/ADOPTER_VALUE.md)). **First mainnet sale, 19 Dec 2026:** a buyer paid 0.001 ZEC (tx `5161a2d6…7a2a`, block 3,693,463) and the receive-only service delivered the report 15 seconds later on its own, for 0.4466 cents of AI; public books: `#/books`. Testnet TAZ has no market value, so the testnet orders are arithmetic; moving ZEC into Overpay credits is a manual step.
-
-**Upstream contributions.** Two pull requests to Unstoppable Wallet so its ZIP-321 links keep the memo: [#10080](https://github.com/horizontalsystems/unstoppable-wallet-android/pull/10080) and [#10081](https://github.com/horizontalsystems/unstoppable-wallet-android/pull/10081) (open, not merged).
+The future this builds toward, step by step: [FUTURE.md](docs/FUTURE.md); what an adopter gets, pays and earns: [ADOPTER_VALUE.md](docs/ADOPTER_VALUE.md).
 
 ## At a glance
 
 | Area | Short answer | Evidence |
 |---|---|---|
-| Functionality | The flow above works on public testnet (run 2) and offline; paid reports were paid and delivered live; a club vote and a participatory budget run on demo data | [LIVE_RUN.md](docs/LIVE_RUN.md), [OVERPAY.md](docs/OVERPAY.md), [CLUB_VOTING.md](docs/CLUB_VOTING.md), `python -m tools quickstart` |
+| Functionality | Donate, vote, spend and recount work on public testnet (run 2) and offline; paid reports were paid and delivered live; a club vote and a participatory budget run on demo data | [LIVE_RUN.md](docs/LIVE_RUN.md), [OVERPAY.md](docs/OVERPAY.md), [CLUB_VOTING.md](docs/CLUB_VOTING.md), `python -m tools quickstart` |
 | Use of Zcash | Shielded payments, encrypted memos (donor code, vote, receipt, proposal anchor, report order), a published unified full viewing key (ZIP-316), ZIP-321 links, optional Zcash names; ZEC pays for inference | [3. Zcash Integration](#3-zcash-integration), [CONTRACT.md](CONTRACT.md) |
 | Usefulness and creativity | Hidden givers, open books and donor voting at once; proposals with conflict-of-interest disclosure and milestones; a Compare page; a service that pays its own AI bill in ZEC | [2. Project Description](#2-project-description), [GOVERNANCE_FIT.md](docs/GOVERNANCE_FIT.md) |
 | Privacy and security | Who sees what, per party; every claim with the test that breaks if it stops being true; the server holds no spending key; votes are pseudonymous, not secret | [THREAT_MODEL.md](docs/THREAT_MODEL.md#who-sees-what), [claims and tests](docs/THREAT_MODEL.md#claims-and-proofs) |
@@ -62,7 +73,7 @@ Most of the project was built before the event, which the rules allow; [what was
 
 ## Contents
 
-[At a glance](#at-a-glance) · [1. Team](#1-team) · [2. Project Description](#2-project-description) · [The proof](#the-proof) · [3. Zcash Integration](#3-zcash-integration) · [4. Installation](#4-installation) · [5. Running the Project](#5-running-the-project) · [6. Testing](#6-testing) · [7. Project Limitations](#7-project-limitations) · [8. Demo](#8-demo) · [Before and during the event](#work-before-the-event-and-during-it) · [AI tools](#use-of-ai-tools) · [Licenses](#third-party-code-and-licenses) · [30-second tour](#30-second-tour) · [Live testnet run](#live-testnet-run) · [Beyond the basics](#beyond-the-basics) · [What's next](#whats-next) · [All docs](docs/README.md)
+[Quickstart](#quickstart-under-a-minute) · [Two entries](#two-entries-in-one-repository) · [At a glance](#at-a-glance) · [1. Team](#1-team) · [2. Project Description](#2-project-description) · [The proof](#the-proof) · [3. Zcash Integration](#3-zcash-integration) · [4. Installation](#4-installation) · [5. Running the Project](#5-running-the-project) · [6. Testing](#6-testing) · [7. Project Limitations](#7-project-limitations) · [8. Demo](#8-demo) · [Before and during the event](#work-before-the-event-and-during-it) · [AI tools](#use-of-ai-tools) · [Licenses](#third-party-code-and-licenses) · [30-second tour](#30-second-tour) · [Live testnet run](#live-testnet-run) · [Beyond the basics](#beyond-the-basics) · [What's next](#whats-next) · [All docs](docs/README.md)
 
 ## 1. Team
 
@@ -129,7 +140,8 @@ Real run on public Zcash testnet, 19 Dec 2026, on a fresh fund ([record and txid
 - **Zcash's own grant money, read by our tool.** `python -m tools zcg-replay` takes 40 grants that Zcash Community Grants approved in 2024–2026, as published in ZCG's public grant tracker (milestones, amounts, payout dates, decision dates) and the grants' forum threads, and runs them through the same milestone rules this fund applies to its own spends, with no chain access ([docs/zcg_replay/REPORT.md](docs/zcg_replay/REPORT.md), data with a source link per value in [grants.json](docs/zcg_replay/grants.json)). Public data as of 2026-12-19: $8.39M approved across 313 milestones, 231 paid ($7.04M, 85,522 ZEC). Our rules would show 18 unpaid milestones in 10 open grants past the tracker's estimated date, and 31 of 164 checkable payout days in 10 grants with no report post in the grant's thread since the previous payout; 34 of 40 decisions came within 30 days of submission, the review period ZIP 1016 sets for coinholder votes. These are the outputs of a model, not ZCG's process: the tracker's estimates are not agreed deadlines, a report may live outside the thread we read, and nothing here judges whether the work was done. A missing forum post is not a missing report: it may be in another thread, on GitHub or in a call. These are questions a reader can check, not findings about any grantee. On the public page: [ashyq-qor.pages.dev/#/zcg](https://ashyq-qor.pages.dev/#/zcg), sortable, in kk / ru / en.
 - **Paid only after a sealed report:** optional campaign rule `milestone_needs_seal`: a milestone payout counts only if its receipt names the Mör seal of the report (`MOR1:<seal txid>:<commitment>`), checked offline from the proof file, otherwise `paid_without_sealed_report` ([SEALED_MILESTONES.md](docs/SEALED_MILESTONES.md)).
 - **Paid ZCG review:** memo `AQ1 ZCG <lang> <nonce>`, 0.001 ZEC, a second product of the paid service: facts from the grants replay, the model only phrases them under the same fact guard; bought live on testnet ([OVERPAY.md](docs/OVERPAY.md#review-of-the-public-zcg-grants-replay)).
-- **Paid reports:** three 0.001 TAZ payments into the report service's watch-only wallet, each delivered with Overpay inference; the fact guard passed on the two recorded in full ([OVERPAY.md](docs/OVERPAY.md#live-record-19-dec-2026-public-testnet)).
+- **Paid reports:** three 0.001 TAZ payments into the report service's watch-only wallet, each delivered with Overpay inference: [d545601f…](https://testnet.cipherscan.app/tx/d545601f44624023f624a58b2ccbcfcf58f5ad82ad4a58398f878d840d263bb2), [616df6ee…](https://testnet.cipherscan.app/tx/616df6ee3ff3932a86700bb6646906c71bf4132a521e93e7022c1df7f4b7d2ed), [49354f1e…](https://testnet.cipherscan.app/tx/49354f1e336c2571755a37576fc3d92117a3ca4b8f358190f5d7b3ef5aee3a66) (the last one delivered by the server on its own); the fact guard passed on the two recorded in full; Overpay charged 0.28 to 0.81 cents per order so far ([OVERPAY.md](docs/OVERPAY.md#live-record-19-dec-2026-public-testnet)). The page `#/ai` (or `python -m tools paidreport`) sells the same report.
+- **First mainnet sale, 19 Dec 2026:** a buyer paid 0.001 ZEC (tx `5161a2d6…7a2a`, block 3,693,463) and the receive-only service delivered the report 15 seconds later on its own, for 0.4466 cents of AI; public books at `#/books` ([OVERPAY.md](docs/OVERPAY.md#public-books-books)).
 - **Run 1 (17 Dec 2026) found a mistake:** its spend was paid before the result was final and its audit still passed. The rules now flag such a spend and the script refuses to send it ([LIVE_RUN_1.md](docs/LIVE_RUN_1.md)).
 
 Offline: <!--n:tests_passed-->1805<!--/n--> tests pass; the authors' red team tries <!--n:redteam_total-->41<!--/n--> attacks and <!--n:redteam_accepted-->0<!--/n--> are accepted; the recount on the demo chain ends <!--n:audit_mock-->PASS: 40/40 checks<!--/n-->. The red team and the audit script are written by the authors: this is self-review.
@@ -592,6 +604,13 @@ The sections below go past the template: a picture tour, the live run in full, a
 ## 30-second tour
 
 The screenshots show the offline demo (a built-in demo chain, marked DEMO DATA on the page).
+
+<table>
+<tr>
+<td align="center"><img src="docs/img/hero-dark.png" width="420" alt="Home page, dark theme"><br><sub>Dark theme</sub></td>
+<td align="center"><img src="docs/img/hero-light.png" width="420" alt="Home page, light theme"><br><sub>Light theme (the page follows your system, and has a switch)</sub></td>
+</tr>
+</table>
 
 <table>
 <tr>
