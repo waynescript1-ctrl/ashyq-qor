@@ -43,7 +43,7 @@ python -m tools quarterly --from 3150001 --to 3150046 --out dist/quarterly
 
 ## Compare page
 
-`#/compare` (header on wide screens, footer everywhere) opens `#/c/<slug>/compare` for the first campaign with proposals: proposals side by side (status, amount, yes and no weight with voters, turnout, deadline, disclosure, milestones spent against approved, counted and flagged payments) and the campaign's spending over time (a step chart and a table with running totals). It reads only `GET /api/campaigns/<slug>`, so it works on the demo (`python -m tools demo`) and in the static replay of live run 2 (`python -m tools snapshot --chain replay`, then open `dist/snapshot-live2/index.html#/compare`). Code: `web/compare.js`; tests: `tests/test_compare_page.py`.
+`#/compare` (header on wide screens, footer everywhere) opens `#/c/<slug>/compare` for the first campaign with proposals: proposals side by side (status, amount, yes and no weight with voters, turnout, deadline, disclosure, arguments for and against and the consequence of approval or rejection when the proposal states them, milestones spent against approved, counted and flagged payments) and the campaign's spending over time (a step chart and a table with running totals). It reads only `GET /api/campaigns/<slug>`, so it works on the demo (`python -m tools demo`) and in the static replay of live run 2 (`python -m tools snapshot --chain replay`, then open `dist/snapshot-live2/index.html#/compare`). Code: `web/compare.js`; tests: `tests/test_compare_page.py`.
 
 ## What is demo and what is live
 

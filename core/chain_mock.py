@@ -80,6 +80,81 @@ DEMO_CAMPAIGNS: list[Campaign] = [
 ]
 
 
+# DEMO DATA: arguments for and against each demo proposal and what follows either way (core.governance.check_arguments)
+_ARGS = {
+    "1": {
+        "for": {
+            "kk": "Иттерді шамамен бір ай асырайды; жеткізушіден көтерме алу апта сайын сатып алғаннан бір келісі арзанырақ.",
+            "ru": "Кормит собак приюта примерно месяц; оптом у поставщика килограмм дешевле, чем при покупке каждую неделю.",
+            "en": "Feeds the shelter's dogs for about a month; a bulk order from the supplier costs less per kilo than buying every week."
+        },
+        "against": {
+            "kk": "Жиналған ақшаның көбі бір жеткізушіге кетеді; апта сайын сатып алса, ветеринарлық шұғыл жағдайға ақша қалады.",
+            "ru": "Большая часть собранного уходит одному поставщику; при покупке по неделям остаются деньги на срочную ветпомощь.",
+            "en": "Most of what was raised goes to one supplier; buying weekly keeps money free for veterinary emergencies."
+        },
+        "if_approved": {
+            "kk": "Нәтиже бекігеннен кейін жеткізушіге 0,9 ZEC төленеді; қалғаны P2 мен P3-ке қалады.",
+            "ru": "После окончательного результата поставщику уходит 0,9 ZEC; остальное остаётся для P2 и P3.",
+            "en": "Once the result is final, 0.9 ZEC goes to the supplier; the rest stays for P2 and P3."
+        },
+        "if_rejected": {
+            "kk": "Ақша қорда қалады; баспана азықты бұрынғыдай аз-аздан сатып ала береді.",
+            "ru": "Деньги остаются в фонде; приют продолжает покупать корм понемногу, как раньше.",
+            "en": "The money stays in the fund; the shelter keeps buying food in small amounts, as before."
+        }
+    },
+    "2": {
+        "for": {
+            "kk": "Иттерді асырап алуға беру үшін екпе қажет; ол еріктілер мен келушілерді де қорғайды.",
+            "ru": "Без прививки собак нельзя отдать в семьи; она защищает и волонтёров, и посетителей.",
+            "en": "The dogs cannot be adopted without the shots; they also protect volunteers and visitors."
+        },
+        "against": {
+            "kk": "Қалалық бағдарлама кейде баспана иттерін тегін егеді; соны күтсе, 1,1 ZEC үнемделер еді.",
+            "ru": "Городская программа иногда прививает приютских собак бесплатно; если дождаться её, 1,1 ZEC останутся.",
+            "en": "A city programme sometimes vaccinates shelter dogs for free; waiting for it would save 1.1 ZEC."
+        },
+        "if_approved": {
+            "kk": "Аталған клиникада 12 ит егіледі; шот нөмірі шығын мемосында жарияланады.",
+            "ru": "12 собак прививают в названной клинике; номер счёта публикуется в мемо расхода.",
+            "en": "Twelve dogs get their shots at the named clinic; the invoice number is published in the spend memo."
+        },
+        "if_rejected": {
+            "kk": "Бұл иттерді асырап алуға беру екпеге басқа қаржы табылғанша күтеді.",
+            "ru": "Пристройство этих собак ждёт, пока прививки оплатит кто-то другой.",
+            "en": "Adoption of these dogs waits until someone else pays for the shots."
+        }
+    },
+    "3": {
+        "for": {
+            "kk": "Ескі шарбақтан иттер жолға шығып кетеді; жаңасы — көп жылға бір рет шығын.",
+            "ru": "Через старый забор собаки выбегают на дорогу; новый — разовый расход на много лет.",
+            "en": "Dogs get out onto the road through the old fence; a new one is a one-time cost for many years."
+        },
+        "against": {
+            "kk": "Ең үлкен сұраныс, қалған екеуінен де көп; сынған бөліктерін жөндеу жеткілікті болуы мүмкін.",
+            "ru": "Самый большой запрос, больше двух других вместе; может хватить ремонта сломанных секций.",
+            "en": "The largest request, more than the other two together; repairing the broken sections may be enough."
+        },
+        "if_approved": {
+            "kk": "Құрылысшыға 2,5 ZEC, науқанның ең үлкен төлемі; басқа ұсыныстарға ақша жетпеуі мүмкін.",
+            "ru": "Строителю 2,5 ZEC, самый крупный платёж кампании; другим предложениям может не хватить денег.",
+            "en": "2.5 ZEC to the builder, the campaign's largest payout; the other proposals may run short."
+        },
+        "if_rejected": {
+            "kk": "Ескі шарбақ қалады; кішірек жөндеуді жаңа ұсыныс ретінде беруге болады.",
+            "ru": "Старый забор остаётся; меньший ремонт можно предложить отдельным предложением.",
+            "en": "The old fence stays; a smaller repair can come back as a new proposal."
+        }
+    }
+}
+
+
+def _args(pid: int) -> dict[str, dict[str, str]]:
+    return {k: dict(v) for k, v in _ARGS[str(pid)].items()}
+
+
 DEMO_PROPOSALS: list[Proposal] = [
     Proposal(
         id=1,
@@ -91,6 +166,7 @@ DEMO_PROPOSALS: list[Proposal] = [
         recipient="«Зоомир» ЖШС, Алматы (шот №4471)",
         deadline_height=BASE_HEIGHT + 56,
         created_at=height_time(BASE_HEIGHT + 8),
+        arguments=_args(1),
     ),
     Proposal(
         id=2,
@@ -102,6 +178,7 @@ DEMO_PROPOSALS: list[Proposal] = [
         recipient="«Достар» ветеринарлық клиникасы",
         deadline_height=BASE_HEIGHT + 200,
         created_at=height_time(BASE_HEIGHT + 96),
+        arguments=_args(2),
     ),
     Proposal(
         id=3,
@@ -113,6 +190,7 @@ DEMO_PROPOSALS: list[Proposal] = [
         recipient="ЖК Сейітов, құрылыс жұмыстары",
         deadline_height=BASE_HEIGHT + 100,
         created_at=height_time(BASE_HEIGHT + 62),
+        arguments=_args(3),
     ),
 ]
 
