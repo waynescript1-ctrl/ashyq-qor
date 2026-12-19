@@ -1,6 +1,10 @@
 {
  "format": "ashyq-qor-books-public/1",
  "price_zat": 100000,
+ "explorer_tx": {
+  "test": "https://testnet.cipherscan.app/tx/{txid}",
+  "main": "https://cipherscan.app/tx/{txid}"
+ },
  "daily_cap_cents": 50.0,
  "usd_per_zec": null,
  "networks": [

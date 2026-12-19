@@ -405,7 +405,11 @@ def public_books(book: dict[str, Any], *, cap_cents: float | None = None, usd_pe
     rows = public_orders(book) + [public_row(x) for x in (also or [])]
     rows.sort(key=lambda x: (x["day"] or "", x["paid_at"] or "~"))
     days = sorted({x["day"] for x in rows if x["day"]})
+    from core.explorer import DEFAULT_TX
+
     return {"format": PUBLIC_FORMAT, "price_zat": int(book.get("price_zat") or pr.PRICE_ZAT),
+            # where a txid can be looked up (core/explorer.py): a public explorer, per network
+            "explorer_tx": {"test": DEFAULT_TX["testnet"], "main": DEFAULT_TX["mainnet"]},
             "daily_cap_cents": cap_cents, "usd_per_zec": usd_per_zec,
             "networks": sorted({x["network"] for x in rows}) or [pr.book_network(book) or "test"],
             "mainnet_orders": sum(x["network"] == "main" and bool(x["txids"]) for x in rows),

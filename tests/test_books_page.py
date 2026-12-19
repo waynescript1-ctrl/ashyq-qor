@@ -123,11 +123,16 @@ def test_books_page_escapes_hostile_strings(tmp_path):
     d["days"] = [dict(d["days"][0], day=EVIL)]
     d["products"]["report"]["orders"] = EVIL
     d["daily_cap_cents"] = EVIL
+    d["explorer_tx"] = {"test": 'javascript:alert(1)//{txid}', "main": 'https://a.example/"><svg onload=alert(1)>{txid}'}
     page = _render(tmp_path, {"/api/meta": {"network": "testnet"}, "/api/paid-reports/ledger": d})
     assert "&lt;img src=x" in page and 'class="bk-table"' in page
     for bad in BAD + ("<svg onload", "<img", 'onmouseover="alert'):
         assert bad not in page, bad
     assert "cipherscan.app/tx/x" not in page  # only a 64-hex txid becomes a link
+    d = P.load_public()
+    d["explorer_tx"] = {"test": "javascript:alert(1)//{txid}"}
+    page = _render(tmp_path, {"/api/meta": {"network": "testnet"}, "/api/paid-reports/ledger": d})
+    assert "javascript:" not in page and "<code>d545601f44624023f624a58b2ccbcfcf58f5ad82ad4a58398f878d840d263bb2</code>" in page
 
 
 @needs_node

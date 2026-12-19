@@ -2040,15 +2040,17 @@ python infra/live.py status</code></pre>
   // is escaped anyway, and a txid becomes a link only if it is 64 hex characters.
   const BK_PRODUCTS = ["report", "brief", "zcg"];
   const BK_NETS = { test: "testnet", main: "mainnet" };
-  const BK_EXPLORER = { test: "https://testnet.cipherscan.app/tx/", main: "https://cipherscan.app/tx/" };  // core/explorer.py
+  // the explorer per network comes with the data (core/explorer.py); used only as a plain https URL with one {txid}
+  const bkExplorer = (net) => { const u = state.books?.explorer_tx?.[net]; return typeof u === "string" && /^https:\/\/[a-z0-9.-]+\/[^"'<>\s\\{}]*\{txid\}$/.test(u) ? u : ""; };
   const bkNet = (n) => (BK_NETS[n] ? t(`bk_net_${n}`) : esc(n ?? t("zcg_unknown")));
   const bkProduct = (p) => (BK_PRODUCTS.includes(p) ? t(`bk_p_${p}`) : esc(p ?? t("zcg_unknown")));
   const bkCents = (c) => (isNum(c) ? num(c, 4) : t("zcg_unknown"));
   const bkZec = (z, net) => (isNum(z) ? `${zec(z, 8)} ${net === "main" ? "ZEC" : net === "test" ? "TAZ" : ""}`.trim() : t("zcg_unknown"));
   function bkTx(txid, net) {
     const s = String(txid ?? "");
-    if (!/^[0-9a-f]{64}$/.test(s) || !BK_EXPLORER[net]) return `<code>${esc(s.slice(0, 80))}</code>`;
-    return `<a class="ext" href="${BK_EXPLORER[net]}${s}" target="_blank" rel="noopener noreferrer" title="${t("explorer_hint")}"><code>${shortTx(s)}</code><span class="sr-only"> ${t("bk_tx_sr", { n: bkNet(net) })}</span><span aria-hidden="true"> ↗</span></a>`;
+    const tpl = bkExplorer(net);
+    if (!/^[0-9a-f]{64}$/.test(s) || !tpl) return `<code>${esc(s.slice(0, 80))}</code>`;
+    return `<a class="ext" href="${esc(tpl.replace("{txid}", s))}" target="_blank" rel="noopener noreferrer" title="${t("explorer_hint")}"><code>${shortTx(s)}</code><span class="sr-only"> ${t("bk_tx_sr", { n: bkNet(net) })}</span><span aria-hidden="true"> ↗</span></a>`;
   }
   const bkStatus = (s) => (["delivered", "repeat_order"].includes(s) ? t(`bk_st_${s}`) : esc(s ?? t("zcg_unknown")));
   const bkSource = (s) => (["model", "model_retry", "template"].includes(s) ? t(`bk_src_${s}`) : "—");
