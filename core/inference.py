@@ -15,7 +15,8 @@ Backends (``INFERENCE_BACKEND`` or ``--backend``):
   (``POST /api/v1/orders`` paid from credits with ``authorization_cents`` as the
   per-call cap, then ``GET /api/v1/orders/{id}`` until ``fulfillment_status`` is
   ``delivered``), with ``OVERPAY_API_KEY``, ``OVERPAY_LISTING_ID``, ``OVERPAY_MAX_CENTS``
-  (default 5). Written against the docs and a local stub only: not yet called against the live service.
+  (default 5). Called against the live service on 2026-12-19 (3 orders, all delivered); the charge
+  is read from the order's ``captured_cents``, a fractional number of cents (see :func:`charge_of`).
 
 What leaves the machine with a remote backend: one fixed instruction plus the public
 template text (campaign title, totals, proposal numbers and titles, verdicts,
@@ -43,6 +44,7 @@ import urllib.request
 import uuid
 from dataclasses import dataclass
 from datetime import datetime, timezone
+from decimal import Decimal, InvalidOperation
 from pathlib import Path
 from typing import Any, Callable
 
@@ -130,7 +132,7 @@ def outbound_problem(text: str) -> str | None:
 
 # --- backends ---------------------------------------------------------------------
 
-Call = Callable[[str], "tuple[str, dict[str, int] | None]"]
+Call = Callable[[str], "tuple[str, dict[str, Any] | None]"]
 
 
 @dataclass
@@ -185,6 +187,29 @@ def _int_fields(d: Any, names: tuple[str, ...]) -> dict[str, int]:
             and d[k] >= 0}
 
 
+CENT_PLACES = 4  # Overpay amounts are US cents with up to 4 decimals ($0.000001), docs/protocol/money
+
+
+def cents(v: Any) -> float | None:
+    """A ``*_cents`` amount as Overpay sends it (a JSON number, fractional below a cent, e.g. 0.4761),
+    parsed as a decimal and kept to 4 places; None if it is not a finite non-negative number.
+    Never ``int()``: that turned every real inference charge (well under a cent) into 0."""
+    if isinstance(v, bool) or not isinstance(v, (int, float, str)):
+        return None
+    try:
+        d = Decimal(str(v))
+    except InvalidOperation:
+        return None
+    if not d.is_finite() or d < 0:
+        return None
+    return float(round(d, CENT_PLACES))
+
+
+def add_cents(a: Any, b: Any) -> float:
+    """a + b in cents, exact to 4 places (no binary float drift in the counter)."""
+    return float(round(Decimal(str(cents(a) or 0)) + Decimal(str(cents(b) or 0)), CENT_PLACES))
+
+
 def _http_backend(env: dict[str, str]) -> Backend:
     base = env.get("INFERENCE_BASE_URL", "").strip().rstrip("/")
     model = env.get("INFERENCE_MODEL", "").strip()
@@ -220,6 +245,17 @@ OVERPAY_MAX_CENTS = 5  # authorization_cents per call: the cap one call may hold
 
 class ProviderError(Exception):
     """A provider's own failure code (never its message text, which may echo a request)."""
+
+
+def charge_of(order: Any, delivery: Any = None) -> float | None:
+    """Cents an Overpay order actually cost, from the fields its order object reports
+    (docs/reference/objects): ``captured_cents``, else the delivery's ``charged_cents``
+    (docs/services/inference), else ``settled_amount_cents``; the first that is above zero, since a
+    field not filled in yet reads 0 or null. Checked on a live order: captured 0.4761 = settled
+    0.4761 = charged 0.4761 of authorized 5, released 4.5239. None if no field is given."""
+    found = [c for src, k in ((order, "captured_cents"), (delivery, "charged_cents"), (order, "settled_amount_cents"))
+             if isinstance(src, dict) and (c := cents(src.get(k))) is not None]
+    return next((c for c in found if c > 0), found[0] if found else None)
 
 
 def _overpay_backend(env: dict[str, str]) -> Backend:
@@ -266,13 +302,56 @@ def _overpay_backend(env: dict[str, str]) -> Backend:
         usage = _int_fields(out.get("usage"), ("prompt_tokens", "completion_tokens", "input_tokens", "output_tokens"))
         usage = {"prompt_tokens": usage.get("prompt_tokens", usage.get("input_tokens", 0)),
                  "completion_tokens": usage.get("completion_tokens", usage.get("output_tokens", 0))} if usage else {}
-        charged = _int_fields(out, ("charged_cents",)) or (
-            {"charged_cents": order["captured_cents"]} if _int_fields(order, ("captured_cents",)) else {})
-        authorized = _int_fields(order, ("authorized_cents",)).get("authorized_cents", cap)
-        return text, usage | charged | {"authorized_cents": authorized}
+        # What the call cost: the order's captured_cents (what Overpay kept of the hold; the rest is
+        # released_cents), else settled_amount_cents, else the delivery's own charged_cents. All three
+        # are fractional cents (0.4761 on a live call), see charge_of().
+        charged = charge_of(order, out)
+        authorized = cents(order.get("authorized_cents"))
+        return text, usage | {"charged_cents": charged if charged is not None else 0,
+                              "authorized_cents": authorized if authorized is not None else cap,
+                              "order_id": oid}
 
     return Backend("overpay", call, f"Overpay AI Inference ({model}) at {urllib.parse.urlsplit(base).hostname}",
                    remote=True)
+
+
+def overpay_statement(env: dict[str, str] | None = None, *, month: str | None = None,
+                      max_pages: int = 20) -> dict[str, Any]:
+    """What the Overpay account itself says, read-only (GET only, nothing is ordered or paid):
+    the orders of the key (``GET /api/v1/orders``, paged by ``next_cursor``) with their authorized,
+    captured and released cents, and the core credits balance (``GET /api/v1/merchant_credits``).
+    ``month`` (YYYY-MM) keeps only orders created in it. Raises on a transport error; the key goes
+    only into the Authorization header."""
+    env = dict(os.environ) if env is None else env
+    key = env.get("OVERPAY_API_KEY", "").strip()
+    if not key:
+        raise ValueError("OVERPAY_API_KEY is not set")
+    base = (env.get("OVERPAY_BASE_URL") or OVERPAY_BASE).strip().rstrip("/")
+    if (bad := _check_base(base)):
+        raise ValueError("OVERPAY_BASE_URL: " + bad)
+    opener, timeout = urllib.request.build_opener(_NoRedirect), _timeout(env)
+    out: dict[str, Any] = {"orders": 0, "authorized_cents": 0.0, "captured_cents": 0.0, "released_cents": 0.0,
+                           "core_balance_cents": None, "order_ids": []}
+    cursor: str | None = None
+    for _ in range(max_pages):
+        q = "?" + urllib.parse.urlencode({"cursor": cursor}) if cursor else ""
+        page = _json_request(opener, f"{base}/api/v1/orders{q}", key, timeout)
+        for o in page.get("data") or []:
+            if not isinstance(o, dict) or (month and not str(o.get("created_at", "")).startswith(month)):
+                continue
+            out["orders"] += 1
+            out["order_ids"].append(str(o.get("id")))
+            out["captured_cents"] = add_cents(out["captured_cents"], charge_of(o))
+            for k in ("authorized_cents", "released_cents"):
+                out[k] = add_cents(out[k], o.get(k))
+        cursor = page.get("next_cursor")
+        if not cursor:
+            break
+    credits = _json_request(opener, f"{base}/api/v1/merchant_credits", key, timeout).get("data") or []
+    core = [c for c in credits if isinstance(c, dict) and c.get("core")]
+    if core:
+        out["core_balance_cents"] = cents(core[0].get("balance_cents"))
+    return out
 
 
 def _num(v: Any) -> float | None:
@@ -326,8 +405,8 @@ def record(path: Path, backend: str, outcome: str, prompt: str, answer: str,
                   "charged_cents": 0, "authorized_cents": 0})
     m["calls"] += 1
     m[outcome] = m.get(outcome, 0) + 1
-    for k in ("charged_cents", "authorized_cents"):  # what a call was allowed to hold vs what it cost
-        m[k] = m.get(k, 0) + (usage or {}).get(k, 0)
+    for k in ("charged_cents", "authorized_cents"):  # what a call was allowed to hold vs what it cost (fractional cents)
+        m[k] = add_cents(m.get(k, 0), (usage or {}).get(k, 0))
     if usage and (usage.get("prompt_tokens") or usage.get("completion_tokens")):
         m["tokens"] += usage.get("prompt_tokens", 0) + usage.get("completion_tokens", 0)
     else:  # the provider gave no count: about 4 characters per token
@@ -374,10 +453,13 @@ def rephrase_result(text: str, lang: str, backend: Backend | None = None, *,
     out = ex._strip_think(raw)
     ok, why = guard(text, out, lang)
     record(usage_path, b.name, "accepted" if ok else "rejected", prompt, raw, usage)
+    # what this one call cost and which provider order it was (a rejected answer is paid for too)
+    res["charge"] = {k: (usage or {})[k] for k in ("charged_cents", "authorized_cents", "order_id")
+                     if k in (usage or {})}
     if not ok:
         return res | {"note": "model output rejected by the guard (" + "; ".join(why) + "): template text"}
-    return {"text": out, "source": "model", "backend": b.name,
-            "note": f"reworded by {b.why}; every number, txid, donor code and verdict checked against the template"}
+    return res | {"text": out, "source": "model",
+                  "note": f"reworded by {b.why}; every number, txid, donor code and verdict checked against the template"}
 
 
 def rephrase(text: str, lang: str, backend: Backend | None = None, **kw: Any) -> str:
@@ -397,17 +479,19 @@ def cost_report(usage: dict[str, Any], month: str, *, zec_per_1k_tokens: float |
     m = usage.get("months", {}).get(month, {})
     paid = [m[b] for b in PAID if b in m]
     calls, toks = sum(x.get("calls", 0) for x in paid), sum(x.get("tokens", 0) for x in paid)
-    cents = sum(x.get("charged_cents", 0) for x in paid)
-    authorized = sum(x.get("authorized_cents", 0) for x in paid)
+    charged = authorized = 0.0
+    for x in paid:
+        charged, authorized = add_cents(charged, x.get("charged_cents")), add_cents(authorized, x.get("authorized_cents"))
     priced_by_tokens = sum(x.get("tokens", 0) for x in paid if not x.get("charged_cents"))
     out: dict[str, Any] = {"month": month, "backends": m, "paid_calls": calls, "paid_tokens": toks,
                            "estimated_tokens": sum(x.get("estimated_tokens", 0) for x in paid),
-                           "charged_cents": cents, "authorized_cents": authorized, "cost_zat": None, "share_of_fund": None}
+                           "charged_cents": charged, "authorized_cents": authorized, "cost_zat": None,
+                           "share_of_fund": None}
     zat = 0.0
-    if cents:
+    if charged:
         if not usd_per_zec:
             return out
-        zat += cents / 100 / usd_per_zec * ZAT_PER_ZEC
+        zat += charged / 100 / usd_per_zec * ZAT_PER_ZEC
     if priced_by_tokens:
         if zec_per_1k_tokens is None:
             return out

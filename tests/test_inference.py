@@ -243,8 +243,13 @@ class OverpayStub(BaseHTTPRequestHandler):
         self.wfile.write(out)
 
     def _order(self, status, content=None):
+        # the money fields as a live order shows them (2026-12-19): fractional cents, null/0 until delivered
+        done = status == "delivered" and OverpayStub.mode != "delivery_error"
         o = {"id": "ord_123", "payment_status": "paid", "fulfillment_status": status, "free": False,
-             "authorized_cents": OverpayStub.seen[0]["body"]["authorization_cents"], "captured_cents": None}
+             "created_at": "2026-12-19T07:04:38.721Z",
+             "authorized_cents": OverpayStub.seen[0]["body"]["authorization_cents"],
+             "captured_cents": 0.4761 if done else None, "released_cents": 4.5239 if done else None,
+             "settled_amount_cents": 0.4761 if done else 0}
         if content is not None:
             o["delivered_content"] = json.dumps(content)
         return o
@@ -261,6 +266,8 @@ class OverpayStub(BaseHTTPRequestHandler):
 
     def do_GET(self):  # noqa: N802
         OverpayStub.seen.append({"method": "GET", "path": self.path, "auth": self.headers.get("Authorization")})
+        if not self.path.startswith("/api/v1/orders/"):
+            return self.do_GET_list()
         OverpayStub.polls += 1
         if OverpayStub.polls < 2:
             return self._send(200, {"data": self._order("processing")})
@@ -272,9 +279,20 @@ class OverpayStub(BaseHTTPRequestHandler):
         else:
             content = {"error": False, "model": "openai/gpt-5-mini", "usage": {"prompt_tokens": 150,
                        "completion_tokens": 90, "cost": 0.0002}, "tool_calls": [], "description": answer,
-                       "reason_code": "ok", "charged_cents": 1, "credits_refunded": True,
-                       "estimated_cost_cents": 1, "required_authorization_cents": 1}
+                       "reason_code": "ok", "charged_cents": 0.4761}
         self._send(200, {"data": self._order("delivered", content)})
+
+    def do_GET_list(self):  # GET /api/v1/orders and /api/v1/merchant_credits (the account statement)
+        if self.path.startswith("/api/v1/merchant_credits"):
+            return self._send(200, {"data": [{"balance_cents": 120, "core": False},
+                                             {"balance_cents": 4998.7181, "core": True}]})
+        orders = [{"id": f"o{i}", "created_at": f"2026-12-19T07:0{i}:00Z", "authorized_cents": 5,
+                   "captured_cents": c, "released_cents": 5 - c, "settled_amount_cents": c}
+                  for i, c in enumerate((0.4761, 0.3458, 0.46))]
+        orders.append({"id": "old", "created_at": "2026-11-30T00:00:00Z", "authorized_cents": 5, "captured_cents": 2})
+        if "cursor=" in self.path:
+            return self._send(200, {"data": orders[2:], "next_cursor": None})
+        self._send(200, {"data": orders[:2], "next_cursor": "c2"})
 
     def log_message(self, *a):
         pass
@@ -314,7 +332,47 @@ def test_overpay_order_paid_polled_and_guarded(overpay, tmp_path):
     assert note["model"] == inf.OVERPAY_MODEL and note["prompt"].endswith(EN) and set(note) == {"model", "prompt"}
     assert [g["path"] for g in gets] == ["/api/v1/orders/ord_123"] * 2
     m = next(iter(inf.load_usage(tmp_path / inf.USAGE_FILE)["months"].values()))["overpay"]
-    assert (m["calls"], m["accepted"], m["tokens"], m["authorized_cents"], m["charged_cents"]) == (1, 1, 240, 5, 1)
+    assert (m["calls"], m["accepted"], m["tokens"], m["authorized_cents"]) == (1, 1, 240, 5)
+    assert m["charged_cents"] == 0.4761  # a real charge is a fraction of a cent: it used to be truncated to 0
+    assert r["charge"] == {"charged_cents": 0.4761, "authorized_cents": 5, "order_id": "ord_123"}
+
+
+@pytest.mark.parametrize("order, delivery, want", [
+    ({"captured_cents": 0.4761, "settled_amount_cents": 0.4761}, {"charged_cents": 0.4761}, 0.4761),
+    ({"captured_cents": None, "settled_amount_cents": 0}, {"charged_cents": 0.3458}, 0.3458),  # not settled yet
+    ({"captured_cents": None, "settled_amount_cents": 0.46}, {}, 0.46),
+    ({"captured_cents": 0, "settled_amount_cents": 0}, {"charged_cents": 0}, 0.0),
+    ({}, {}, None),
+    ({"captured_cents": "0.06"}, None, 0.06),
+    ({"captured_cents": True, "settled_amount_cents": -1}, {"charged_cents": float("nan")}, None),
+])
+def test_charge_of_reads_fractional_cents(order, delivery, want):
+    assert inf.charge_of(order, delivery) == want
+
+
+def test_counter_adds_fractional_cents_exactly(tmp_path):
+    usage = tmp_path / "u.json"
+    for c in (0.4761, 0.3458, 0.46):  # the three live calls of 2026-12-19
+        inf.record(usage, "overpay", "accepted", "p", "a", {"prompt_tokens": 1, "charged_cents": c,
+                                                            "authorized_cents": 5}, month="2026-12")
+    m = inf.load_usage(usage)["months"]["2026-12"]["overpay"]
+    assert (m["charged_cents"], m["authorized_cents"]) == (1.2819, 15)
+    r = inf.cost_report(inf.load_usage(usage), "2026-12", zec_per_1k_tokens=None, fund_balance_zat=None,
+                        usd_per_zec=40.0)
+    assert r["charged_cents"] == 1.2819 and r["cost_zat"] == 32048  # $0.012819 at $40/ZEC
+
+
+def test_cost_cli_reads_the_overpay_account(overpay, tmp_path, monkeypatch, capsys):
+    """--from-overpay: GET /api/v1/orders (two pages) and /api/v1/merchant_credits, nothing ordered."""
+    for k, v in _op_env(overpay, tmp_path).items():
+        monkeypatch.setenv(k, v)
+    inf.record(tmp_path / inf.USAGE_FILE, "overpay", "accepted", "p", "a",
+               {"prompt_tokens": 5, "charged_cents": 0, "authorized_cents": 15}, month="2026-12")
+    assert tex.main(["--cost", "--month", "2026-12", "--from-overpay"]) == 0
+    out = capsys.readouterr()
+    assert "overpay account, 2026-12: 3 orders, US cents authorized 15, captured 1.2819 (= $0.012819)" in out.out
+    assert "released 13.7181, core credits left 4998.7181" in out.out and "the local counter says 0" in out.out
+    assert {s["method"] for s in OverpayStub.seen} == {"GET"} and KEY not in out.out + out.err
 
 
 def test_overpay_authorization_cap_is_sent(overpay, tmp_path):
