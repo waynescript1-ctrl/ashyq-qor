@@ -132,7 +132,7 @@ proposal-ref = %s"P" proposal-id
 proposal-id  = %x31-39 0*8DIGIT                      ; 1 .. 999999999, no leading zero
 milestone-ref = %s"M" %x31-39 [ DIGIT ]              ; M1 .. M99, only after a proposal-ref
 
-choice       = %s"yes" / %s"no"
+choice       = %s"yes" / %s"no" / %s"abstain"           ; yes = for, no = against
 level        = "0" / ( %x31-39 0*2DIGIT )            ; no leading zero; valid levels are 0..64
 
 digest       = 64( DIGIT / %x61-66 )                 ; SHA-256, lower-case hex
@@ -159,7 +159,7 @@ Additional rules for senders:
   vote key, digest) are plain ASCII.
 
 Size bounds that follow from the grammar, with a 48-character slug and a 9-digit proposal id:
-a vote memo is at most 102 bytes, an anchor 133 bytes; a donation leaves at least 450 bytes for
+a vote memo is at most 102 bytes (106 with `abstain`), an anchor 133 bytes; a donation leaves at least 450 bytes for
 the note and a spend under a proposal at least 444 bytes for the receipt.
 
 ### Reading a memo (normative, more tolerant than the grammar)
@@ -190,7 +190,8 @@ U+0020 and U+0009 only; "Unicode trim" means removing leading and trailing chara
    the start of the receipt and is read by the tally (Spends under a proposal).
 9. **Vote.** If the marker upper-cased is `VOTE`: the rest MUST be ASCII and split at every `|`
    into exactly four trimmed fields: a proposal id with an optional `P`/`p`; a donor code
-   (normalised as in step 11); `yes` or `no` in any case; and, after upper-casing,
+   (normalised as in step 11); a choice, in any case: `yes` or `for` (read as `yes`), `no` or
+   `against` (read as `no`), or `abstain`; and, after upper-casing,
    `1*3DIGIT "." 16crockford` (level 0..999, the key itself is not normalised). Otherwise
    `foreign`.
 10. **Anchor.** If the marker upper-cased is `PROP`: the rest MUST be ASCII and split at every
@@ -310,7 +311,8 @@ lower-case hex string as the wallet reports it; unmined rows come last.
 10. `counted` - otherwise. An earlier `counted` vote of the same code on the same proposal
     becomes `replaced`: one code, one vote per proposal, the last one wins.
 
-**Result.** `yes_zat` and `no_zat` are the sums of the weights of the counted votes by choice.
+**Result.** `yes_zat` and `no_zat` are the sums of the weights of the counted votes by choice
+(`yes` is "for", `no` is "against").
 `eligible_zat` is the total weight of all codes for the proposal's campaign at height
 `min(tip, deadline_height)`. With `quorum_bps > 0`,
 `quorum_zat = ceil(eligible_zat * quorum_bps / 10000)`.
@@ -318,6 +320,13 @@ lower-case hex string as the wallet reports it; unmined rows come last.
 - `open` while `tip < deadline_height`.
 - Otherwise: `no_votes` if no vote was counted; else `approved` if `yes_zat > no_zat`, else
   `rejected`; then `no_quorum` if `yes_zat + no_zat < quorum_zat`.
+- **Abstain.** By default an `abstain` vote is not a vote: it gets no status and changes nothing
+  except the code's key level (step 5). A fund MAY declare a campaign rule under which abstain is
+  a vote: then it is `counted` like the others and summed as `abstain_zat`, never toward the
+  majority (`approved` still needs `yes_zat > no_zat`), and toward the quorum only if the rule
+  says so (`yes_zat + no_zat + abstain_zat < quorum_zat` is then `no_quorum`). The words `for`
+  and `against` are accepted from hand-typed memos; senders write `yes` and `no` so that readers
+  of the earlier text of this draft read the same votes.
 - A reader MAY require an anchor: then an `approved` proposal without an anchor, or with
   `anchor_mismatch` or `anchored_late`, becomes `not_anchored`.
 - **Finality.** The result is `finalized` once `tip >= deadline_height + 10`. Before that a
@@ -498,6 +507,10 @@ N times `x`.
 receipt (`milestone` absent: not a milestone; `note`: the receipt without the milestone label).
 Checked by `tests/test_memo_vectors.py`.
 
+`memo-vote-choice-encode` and `memo-vote-choice`: three-way votes (for / against / abstain): what a
+sender writes for each word, and what a reader gets (`choice` is always `yes`, `no` or `abstain`).
+Checked by `tests/test_memo_vectors.py`.
+
 `memo-service-encode` and `memo-service`: service memos as the sender writes them, and what a
 service reader gets (`result` null: not a service memo; `aq1_kind`: what an AQ1 fund reader gets for
 the same text). Checked by `tests/test_memo_vectors.py`.
@@ -580,6 +593,20 @@ the same text). Checked by `tests/test_memo_vectors.py`.
 {"memo": "AQ1|grants-q1|OUT|P3|M0|x", "kind": "spend", "slug": "grants-q1", "proposal": 3, "text": "M0|x"}
 {"memo": "AQ1|grants-q1|OUT|P3|M100|x", "kind": "spend", "slug": "grants-q1", "proposal": 3, "text": "M100|x"}
 {"memo": "AQ1|grants-q1|OUT|M1|x", "kind": "spend", "slug": "grants-q1", "text": "M1|x"}
+```
+
+```json memo-vote-choice-encode
+{"fn": "vote_memo", "args": ["baspana-almaty", 1, "05VA0QHP", "for", 0, "7NS9NANXQWWV3HWA"], "memo": "AQ1|baspana-almaty|VOTE|P1|05VA0QHP|yes|0.7NS9NANXQWWV3HWA"}
+{"fn": "vote_memo", "args": ["baspana-almaty", 1, "05VA0QHP", "against", 1, "N287TZHAERKN66K9"], "memo": "AQ1|baspana-almaty|VOTE|P1|05VA0QHP|no|1.N287TZHAERKN66K9"}
+{"fn": "vote_memo", "args": ["baspana-almaty", 1, "05VA0QHP", "abstain", 2, "DHC64W3JGR7VMFZA"], "memo": "AQ1|baspana-almaty|VOTE|P1|05VA0QHP|abstain|2.DHC64W3JGR7VMFZA"}
+```
+
+```json memo-vote-choice
+{"memo": "AQ1|baspana-almaty|VOTE|P1|05VA0QHP|abstain|2.DHC64W3JGR7VMFZA", "kind": "vote", "slug": "baspana-almaty", "code": "05VA0QHP", "proposal": 1, "choice": "abstain", "level": 2, "key": "DHC64W3JGR7VMFZA"}
+{"memo": "AQ1|baspana-almaty|VOTE|P1|05VA0QHP|for|0.7NS9NANXQWWV3HWA", "kind": "vote", "slug": "baspana-almaty", "code": "05VA0QHP", "proposal": 1, "choice": "yes", "level": 0, "key": "7NS9NANXQWWV3HWA"}
+{"memo": "AQ1|baspana-almaty|VOTE|P1|05VA0QHP|AGAINST|1.N287TZHAERKN66K9", "kind": "vote", "slug": "baspana-almaty", "code": "05VA0QHP", "proposal": 1, "choice": "no", "level": 1, "key": "N287TZHAERKN66K9"}
+{"memo": "AQ1|baspana-almaty|VOTE|P1|05VA0QHP|Abstain|0.7NS9NANXQWWV3HWA", "kind": "vote", "slug": "baspana-almaty", "code": "05VA0QHP", "proposal": 1, "choice": "abstain", "level": 0, "key": "7NS9NANXQWWV3HWA"}
+{"memo": "AQ1|baspana-almaty|VOTE|P1|05VA0QHP|pass|0.7NS9NANXQWWV3HWA", "kind": "foreign", "slug": "baspana-almaty"}
 ```
 
 ```json memo-service-encode

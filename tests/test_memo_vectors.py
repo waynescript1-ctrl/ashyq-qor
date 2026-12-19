@@ -23,9 +23,11 @@ VEC = {name: [json.loads(line) for line in body.splitlines() if line.strip()] fo
 
 
 def test_the_document_has_the_memo_blocks():
-    assert {"aq1-encode", "aq1-parse", "memo-milestone", "memo-service-encode", "memo-service"} <= set(VEC)
+    assert {"aq1-encode", "aq1-parse", "memo-milestone", "memo-service-encode", "memo-service",
+            "memo-vote-choice-encode", "memo-vote-choice"} <= set(VEC)
     assert len(BLOCK.findall(TEXT)) == len(VEC), "duplicate block name"
-    for name in ("memo-milestone", "memo-service-encode", "memo-service"):
+    for name in ("memo-milestone", "memo-service-encode", "memo-service", "memo-vote-choice-encode",
+                 "memo-vote-choice"):
         assert f"`{name}`" in TEXT, f"{name} is not described in the Test vectors section"
 
 
@@ -88,6 +90,26 @@ def test_service_reader_rules_as_the_document_states_them():
     assert "nonce        = 10crockford" in TEXT and "100 000 zatoshi" in TEXT and "at most 120 characters" in TEXT
     assert R.parse_paid_memo("AQ1 RPT " + "a" * 100 + " ru 7KQ2M9XDAB") is None  # longer than 120
     assert R.parse_paid_memo("AQ1 RPT auyl-mektep ru 7KQ2M9XDAB".encode().ljust(512, b"\0"))["nonce"] == "7KQ2M9XDAB"
+
+
+@pytest.mark.parametrize("v", VEC["memo-vote-choice-encode"], ids=lambda v: v["args"][3])
+def test_vote_choice_sender_vectors(v):
+    assert getattr(M, v["fn"])(*v["args"]) == v["memo"]
+    assert M.parse_memo(v["memo"]).choice in M.CHOICES
+
+
+@pytest.mark.parametrize("v", VEC["memo-vote-choice"], ids=lambda v: v["memo"].split("|")[5])
+def test_vote_choice_reader_vectors(v):
+    p = M.parse_memo(v["memo"])
+    assert (p.kind, p.campaign_slug) == (v["kind"], v["slug"])
+    assert (p.donor_code, p.proposal_id, p.choice, p.vote_level, p.vote_key) == (
+        v.get("code"), v.get("proposal"), v.get("choice"), v.get("level"), v.get("key"))
+
+
+def test_vote_choices_as_the_document_states_them():
+    assert M.CHOICES == ("yes", "no", "abstain") and M.CHOICE_ALIASES == {"for": "yes", "against": "no"}
+    assert 'choice       = %s"yes" / %s"no" / %s"abstain"' in TEXT
+    assert {v["args"][3] for v in VEC["memo-vote-choice-encode"]} == {"for", "against", "abstain"}
 
 
 def test_milestone_limits_as_the_document_states_them():

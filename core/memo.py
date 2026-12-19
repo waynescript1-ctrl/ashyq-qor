@@ -5,12 +5,14 @@ Spend:     ``AQ1|<campaign_slug>|OUT|<receipt text>``
            ``AQ1|<campaign_slug>|OUT|P<proposal_id>|<receipt text>`` (spend under an approved proposal)
            ``AQ1|<campaign_slug>|OUT|P<proposal_id>|M<n>|<receipt text>`` (milestone n of it; the
            ``M<n>|`` label stays in the text here, core/governance.py reads it)
-Vote:      ``AQ1|<campaign_slug>|VOTE|P<proposal_id>|<donor_code>|<yes|no>|<level>.<vote_key>``
+Vote:      ``AQ1|<campaign_slug>|VOTE|P<proposal_id>|<donor_code>|<yes|no|abstain>|<level>.<vote_key>``
 Anchor:    ``AQ1|<campaign_slug>|PROP|P<proposal_id>|<sha256 hex of the proposal>`` (sent by the fund)
 Veto:      ``AQ1|<campaign_slug>|VETO|P<proposal_id>|<sha256 hex of the reason>`` (sent by the fund)
 Report:    ``AQ1|<campaign_slug>|RPT|P<proposal_id>|M<n>|<sha256 hex of the milestone report>`` (sent by the fund)
 
-A vote's choice may also be ``abstain``; it counts only under the ``zip1016`` rule (core/governance.py).
+A vote's choice may also be ``abstain``; it counts under the ``zip1016`` rule or a ``VoteRule(abstain=True)``
+(core/governance.py). Readers also take ``for`` and ``against`` (as ZCG votes are worded) and read them as
+``yes`` and ``no``; senders write ``yes`` / ``no`` so that older readers still understand every vote.
 
 The memo is UTF-8 and at most 512 bytes (a Zcash memo field). Donor codes are
 8 random Crockford base32 characters, generated per payment request and never
@@ -44,7 +46,8 @@ SEP = "|"
 _ASCII_WS = " \t"
 _DIGEST_RE = re.compile(r"^[0-9a-f]{64}$")
 _MILESTONE_REF_RE = re.compile(r"^[Mm]([1-9][0-9]?)$")
-CHOICES = ("yes", "no", "abstain")  # abstain counts only under the zip1016 rule (core/governance.py)
+CHOICES = ("yes", "no", "abstain")  # abstain counts only under a rule that says so (core/governance.py)
+CHOICE_ALIASES = {"for": "yes", "against": "no"}  # read (and accepted by vote_memo) as yes / no; never written
 VOTE_KEY_LEN = 16
 
 CROCKFORD = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
@@ -73,7 +76,7 @@ class ParsedMemo:
     text: str
     raw: str
     proposal_id: int | None = None  # spend under a proposal, or the proposal a vote is for
-    choice: str | None = None  # vote: "yes" | "no"
+    choice: str | None = None  # vote: "yes" (for) | "no" (against) | "abstain"
     vote_level: int | None = None  # vote: position of the revealed key in the donor's key chain
     vote_key: str | None = None  # vote: the revealed key (16 Crockford chars)
     milestone: int | None = None  # report: the milestone M<n> it reports on
@@ -196,8 +199,9 @@ def vote_memo(campaign_slug: str, proposal_id: int, donor_code: str, choice: str
     pid = parse_proposal_id(proposal_id)
     code = normalize_donor_code(donor_code)
     choice = str(choice).strip().lower()
+    choice = CHOICE_ALIASES.get(choice, choice)
     if choice not in CHOICES:
-        raise MemoError("vote choice must be 'yes', 'no' or 'abstain'")
+        raise MemoError("vote choice must be 'yes' (for), 'no' (against) or 'abstain'")
     if isinstance(level, bool) or not isinstance(level, int) or not 0 <= level <= 999:
         raise MemoError("vote key level must be 0..999")
     key = normalize_vote_key(vote_key)
@@ -374,7 +378,7 @@ def _parse_fund_note(marker: str, slug: str, rest: str, stripped: str, raw: str)
 
 
 def _parse_vote(slug: str, rest: str, stripped: str, raw: str) -> ParsedMemo:
-    """``P<id>|<code>|<yes|no>|<level>.<key>``; anything malformed is 'foreign' for this campaign."""
+    """``P<id>|<code>|<yes|no|abstain|for|against>|<level>.<key>``; anything malformed is 'foreign' for this campaign."""
     f = [x.strip(_ASCII_WS) for x in rest.split(SEP)]
     try:
         if not rest.isascii():
@@ -384,6 +388,7 @@ def _parse_vote(slug: str, rest: str, stripped: str, raw: str) -> ParsedMemo:
         pid = parse_proposal_id(f[0])
         code = normalize_donor_code(f[1])
         choice = f[2].lower()
+        choice = CHOICE_ALIASES.get(choice, choice)
         if choice not in CHOICES:
             raise MemoError("bad choice")
         m = _VOTE_KEY_RE.match(f[3].upper())

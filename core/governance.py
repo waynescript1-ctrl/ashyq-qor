@@ -81,6 +81,12 @@ weight of one donor code (the vote row keeps ``capped_from_zat``). Without a rul
 ``recipient_codes`` the tally and its JSON are exactly as before. Limits: a code the recipient did not
 declare cannot be told apart (codes are pseudonymous), and a cap limits one code, not one person:
 splitting donations across codes gets around it.
+
+Three-way votes (for / against / abstain, as ZCG votes): ``yes`` is "for" and ``no`` is "against" (readers
+also take the words ``for`` and ``against``). ``VoteRule(abstain=True)`` makes an ``abstain`` vote a vote: it
+counts as ``abstain_zat`` / ``abstain_voters`` and never toward the majority (approved = for > against);
+the quorum is for + against, plus abstain with ``abstain_in_quorum=True``. Without it an abstain is no vote,
+as before.
 """
 
 from __future__ import annotations
@@ -93,7 +99,7 @@ from dataclasses import dataclass, field
 from typing import Any, Iterable
 
 from . import votekey
-from .memo import MemoError, anchor_memo, normalize_donor_code, parse_memo, vote_memo
+from .memo import CHOICE_ALIASES, MemoError, anchor_memo, normalize_donor_code, parse_memo, vote_memo
 from .models import Campaign, LedgerTx, Proposal
 from .zip321 import payment_uri
 
@@ -116,24 +122,38 @@ MAX_RECIPIENT_CODES = 50
 
 @dataclass(frozen=True)
 class VoteRule:
-    """A campaign rule against self-dealing and large holders (both off by default).
+    """A campaign rule against self-dealing and large holders, and for three-way votes (all off by default).
 
     ``exclude_self_votes``: votes from a proposal's declared ``recipient_codes`` do not count.
     ``weight_cap_zat``: the most weight one donor code can give (0: no cap). It caps a code, not a person.
+    ``abstain``: an ``abstain`` vote is a vote (for / against / abstain, as ZCG votes): it is counted and shown
+    as abstain, never toward the majority (approved = for weight > against weight).
+    ``abstain_in_quorum``: abstain weight also counts toward the quorum (needs ``abstain``).
     """
 
     exclude_self_votes: bool = False
     weight_cap_zat: int = 0
+    abstain: bool = False
+    abstain_in_quorum: bool = False
 
     def __post_init__(self) -> None:
         if isinstance(self.weight_cap_zat, bool) or not isinstance(self.weight_cap_zat, int) or self.weight_cap_zat < 0:
             raise ValueError("weight_cap_zat must be a non-negative integer")
+        if self.abstain_in_quorum and not self.abstain:
+            raise ValueError("abstain_in_quorum needs abstain=True")
 
     def cap(self, w: int) -> int:
         return min(w, self.weight_cap_zat) if self.weight_cap_zat else w
 
     def to_dict(self) -> dict[str, Any]:
-        return {"exclude_self_votes": self.exclude_self_votes, "weight_cap_zat": self.weight_cap_zat}
+        d: dict[str, Any] = {"exclude_self_votes": self.exclude_self_votes, "weight_cap_zat": self.weight_cap_zat}
+        for k in _RULE_OPTIONAL:  # the newer switches appear only when on, so older outputs stay byte-identical
+            if getattr(self, k):
+                d[k] = getattr(self, k)
+        return d
+
+
+_RULE_OPTIONAL = ("abstain", "abstain_in_quorum")
 
 
 @dataclass
@@ -234,6 +254,8 @@ class Tally:
         # keys of the optional ZIP 1016 features appear only when used, so older outputs stay byte-identical
         if self.rule is not None:
             d.update(rule=self.rule.to_dict(), abstain_zat=self.abstain_zat, abstain_voters=self.abstain_voters)
+        elif self.vote_rule is not None and self.vote_rule.abstain:
+            d.update(abstain_zat=self.abstain_zat, abstain_voters=self.abstain_voters)
         if self.veto is not None:
             d["veto"] = self.veto
         return d
@@ -505,8 +527,8 @@ def tally_all(
         p = props.get(pid)
         rule = results[pid].rule if p is not None else None
         row.self_vote = p is not None and code in recipient_codes(p)
-        if pm.choice == "abstain" and rule is None:
-            continue  # without the zip1016 rule an abstain is no vote (as before the rule existed); its key still counts
+        if pm.choice == "abstain" and rule is None and not (p is not None and _abstains(results[pid].vote_rule)):
+            continue  # without a rule that counts abstain it is no vote (as before the rules existed); its key still counts
         if not row.status:  # the one vote of its code that the key rules let through in its block
             if p is None:
                 row.status = "unknown_proposal"
@@ -518,7 +540,7 @@ def tally_all(
                 row.status = VOTED_EARLY  # cast during the public review window
                 if VOTED_EARLY not in results[pid].flags:
                     results[pid].flags.append(VOTED_EARLY)
-            elif pm.choice == "abstain" and not rule.abstain:
+            elif pm.choice == "abstain" and rule is not None and not rule.abstain:
                 row.status = ABSTAIN_IGNORED
             else:
                 vr = results[pid].vote_rule
@@ -548,7 +570,7 @@ def tally_all(
         if row.choice == "yes":
             r.yes_zat += row.weight_zat
             r.yes_voters += 1
-        elif row.choice == "abstain":  # only counted under a zip1016 rule: quorum, not majority
+        elif row.choice == "abstain":  # only counted under a rule that says so: never the majority
             r.abstain_zat += row.weight_zat
             r.abstain_voters += 1
         else:
@@ -560,7 +582,10 @@ def tally_all(
         if r.status != "open":
             if r.yes_voters or r.no_voters or r.abstain_voters:
                 r.status = "approved" if r.yes_zat > r.no_zat else "rejected"
-                if r.yes_zat + r.no_zat + r.abstain_zat < r.quorum_zat:
+                took = r.yes_zat + r.no_zat  # for + against; abstain only where the rule puts it in the quorum
+                if r.rule is not None or (r.vote_rule is not None and r.vote_rule.abstain_in_quorum):
+                    took += r.abstain_zat
+                if took < r.quorum_zat:
                     r.status = "no_quorum"
             if require_anchor and r.status == "approved" and (r.anchor is None or "anchor_mismatch" in r.flags
                                                               or "anchored_late" in r.flags):
@@ -624,6 +649,10 @@ def tally_all(
         if r.status == "approved" and any(m.get("overdue") for m in r.milestones):
             r.flags.append(MILESTONE_OVERDUE)  # ZIP 1016: a missed milestone can trigger a new vote
     return results
+
+
+def _abstains(vr: VoteRule | None) -> bool:
+    return vr is not None and vr.abstain
 
 
 def _missing_report(milestones: list[dict[str, Any]], n: int, height: int) -> bool:
@@ -801,6 +830,7 @@ def build_vote(
     if tip_height >= proposal.deadline_height:
         raise VoteError("voting_closed")
     choice = str(choice).strip().lower()
+    choice = CHOICE_ALIASES.get(choice, choice)  # for / against
     if choice not in ("yes", "no"):
         raise VoteError("bad_choice")
     if not 0 <= level <= votekey.CHAIN_LEN:

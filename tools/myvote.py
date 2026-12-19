@@ -12,6 +12,7 @@ Sources (all read only what a viewing key shows):
 Optional campaign rule (core.governance.VoteRule), applied to the chosen campaign or to all:
   --exclude-self-votes    votes from a proposal's declared recipient codes do not count
   --weight-cap-zat N      one code gives at most N zatoshi of weight
+  --abstain               abstain is a vote (shown, never the majority)
 
 Docs: docs/GOVERNANCE_FIT.md ("Self-dealing, large holders, check my vote").
 """
@@ -51,6 +52,9 @@ def _source(a: argparse.Namespace) -> tuple[list[Any], list[Any], int, list[str]
     return props, au.rows, au.as_of, slugs
 
 
+CHOICE_WORD = {"yes": "for", "no": "against", "abstain": "abstain"}  # yes = for, no = against
+
+
 def render(doc: dict[str, Any]) -> str:
     lines = [f"Donor code {doc['donor_code']}" + (f", campaign {doc['campaign']}" if doc["campaign"] else "")
              + f", as of block {doc['tip_height']}"]
@@ -67,7 +71,7 @@ def render(doc: dict[str, Any]) -> str:
         w = f", weight {_zec(v['weight_zat'])} ZEC" if v["weight_zat"] else ""
         if v["capped_from_zat"]:
             w += f" (capped from {_zec(v['capped_from_zat'])})"
-        lines.append(f"  P{v['proposal_id']} {v['title']['en']} [{v['proposal_status']}]: {v['choice']}, "
+        lines.append(f"  P{v['proposal_id']} {v['title']['en']} [{v['proposal_status']}]: {CHOICE_WORD.get(v['choice'], v['choice'])}, "
                      f"key level {v['level']}, {verdict}{w}" + (", self vote" if v["self_vote"] else ""))
         if v["why"]:
             lines.append(f"    why: {v['why']}: {v['why_text']}")
@@ -86,6 +90,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--proposals", help="proposals JSON instead of the source's")
     ap.add_argument("--exclude-self-votes", action="store_true")
     ap.add_argument("--weight-cap-zat", type=int, default=0)
+    ap.add_argument("--abstain", action="store_true", help="abstain is a vote in this campaign")
     ap.add_argument("--json", action="store_true", help="print the result as JSON")
     a = ap.parse_args(argv)
     try:
@@ -101,9 +106,10 @@ def main(argv: list[str] | None = None) -> int:
         print(f"unknown campaign {a.campaign!r}; known: {', '.join(slugs)}", file=sys.stderr)
         return 2
     vote_rules = None
-    if a.exclude_self_votes or a.weight_cap_zat:
+    if a.exclude_self_votes or a.weight_cap_zat or a.abstain:
         try:
-            rule = VoteRule(exclude_self_votes=a.exclude_self_votes, weight_cap_zat=a.weight_cap_zat)
+            rule = VoteRule(exclude_self_votes=a.exclude_self_votes, weight_cap_zat=a.weight_cap_zat,
+                            abstain=a.abstain)
         except ValueError as e:
             print(str(e), file=sys.stderr)
             return 2

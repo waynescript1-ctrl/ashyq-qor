@@ -9,6 +9,7 @@ Sources (all read only what a viewing key shows):
   --mock                  the app's demo chain (DEMO DATA, default rules)
   --from-export FILE      an export of ``python -m core.audit export`` (e.g. docs/runs/live-run-2.audit.json)
   --zip1016 QUORUM_ZAT:REVIEW_UNTIL[:CAMPAIGN]   the zip1016 rule on every campaign of the source, or on one
+  --abstain, --abstain-in-quorum   a VoteRule on every campaign: abstain is a vote (and counts for the quorum)
 
 Same chain data and heights give byte-identical files. Docs: docs/GOVERNANCE_FIT.md ("ZIP 1016 in small").
 """
@@ -23,7 +24,7 @@ from pathlib import Path
 from typing import Any, Iterable
 
 from core.audit import audit
-from core.governance import Zip1016Rule, tally_all
+from core.governance import VoteRule, Zip1016Rule, tally_all
 from core.memo import parse_memo
 from core.models import LedgerTx, Proposal, ZAT_PER_ZEC
 
@@ -46,7 +47,8 @@ def _safe(s: Any) -> str:
 
 
 def rule_audit(txs: Iterable[LedgerTx], slugs: Iterable[str], proposals: Iterable[Proposal], as_of: int,
-               rules: dict[str, Zip1016Rule] | None) -> tuple[dict[int, dict[str, Any]], list[tuple[str, bool, str]]]:
+               rules: dict[str, Zip1016Rule] | None, vote_rules: dict[str, VoteRule] | None = None,
+               ) -> tuple[dict[int, dict[str, Any]], list[tuple[str, bool, str]]]:
     """core.audit's invariants, with the per-proposal lines recomputed under ``rules``.
 
     The fund-wide lines (unique rows, raised, balance, pools) come from core.audit unchanged; the
@@ -55,7 +57,7 @@ def rule_audit(txs: Iterable[LedgerTx], slugs: Iterable[str], proposals: Iterabl
     """
     props = list(proposals)
     a = audit(txs, slugs, props, as_of)
-    res = tally_all(props, a.rows, as_of, rules=rules)
+    res = tally_all(props, a.rows, as_of, rules=rules, vote_rules=vote_rules)
     tallies = {pid: res[pid].to_dict() for pid in sorted(res)}
     checks = [c for c in a.checks if not c[0].startswith("P")]
     for pid, t in tallies.items():
@@ -75,15 +77,17 @@ def rule_audit(txs: Iterable[LedgerTx], slugs: Iterable[str], proposals: Iterabl
             checks.append((f"P{pid} text pinned on chain", False, "anchor does not match the published text"))
         else:  # as core.audit without REQUIRE_ANCHOR: a flag on the proposal, not a failed invariant
             checks.append((f"P{pid} text pinned on chain", True, "WARNING no anchor (a flag; anchors are not required)"))
-        if t.get("rule"):
-            took = t["yes_zat"] + t["no_zat"] + t.get("abstain_zat", 0)
+        vr = t.get("vote_rule") or {}
+        if t.get("rule") or (vr.get("abstain") and t["quorum_zat"]):
+            # zip1016: for + against + abstain; a VoteRule: abstain only with abstain_in_quorum
+            took = t["yes_zat"] + t["no_zat"] + (t.get("abstain_zat", 0) if t.get("rule") or vr.get("abstain_in_quorum") else 0)
             if t["status"] in ("approved", "rejected"):
                 ok_q = took >= t["quorum_zat"]
             elif t["status"] == "no_quorum":
                 ok_q = took < t["quorum_zat"]
             else:
                 ok_q = True
-            checks.append((f"P{pid} zip1016 quorum applied", ok_q,
+            checks.append((f"P{pid} {'zip1016 ' if t.get('rule') else ''}quorum applied", ok_q,
                            f"{t['status']}: took part {took} of quorum {t['quorum_zat']} zat"))
     return tallies, checks
 
@@ -93,11 +97,11 @@ def rule_audit(txs: Iterable[LedgerTx], slugs: Iterable[str], proposals: Iterabl
 
 def quarterly(txs: Iterable[LedgerTx], slugs: Iterable[str], proposals: Iterable[Proposal], tip: int,
               from_h: int, to_h: int, rules: dict[str, Zip1016Rule] | None = None,
-              source: str = "") -> dict[str, Any]:
+              source: str = "", vote_rules: dict[str, VoteRule] | None = None) -> dict[str, Any]:
     """Incoming, decisions, payouts and flags of the heights ``from_h..to_h`` (state as of ``to_h``)."""
     as_of = min(to_h, tip)
     slugs = sorted(set(slugs))
-    tallies, checks = rule_audit(txs, slugs, proposals, as_of, rules)
+    tallies, checks = rule_audit(txs, slugs, proposals, as_of, rules, vote_rules)
     a = audit(txs, slugs, proposals, as_of)
     rows = [r for r in a.rows if r.block_height is not None and from_h <= r.block_height <= as_of]
     incoming: dict[str, dict[str, int]] = {}
@@ -148,6 +152,7 @@ def quarterly(txs: Iterable[LedgerTx], slugs: Iterable[str], proposals: Iterable
     payouts.sort(key=lambda x: (x["block_height"], x["txid"]))
     return {"source": source, "from_height": from_h, "to_height": as_of, "campaigns": slugs,
             "rules": {s: r.to_dict() for s, r in sorted((rules or {}).items())},
+            **({"vote_rules": {s: r.to_dict() for s, r in sorted(vote_rules.items())}} if vote_rules else {}),
             "incoming": incoming, "decisions": decisions, "payouts": payouts, "flags": flags, "milestones": notes,
             "closing": {"raised_zat": a.fund.raised_zat, "spent_zat": a.fund.spent_zat,
                         "balance_zat": a.fund.balance_zat},
@@ -165,6 +170,12 @@ def to_markdown(q: dict[str, Any]) -> str:
             L.append(f"Rule `zip1016` on `{s}`: quorum {_zec(r['quorum_zat'])} ZEC (absolute), simple majority, "
                      f"votes count after block {r['review_until']} (public review), abstain counts for quorum: "
                      f"{'yes' if r['abstain'] else 'no'}.")
+        L.append("")
+    for s, r in q.get("vote_rules", {}).items():
+        on = [k for k in ("abstain", "abstain_in_quorum", "exclude_self_votes") if r.get(k)]
+        L.append(f"Vote rule on `{s}`: " + (", ".join(on) if on else "none")
+                 + (f", weight cap {_zec(r['weight_cap_zat'])} ZEC per code" if r.get("weight_cap_zat") else "") + ".")
+    if q.get("vote_rules"):
         L.append("")
     L += ["## Incoming", "", "| Campaign | Donations | ZEC | Votes | ZEC |", "|---|---|---|---|---|"]
     for s, c in sorted(q["incoming"].items()):
@@ -278,6 +289,13 @@ def _source(a: argparse.Namespace) -> tuple[list[LedgerTx], list[str], list[Prop
     return txs, slugs, props, tip, rules, src
 
 
+def _vote_rules(a: argparse.Namespace, slugs: list[str]) -> dict[str, VoteRule] | None:
+    if not (a.abstain or a.abstain_in_quorum):
+        return None
+    rule = VoteRule(abstain=True, abstain_in_quorum=a.abstain_in_quorum)
+    return {s: rule for s in slugs}
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="python -m tools quarterly", description=__doc__.split("\n\n")[0])
     ap.add_argument("--from", dest="from_h", type=int, help="first block height of the quarter (default: 0)")
@@ -289,6 +307,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--fund", help="published campaigns and proposals for --from-export (default: those in the export)")
     ap.add_argument("--zip1016", metavar="QUORUM_ZAT:REVIEW_UNTIL[:CAMPAIGN]",
                     help="apply the zip1016 rule to every campaign, or only to CAMPAIGN")
+    ap.add_argument("--abstain", action="store_true", help="abstain is a vote (shown, never the majority)")
+    ap.add_argument("--abstain-in-quorum", action="store_true", help="abstain weight counts toward the quorum")
     a = ap.parse_args(argv)
     from .report import safe_stdout
 
@@ -298,7 +318,8 @@ def main(argv: list[str] | None = None) -> int:
     to_h = a.to_h if a.to_h is not None else tip
     if from_h > to_h:
         ap.error("--from must not be above --to")
-    q = quarterly(txs, slugs, props, tip, from_h, to_h, rules, source)
+    vote_rules = _vote_rules(a, slugs)
+    q = quarterly(txs, slugs, props, tip, from_h, to_h, rules, source, vote_rules)
     md, cs = write(q, Path(a.out))
     k = sum(1 for _, ok, _ in q["checks"] if ok)
     print(f"{md}\n{cs}\nblocks {q['from_height']}..{q['to_height']}: {len(q['decisions'])} decisions, "
