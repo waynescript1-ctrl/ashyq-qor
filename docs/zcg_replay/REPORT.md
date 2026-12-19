@@ -7,6 +7,7 @@ Public data as of 2026-12-19 (tracker dashboard block time: 16 Dec 2026 21:55:02
 - ZCG public grant tracker (linked from [zcashcommunitygrants.org](https://zcashcommunitygrants.org/)): [the sheet](https://docs.google.com/spreadsheets/d/1FQ28rDCyRW0TiNxrm3rgD8ai2KGUsXAjPieQmI1kKKg/edit); tab "ZCG Grants" (milestones, amounts, payout dates, estimates) and tab "ZCG All Grants Tracking" (submission and decision dates, forum links). Every value in grants.json carries the link to its row.
 - Milestone reports: posts in each grant's thread on [the Zcash forum](https://forum.zcashcommunity.com), public JSON.
 - Rules: [ZIP 1016](https://zips.z.cash/zip-1016); ours in core/governance.py and docs/GOVERNANCE_FIT.md.
+- Row by row next to the Zcash Grant Health Tracker and each grant's GitHub issue: [CROSSREF.md](CROSSREF.md).
 - Selection: Applications with status Approved and a committee decision dated 2024-01-01 to 2026-12-31 in 'ZCG All Grants Tracking', joined by title with their milestone rows in 'ZCG Grants'; every grant still Open, then the others by approved USD, largest first, up to 40. Titles that appear twice are skipped.
 
 ## Totals

@@ -5,6 +5,8 @@ applies to its own spends (core/governance.py, rule ``zip1016``). No chain acces
 
   report  (default)  read docs/zcg_replay/grants.json, run the checks, write docs/zcg_replay/REPORT.md
                      (--check: only say whether REPORT.md is up to date; --as-of YYYY-MM-DD)
+  crossref           docs/zcg_replay/CROSSREF.md: our grants next to the Grant Health Tracker and ZCG's GitHub issues
+                     (crossref-fetch: refresh docs/zcg_replay/crossref_sources.json; --check)
   fetch              rebuild grants.json from the public sources (network): ZCG's public grant tracker
                      (Google Sheet, tabs "ZCG Grants" and "ZCG All Grants Tracking") and the grant threads
                      on forum.zcashcommunity.com (milestone reports). --limit N grants (default 40)
@@ -504,6 +506,7 @@ def render(data: dict[str, Any], r: dict[str, Any]) -> str:
         f"(submission and decision dates, forum links). Every value in grants.json carries the link to its row.",
         f"- Milestone reports: posts in each grant's thread on [the Zcash forum]({s['forum']}), public JSON.",
         f"- Rules: [ZIP 1016]({s['zip_1016']}); ours in core/governance.py and docs/GOVERNANCE_FIT.md.",
+        "- Row by row next to the Zcash Grant Health Tracker and each grant's GitHub issue: [CROSSREF.md](CROSSREF.md).",
         f"- Selection: {data['selection']}",
         "",
         "## Totals",
@@ -602,6 +605,11 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--as-of", help="judge overdue milestones on this day (default: the data's as_of)")
     ap.add_argument("--limit", type=int, default=40, help="fetch: how many grants (default 40)")
     ap.add_argument("--check", action="store_true", help="report: only say whether the report is up to date")
+    raw = sys.argv[1:] if argv is None else argv
+    if raw and raw[0] in ("crossref", "crossref-fetch"):
+        from .zcg_crossref import main as crossref_main
+
+        return crossref_main(["fetch"] * (raw[0] == "crossref-fetch") + raw[1:])
     a = ap.parse_args(argv)
     from .report import safe_stdout
 
