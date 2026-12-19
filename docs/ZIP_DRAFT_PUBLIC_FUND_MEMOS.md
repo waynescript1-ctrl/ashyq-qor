@@ -178,8 +178,28 @@ The `r-commit` digest is SHA-256, in lower-case hex, of the ASCII string
 the same tolerance as votes (spaces and tabs around fields, case of the prefix, marker, slug, code,
 opinion, digest and key), but the salt is compared byte for byte; anything else is not a reviewer memo.
 
+Dispute memos (optional campaign rule `dispute_window`, below) are a separate grammar too: incoming
+memos that reveal a vote key, read as `foreign` by a reader that does not know them:
+
+```abnf
+dispute-memo = dispute / resolve
+dispute      = prefix SEP slug SEP %s"DISPUTE" SEP proposal-ref SEP donor-code SEP reason SEP level "." vote-key
+resolve      = prefix SEP slug SEP %s"RESOLVE" SEP proposal-ref SEP donor-code SEP decision SEP seal-ref SEP
+               level "." vote-key
+reason       = %s"not_delivered" / %s"poor_quality" / %s"over_paid" / %s"wrong_recipient" /
+               %s"false_report" / %s"conflict" / %s"other"
+decision     = %s"uphold" / %s"reverse"
+seal-ref     = %s"MOR1:" 64HEXLC ":" 64HEXLC / %s"none"   ; Mör seal txid : SHA-256 of the reasoning
+HEXLC        = DIGIT / %x61-66
+```
+
+Readers take them with the same tolerance as votes (spaces and tabs around fields; case of the
+prefix, marker, slug, code, reason, decision, `MOR1`, hex and key); hex is compared in lower case.
+A `resolve` with `none` is a valid memo that names no seal. Anything else is not a dispute memo.
+
 Size bounds that follow from the grammar, with a 48-character slug and a 9-digit proposal id:
-a vote memo is at most 102 bytes (106 with `abstain`), a delegation 97 bytes, an anchor 133 bytes; a donation leaves at least 450 bytes for
+a vote memo is at most 102 bytes (106 with `abstain`), a delegation 97 bytes, an anchor 133 bytes,
+a dispute 117 bytes, a resolution 244 bytes; a donation leaves at least 450 bytes for
 the note and a spend under a proposal at least 444 bytes for the receipt.
 
 ### Reading a memo (normative, more tolerant than the grammar)
@@ -433,6 +453,30 @@ hash of H + d when the anchor is sent, and a later anchor of the same proposal d
 miner of block H + d can withhold a found block and try again, at the cost of its reward (see
 [THREAT_MODEL.md](THREAT_MODEL.md)). Reference: `core/draw.py`, [REVIEW_DRAW.md](REVIEW_DRAW.md).
 
+**Disputes after a payout (optional campaign rule `dispute_window`).** A fund MAY publish, per
+campaign, a window of `blocks` >= 1, a committee (codes, each with its own vote-key chain) and a
+threshold: `threshold_bps` of the weight that could dispute and/or an absolute `threshold_zat`. A
+payout is a spend under a proposal that the tally counted (no flag), mined at height h. A `dispute`
+memo counts for the proposal's latest payout whose window h+1 .. h+`blocks` holds its block, if its key
+passes the vote-key rules (votes, delegations, disputes and resolutions of a code share one chain) and
+its code has weight: confirmed donations to the campaign mined at or below h, capped by the campaign's
+per-code cap if any. Only the first counted dispute of a code per payout counts (`duplicate` after
+it). Readers MUST ignore, without failing anything, disputes of codes without weight (`not_donor`),
+mined in no payout's window (`late`, `no_payout`), or whose key does not pass. When the counted weight
+reaches max(`threshold_zat`, ceil(eligible weight × `threshold_bps` / 10 000), 1), the eligible weight
+being every code's capped weight at h, the payout is `disputed` from that block. A later payout of the
+same proposal mined in a block after that one, while the dispute is open, MUST be flagged
+`paid_during_dispute` and not counted. A `resolve` memo counts only from a committee code whose key
+passes, mined after the block in which a payout of the proposal became disputed; it closes the
+earliest such open dispute. Its `seal-ref` MUST name a Mör seal of the written reasoning that checks
+as for `milestone_needs_seal` (inclusion path to the root, the root in that seal transaction's memo,
+the seal mined below the resolution); otherwise it is `unsealed`, flagged, and closes nothing. A
+resolution by a committee code in the proposal's `conflicted_codes` or `recipient_codes` is
+`conflicted`, flagged, and closes nothing. `uphold` lifts the hold for payouts in later blocks;
+`reverse` keeps every later payout of the proposal flagged `paid_after_reverse`. The tally's status,
+votes and earlier payouts are never changed by disputes; they are added next to them. Reference:
+`core/disputes.py`, [DISPUTES.md](DISPUTES.md).
+
 **Vote payment.** A vote is a shielded payment to a fund address with the vote memo. The
 reference implementation asks for 10 000 zatoshi. The tally does not depend on the vote's
 amount; its coins are part of what the fund received.
@@ -540,6 +584,10 @@ auditor who wants to avoid that runs their own node.
   reviewer can commit and then never reveal (a commit-and-reveal scheme cannot force an opening);
   readers list such commitments. Reviewer codes SHOULD NOT be used to donate or vote, because a
   reviewer memo and a vote of the same code share one key chain.
+- **Disputes.** A dispute needs the donor's key, so nobody disputes with someone else's weight;
+  the threshold is weight, so many tiny donations do not hold a payout cheaply. A committee that never
+  resolves leaves the hold in place and visible in every audit; nothing forces it to act, and nothing
+  forces the fund to respect the hold (a payout during it is flagged, not prevented).
 - **Spam.** Votes are memos anyone can send. Codes without any confirmed donation are rejected
   before the PBKDF2 check; key checks SHOULD be cached.
 - **Confusables.** Structural fields are ASCII only, so a full-width `Ａ`, a Kelvin sign or a
@@ -568,6 +616,7 @@ In this repository (MIT):
 | Independent audit from viewing-key rows | `core/audit.py` |
 | Milestones of a spend under a proposal | `core/governance.py` (`_MILESTONE_RE`, `tally_all`) |
 | Reviewer draw, reviewer memos, commit and reveal (optional campaign rule `review_draw`) | `core/draw.py`, rule `ReviewDrawRule` in `core/governance.py` |
+| Disputes after a payout, sealed resolutions (optional campaign rule `dispute_window`) | `core/disputes.py`, rule `DisputeRule` in `core/governance.py`, memos `dispute_memo`, `resolve_memo`, `parse_dispute_memo` in `core/memo.py` |
 | Service memos (paid report, pre-vote brief) | `core/paid_report.py` (`report_memo`, `brief_memo`, `parse_paid_memo`) |
 | A new fund's configuration (campaign, presets) | `tools/newfund.py` ([ADOPT.md](ADOPT.md)) |
 
@@ -577,6 +626,7 @@ Commands:
 pytest tests/test_zip_draft_vectors.py          # the aq1-* vectors on this page, against core/
 pytest tests/test_memo_vectors.py               # the memo-* vectors (milestones, service memos)
 pytest tests/test_review_draw.py tests/test_commit_reveal.py   # the memo-review* vectors, draw, commit, reveal
+pytest tests/test_disputes.py                    # the memo-dispute* vectors, disputes, hold, sealed resolutions
 pytest tests/unit/test_memo.py tests/unit/test_governance.py tests/unit/test_zip321.py
 python -m tools redteam                          # forged, replayed, late, confusable and oversized memos
 python -m core.audit verify --mock               # recompute totals and tallies from rows only
@@ -617,6 +667,11 @@ and what a reader gets (`delegate` null: a revocation). Checked by `tests/test_m
 (`review_kind` null: not a reviewer memo). An AQ1 fund reader gets `foreign` for every one of them.
 `memo-review-draw`: a block hash, a committee, `k`, the excluded codes and the codes drawn, with each
 code's score. Checked by `tests/test_review_draw.py`.
+
+`memo-dispute-encode` and `memo-dispute`: dispute and resolution memos as the sender writes them (a
+`null` seal writes `none`) and what a dispute-memo reader gets (`dispute_kind` null: not a dispute
+memo; `word`: the reason or the decision; `seal`: the seal field). An AQ1 fund reader gets `foreign`
+for every one of them. Checked by `tests/test_disputes.py`.
 
 `memo-service-encode` and `memo-service`: service memos as the sender writes them, and what a
 service reader gets (`result` null: not a service memo; `aq1_kind`: what an AQ1 fund reader gets for
@@ -753,6 +808,26 @@ the same text). Checked by `tests/test_memo_vectors.py`.
 {"block_hash": "0000000001f5a3c2e8b7d6a4f1e2c3b4a59687706f5e4d3c2b1a0918273645ff", "slug": "grants-q1", "proposal_id": 3, "committee": ["05VA0QHP", "D2BXE6X9", "QKY61CPF", "RMKAVKJ9", "TNZTKPPY"], "k": 2, "drawn": ["TNZTKPPY", "05VA0QHP"], "scores": {"05VA0QHP": "0e6959a9510ad1816b3afce2ce7431fad68c971d1b762126fd400bfcf6ecc233", "D2BXE6X9": "e17da40a97f9aa0312e10dae21cea28acfc47ae696988ece229516afee3e0b49", "QKY61CPF": "d884eefe248742c587155bf2a04da249b52c4bbf3c55f6890a9fac09b3d2c5b1", "RMKAVKJ9": "522c3775081530de53895b706f1c815fe9a0be1520c735ad40acdb4eb5985f82", "TNZTKPPY": "056543359b57a5f2f3d8edb9d3aac697659dfbf3b73bc604cd7649c433f48ae7"}}
 {"block_hash": "0000000001f5a3c2e8b7d6a4f1e2c3b4a59687706f5e4d3c2b1a0918273645ff", "slug": "grants-q1", "proposal_id": 3, "committee": ["05VA0QHP", "D2BXE6X9", "QKY61CPF", "RMKAVKJ9", "TNZTKPPY"], "k": 2, "excluded": ["TNZTKPPY"], "drawn": ["05VA0QHP", "RMKAVKJ9"]}
 {"block_hash": "0000000000c0ffee111111111111111111111111111111111111111111111111", "slug": "grants-q1", "proposal_id": 3, "committee": ["05VA0QHP", "D2BXE6X9", "QKY61CPF", "RMKAVKJ9", "TNZTKPPY"], "k": 3, "drawn": ["QKY61CPF", "05VA0QHP", "TNZTKPPY"]}
+```
+
+```json memo-dispute-encode
+{"fn": "dispute_memo", "args": ["grants-q1", 3, "05VA0QHP", "not_delivered", 2, "DHC64W3JGR7VMFZA"], "memo": "AQ1|grants-q1|DISPUTE|P3|05VA0QHP|not_delivered|2.DHC64W3JGR7VMFZA"}
+{"fn": "resolve_memo", "args": ["grants-q1", 3, "QKY61CPF", "uphold", ["975cd7e78cebe229555c619bd58ead0fc3c041286228846aee5b51a67562c080", "0f8054421a9ce34a6b448a713244a10d17939680ea3ba6ebf698e42d4ac6c464"], 3, "FYR0W4W7TF23B8NG"], "memo": "AQ1|grants-q1|RESOLVE|P3|QKY61CPF|uphold|MOR1:975cd7e78cebe229555c619bd58ead0fc3c041286228846aee5b51a67562c080:0f8054421a9ce34a6b448a713244a10d17939680ea3ba6ebf698e42d4ac6c464|3.FYR0W4W7TF23B8NG"}
+{"fn": "resolve_memo", "args": ["grants-q1", 3, "QKY61CPF", "reverse", null, 4, "B176PB4F5M1AT07H"], "memo": "AQ1|grants-q1|RESOLVE|P3|QKY61CPF|reverse|none|4.B176PB4F5M1AT07H"}
+```
+
+```json memo-dispute
+{"memo": "AQ1|grants-q1|DISPUTE|P3|05VA0QHP|not_delivered|2.DHC64W3JGR7VMFZA", "dispute_kind": "dispute", "slug": "grants-q1", "proposal": 3, "code": "05VA0QHP", "word": "not_delivered", "level": 2, "key": "DHC64W3JGR7VMFZA"}
+{"memo": "AQ1|grants-q1|RESOLVE|P3|QKY61CPF|uphold|MOR1:975cd7e78cebe229555c619bd58ead0fc3c041286228846aee5b51a67562c080:0f8054421a9ce34a6b448a713244a10d17939680ea3ba6ebf698e42d4ac6c464|3.FYR0W4W7TF23B8NG", "dispute_kind": "resolve", "slug": "grants-q1", "proposal": 3, "code": "QKY61CPF", "word": "uphold", "level": 3, "key": "FYR0W4W7TF23B8NG", "seal": "MOR1:975cd7e78cebe229555c619bd58ead0fc3c041286228846aee5b51a67562c080:0f8054421a9ce34a6b448a713244a10d17939680ea3ba6ebf698e42d4ac6c464"}
+{"memo": "AQ1|grants-q1|RESOLVE|P3|QKY61CPF|reverse|none|4.B176PB4F5M1AT07H", "dispute_kind": "resolve", "slug": "grants-q1", "proposal": 3, "code": "QKY61CPF", "word": "reverse", "level": 4, "key": "B176PB4F5M1AT07H", "seal": "none"}
+{"memo": " aq1 | Grants-Q1 | dispute | p3 | 05va-0qhp | Over_Paid | 2.dhc64w3jgr7vmfza ", "dispute_kind": "dispute", "slug": "grants-q1", "proposal": 3, "code": "05VA0QHP", "word": "over_paid", "level": 2, "key": "DHC64W3JGR7VMFZA"}
+{"memo": "AQ1|grants-q1|RESOLVE|P3|QKY61CPF|UPHOLD|mor1:975CD7E78CEBE229555C619BD58EAD0FC3C041286228846AEE5B51A67562C080:0F8054421A9CE34A6B448A713244A10D17939680EA3BA6EBF698E42D4AC6C464|3.FYR0W4W7TF23B8NG", "dispute_kind": "resolve", "slug": "grants-q1", "proposal": 3, "code": "QKY61CPF", "word": "uphold", "level": 3, "key": "FYR0W4W7TF23B8NG", "seal": "MOR1:975cd7e78cebe229555c619bd58ead0fc3c041286228846aee5b51a67562c080:0f8054421a9ce34a6b448a713244a10d17939680ea3ba6ebf698e42d4ac6c464"}
+{"memo": "AQ1|grants-q1|DISPUTE|P3|05VA0QHP|dislike|2.DHC64W3JGR7VMFZA", "dispute_kind": null}
+{"memo": "AQ1|grants-q1|DISPUTE|P3|05VA0QHP|not_delivered", "dispute_kind": null}
+{"memo": "AQ1|grants-q1|DISPUTE|P0|05VA0QHP|not_delivered|2.DHC64W3JGR7VMFZA", "dispute_kind": null}
+{"memo": "AQ1|grants-q1|RESOLVE|P3|QKY61CPF|uphold|4.B176PB4F5M1AT07H", "dispute_kind": null}
+{"memo": "AQ1|grants-q1|RESOLVE|P3|QKY61CPF|uphold|MOR1:975cd7e78cebe229555c619bd58ead0fc3c041286228846aee5b51a67562c080|3.FYR0W4W7TF23B8NG", "dispute_kind": null}
+{"memo": "AQ1|grants-q1|RESOLVE|P3|QKY61CPF|overturn|none|4.B176PB4F5M1AT07H", "dispute_kind": null}
 ```
 
 ```json memo-service-encode

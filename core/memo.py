@@ -12,6 +12,13 @@ Report:    ``AQ1|<campaign_slug>|RPT|P<proposal_id>|M<n>|<sha256 hex of the mile
 Delegate:  ``AQ1|<campaign_slug>|DELEG|<donor_code>|<delegate_code or none>|<level>.<vote_key>`` (``none`` revokes;
            it reveals a vote key like a vote does, so only the code's owner can send it; core/governance.py)
 
+Dispute:   ``AQ1|<campaign_slug>|DISPUTE|P<proposal_id>|<donor_code>|<reason>|<level>.<vote_key>`` (a donor disputes
+           the proposal's last payout; optional campaign rule ``dispute_window``, docs/DISPUTES.md)
+Resolve:   ``AQ1|<campaign_slug>|RESOLVE|P<proposal_id>|<committee code>|<uphold|reverse>|<MOR1:txid:sha256 or none>|
+           <level>.<vote_key>`` (a committee member closes a dispute, naming the Mör seal of the written reasoning)
+           Both are read by :func:`parse_dispute_memo` only; :func:`parse_memo` reads them as ``foreign`` (older readers
+           give them no weight and no vote).
+
 A vote's choice may also be ``abstain``; it counts under the ``zip1016`` rule or a ``VoteRule(abstain=True)``
 (core/governance.py). Readers also take ``for`` and ``against`` (as ZCG votes are worded) and read them as
 ``yes`` and ``no``; senders write ``yes`` / ``no`` so that older readers still understand every vote.
@@ -46,6 +53,13 @@ VETO_MARK = "VETO"
 REPORT_MARK = "RPT"
 DELEG_MARK = "DELEG"
 REVOKE = "none"  # the delegate field of a DELEG memo that revokes the code's delegation
+DISPUTE_MARK = "DISPUTE"
+RESOLVE_MARK = "RESOLVE"
+# why a donor disputes a payout (one word; the reasoning itself is published elsewhere)
+DISPUTE_REASONS = ("not_delivered", "poor_quality", "over_paid", "wrong_recipient", "false_report", "conflict", "other")
+RESOLUTIONS = ("uphold", "reverse")  # uphold: the payout stands, the hold lifts; reverse: the disputers are right
+NO_SEAL = "none"
+_SEAL_FIELD_RE = re.compile(r"^MOR1:([0-9a-f]{64}):([0-9a-f]{64})$")
 SEP = "|"
 _ASCII_WS = " \t"
 _DIGEST_RE = re.compile(r"^[0-9a-f]{64}$")
@@ -65,7 +79,8 @@ _SPEND_REF_RE = re.compile(r"^[Pp]([1-9][0-9]{0,8})[ \t]*\|[ \t]*(.*)$", re.S)
 _VOTE_KEY_RE = re.compile(rf"^([0-9]{{1,3}})\.([{CROCKFORD}]{{{VOTE_KEY_LEN}}})$")
 _NORMALIZE = str.maketrans({"I": "1", "L": "1", "O": "0", "-": None, " ": None})
 
-MemoKind = Literal["donation", "spend", "vote", "anchor", "veto", "report", "deleg", "foreign", "empty"]
+MemoKind = Literal["donation", "spend", "vote", "anchor", "veto", "report", "deleg", "foreign", "empty",
+                   "dispute", "resolve"]  # the last two only from parse_dispute_memo
 
 
 class MemoError(ValueError):
@@ -268,6 +283,86 @@ def report_memo(campaign_slug: str, proposal_id: int, milestone: int, report_dig
         raise MemoError("milestone must be 1..99")
     return SEP.join((PREFIX, campaign_slug, REPORT_MARK, f"P{parse_proposal_id(proposal_id)}", f"M{milestone}",
                      _digest(report_digest, "report")))
+
+
+def _key_field(level: int, vote_key: str) -> str:
+    if isinstance(level, bool) or not isinstance(level, int) or not 0 <= level <= 999:
+        raise MemoError("vote key level must be 0..999")
+    return f"{level}.{normalize_vote_key(vote_key)}"
+
+
+def dispute_memo(campaign_slug: str, proposal_id: int, donor_code: str, reason: str, level: int, vote_key: str) -> str:
+    """``AQ1|<slug>|DISPUTE|P<id>|<donor_code>|<reason>|<level>.<vote_key>``: a donor disputes the proposal's last
+    payout. It reveals a key of the donor's chain like a vote, so only the code's owner can dispute with its weight."""
+    validate_slug(campaign_slug)
+    r = str(reason).strip().lower()
+    if r not in DISPUTE_REASONS:
+        raise MemoError(f"dispute reason must be one of {', '.join(DISPUTE_REASONS)}")
+    return SEP.join((PREFIX, campaign_slug, DISPUTE_MARK, f"P{parse_proposal_id(proposal_id)}",
+                     normalize_donor_code(donor_code), r, _key_field(level, vote_key)))
+
+
+def resolve_memo(campaign_slug: str, proposal_id: int, committee_code: str, decision: str,
+                 seal: tuple[str, str] | None, level: int, vote_key: str) -> str:
+    """``AQ1|<slug>|RESOLVE|P<id>|<code>|<uphold|reverse>|MOR1:<seal txid>:<commitment>|<level>.<vote_key>``.
+
+    A committee member closes the proposal's open dispute. ``seal`` is the Mör seal of the written reasoning
+    (``(txid, sha256 commitment)``, lower-case hex); ``None`` writes ``none``, which readers accept and the audit
+    flags (a resolution must name a sealed reasoning)."""
+    validate_slug(campaign_slug)
+    d = str(decision).strip().lower()
+    if d not in RESOLUTIONS:
+        raise MemoError("resolution must be 'uphold' or 'reverse'")
+    if seal is None:
+        ref = NO_SEAL
+    else:
+        ref = f"MOR1:{str(seal[0]).strip().lower()}:{str(seal[1]).strip().lower()}"
+        if not _SEAL_FIELD_RE.match(ref):
+            raise MemoError("seal txid and commitment must be 64 hex characters each")
+    return SEP.join((PREFIX, campaign_slug, RESOLVE_MARK, f"P{parse_proposal_id(proposal_id)}",
+                     normalize_donor_code(committee_code), d, ref, _key_field(level, vote_key)))
+
+
+def parse_dispute_memo(memo: str | bytes | None) -> ParsedMemo | None:
+    """A DISPUTE or RESOLVE memo as a :class:`ParsedMemo` (kind ``dispute`` / ``resolve``), or None (never raises).
+
+    Dispute: ``choice`` is the reason. Resolve: ``choice`` is ``uphold`` / ``reverse`` and ``text`` the seal field
+    (``MOR1:<txid>:<commitment>`` with lower-case hex, or ``none``). Same tolerance as votes: spaces and tabs around
+    fields, case of prefix, marker, slug, code, words, hex and key. Fields are plain ASCII."""
+    try:
+        raw = memo_to_text(memo)
+    except Exception:  # pragma: no cover - memo_to_text is total
+        return None
+    s = raw.strip()
+    if not s or _over_field(memo, raw) or not s.isascii():
+        return None
+    f = [x.strip(_ASCII_WS) for x in s.split(SEP)]
+    if len(f) < 4 or f[0].upper() != PREFIX or not SLUG_RE.match(f[1].lower()):
+        return None
+    slug, mark, rest = f[1].lower(), f[2].upper(), f[3:]
+    want = {DISPUTE_MARK: 4, RESOLVE_MARK: 5}.get(mark)
+    if want is None or len(rest) != want:
+        return None
+    try:
+        pid = parse_proposal_id(rest[0])
+        code = normalize_donor_code(rest[1])
+    except MemoError:
+        return None
+    word = rest[2].lower()
+    m = _VOTE_KEY_RE.match(rest[-1].upper())
+    if not m or word not in (DISPUTE_REASONS if mark == DISPUTE_MARK else RESOLUTIONS):
+        return None
+    text = ""
+    if mark == RESOLVE_MARK:
+        seal = rest[3]
+        if seal.lower() == NO_SEAL:
+            text = NO_SEAL
+        elif seal[:5].upper() == "MOR1:" and _SEAL_FIELD_RE.match("MOR1:" + seal[5:].lower()):
+            text = "MOR1:" + seal[5:].lower()
+        else:
+            return None
+    return ParsedMemo("dispute" if mark == DISPUTE_MARK else "resolve", slug, code, text, raw, proposal_id=pid,
+                      choice=word, vote_level=int(m.group(1)), vote_key=m.group(2))
 
 
 _DROP_CATEGORIES = {"Cc", "Cf", "Co", "Cs", "Cn"}

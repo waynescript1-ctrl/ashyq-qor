@@ -15,6 +15,8 @@ Sources (all read only what a viewing key shows):
   --milestone-needs-seal SLUG --mor-proof PATH --mor-seals FILE   milestone payouts count only after a Mör seal
   review_draw             taken from the export (``review_rules``, ``block_hashes``) or the --fund file: reviewers
                           drawn from a future block hash, sealed opinions (docs/REVIEW_DRAW.md)
+  dispute_window          taken from the export (``dispute_rules``) or the --fund file: donors dispute a payout, the
+                          next one is held until a sealed resolution (docs/DISPUTES.md; seals: --mor-proof, --mor-seals)
 
 Same chain data and heights give byte-identical files. Docs: docs/GOVERNANCE_FIT.md ("ZIP 1016 in small").
 """
@@ -29,7 +31,7 @@ from pathlib import Path
 from typing import Any, Iterable
 
 from core.audit import audit
-from core.governance import ReviewDrawRule, VoteRule, Zip1016Rule, tally_all
+from core.governance import DisputeRule, ReviewDrawRule, VoteRule, Zip1016Rule, tally_all
 from core.memo import parse_memo
 from core.models import LedgerTx, Proposal, ZAT_PER_ZEC
 
@@ -57,7 +59,8 @@ def _safe(s: Any) -> str:
 def rule_audit(txs: Iterable[LedgerTx], slugs: Iterable[str], proposals: Iterable[Proposal], as_of: int,
                rules: dict[str, Zip1016Rule] | None, vote_rules: dict[str, VoteRule] | None = None,
                seal_rules: dict[str, Any] | None = None, review_rules: dict[str, ReviewDrawRule] | None = None,
-               block_hashes: dict[int, str] | None = None,
+               block_hashes: dict[int, str] | None = None, dispute_rules: dict[str, DisputeRule] | None = None,
+               dispute_seal: Any = None,
                ) -> tuple[dict[int, dict[str, Any]], list[tuple[str, bool, str]]]:
     """core.audit's invariants, with the per-proposal lines recomputed under ``rules``.
 
@@ -67,7 +70,8 @@ def rule_audit(txs: Iterable[LedgerTx], slugs: Iterable[str], proposals: Iterabl
     """
     props = list(proposals)
     a = audit(txs, slugs, props, as_of)
-    res = tally_all(props, a.rows, as_of, rules=rules, vote_rules=vote_rules, seal_rules=seal_rules)
+    res = tally_all(props, a.rows, as_of, rules=rules, vote_rules=vote_rules, seal_rules=seal_rules,
+                    dispute_rules=dispute_rules or None, dispute_seal=dispute_seal)
     tallies = {pid: res[pid].to_dict() for pid in sorted(res)}
     reviews: dict[int, dict[str, Any]] = {}
     if review_rules:  # rule review_draw (core/draw.py): same lines as core.audit
@@ -114,6 +118,10 @@ def rule_audit(txs: Iterable[LedgerTx], slugs: Iterable[str], proposals: Iterabl
             from core.draw import check_lines
 
             checks += check_lines(pid, reviews[pid])
+        if "disputes" in t:  # rule dispute_window (docs/DISPUTES.md): same lines as core.audit
+            from core.disputes import check_lines as dispute_lines
+
+            checks += dispute_lines(pid, t)
     return tallies, checks
 
 
@@ -128,12 +136,13 @@ def quarterly(txs: Iterable[LedgerTx], slugs: Iterable[str], proposals: Iterable
               from_h: int, to_h: int, rules: dict[str, Zip1016Rule] | None = None,
               source: str = "", vote_rules: dict[str, VoteRule] | None = None,
               seal_rules: dict[str, Any] | None = None, review_rules: dict[str, ReviewDrawRule] | None = None,
-              block_hashes: dict[int, str] | None = None) -> dict[str, Any]:
+              block_hashes: dict[int, str] | None = None, dispute_rules: dict[str, DisputeRule] | None = None,
+              dispute_seal: Any = None) -> dict[str, Any]:
     """Incoming, decisions, payouts and flags of the heights ``from_h..to_h`` (state as of ``to_h``)."""
     as_of = min(to_h, tip)
     slugs = sorted(set(slugs))
     tallies, checks = rule_audit(txs, slugs, proposals, as_of, rules, vote_rules, seal_rules, review_rules,
-                                 block_hashes)
+                                 block_hashes, dispute_rules, dispute_seal)
     a = audit(txs, slugs, proposals, as_of)
     rows = [r for r in a.rows if r.block_height is not None and from_h <= r.block_height <= as_of]
     incoming: dict[str, dict[str, int]] = {}
@@ -145,7 +154,7 @@ def quarterly(txs: Iterable[LedgerTx], slugs: Iterable[str], proposals: Iterable
         k = "votes" if r.kind == "vote" else "donations"
         c[k] += 1
         c[k + "_zat"] += r.amount_zat
-    decisions, payouts, flags, notes, conflicts, delegations, reviews = [], [], [], [], [], [], []
+    decisions, payouts, flags, notes, conflicts, delegations, reviews, disputes = [], [], [], [], [], [], [], []
     for pid, t in tallies.items():
         p = t["proposal"]
         dl = p["deadline_height"]
@@ -176,6 +185,16 @@ def quarterly(txs: Iterable[LedgerTx], slugs: Iterable[str], proposals: Iterable
                             "approve": rv["approve"], "veto": rv["veto"], "flags": rv["flags"],
                             "opinions": [o for o in rv["opinions"] if o["block_height"] is not None
                                          and from_h <= o["block_height"] <= as_of]})
+        for pay in (t.get("disputes") or {}).get("payouts", []):  # payouts that reached the dispute threshold
+            if pay["disputed_height"] is not None and from_h <= pay["disputed_height"] <= as_of:
+                res = pay["resolution"] or {}
+                disputes.append({"proposal": pid, "campaign": p["campaign_slug"], "txid": pay["txid"],
+                                 "block_height": pay["block_height"], "milestone": pay["milestone"],
+                                 "disputed_height": pay["disputed_height"], "disputers": pay["disputers"],
+                                 "disputed_zat": pay["disputed_zat"], "threshold_zat": pay["threshold_zat"],
+                                 "status": pay["status"], "resolution_height": res.get("block_height"),
+                                 "resolution_txid": res.get("txid", ""), "seal_txid": res.get("seal_txid", ""),
+                                 "commitment": res.get("commitment", "")})
         for e in (t.get("delegation") or {}).get("entries", []):
             delegations.append(dict(e, proposal=pid, campaign=p["campaign_slug"]))
         for f in t["flags"]:
@@ -207,6 +226,8 @@ def quarterly(txs: Iterable[LedgerTx], slugs: Iterable[str], proposals: Iterable
             **({"conflicts": conflicts} if conflicts else {}),
             **({"delegations": delegations} if delegations else {}),
             **({"reviews": reviews} if reviews else {}),
+            **({"dispute_rules": {s: r.to_dict() for s, r in sorted(dispute_rules.items())}} if dispute_rules else {}),
+            **({"disputes": disputes} if disputes else {}),
             "closing": {"raised_zat": a.fund.raised_zat, "spent_zat": a.fund.spent_zat,
                         "balance_zat": a.fund.balance_zat},
             "checks": checks, "ok": all(ok for _, ok, _ in checks)}
@@ -239,6 +260,12 @@ def to_markdown(q: dict[str, Any]) -> str:
               f"pin + {r['delay']}" + (f", opinions committed within {r['review_commit_reveal']['commit_blocks']} blocks "
                                        f"and revealed within {r['review_commit_reveal']['reveal_blocks']} after"
                                        if "review_commit_reveal" in r else "") + ".", ""]
+    for s, r in q.get("dispute_rules", {}).items():
+        need = " and ".join(x for x in (f"{r['threshold_bps'] / 100:g}% of the donated weight" if r.get("threshold_bps")
+                                         else "", f"{_zec(r['threshold_zat'])} ZEC" if r.get("threshold_zat") else "") if x)
+        L += [f"Rule `dispute_window` on `{s}`: donors may dispute a payout within {r['blocks']} blocks; at {need} of "
+              f"disputing weight the payout is `disputed` and later payouts are held until one of "
+              f"{len(r['committee'])} committee codes resolves it with a sealed reasoning.", ""]
     L += ["## Incoming", "", "| Campaign | Donations | ZEC | Votes | ZEC |", "|---|---|---|---|---|"]
     for s, c in sorted(q["incoming"].items()):
         L.append(f"| {s} | {c['donations']} | {_zec(c['donations_zat'])} | {c['votes']} | {_zec(c['votes_zat'])} |")
@@ -292,6 +319,17 @@ def to_markdown(q: dict[str, Any]) -> str:
             L.append(f"| P{v['proposal']} | {v['pinned_height'] or ''} | {v['draw_height'] or ''} "
                      f"| {v['block_hash'][:16] + '...' if v['block_hash'] else v['status']} | {', '.join(v['drawn'])} "
                      f"| {v['approve']} | {v['veto']} | {', '.join(v['flags'])} |")
+    if q.get("disputes"):
+        L += ["", "## Disputes", "",
+              "Payouts whose disputing weight reached the threshold (docs/DISPUTES.md). The approval and the votes "
+              "are unchanged; the dispute and its resolution are added next to them.", "",
+              "| Proposal | Payout block | Milestone | Disputed at | Donors | Disputing ZEC / threshold | Status "
+              "| Resolution | Seal |", "|---|---|---|---|---|---|---|---|---|"]
+        for d in q["disputes"]:
+            L.append(f"| P{d['proposal']} | {d['block_height']} | {'M' + str(d['milestone']) if d['milestone'] else ''} "
+                     f"| {d['disputed_height']} | {d['disputers']} | {_zec(d['disputed_zat'])} / {_zec(d['threshold_zat'])} "
+                     f"| {d['status']} | {d['resolution_height'] or 'none yet'} "
+                     f"| {d['seal_txid'][:16] + '...' if d['seal_txid'] else ''} |")
     L += ["", "## Flags", ""]
     L += [f"- P{f['proposal']}: `{f['flag']}`" for f in q["flags"]] or ["- none"]
     c = q["closing"]
@@ -335,6 +373,12 @@ def to_csv(q: dict[str, Any]) -> str:
             w.writerow(["review", o["block_height"], o["txid"], v["campaign"], f"P{v['proposal']}", "", "", o["status"],
                         o["status"] if o["status"] in _REVIEW_FLAGS else "",
                         f"{o['code']} {o['kind']} {o['opinion'] or ''}".strip()])
+    for d in q.get("disputes", []):
+        w.writerow(["dispute", d["disputed_height"], d["txid"], d["campaign"], f"P{d['proposal']}",
+                    f"M{d['milestone']}" if d["milestone"] else "", d["disputed_zat"], d["status"], "disputed",
+                    f"{d['disputers']} donors, threshold {d['threshold_zat']}"
+                    + (f", resolved at {d['resolution_height']} seal {d['seal_txid']}:{d['commitment']}"
+                       if d["resolution_height"] else "")])
     for f in q["flags"]:
         w.writerow(["flag", "", "", f["campaign"], f"P{f['proposal']}", "", "", "", f["flag"], ""])
     return buf.getvalue()
@@ -358,7 +402,7 @@ def write(q: dict[str, Any], out: Path) -> tuple[Path, Path]:
 
 def _source(a: argparse.Namespace) -> tuple[list[LedgerTx], list[str], list[Proposal], int, dict, str]:
     rules: dict[str, Zip1016Rule] = {}
-    a.review_rules, a.block_hashes = {}, {}
+    a.review_rules, a.block_hashes, a.dispute_rules = {}, {}, {}
     if a.from_export:
         from core.audit import load_export, load_fund
         from core.governance import load_proposal
@@ -366,11 +410,13 @@ def _source(a: argparse.Namespace) -> tuple[list[LedgerTx], list[str], list[Prop
         chain = load_export(a.from_export)
         slugs, props = list(chain.doc["slugs"]), [load_proposal(p) for p in chain.doc["proposals"]]
         a.review_rules, a.block_hashes = chain.review_rules(), chain.block_hashes()
+        a.dispute_rules = chain.dispute_rules()
         if a.fund:
-            from core.audit import load_review_rules
+            from core.audit import load_dispute_rules, load_review_rules
 
             slugs, props = load_fund(a.fund)
             a.review_rules = {**a.review_rules, **load_review_rules(a.fund)}
+            a.dispute_rules = {**a.dispute_rules, **load_dispute_rules(a.fund)}
         src = f"export {Path(a.from_export).name} ({chain.doc['network']})"
         txs, tip = chain.list_transactions(), chain.tip_height()
     elif a.mock:
@@ -450,8 +496,13 @@ def main(argv: list[str] | None = None) -> int:
 
         ev = load_mor(a.mor_proof, a.mor_seals)
         seal_rules = {s: ev for s in a.milestone_needs_seal}
+    dispute_seal = None
+    if a.dispute_rules and a.mor_proof and a.mor_seals:  # the seals that resolutions name
+        from core.audit_seal import load_mor
+
+        dispute_seal = load_mor(a.mor_proof, a.mor_seals)
     q = quarterly(txs, slugs, props, tip, from_h, to_h, rules, source, vote_rules, seal_rules,
-                  a.review_rules or None, a.block_hashes)
+                  a.review_rules or None, a.block_hashes, a.dispute_rules or None, dispute_seal)
     md, cs = write(q, Path(a.out))
     k = sum(1 for _, ok, _ in q["checks"] if ok)
     print(f"{md}\n{cs}\nblocks {q['from_height']}..{q['to_height']}: {len(q['decisions'])} decisions, "

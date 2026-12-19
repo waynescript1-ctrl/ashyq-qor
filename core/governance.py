@@ -110,6 +110,15 @@ practice :class:`core.audit_seal.MorSeals`, offline, from Mör proof files and t
 transactions) confirms it. Otherwise the spend is flagged ``paid_without_sealed_report`` and not counted, like a
 spend after a veto; the entry carries ``seal`` with the reason. Without the rule nothing changes. Docs:
 docs/SEALED_MILESTONES.md.
+
+Disputes after a payout (optional campaign rule ``dispute_window``, :class:`DisputeRule`, passed to :func:`tally_all` as
+``dispute_rules={slug: rule}``; logic in core/disputes.py, docs/DISPUTES.md): within ``blocks`` after a payout, the
+campaign's donors may send ``AQ1|slug|DISPUTE|P<id>|<code>|<reason>|<level>.<key>`` (a key of their chain, like a vote).
+Disputing weight that reaches the threshold marks the payout ``disputed``; the proposal's later payouts are held
+(``paid_during_dispute``, not counted) until a committee member sends ``AQ1|slug|RESOLVE|P<id>|<code>|uphold|...``
+naming a verified Mör seal of the written reasoning; after ``reverse`` they stay held (``paid_after_reverse``). The
+approval and the votes are never changed: disputes and resolutions are added next to them. DISPUTE and RESOLVE memos
+reveal keys, so they raise the code's key level for votes and delegations too (a copied key cannot become a vote).
 """
 
 from __future__ import annotations
@@ -122,7 +131,8 @@ from dataclasses import dataclass, field
 from typing import Any, Iterable
 
 from . import votekey
-from .memo import CHOICE_ALIASES, MemoError, anchor_memo, normalize_donor_code, parse_memo, vote_memo
+from .memo import (CHOICE_ALIASES, MemoError, anchor_memo, normalize_donor_code, parse_dispute_memo, parse_memo,
+                   vote_memo)
 from .models import Campaign, LedgerTx, Proposal
 from .zip321 import payment_uri
 
@@ -145,6 +155,11 @@ MAX_RECIPIENT_CODES = 50
 MILESTONE_NEEDS_SEAL = "milestone_needs_seal"  # the campaign rule's name (fund file, CLI, docs)
 PAID_WITHOUT_SEAL = "paid_without_sealed_report"  # spend flag under it
 _SEAL_REF_RE = re.compile(r"(?:^|\s)MOR1:([0-9a-f]{64}):([0-9a-f]{64})(?=\s|$)")
+DISPUTE_WINDOW = "dispute_window"  # the campaign rule's name (fund file, export, docs/DISPUTES.md)
+DISPUTED = "disputed"  # proposal flag: a payout's disputing weight reached the threshold
+PAID_DURING_DISPUTE = "paid_during_dispute"  # spend flag: paid while a dispute of an earlier payout was open
+PAID_AFTER_REVERSE = "paid_after_reverse"  # spend flag: paid after the committee reversed an earlier payout
+DISPUTE_MAX_BLOCKS = 100_000
 
 
 def seal_reference(note: str) -> tuple[str, str] | None:
@@ -256,6 +271,61 @@ class Zip1016Rule:
     def to_dict(self) -> dict[str, Any]:
         return {"name": "zip1016", "quorum_zat": self.quorum_zat, "review_until": self.review_until,
                 "abstain": self.abstain}
+
+
+@dataclass(frozen=True)
+class DisputeRule:
+    """Optional campaign rule ``dispute_window`` (off by default; docs/DISPUTES.md, logic core/disputes.py).
+
+    ``blocks``: a payout can be disputed in the blocks after it, up to its height + ``blocks``.
+    ``committee``: codes (donor-code format, each with its own vote-key chain) whose RESOLVE memos count.
+    ``threshold_bps`` / ``threshold_zat``: disputing weight that marks the payout ``disputed``: at least
+    ``threshold_zat`` and at least ``threshold_bps`` of the campaign's donated weight at the payout's height
+    (each code capped by the campaign's ``VoteRule.weight_cap_zat`` when there is one). One of them must be set.
+    """
+
+    blocks: int
+    committee: tuple[str, ...]
+    threshold_bps: int = 0
+    threshold_zat: int = 0
+
+    def __post_init__(self) -> None:
+        codes = check_recipient_codes(list(self.committee), "committee")
+        if not codes:
+            raise ValueError("committee must list at least one code")
+        object.__setattr__(self, "committee", tuple(codes))
+        for name, lo, hi in (("blocks", 1, DISPUTE_MAX_BLOCKS), ("threshold_bps", 0, 10_000),
+                             ("threshold_zat", 0, 21_000_000 * 100_000_000)):
+            v = getattr(self, name)
+            if isinstance(v, bool) or not isinstance(v, int) or not lo <= v <= hi:
+                raise ValueError(f"{name} must be an integer from {lo} to {hi}")
+        if not (self.threshold_bps or self.threshold_zat):
+            raise ValueError("set threshold_bps or threshold_zat (or both)")
+
+    def threshold(self, eligible_zat: int) -> int:
+        """Disputing weight needed for a payout when ``eligible_zat`` could dispute it (at least 1 zatoshi)."""
+        return max(1, self.threshold_zat, -(-eligible_zat * self.threshold_bps // 10_000))
+
+    def to_dict(self) -> dict[str, Any]:
+        d: dict[str, Any] = {"blocks": self.blocks, "committee": list(self.committee)}
+        for k in ("threshold_bps", "threshold_zat"):
+            if getattr(self, k):
+                d[k] = getattr(self, k)
+        return d
+
+    @classmethod
+    def from_dict(cls, raw: Any, where: str = DISPUTE_WINDOW) -> "DisputeRule":
+        """From a fund file or an export: ``{"blocks": n, "committee": [...], "threshold_bps": b, "threshold_zat": z}``."""
+        keys = {"blocks", "committee", "threshold_bps", "threshold_zat"}
+        if not isinstance(raw, dict) or set(raw) - keys:
+            raise ValueError(f"{where} must be an object with blocks, committee, threshold_bps and/or threshold_zat")
+        if not isinstance(raw.get("committee"), list):
+            raise ValueError(f"{where}.committee must be a list of codes")
+        try:
+            return cls(blocks=raw.get("blocks"), committee=tuple(raw["committee"]),
+                       threshold_bps=raw.get("threshold_bps", 0), threshold_zat=raw.get("threshold_zat", 0))
+        except (TypeError, ValueError) as e:
+            raise ValueError(f"{where}: {e}") from None
 
 
 REVIEW_DRAW = "review_draw"  # campaign rule name (fund file, export, docs/REVIEW_DRAW.md)
@@ -376,6 +446,7 @@ class Tally:
     self_votes: dict[str, Any] | None = None  # votes of the declared recipient codes, when the proposal has any
     conflicts: dict[str, Any] | None = None  # votes of the declared conflicted codes, when the proposal has any
     delegation: dict[str, Any] | None = None  # under VoteRule.delegation: what each active delegation did
+    disputes: dict[str, Any] | None = None  # under the campaign rule dispute_window (core/disputes.py)
 
     def to_dict(self) -> dict[str, Any]:
         d = self._base_dict()
@@ -394,6 +465,8 @@ class Tally:
             d.update(abstain_zat=self.abstain_zat, abstain_voters=self.abstain_voters)
         if self.veto is not None:
             d["veto"] = self.veto
+        if self.disputes is not None:
+            d["disputes"] = self.disputes
         return d
 
     def _base_dict(self) -> dict[str, Any]:
@@ -472,7 +545,8 @@ def weights(ledger: Iterable[LedgerTx], campaign_slug: str, max_height: int | No
 
 
 def _vote_txs(ledger: Iterable[LedgerTx]) -> list[tuple[LedgerTx, Any]]:
-    """Incoming memos that reveal a vote key: votes and delegations (both raise the code's key level)."""
+    """Incoming memos that reveal a vote key: votes, delegations, disputes and resolutions (all raise the code's key
+    level, so a key revealed in any of them can never be reused in another)."""
     out = []
     for t in ledger:
         if t.direction != "in":
@@ -480,6 +554,10 @@ def _vote_txs(ledger: Iterable[LedgerTx]) -> list[tuple[LedgerTx, Any]]:
         pm = parse_memo(t.memo_raw)
         if pm.kind in ("vote", "deleg"):
             out.append((t, pm))
+        elif pm.kind == "foreign" and pm.campaign_slug is not None:
+            dm = parse_dispute_memo(t.memo_raw)
+            if dm is not None:
+                out.append((t, dm))
     out.sort(key=lambda x: _order(x[0]))
     return out
 
@@ -520,7 +598,8 @@ def _vote_rows(votes: list[tuple[LedgerTx, Any]], donors: set[str]) -> list[tupl
                 continue
             top_level[code] = best
             tops = [(pm, row) for pm, row in items if pm.vote_level == best]
-            one = len({(pm.kind, pm.campaign_slug, pm.proposal_id, pm.choice, pm.delegate_code) for pm, _ in tops}) == 1
+            one = len({(pm.kind, pm.campaign_slug, pm.proposal_id, pm.choice, pm.delegate_code, pm.text)
+                       for pm, _ in tops}) == 1
             for pm, row in items:
                 if not (one and row is tops[0][1]):
                     row.status = "stale_key"
@@ -598,7 +677,8 @@ def reports(ledger: Iterable[LedgerTx]) -> dict[tuple[str, int, int], list[dict[
 def tally_all(
     proposals: Iterable[Proposal], ledger: Iterable[LedgerTx], tip_height: int, *, require_anchor: bool = False,
     rules: dict[str, Zip1016Rule] | None = None, vote_rules: dict[str, VoteRule] | None = None,
-    seal_rules: dict[str, Any] | None = None,
+    seal_rules: dict[str, Any] | None = None, dispute_rules: dict[str, DisputeRule] | None = None,
+    dispute_seal: Any = None,
 ) -> dict[int, Tally]:
     """Tally every proposal at once from the fund's ledger (all campaigns, all rows, each txid once).
 
@@ -607,6 +687,9 @@ def tally_all(
     ``seal_rules``: optional ``{campaign_slug: check}``, the rule ``milestone_needs_seal``. ``check(proposal_id,
     milestone, ref, height)`` gets the receipt's :func:`seal_reference` (or None) and the spend's height and
     returns a dict with ``ok`` (bool) and ``why``; a milestone payout without ``ok`` is ``paid_without_sealed_report``.
+    ``dispute_rules``: optional ``{campaign_slug: DisputeRule}`` (rule ``dispute_window``); ``dispute_seal`` checks the
+    seal a resolution names (in practice :class:`core.audit_seal.MorSeals`: its ``verify(ref, height)``; or a callable
+    with those arguments). Without it every resolution is unsealed.
     """
     ledger = unique_rows(ledger)
     rules = rules or {}
@@ -683,8 +766,8 @@ def tally_all(
             active[p.id] = _active_delegations(delegs, p.campaign_slug, p.deadline_height)
     last: dict[tuple[int, str], VoteRow] = {}
     for t, pm, row in keyed:
-        if pm.kind == "deleg":
-            continue  # its key raised the code's level above; what it hands over is applied below
+        if pm.kind != "vote":
+            continue  # a DELEG, DISPUTE or RESOLVE key raised the code's level above; what it does is applied below
         pid, code = pm.proposal_id, pm.donor_code
         p = props.get(pid)
         rule = results[pid].rule if p is not None else None
@@ -809,6 +892,10 @@ def tally_all(
             r.spent_zat += t.amount_zat
             if ms:
                 r.milestones[entry["milestone"] - 1]["spent_zat"] += t.amount_zat
+    if dispute_rules:
+        from .disputes import apply_disputes
+
+        apply_disputes(results, ledger, tip_height, dispute_rules, dispute_seal, vote_rules, donors)
     for r in results.values():
         for s in r.spends:
             if "flag" in s and s["flag"] not in r.flags:

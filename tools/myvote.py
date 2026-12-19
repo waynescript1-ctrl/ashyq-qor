@@ -27,6 +27,7 @@ import sys
 from typing import Any
 
 from core.governance import DELEGATION_STATUS, VoteError, VoteRule, my_vote
+from core.disputes import own_disputes
 from core.memo import MemoError, normalize_vote_key
 
 
@@ -43,6 +44,7 @@ def _source(a: argparse.Namespace) -> tuple[list[Any], list[Any], int, list[str]
     if a.from_export:
         chain: Any = load_export(a.from_export)
         slugs, props = list(chain.doc["slugs"]), [load_proposal(p) for p in chain.doc["proposals"]]
+        a.dispute_rules = chain.dispute_rules()  # rule dispute_window, when the export has it
     else:
         from core.chain_mock import DEMO_CAMPAIGNS, MockChain
 
@@ -92,6 +94,10 @@ def render(doc: dict[str, Any]) -> str:
         else:
             lines.append(f"  P{e['proposal_id']}: {_zec(e['weight_zat'])} ZEC delegated to you by {e['from']}: "
                          f"{e['status']}")
+    for m in doc.get("disputes", []):
+        lines.append(f"Dispute of P{m['proposal_id']} in {m['campaign']} ({m['reason']}), block {m['block_height']}: "
+                     f"{m['status']}" + (f", weight {_zec(m['weight_zat'])} ZEC" if m.get("weight_zat") else "")
+                     + (f": {m['why']}" if m.get("why") else ""))
     lines.append(f"Your next vote must use key level {doc['next_level']} or higher.")
     return "\n".join(lines)
 
@@ -137,6 +143,9 @@ def main(argv: list[str] | None = None) -> int:
     except VoteError:
         print("not a donor code: 8 characters such as A1B2C3D4", file=sys.stderr)
         return 2
+    mine = own_disputes(props, rows, tip, doc["donor_code"], a.campaign, getattr(a, "dispute_rules", None) or {})
+    if mine:  # only when the code disputed a payout: older outputs unchanged
+        doc["disputes"] = mine
     print(json.dumps(doc, ensure_ascii=False, indent=2) if a.json else render(doc))
     return 0
 
