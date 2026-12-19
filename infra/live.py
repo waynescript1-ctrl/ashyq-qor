@@ -724,6 +724,7 @@ class Live:
         props = self.proposals()
         res = tally_all(props, ledger, tip, ballot_rules=self.ballot_rules())
         known = {p.id for p in props}
+        voting = {p.campaign_slug for p in props}  # older runs' campaigns publish their proposals in their own files
         labels = {d["code"]: k for k, d in {**self.load_state()["donors"],
                                              **self.load_state().get("members", {})}.items()}
         for p in props:
@@ -739,7 +740,7 @@ class Live:
         for t in sorted(ledger, key=lambda x: (x.block_height or 0, x.txid)):
             pm = parse_memo(t.memo_raw)
             if t.direction == "in" and pm.kind == "vote" and pm.proposal_id not in known and \
-                    (a.proposal is None or pm.proposal_id == a.proposal):
+                    pm.campaign_slug in voting and (a.proposal is None or pm.proposal_id == a.proposal):
                 ok = votekey.verify(pm.vote_key, pm.vote_level, pm.donor_code)
                 self.out(f"  {t.txid[:16]}.. block {t.block_height} {pm.donor_code} ({labels.get(pm.donor_code, '?')}) "
                          f"L{pm.vote_level} {pm.choice:7} P{pm.proposal_id} {pm.campaign_slug}: unknown_proposal"
