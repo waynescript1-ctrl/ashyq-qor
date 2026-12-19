@@ -27,9 +27,11 @@ result. Rules (CONTRACT.md, "Governance"):
    deadline, otherwise the status is "no_quorum".
 6. The fund pins each proposal's text on chain with an outgoing memo
    ``AQ1|slug|PROP|P<id>|<sha256>`` (an "anchor"; only the spending key can send).
-   The tally flags ``not_anchored``, ``anchor_mismatch`` (an anchor names another
-   text) and ``anchored_late`` (after the deadline). With ``require_anchor`` an
-   unanchored or mismatched proposal cannot pass (status "not_anchored").
+   The FIRST anchor of a (slug, id) binds the text (and so the deadline inside it);
+   a later anchor with the same id is a re-pin, listed in ``repins`` and ignored.
+   The tally flags ``not_anchored``, ``anchor_mismatch`` (the first anchor names
+   another text) and ``anchored_late`` (after the deadline). With ``require_anchor``
+   an unanchored or mismatched proposal cannot pass (status "not_anchored").
 7. A result is ``finalized`` once the tip is FINALITY_DEPTH blocks past the
    deadline; before that a reorg can still change it.
 
@@ -435,7 +437,8 @@ class Tally:
     spent_zat: int = 0
     flags: list[str] = field(default_factory=list)
     quorum_zat: int = 0  # weight that must take part (0: no quorum)
-    anchor: dict[str, Any] | None = None  # first on-chain anchor of this proposal
+    anchor: dict[str, Any] | None = None  # first on-chain anchor of this proposal: it binds
+    repins: list[dict[str, Any]] = field(default_factory=list)  # later anchors of the same id, ignored
     finalized: bool = False  # tip is FINALITY_DEPTH blocks past the deadline
     milestones: list[dict[str, Any]] = field(default_factory=list)  # each with n and spent_zat
     rule: Zip1016Rule | None = None  # the campaign's zip1016 rule, if any
@@ -465,6 +468,8 @@ class Tally:
             d.update(abstain_zat=self.abstain_zat, abstain_voters=self.abstain_voters)
         if self.veto is not None:
             d["veto"] = self.veto
+        if self.repins:
+            d["repins"] = self.repins
         if self.disputes is not None:
             d["disputes"] = self.disputes
         return d
@@ -749,9 +754,12 @@ def tally_all(
         if not found:
             r.flags.append("not_anchored")
         else:
-            first = found[0]
+            # The first pin binds: donors voted on that text. A later anchor with the same id cannot
+            # move the text or its deadline; it is listed as a re-pin (same_text says whether it differs).
+            first, later = found[0], found[1:]
             r.anchor = dict(first, matches=first["digest"] == digest)
-            if any(a["digest"] != digest for a in found):
+            r.repins = [dict(a, same_text=a["digest"] == first["digest"]) for a in later]
+            if not r.anchor["matches"]:
                 r.flags.append("anchor_mismatch")
             if first["block_height"] > p.deadline_height:
                 r.flags.append("anchored_late")

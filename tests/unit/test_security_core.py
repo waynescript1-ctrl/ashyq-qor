@@ -120,9 +120,10 @@ def test_tally_reports_anchor_state():
     r = tally(p, base + [tx(3, "out", 10_000, edited, H0 + 1)], tip)
     assert "anchor_mismatch" in r.flags and not r.anchor["matches"]
 
-    # first anchor matches, a later one carries another text: still flagged
+    # first anchor matches, a later one carries another text: the first binds, the later is a flagged re-pin
     r = tally(p, base + [tx(3, "out", 10_000, good, H0 + 1), tx(4, "out", 10_000, edited, H0 + 2)], tip)
-    assert "anchor_mismatch" in r.flags
+    assert r.anchor["matches"] and "anchor_mismatch" not in r.flags
+    assert [x["same_text"] for x in r.repins] == [False]
 
     # an "anchor" sent *to* the fund by anyone is ignored
     r = tally(p, base + [tx(3, "in", 10_000, good, H0 + 1)], tip)
