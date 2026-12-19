@@ -6,6 +6,7 @@ Everything is offline."""
 
 import hashlib
 import json
+import re
 import shutil
 from pathlib import Path
 
@@ -146,9 +147,29 @@ def test_seal_word_elsewhere_or_malformed_is_plain_text():
     assert parse_period_seal(f"invoice SEAL:{SEAL_TX}:{ROOT[:-1]}") is None
     assert parse_period_seal(f"invoice seal:{SEAL_TX}:{ROOT}") is None
     assert parse_period_seal(f"invoice {word}  ") == (SEAL_TX, ROOT)
+    assert parse_period_seal(f"M1|{word}") == (SEAL_TX, ROOT)  # right after the milestone label
     assert parse_period_seal(None) is None
     with pytest.raises(MemoError):
         period_seal_word("abc", ROOT)
+
+
+ZIP = (REPO / "docs" / "ZIP_DRAFT_PUBLIC_FUND_MEMOS.md").read_text(encoding="utf-8")
+VEC = {name: [json.loads(line) for line in body.splitlines() if line.strip()]
+       for name, body in re.findall(r"^```json (memo-period-seal[a-z-]*)\n(.*?)^```", ZIP, re.S | re.M)}
+
+
+def test_zip_draft_vectors():
+    assert set(VEC) == {"memo-period-seal-encode", "memo-period-seal"}
+    for v in VEC["memo-period-seal-encode"]:
+        kw = dict(v["kwargs"], period_seal=tuple(v["kwargs"]["period_seal"]))
+        assert spend_memo(*v["args"], **kw) == v["memo"] and len(v["memo"].encode()) == v["bytes"]
+    assert any(v["seal"] is None for v in VEC["memo-period-seal"])
+    for v in VEC["memo-period-seal"]:
+        pm = parse_memo(v["memo"])
+        assert pm.kind == v["kind"] == "spend"
+        ref = parse_period_seal(pm.text)
+        assert (f"SEAL:{ref[0]}:{ref[1]}" if ref else None) == v["seal"]
+    assert f"SEAL:{SEAL_TX}:{ROOT}" in ZIP
 
 
 def test_truncation_cuts_the_receipt_never_the_seal_word():

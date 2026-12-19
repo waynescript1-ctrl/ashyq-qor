@@ -64,7 +64,7 @@ RESOLUTIONS = ("uphold", "reverse")  # uphold: the payout stands, the hold lifts
 NO_SEAL = "none"
 _SEAL_FIELD_RE = re.compile(r"^MOR1:([0-9a-f]{64}):([0-9a-f]{64})$")
 PERIOD_SEAL_MARK = "SEAL"  # the last word of a spend's receipt: SEAL:<seal txid>:<manifest root>
-_PERIOD_SEAL_RE = re.compile(r"(?:^|[ \t])SEAL:([0-9a-f]{64}):([0-9a-f]{64})$")
+_PERIOD_SEAL_RE = re.compile(r"(?:^|[ \t|])SEAL:([0-9a-f]{64}):([0-9a-f]{64})$")
 SEP = "|"
 _ASCII_WS = " \t"
 _DIGEST_RE = re.compile(r"^[0-9a-f]{64}$")
@@ -210,7 +210,8 @@ def period_seal_word(seal_txid: str, manifest_root: str) -> str:
 
 def parse_period_seal(receipt: str | None) -> tuple[str, str] | None:
     """``(seal txid, manifest root)`` when the receipt's LAST word is ``SEAL:<64 hex>:<64 hex>`` (lower-case hex,
-    after a space or tab, or the whole receipt); otherwise None. A ``SEAL:`` word anywhere else is plain text."""
+    after a space, a tab or a ``|``, as after the ``M<n>|`` label, or the whole receipt); otherwise None. A ``SEAL:``
+    word anywhere else is plain text."""
     m = _PERIOD_SEAL_RE.search((receipt or "").rstrip(_ASCII_WS + "\r\n\x00"))
     return (m.group(1), m.group(2)) if m else None
 
