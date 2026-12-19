@@ -28,3 +28,7 @@ dist/
 data/inference_usage.json
 data/.usage-*
 data/paid_reports.json
+
+# pip install -e . / python -m build
+*.egg-info/
+/build/
