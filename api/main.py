@@ -525,6 +525,14 @@ def create_app(settings: Settings | None = None, *, run_sync_loop: bool = True, 
         except BackendError as e:
             fail(e)
 
+    @app.get("/api/paid-reports/payback", dependencies=[limit("report")])
+    def paid_payback():
+        """One line: mainnet ZEC received against every cent of AI paid, self-funding since when (or not yet)."""
+        try:
+            return paid.payback()
+        except BackendError as e:
+            fail(e)
+
     @app.get("/api/campaigns/{slug}/export", dependencies=[limit("report")])
     def campaign_export(slug: str, request: Request, format: Literal["zip", "csv", "json"] = "zip"):
         r = be(request).export_pack(slug, format)

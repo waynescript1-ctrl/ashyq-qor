@@ -330,6 +330,19 @@ class PaidReports:
                     "daily_cap_cents": self.cap_cents, "spent_today_cents": self.spent_today(book),
                     "cap_reached": self.cap_reached(book), "model": self.ai.name}
 
+    def payback(self) -> dict[str, Any]:
+        """The payback line (tools.paidreport.payback): from this server's own book when it sells reports (at
+        INFERENCE_USD_PER_ZEC, if set), else from the committed public record; 404 if neither exists."""
+        from tools import paidreport as tp
+
+        if self.enabled:
+            return tp.public_books(self._book(), usd_per_zec=self.usd_per_zec())["payback"] | {
+                "demo": self.demo, "books": "live"}
+        d = tp.load_public()
+        if d is None:
+            raise BackendError(404, "not_found")
+        return d["payback"] | {"books": "record"}
+
     def simulate(self, nonce: str) -> dict[str, Any]:
         """DEMO DATA only: the quoted payment appears in the MockChain's mempool; the watcher confirms it."""
         n = pr.normalize_nonce(nonce)
