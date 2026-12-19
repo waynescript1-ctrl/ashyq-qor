@@ -2233,7 +2233,7 @@ python infra/live.py status</code></pre>
       </section>` : "";
     const repo = ptRepo(d);
     main.innerHTML = `
-      <nav class="crumbs"><a href="#/">${t("all")}</a></nav>
+      <nav class="crumbs"><a href="#/">${t("all")}</a> · <a href="#/ecosystem">${t("eco_title")}</a></nav>
       <h1 class="camp-title">${t("pt_title")}</h1>
       <p class="audit-lead pt-story">${t("pt_story")}</p>
       <p class="pt-privacy">${t("pt_privacy")}</p>
@@ -2250,8 +2250,97 @@ python infra/live.py status</code></pre>
       </section>`;
   }
 
+  // ------------------------------------------------------------ #/ecosystem: the five tools of the path and the formats they share
+  // Static: no API call; the full table with test vectors is docs/ECOSYSTEM.md. Every string is escaped; a repository
+  // becomes a link only if it is owner/name, a specification only if it is a plain path inside that repository, a
+  // card's own link only if it is a hash route of this site.
+  const ECO_GH = "https://github.com/";
+  const ECO_KEYS = ["zip321", "wallet", "name", "fund", "mor"];
+  const ECO_STATUS = ["site", "separate", "sister"];
+  /* eco-data */
+  const ECO_TOOLS = [
+    { key: "zip321", name: "zip321-kit", status: "sister", repo: "waynescript1-ctrl/zip321-kit" },
+    { key: "wallet", name: "Unstoppable KZ", status: "separate", repo: "waynescript1-ctrl/unstoppable-kazakhstan" },
+    { key: "name", name: "Zingo × ZNS", status: "separate", repo: "waynescript1-ctrl/zingo-zns-profile" },
+    { key: "fund", name: "Ashyq Qor", status: "site", href: "#/path", repo: "waynescript1-ctrl/ashyq-qor" },
+    { key: "mor", name: "Mör", status: "sister", repo: "waynescript1-ctrl/mor" },
+  ];
+  const ECO_FORMATS = [
+    { key: "link", shape: "zcash:<address>?amount=…&memo=<base64url>", used: ["zip321", "wallet", "fund"], repo: "waynescript1-ctrl/zip321-kit", spec: "zip321/vectors/zip321-vectors.json" },
+    { key: "don", shape: "AQ1|<slug>|<CODE>|<note>", used: ["wallet", "fund"], repo: "waynescript1-ctrl/ashyq-qor", spec: "docs/ZIP_DRAFT_PUBLIC_FUND_MEMOS.md" },
+    { key: "vote", shape: "AQ1|<slug>|VOTE|P<id>|<CODE>|yes|<level>.<key>", used: ["fund"], repo: "waynescript1-ctrl/ashyq-qor", spec: "docs/ZIP_DRAFT_PUBLIC_FUND_MEMOS.md" },
+    { key: "deleg", shape: "AQ1|<slug>|DELEG|<CODE>|<CODE>|<level>.<key>", used: ["fund"], repo: "waynescript1-ctrl/ashyq-qor", spec: "docs/ZIP_DRAFT_PUBLIC_FUND_MEMOS.md" },
+    { key: "review", shape: "AQ1|<slug>|REVIEW|P<id>|<CODE>|approve|<level>.<key>", used: ["fund"], repo: "waynescript1-ctrl/ashyq-qor", spec: "docs/REVIEW_DRAW.md" },
+    { key: "out", shape: "AQ1|<slug>|OUT|P<id>|M<n>|MOR1:<txid>:<sha256> <note>", used: ["fund", "mor"], repo: "waynescript1-ctrl/ashyq-qor", spec: "docs/SEALED_MILESTONES.md" },
+    { key: "paid", shape: "AQ1 RPT <slug> <lang> <nonce> · AQ1 BRF <slug>:P<id> <lang> <nonce> · AQ1 ZCG <lang> <nonce>", used: ["fund"], repo: "waynescript1-ctrl/ashyq-qor", spec: "docs/OVERPAY.md" },
+    { key: "export", shape: "ashyq-qor-export/1 {rows, rows_sha256, …}", used: ["fund", "mor"], repo: "waynescript1-ctrl/ashyq-qor", spec: "core/audit.py" },
+    { key: "mor1", shape: "MOR1|<sha256>[|S] · MOR1|<root>|B<n> · MOR1|SUPERSEDE|<old>|<new>", used: ["mor", "fund"], repo: "waynescript1-ctrl/mor", spec: "mor/memo.py" },
+    { key: "proof", shape: "mor-proof/1 {commitment, path, root, memo, txid, sealed}", used: ["mor", "fund"], repo: "waynescript1-ctrl/mor", spec: "mor/hashing.py" },
+  ];
+  /* /eco-data */
+  const ecoRepo = (r) => (typeof r === "string" && /^[\w.-]+\/[\w.-]+$/.test(r) && !r.includes("..") ? r : "");
+  const ecoExt = (href, inner) => `<a class="ext" href="${esc(href)}" target="_blank" rel="noopener noreferrer">${inner}<span aria-hidden="true"> ↗</span></a>`;
+  const ecoName = (k) => esc(ECO_TOOLS.find((x) => x.key === k)?.name ?? k);
+  function ecoSpec(f) {
+    const repo = ecoRepo(f?.repo), s = String(f?.spec ?? "");
+    if (!repo || !/^[A-Za-z0-9_][A-Za-z0-9_./-]*$/.test(s) || s.includes("..")) return `<code>${esc(s.slice(0, 120))}</code>`;
+    return ecoExt(`${ECO_GH}${repo}/blob/main/${s}`, `<code>${esc(s)}</code>`);
+  }
+  function ecoCard(x, i) {
+    const key = ECO_KEYS.includes(x?.key) ? x.key : null, st = ECO_STATUS.includes(x?.status) ? x.status : null;
+    const repo = ecoRepo(x?.repo), own = typeof x?.href === "string" && /^#\/[a-z]+$/.test(x.href) ? x.href : "";
+    const links = [own ? `<a class="btn eco-go" href="${own}">${t("eco_open_site")}</a>` : "",
+      repo ? ecoExt(`${ECO_GH}${repo}`, `<code>${esc(repo)}</code>`) : ""].filter(Boolean).join(" ");
+    return `<li class="eco-card${st ? ` eco-${st}` : ""}" aria-labelledby="eco-t${i + 1}">
+      <span class="pt-dot" aria-hidden="true">${i + 1}</span>
+      <div class="eco-body">
+        <h3 id="eco-t${i + 1}">${esc(x?.name ?? "")} <span class="pt-badge eco-badge eco-b-${st ?? "unknown"}">${st ? t(`eco_st_${st}`) : esc(String(x?.status ?? "?").slice(0, 20))}</span></h3>
+        ${key ? `<p class="eco-line">${t(`eco_${key}_l`)}</p><p class="pt-proves"><span class="pt-k">${t("pt_proves")}</span> ${t(`eco_${key}_p`)}</p>` : ""}
+        ${links ? `<p class="eco-links">${links}</p>` : ""}
+      </div></li>`;
+  }
+  function renderEcosystem() {
+    setTitle(t("eco_title"));
+    const rows = ECO_FORMATS.map((f) => `<tr><th scope="row">${/^[a-z0-9]+$/.test(f?.key ?? "") ? t(`eco_f_${f.key}`) : esc(f?.key)}</th>
+        <td><code class="eco-shape">${esc(f?.shape ?? "")}</code></td>
+        <td>${(Array.isArray(f?.used) ? f.used : []).map(ecoName).join(", ")}</td><td>${ecoSpec(f)}</td></tr>`).join("");
+    main.innerHTML = `
+      <nav class="crumbs"><a href="#/">${t("all")}</a> · <a href="#/path">${t("pt_title")}</a></nav>
+      <h1 class="camp-title">${t("eco_title")}</h1>
+      <p class="audit-lead">${t("eco_lead")}</p>
+      <p class="pt-privacy">${t("pt_privacy")}</p>
+      <section class="cmp-sec" aria-labelledby="eco-cards-h">
+        <h2 id="eco-cards-h">${t("eco_cards_h")}</h2>
+        <p class="hint">${t("eco_sep_note")}</p>
+        <ol class="eco-grid">${ECO_TOOLS.map(ecoCard).join("")}</ol>
+      </section>
+      <section class="panel eco-flow" aria-labelledby="eco-flow-h">
+        <h2 id="eco-flow-h">${t("eco_flow_h")}</h2>
+        <p>${t("eco_flow")}</p>
+      </section>
+      <section class="cmp-sec" aria-labelledby="eco-fmt-h">
+        <h2 id="eco-fmt-h">${t("eco_fmt_h")}</h2>
+        <p class="hint">${t("eco_fmt_lead")}</p>
+        <div class="cmp-wrap" role="region" aria-labelledby="eco-fmt-h" tabindex="0">
+          <table class="bk-table eco-table"><caption class="sr-only">${t("eco_fmt_h")}</caption>
+            <thead><tr><th scope="col">${t("eco_c_fmt")}</th><th scope="col">${t("eco_c_shape")}</th><th scope="col">${t("eco_c_used")}</th><th scope="col">${t("eco_c_spec")}</th></tr></thead>
+            <tbody>${rows}</tbody></table>
+        </div>
+        <p class="hint">${ecoExt(`${ECO_GH}waynescript1-ctrl/ashyq-qor/blob/main/docs/ECOSYSTEM.md`, t("eco_more"))}</p>
+      </section>
+      <section class="panel pt-check" aria-labelledby="eco-plug-h">
+        <h2 id="eco-plug-h">${t("eco_plug_h")}</h2>
+        <p>${t("eco_plug")}</p>
+      </section>
+      <section class="cmp-sec" aria-labelledby="eco-next-h">
+        <h2 id="eco-next-h">${t("eco_next_h")}</h2>
+        <ul class="eco-next"><li><a href="#/path">${t("eco_to_path")}</a></li><li><a href="#/books">${t("eco_to_books")}</a></li></ul>
+      </section>`;
+  }
+
   function route() {
     if (location.hash !== "#/ai") stopAiPoll();
+    if (location.hash === "#/ecosystem") { stopPoll(); return renderEcosystem(); }
     if (location.hash === "#/path") { stopPoll(); return renderPath(); }
     if (location.hash === "#/books") { stopPoll(); return renderBooks(); }
     if (location.hash === "#/zcg") { stopPoll(); return renderZcg(); }
