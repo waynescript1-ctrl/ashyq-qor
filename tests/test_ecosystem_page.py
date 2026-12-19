@@ -91,7 +91,7 @@ def test_ecosystem_page_in_english(tmp_path):
     page = _render(tmp_path)
     assert "Five tools, one path" in page and '<ol class="eco-grid">' in page
     assert page.count('class="eco-card') == 5
-    names = [m for m in re.findall(r'<h3 id="eco-t\d">([^<]+?) <span', page)]
+    names = [m for m in re.findall(r'<h3 id="eco-t\d"><span class="eco-name">([^<]+)</span>', page)]
     assert names == ["zip321-kit", "Unstoppable KZ", "Zingo × ZNS", "Ashyq Qor", "Mör"]
     assert page.count(">this site<") == 1 and page.count(">separate submission<") == 2 and page.count(">sister repo<") == 2
     for repo in (*SISTERS.values(), *SEPARATE):

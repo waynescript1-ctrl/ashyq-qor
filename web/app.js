@@ -2294,7 +2294,7 @@ python infra/live.py status</code></pre>
     return `<li class="eco-card${st ? ` eco-${st}` : ""}" aria-labelledby="eco-t${i + 1}">
       <span class="pt-dot" aria-hidden="true">${i + 1}</span>
       <div class="eco-body">
-        <h3 id="eco-t${i + 1}">${esc(x?.name ?? "")} <span class="pt-badge eco-badge eco-b-${st ?? "unknown"}">${st ? t(`eco_st_${st}`) : esc(String(x?.status ?? "?").slice(0, 20))}</span></h3>
+        <h3 id="eco-t${i + 1}"><span class="eco-name">${esc(x?.name ?? "")}</span> <span class="pt-badge eco-badge eco-b-${st ?? "unknown"}">${st ? t(`eco_st_${st}`) : esc(String(x?.status ?? "?").slice(0, 20))}</span></h3>
         ${key ? `<p class="eco-line">${t(`eco_${key}_l`)}</p><p class="pt-proves"><span class="pt-k">${t("pt_proves")}</span> ${t(`eco_${key}_p`)}</p>` : ""}
         ${links ? `<p class="eco-links">${links}</p>` : ""}
       </div></li>`;
@@ -2303,7 +2303,7 @@ python infra/live.py status</code></pre>
     setTitle(t("eco_title"));
     const rows = ECO_FORMATS.map((f) => `<tr><th scope="row">${/^[a-z0-9]+$/.test(f?.key ?? "") ? t(`eco_f_${f.key}`) : esc(f?.key)}</th>
         <td><code class="eco-shape">${esc(f?.shape ?? "")}</code></td>
-        <td>${(Array.isArray(f?.used) ? f.used : []).map(ecoName).join(", ")}</td><td>${ecoSpec(f)}</td></tr>`).join("");
+        <td data-l="${t("eco_c_used")}">${(Array.isArray(f?.used) ? f.used : []).map(ecoName).join(", ")}</td><td data-l="${t("eco_c_spec")}">${ecoSpec(f)}</td></tr>`).join("");
     main.innerHTML = `
       <nav class="crumbs"><a href="#/">${t("all")}</a> · <a href="#/path">${t("pt_title")}</a></nav>
       <h1 class="camp-title">${t("eco_title")}</h1>
@@ -2318,7 +2318,7 @@ python infra/live.py status</code></pre>
         <h2 id="eco-flow-h">${t("eco_flow_h")}</h2>
         <p>${t("eco_flow")}</p>
       </section>
-      <section class="cmp-sec" aria-labelledby="eco-fmt-h">
+      <section class="cmp-sec eco-sec" aria-labelledby="eco-fmt-h">
         <h2 id="eco-fmt-h">${t("eco_fmt_h")}</h2>
         <p class="hint">${t("eco_fmt_lead")}</p>
         <div class="cmp-wrap" role="region" aria-labelledby="eco-fmt-h" tabindex="0">

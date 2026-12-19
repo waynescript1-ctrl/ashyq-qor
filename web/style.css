@@ -931,6 +931,7 @@ th[aria-sort="ascending"] .zcg-sort, th[aria-sort="descending"] .zcg-sort { colo
 .eco-card.eco-site { border-color: var(--kok); }
 .eco-body { min-width: 0; padding-top: 6px; }
 .eco-body h3 { font: 600 19px/1.3 var(--sans); }
+.eco-name { white-space: nowrap; }
 .eco-badge { margin-left: 4px; }
 .eco-b-site { color: var(--kok); }
 .eco-b-separate, .eco-b-sister, .eco-b-unknown { color: var(--ink-2); }
@@ -942,10 +943,25 @@ th[aria-sort="ascending"] .zcg-sort, th[aria-sort="descending"] .zcg-sort { colo
 .eco-go { min-height: 44px; padding: 8px 14px; }
 .eco-flow { margin-top: 24px; max-width: 80ch; border-left: 3px solid var(--pulse); }
 .eco-flow > h2 { font-size: 20px; margin-bottom: 8px; }
+.eco-table { min-width: 0; }
+.eco-table th, .eco-table td { vertical-align: top; text-align: left; padding: 10px 14px 10px 0; border-bottom: 1px solid var(--line); }
+.eco-table thead th { padding-top: 0; }
+.eco-table th[scope="row"] { font-weight: 600; min-width: 130px; max-width: 200px; }
+.eco-table + .hint, .eco-sec .cmp-wrap + .hint { margin-top: 12px; }
 .eco-table .eco-shape { white-space: normal; overflow-wrap: anywhere; font-size: 13px; }
 .eco-table td .ext { white-space: normal; overflow-wrap: anywhere; margin-left: 0; }
+.eco-sec + .pt-check { margin-top: 24px; }
 .eco-next { margin: 8px 0 0; padding-left: 20px; display: grid; gap: 6px; }
-.eco-next a { display: inline-block; min-height: 24px; padding: 4px 0; }
+.eco-next a { display: inline; padding: 4px 0; line-height: 1.8; }
+.eco-sec .hint .ext { white-space: normal; overflow-wrap: anywhere; margin-left: 0; }
+@media (max-width: 600px) {
+  .cmp-wrap .eco-table, .cmp-wrap .eco-table tbody { display: block; width: 100%; min-width: 0; }
+  .cmp-wrap .eco-table thead { display: none; }
+  .cmp-wrap .eco-table .eco-shape { word-break: break-all; }
+  .cmp-wrap .eco-table tr { display: block; padding: 10px 0; border-bottom: 1px solid var(--line); }
+  .cmp-wrap .eco-table th, .cmp-wrap .eco-table td { display: block; border: 0; padding: 2px 0; max-width: none; }
+  .cmp-wrap .eco-table td[data-l]::before { content: attr(data-l) ": "; color: var(--ink-3); font-size: 13px; }
+}
 @media (max-width: 480px) {
   .eco-card { grid-template-columns: 34px minmax(0, 1fr); column-gap: 12px; padding: 14px; }
   .eco-card .pt-dot { width: 34px; height: 34px; font-size: 15px; }
