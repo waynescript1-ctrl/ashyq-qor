@@ -103,6 +103,7 @@ class CodeIn(StrictModel):
 class ReportQuoteIn(StrictModel):
     campaign: str = Field(max_length=64)
     lang: Lang = "kk"
+    proposal: int | None = Field(default=None, ge=1, le=MAX_ID)  # a pre-vote brief of this proposal
 
 
 class NonceIn(StrictModel):
@@ -437,7 +438,7 @@ def create_app(settings: Settings | None = None, *, run_sync_loop: bool = True, 
             if not SLUG_RE.match(body.campaign):
                 raise HTTPException(404, "campaign_not_found")
             try:
-                return paid.quote(body.campaign, body.lang, peer(request))
+                return paid.quote(body.campaign, body.lang, peer(request), body.proposal)
             except BackendError as e:
                 fail(e)
 

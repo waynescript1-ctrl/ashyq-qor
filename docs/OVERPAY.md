@@ -20,6 +20,41 @@ with a foreign memo and no campaign.
 **Credits.** Overpay gives an address to load credits in ZEC (`GET /api/v1/merchant_credits/allowance_address`,
 mainnet only). Sending earned ZEC there is a manual step: this service moves no money; TAZ buys no credits.
 
+## Pre-vote brief of one proposal
+
+Voters in grant rounds say they have no time to review every proposal and ask for short summaries. The
+same payment buys one: the memo `AQ1 BRF <campaign>:P<id> <lang> <nonce>` (for example
+`AQ1 BRF baspana-almaty:P2 ru 4YE739S9HN`) gets a brief of that proposal before the vote. Same price, same
+book, same daily cap, same watcher; a report memo (`AQ1 RPT ...`) reads exactly as before.
+
+What the brief says, all computed from the recomputed tally (`core/governance.py` through the API backend)
+by `brief_parts` in `core/paid_report.py`:
+
+* the amount against the campaign's confirmed balance (flag `amount_over_balance` when it is larger);
+* the recipient, and the conflict-of-interest disclosure in the proposal's own words;
+* the milestones with their amounts and what was spent on each;
+* the deadline height, blocks left, the height where the result settles (deadline + 10), or the verdict;
+* the tally so far: yes and no weight and voters, the weight that may vote, the quorum and the turnout;
+* every tally flag (`not_anchored`, `before_deadline`, `over_amount`, ...) in plain words, and the anchor;
+* what to check yourself: `python -m core.governance proposals.json` on your own watch-only wallet,
+  `python -m core.audit verify ...`, and the anchor memo that must be in the fund's outgoing rows.
+
+Only the summary sentences (numbers and verdicts) go to the model, and its wording is used only if the
+same fact guard passes; otherwise the template sentences are published. The recipient, the disclosure,
+the milestone titles, the flags and the commands are appended verbatim and never leave the machine.
+A brief for a proposal that is not in that campaign is kept as `unknown_proposal`, with no model call.
+
+    python -m tools paidreport quote baspana-almaty --proposal P2 --lang ru   # memo AQ1 BRF baspana-almaty:P2 ru ...
+    python -m tools paidreport demo --proposal P2                             # the whole flow on the MockChain (DEMO DATA)
+    python -m tools paidreport buy baspana-almaty --proposal P2 --lang ru --wallet-url http://127.0.0.1:18242/
+    #   testnet only: quote (fresh address of the watch-only wallet), pay from the donor wallet, wait for the
+    #   watcher (serve, or python -m api with PAID_REPORTS=1), print the brief
+
+On the page (`#/ai`) the campaign list has a "Brief a proposal (before you vote)" group; the quote is
+`POST /api/paid-reports/quote` with `{"campaign", "lang", "proposal"}`. The books count briefs with the
+reports and add `briefs`. Tested offline (`tests/test_brief_paid.py`, `tests/test_brief_web.py`: MockChain,
+a fake model, the page in Node); not yet run live.
+
 ## On the page, hands-off: one `python -m api`
 
     export PAID_REPORTS=1 PAID_REPORTS_DAILY_CAP_CENTS=50 INFERENCE_USD_PER_ZEC=40   # plus the chain and model env below

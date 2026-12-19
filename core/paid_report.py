@@ -31,6 +31,15 @@ into Overpay credits is a separate transfer from a spending wallet to the addres
 (``GET /api/v1/merchant_credits/allowance_address`` or ``POST /api/v1/merchant_credits/load/zcash``,
 mainnet ZEC only); this module does not move money.
 
+Pre-vote brief (same price, same book, same rules): the memo ``AQ1 BRF <slug>:P<id> <lang> <nonce>``
+buys a brief of ONE proposal before voting: amount against the campaign balance, recipient, conflict of
+interest disclosure, milestones, deadline and finality heights, the tally so far and the quorum, flags, and
+the commands to check it yourself. The facts come from the recomputed tally (core/governance.py through
+the API backend); the model only rewords the summary sentences behind the same fact guard, and the
+recipient, the disclosure, the milestone titles, the flags and the commands are appended verbatim, never
+reworded. A report memo (``AQ1 RPT``) reads exactly as before; a book row of a brief carries
+``kind: brief`` and ``proposal``, a report row has no ``kind`` (old books read unchanged).
+
 Network (docs/MAINNET.md): ``ZCASH_NETWORK`` (test|main, default test) is the one setting. A quote to an
 address of the other network is refused, a book written on one network is never read on the other, and
 :func:`receive_only` wraps the wallet so that no spend or send RPC can leave the service, on any network.
@@ -58,7 +67,11 @@ MIN_CONF = 1
 LANGS = ("kk", "ru", "en")
 BOOK_FILE = "paid_reports.json"
 MARK = "AQ1 RPT"
-_MEMO_RE = re.compile(rf"^AQ1[ \t]+RPT[ \t]+(\S+)[ \t]+(\S+)[ \t]+(\S+)$", re.I)
+MARK_BRIEF = "AQ1 BRF"
+KINDS = ("report", "brief")
+MAX_PROPOSAL_ID = 999_999_999
+_MEMO_RE = re.compile(rf"^AQ1[ \t]+(RPT|BRF)[ \t]+(\S+)[ \t]+(\S+)[ \t]+(\S+)$", re.I)
+_TARGET_RE = re.compile(r"^([a-z0-9-]+):[pP]?([1-9][0-9]{0,8})$")
 _NONCE_RE = re.compile(rf"^[{CROCKFORD}]{{{NONCE_LEN}}}$")
 _FIX = str.maketrans({"I": "1", "L": "1", "O": "0"})
 NETWORK_ENV = "ZCASH_NETWORK"
@@ -196,8 +209,18 @@ def report_memo(slug: str, lang: str, nonce: str) -> str:
     return f"{MARK} {slug} {lang} {n}"
 
 
-def parse_report_memo(memo: str | bytes | None) -> tuple[str, str, str] | None:
-    """(slug, lang, nonce) of ``AQ1 RPT <slug> <lang> <nonce>``, else None. Never raises."""
+def brief_memo(slug: str, proposal: int, lang: str, nonce: str) -> str:
+    """``AQ1 BRF <slug>:P<id> <lang> <nonce>``: a pre-vote brief of one proposal."""
+    n = normalize_nonce(nonce)
+    if (not SLUG_RE.match(slug or "") or lang not in LANGS or n is None or isinstance(proposal, bool)
+            or not isinstance(proposal, int) or not 1 <= proposal <= MAX_PROPOSAL_ID):
+        raise ValueError("brief memo needs a campaign slug, a proposal id, kk|ru|en and a nonce")
+    return f"{MARK_BRIEF} {slug}:P{proposal} {lang} {n}"
+
+
+def parse_paid_memo(memo: str | bytes | None) -> dict[str, Any] | None:
+    """{"kind": "report"|"brief", "campaign", "proposal" (None for a report), "lang", "nonce"} of
+    ``AQ1 RPT <slug> <lang> <nonce>`` or ``AQ1 BRF <slug>:P<id> <lang> <nonce>``, else None. Never raises."""
     try:
         text = memo_to_text(memo).strip()
     except Exception:  # noqa: BLE001 - a memo from any wallet must not break the service
@@ -207,15 +230,31 @@ def parse_report_memo(memo: str | bytes | None) -> tuple[str, str, str] | None:
     m = _MEMO_RE.match(text)
     if not m:
         return None
-    slug, lang, nonce = m.group(1).lower(), m.group(2).lower(), normalize_nonce(m.group(3))
-    if not SLUG_RE.match(slug) or lang not in LANGS or nonce is None:
+    kind = "brief" if m.group(1).upper() == "BRF" else "report"
+    target, lang, nonce = m.group(2).lower(), m.group(3).lower(), normalize_nonce(m.group(4))
+    pid = None
+    if kind == "brief":
+        t = _TARGET_RE.match(target)
+        if not t:
+            return None
+        target, pid = t.group(1), int(t.group(2))
+    if not SLUG_RE.match(target) or lang not in LANGS or nonce is None:
         return None
-    return slug, lang, nonce
+    return {"kind": kind, "campaign": target, "proposal": pid, "lang": lang, "nonce": nonce}
+
+
+def parse_report_memo(memo: str | bytes | None) -> tuple[str, str, str] | None:
+    """(slug, lang, nonce) of ``AQ1 RPT <slug> <lang> <nonce>``, else None (a brief memo too). Never raises."""
+    p = parse_paid_memo(memo)
+    if p is None or p["kind"] != "report":
+        return None
+    return p["campaign"], p["lang"], p["nonce"]
 
 
 def quote(slug: str, lang: str, address: str, price_zat: int = PRICE_ZAT, nonce: str | None = None,
-          network: str | None = None) -> dict[str, Any]:
+          network: str | None = None, proposal: int | None = None) -> dict[str, Any]:
     """What the buyer pays: address, amount, memo and the ZIP 321 link (for a QR or a wallet).
+    With ``proposal`` the memo buys a pre-vote brief of that proposal instead of the campaign report.
 
     The address must take memos on ``network`` (default: ZCASH_NETWORK, test): NetworkError otherwise,
     so a testnet address is never offered for mainnet ZEC, nor the other way round."""
@@ -226,9 +265,13 @@ def quote(slug: str, lang: str, address: str, price_zat: int = PRICE_ZAT, nonce:
     n = normalize_nonce(nonce) if nonce else new_nonce()
     if n is None:
         raise ValueError("bad nonce")
-    memo = report_memo(slug, lang, n)
-    return {"nonce": n, "campaign": slug, "lang": lang, "amount_zat": price_zat, "address": address,
-            "memo": memo, "uri": payment_uri(address, price_zat, memo), "network": network}
+    memo = report_memo(slug, lang, n) if proposal is None else brief_memo(slug, proposal, lang, n)
+    out = {"nonce": n, "campaign": slug, "lang": lang, "amount_zat": price_zat, "address": address,
+           "memo": memo, "uri": payment_uri(address, price_zat, memo), "network": network,
+           "kind": "report" if proposal is None else "brief"}
+    if proposal is not None:
+        out["proposal"] = proposal
+    return out
 
 
 # --- the book (one JSON file, written atomically by the service, read by the API) ---------
@@ -289,11 +332,24 @@ def _now() -> str:
 
 # make_report(slug, lang) -> {"text", "source", "note", "as_of_height", "charge": {charged_cents, ...}}
 MakeReport = Callable[[str, str], "dict[str, Any]"]
+# make_brief(slug, proposal_id, lang) -> the same shape, for one proposal
+MakeBrief = Callable[[str, int, str], "dict[str, Any]"]
+
+
+def _what(r: dict[str, Any]) -> tuple[str, str, str, int | None]:
+    """What a book row (or a parsed memo) is for: (kind, campaign, lang, proposal); old rows are reports."""
+    return (r.get("kind") or "report", r["campaign"], r["lang"], r.get("proposal"))
+
+
+def _label(r: dict[str, Any]) -> str:
+    kind, slug, lang, pid = _what(r)
+    return f"{slug} {lang}" if kind == "report" else f"brief {slug}:P{pid} {lang}"
 
 
 @dataclass
 class Event:
-    kind: str       # waiting | paid | underpaid | held | delivered | duplicate | conflict | unknown_campaign | error
+    kind: str       # waiting | paid | underpaid | held | delivered | duplicate | conflict | unknown_campaign
+    #                 | unknown_proposal | error
     nonce: str
     txid: str = ""
     detail: str = ""
@@ -304,8 +360,13 @@ class Event:
 
 def process(book: dict[str, Any], txs: Iterable[LedgerTx], *, campaigns: set[str], make_report: MakeReport,
             min_conf: int = MIN_CONF, now: Callable[[], str] = _now,
-            can_order: Callable[[], bool] | None = None, network: str | None = None) -> list[Event]:
-    """Read incoming report payments into ``book`` and deliver every nonce that is fully paid.
+            can_order: Callable[[], bool] | None = None, network: str | None = None,
+            proposals: dict[int, str] | None = None, make_brief: MakeBrief | None = None) -> list[Event]:
+    """Read incoming report and brief payments into ``book`` and deliver every nonce that is fully paid.
+
+    ``proposals`` maps proposal id -> campaign slug; a brief for a proposal not in it (or of another
+    campaign) is kept as ``unknown_proposal``, no model call. ``make_brief`` builds a brief (without it a
+    paid brief waits with ``last_error``).
 
     ``can_order`` (optional) is asked before each model order; False holds the paid report (status stays
     ``paid``, ``held: daily_cap``) until a later pass, e.g. when a daily AI spend cap is reached.
@@ -318,25 +379,26 @@ def process(book: dict[str, Any], txs: Iterable[LedgerTx], *, campaigns: set[str
     for tx in txs:
         if tx.direction != "in" or tx.txid in book["payments"]:
             continue  # spends are not sales; a txid already read is never read again (replay)
-        parsed = parse_report_memo(tx.memo_raw)
+        parsed = parse_paid_memo(tx.memo_raw)
         if parsed is None:
             continue
-        slug, lang, nonce = parsed
+        slug, lang, nonce, pid = parsed["campaign"], parsed["lang"], parsed["nonce"], parsed["proposal"]
+        brief = {"kind": "brief", "proposal": pid} if parsed["kind"] == "brief" else {}
         if tx.block_height is None or tx.confirmations < min_conf:
             waiting[nonce] = {"campaign": slug, "lang": lang, "amount_zat": tx.amount_zat,
-                              "confirmations": max(tx.confirmations, 0), "needs": min_conf}
+                              "confirmations": max(tx.confirmations, 0), "needs": min_conf} | brief
             events.append(Event("waiting", nonce, tx.txid, f"{max(tx.confirmations, 0)}/{min_conf} confirmations"))
             continue
         pay = {"nonce": nonce, "campaign": slug, "lang": lang, "amount_zat": tx.amount_zat,
-               "height": tx.block_height, "seen_at": tx.seen_at}
+               "height": tx.block_height, "seen_at": tx.seen_at} | brief
         r = book["reports"].get(nonce)
         if r is None:
             r = book["reports"][nonce] = {"nonce": nonce, "campaign": slug, "lang": lang, "status": "underpaid",
-                                          "paid_zat": 0, "extra_zat": 0, "txids": [], "created_at": now()}
-        if (r["campaign"], r["lang"]) != (slug, lang):
-            pay["status"] = "conflict"  # someone reused a nonce for another report: kept, not delivered
+                                          "paid_zat": 0, "extra_zat": 0, "txids": [], "created_at": now()} | brief
+        if _what(r) != _what(pay):
+            pay["status"] = "conflict"  # someone reused a nonce for another report or brief: kept, not delivered
             r["extra_zat"] += tx.amount_zat
-            events.append(Event("conflict", nonce, tx.txid, f"nonce belongs to {r['campaign']} {r['lang']}"))
+            events.append(Event("conflict", nonce, tx.txid, f"nonce belongs to {_label(r)}"))
         elif r["status"] == "delivered":
             pay["status"] = "duplicate"  # paid again after delivery: revenue, no second model call
             r["extra_zat"] += tx.amount_zat
@@ -349,6 +411,9 @@ def process(book: dict[str, Any], txs: Iterable[LedgerTx], *, campaigns: set[str
             if slug not in campaigns:
                 r["status"] = "unknown_campaign"
                 events.append(Event("unknown_campaign", nonce, tx.txid, slug))
+            elif brief and (proposals or {}).get(pid) != slug:
+                r["status"] = "unknown_proposal"  # no such proposal in that campaign: kept, no model call
+                events.append(Event("unknown_proposal", nonce, tx.txid, f"{slug}:P{pid}"))
             elif r["paid_zat"] < price:
                 r["status"] = "underpaid"
                 events.append(Event("underpaid", nonce, tx.txid, f"{r['paid_zat']} of {price} zat"))
@@ -366,13 +431,19 @@ def process(book: dict[str, Any], txs: Iterable[LedgerTx], *, campaigns: set[str
             r["held"] = "daily_cap"
             continue
         r.pop("held", None)
-        events.append(_deliver(r, make_report, now))
+        events.append(_deliver(r, make_report, now, make_brief))
     return events
 
 
-def _deliver(r: dict[str, Any], make_report: MakeReport, now: Callable[[], str]) -> Event:
+def _deliver(r: dict[str, Any], make_report: MakeReport, now: Callable[[], str],
+             make_brief: MakeBrief | None = None) -> Event:
     try:
-        out = make_report(r["campaign"], r["lang"])
+        if r.get("kind") == "brief":
+            if make_brief is None:
+                raise LookupError("no brief maker")
+            out = make_brief(r["campaign"], int(r["proposal"]), r["lang"])
+        else:
+            out = make_report(r["campaign"], r["lang"])
     except Exception as e:  # noqa: BLE001 - the payment stays "paid" and is tried again next pass
         r["last_error"] = type(e).__name__
         return Event("error", r["nonce"], "", f"report not built ({type(e).__name__}); retried next pass")
@@ -405,9 +476,13 @@ def public_view(book: dict[str, Any], nonce: str) -> dict[str, Any] | None:
         if w is None:
             return None
         return {"nonce": n, "status": "waiting", "campaign": w["campaign"], "lang": w["lang"],
-                "confirmations": w["confirmations"], "needs_confirmations": w["needs"], "price_zat": price}
+                "confirmations": w["confirmations"], "needs_confirmations": w["needs"], "price_zat": price,
+                "kind": w.get("kind") or "report"} | ({"proposal": w["proposal"]} if w.get("kind") == "brief" else {})
     out = {k: r.get(k) for k in ("nonce", "campaign", "lang", "status", "paid_zat", "extra_zat", "created_at")}
     out["price_zat"] = price
+    out["kind"] = r.get("kind") or "report"
+    if out["kind"] == "brief":
+        out["proposal"] = r.get("proposal")
     if r["status"] == "underpaid":
         out["missing_zat"] = max(price - r["paid_zat"], 0)
     if r.get("confirmations") is not None:
@@ -429,7 +504,7 @@ def books(book: dict[str, Any], usd_per_zec: float | None = None) -> dict[str, A
         margin = None if not usd_per_zec else round(got / ZAT_PER_ZEC * usd_per_zec * 100 - cost, 4)
         rows.append({"nonce": r["nonce"], "campaign": r["campaign"], "lang": r["lang"], "status": r["status"],
                      "received_zat": got, "charged_cents": cost, "source": r.get("source", ""),
-                     "margin_cents": margin})
+                     "margin_cents": margin, "kind": r.get("kind") or "report", "proposal": r.get("proposal")})
     revenue = sum(x["received_zat"] for x in rows)
     from .inference import add_cents
 
@@ -437,6 +512,7 @@ def books(book: dict[str, Any], usd_per_zec: float | None = None) -> dict[str, A
     for x in rows:
         cost = add_cents(cost, x["charged_cents"])
     out: dict[str, Any] = {"reports": len(rows), "delivered": sum(x["status"] == "delivered" for x in rows),
+                           "briefs": sum(x["kind"] == "brief" for x in rows),
                            "revenue_zat": revenue, "ai_cost_cents": cost, "rows": rows,
                            "usd_per_zec": usd_per_zec, "revenue_cents": None, "margin_cents": None,
                            "self_funding": "unknown", "network": book_network(book)}
@@ -464,6 +540,189 @@ def report_maker(explain: Callable[[str, str], "dict[str, Any] | None"], ai: Any
         text = " ".join(data["sentences"])  # the template, never a reworded text
         res = inf.rephrase_result(text, lang, ai, env=env)
         return res | {"as_of_height": data["as_of_height"]}
+    return make
+
+
+# --- the pre-vote brief: facts from the tally, a summary the model may reword, the rest verbatim ------
+
+BRIEF_T: dict[str, dict[str, str]] = {
+    "ask": {
+        "en": "P{pid} «{title}» asks for {amt} ZEC; the campaign balance is {bal} ZEC at block {h}.",
+        "ru": "P{pid} «{title}» просит {amt} ZEC; остаток кампании {bal} ZEC на блоке {h}.",
+        "kk": "P{pid} «{title}» {amt} ZEC сұрайды; науқан қалдығы {h} блокта {bal} ZEC.",
+    },
+    "over": {"en": "The amount is larger than the balance.", "ru": "Сумма больше остатка.",
+             "kk": "Сома қалдықтан көп."},
+    "covered": {"en": "The balance covers the amount.", "ru": "Остатка хватает на эту сумму.",
+                "kk": "Қалдық бұл сомаға жетеді."},
+    "coi_yes": {"en": "Conflict of interest: declared, quoted below.", "ru": "Конфликт интересов: заявлен, текст ниже.",
+                "kk": "Мүдделер қақтығысы: мәлімделген, мәтіні төменде."},
+    "coi_no": {"en": "Conflict of interest: none declared.", "ru": "Конфликт интересов: не заявлен.",
+               "kk": "Мүдделер қақтығысы: мәлімделмеген."},
+    "ms": {"en": "Milestones: {n}, listed below.", "ru": "Этапов: {n}, список ниже.",
+           "kk": "Кезеңдер саны: {n}, тізімі төменде."},
+    "ms_none": {"en": "Milestones: none, the whole amount is one payment.",
+                "ru": "Этапов нет: вся сумма одним платежом.", "kk": "Кезеңдер жоқ: бүкіл сома бір төлеммен."},
+    "spent": {"en": "Spent under it so far: {s} ZEC.", "ru": "Потрачено по нему: {s} ZEC.",
+              "kk": "Ол бойынша жұмсалғаны: {s} ZEC."},
+    "open": {
+        "en": "Voting is open until block {dl}, blocks left: {k}; results settle at block {fin}.",
+        "ru": "Голосование открыто до блока {dl}, осталось блоков: {k}; итог закрепится на блоке {fin}.",
+        "kk": "Дауыс беру {dl} блокқа дейін ашық, {k} блок қалды; нәтиже {fin} блокта бекиді.",
+    },
+    "closed": {"en": "Voting closed at block {dl}: {status}, {final}.",
+               "ru": "Голосование закрыто на блоке {dl}: {status}, {final}.",
+               "kk": "Дауыс беру {dl} блокта жабылды: {status}, {final}."},
+    "tally": {
+        "en": "Votes: yes {y} ZEC, voters: {yv}; no {no} ZEC, voters: {nv}; weight that may vote: {e} ZEC.",
+        "ru": "Голоса: за {y} ZEC, голосов: {yv}; против {no} ZEC, голосов: {nv}; вес, который может голосовать: {e} ZEC.",
+        "kk": "Дауыстар: иә {y} ZEC, дауыс: {yv}; жоқ {no} ZEC, дауыс: {nv}; дауыс бере алатын салмақ: {e} ZEC.",
+    },
+    "quorum": {"en": "Quorum: {q} ZEC of weight must vote, {took} ZEC has voted.",
+               "ru": "Кворум: должен проголосовать вес {q} ZEC, проголосовало {took} ZEC.",
+               "kk": "Кворум: {q} ZEC салмақ дауыс беруі керек, {took} ZEC берді."},
+    "quorum_none": {"en": "Quorum: not set.", "ru": "Кворум: не задан.", "kk": "Кворум: белгіленбеген."},
+    "flags": {"en": "Flags: {n}, listed below.", "ru": "Пометок: {n}, список ниже.",
+              "kk": "Белгілер саны: {n}, тізімі төменде."},
+    "flags_none": {"en": "Flags: none.", "ru": "Пометок нет.", "kk": "Белгілер жоқ."},
+    # the part below is never sent to a model and never reworded
+    "h_recipient": {"en": "Recipient", "ru": "Получатель", "kk": "Алушы"},
+    "h_coi": {"en": "Conflict of interest, in the proposal's own words", "ru": "Конфликт интересов, словами предложения",
+              "kk": "Мүдделер қақтығысы, ұсыныстың өз сөзімен"},
+    "none": {"en": "none declared", "ru": "не заявлен", "kk": "мәлімделмеген"},
+    "h_ms": {"en": "Milestones", "ru": "Этапы", "kk": "Кезеңдер"},
+    "ms_row": {"en": "M{n} {title}: {amt} ZEC, spent {s} ZEC", "ru": "M{n} {title}: {amt} ZEC, потрачено {s} ZEC",
+               "kk": "M{n} {title}: {amt} ZEC, жұмсалды {s} ZEC"},
+    "h_flags": {"en": "Flags", "ru": "Пометки", "kk": "Белгілер"},
+    "h_anchor": {"en": "Text pinned on chain", "ru": "Текст закреплён в сети", "kk": "Мәтін желіде бекітілген"},
+    "anchor_yes": {"en": "block {h}, sha256 {d}", "ru": "блок {h}, sha256 {d}", "kk": "{h} блок, sha256 {d}"},
+    "anchor_no": {"en": "not yet; the fund's memo would be {m}", "ru": "пока нет; памятка фонда будет {m}",
+                  "kk": "әзірге жоқ; қор жазбасы {m} болады"},
+    "h_check": {"en": "Check it yourself", "ru": "Проверьте сами", "kk": "Өзіңіз тексеріңіз"},
+    "check_tally": {"en": "recount the tally from your own watch-only wallet (the fund's viewing key)",
+                    "ru": "пересчитайте голоса своим кошельком только для просмотра (ключ просмотра фонда)",
+                    "kk": "дауыстарды өз қарау әмияныңызбен қайта санаңыз (қордың қарау кілті)"},
+    "check_audit": {"en": "recompute the balance and every check", "ru": "пересчитайте остаток и все проверки",
+                    "kk": "қалдық пен барлық тексеруді қайта есептеңіз"},
+    "check_anchor": {"en": "this outgoing memo must be in your watch-only wallet",
+                     "ru": "эта исходящая памятка должна быть в вашем кошельке только для просмотра",
+                     "kk": "бұл шығыс жазба сіздің қарау әмияныңызда болуы керек"},
+}
+FLAG_TEXT: dict[str, dict[str, str]] = {
+    "amount_over_balance": {"en": "the amount is larger than the campaign balance now",
+                            "ru": "сумма больше нынешнего остатка кампании",
+                            "kk": "сома науқанның қазіргі қалдығынан көп"},
+    "not_anchored": {"en": "the text is not pinned on chain: it could still be changed",
+                     "ru": "текст не закреплён в сети: его ещё можно изменить",
+                     "kk": "мәтін желіде бекітілмеген: оны әлі өзгертуге болады"},
+    "anchor_mismatch": {"en": "an on-chain anchor names another text", "ru": "закрепление в сети указывает на другой текст",
+                        "kk": "желідегі бекіту басқа мәтінді көрсетеді"},
+    "anchored_late": {"en": "the text was pinned after the deadline", "ru": "текст закреплён после дедлайна",
+                      "kk": "мәтін мерзімнен кейін бекітілген"},
+    "not_approved": {"en": "money was sent without an approved vote", "ru": "деньги отправлены без одобрения",
+                     "kk": "ақша мақұлдаусыз жіберілген"},
+    "before_deadline": {"en": "money was sent while voting was open", "ru": "деньги отправлены до конца голосования",
+                        "kk": "ақша дауыс беру аяқталмай жіберілген"},
+    "before_finality": {"en": "money was sent before the result was final", "ru": "деньги отправлены до окончательного итога",
+                        "kk": "ақша нәтиже бекімей жіберілген"},
+    "over_amount": {"en": "more was spent than approved", "ru": "потрачено больше одобренного",
+                    "kk": "мақұлданғаннан көп жұмсалған"},
+    "over_milestone": {"en": "a milestone was paid past its amount", "ru": "этап оплачен сверх своей суммы",
+                       "kk": "кезең өз сомасынан артық төленген"},
+    "unknown_milestone": {"en": "a payment names a milestone the text does not have",
+                          "ru": "платёж ссылается на этап, которого нет в тексте",
+                          "kk": "төлем мәтінде жоқ кезеңді атайды"},
+    "wrong_campaign": {"en": "a payment names another campaign", "ru": "платёж указывает другую кампанию",
+                       "kk": "төлем басқа науқанды атайды"},
+}
+
+
+def _bt(key: str, lang: str, **kw: Any) -> str:
+    return BRIEF_T[key][lang].format(**kw)
+
+
+def brief_parts(tally: dict[str, Any], balance_zat: int, lang: str, *, require_anchor: bool = False,
+                api: str = "URL") -> dict[str, Any]:
+    """The brief of one proposal from its recomputed tally (``Tally.to_dict()``, GET /api/proposals/<id>) and
+    the campaign balance: ``sentences`` (the summary a model may reword), ``tail`` (recipient, disclosure,
+    milestones, flags, anchor and commands: shown verbatim), ``flags`` and ``as_of_height``. No model, no I/O."""
+    from . import explain as ex
+    from .governance import FINALITY_DEPTH
+
+    if lang not in LANGS:
+        raise ValueError(f"lang must be one of {LANGS}")
+    p, z = tally["proposal"], (lambda v: ex.zec(int(v), lang))
+    pid, slug, h = int(p["id"]), p["campaign_slug"], int(tally["tip_height"])
+    amount, dl = int(p["amount_zat"]), int(p["deadline_height"])
+    title = ex._short(p.get(f"title_{lang}") or p.get("title_en") or "", 80)
+    flags = (["amount_over_balance"] if amount > balance_zat else []) + list(tally.get("flags") or [])
+    ms = tally.get("milestones") or []
+    disclosure = (p.get(f"disclosure_{lang}") or p.get("disclosure_en") or p.get("disclosure_ru")
+                  or p.get("disclosure_kk") or "").strip()
+
+    out = [_bt("ask", lang, pid=pid, title=title, amt=z(amount), bal=z(balance_zat), h=h),
+           _bt("over" if amount > balance_zat else "covered", lang),
+           _bt("coi_yes" if disclosure else "coi_no", lang),
+           _bt("ms", lang, n=len(ms)) if ms else _bt("ms_none", lang),
+           _bt("spent", lang, s=z(tally.get("spent_zat") or 0))]
+    status = tally["status"]
+    if status == "open":
+        out.append(_bt("open", lang, dl=dl, k=int(tally["blocks_left"]), fin=dl + FINALITY_DEPTH))
+    else:
+        final = (ex._t("final", lang) if tally.get("finalized")
+                 else ex._t("final_in", lang, k=max(1, dl + FINALITY_DEPTH - h)))
+        out.append(_bt("closed", lang, dl=dl, status=ex.STATUS.get(status, {}).get(lang, status), final=final))
+    yes, no = int(tally.get("yes_zat") or 0), int(tally.get("no_zat") or 0)
+    out.append(_bt("tally", lang, y=z(yes), yv=int(tally.get("yes_voters") or 0), no=z(no),
+                   nv=int(tally.get("no_voters") or 0), e=z(tally.get("eligible_zat") or 0)))
+    q = int(tally.get("quorum_zat") or 0)
+    out.append(_bt("quorum", lang, q=z(q), took=z(yes + no)) if q else _bt("quorum_none", lang))
+    out.append(_bt("flags", lang, n=len(flags)) if flags else _bt("flags_none", lang))
+
+    tail = [f"{_bt('h_recipient', lang)}: {' '.join(str(p.get('recipient') or '-').split())}",
+            f"{_bt('h_coi', lang)}: {' '.join(disclosure.split()) if disclosure else _bt('none', lang)}"]
+    if ms:
+        tail.append(f"{_bt('h_ms', lang)}:")
+        tail += ["  " + _bt("ms_row", lang, n=m.get("n", i + 1), amt=z(m["amount_zat"]), s=z(m.get("spent_zat") or 0),
+                            title=ex._short(m.get(f"title_{lang}") or m.get("title_en") or "", 80))
+                 for i, m in enumerate(ms)]
+    if flags:
+        tail.append(f"{_bt('h_flags', lang)}:")
+        tail += [f"  {f}: {FLAG_TEXT.get(f, {}).get(lang, f)}" for f in flags]
+    a = tally.get("anchor")
+    tail.append(f"{_bt('h_anchor', lang)}: " + (_bt("anchor_yes", lang, h=a.get("block_height"), d=a.get("digest"))
+                                                 if a else _bt("anchor_no", lang, m=tally.get("anchor_memo", ""))))
+    tail += [f"{_bt('h_check', lang)}:",
+             f"  {_bt('check_tally', lang)}: curl -s \"{api}/api/proposals?campaign={slug}\" -o proposals.json && "
+             f"python -m core.governance proposals.json" + (" --require-anchor" if require_anchor else ""),
+             f"  {_bt('check_audit', lang)}: {ex.VERIFY_CMD}",
+             f"  {_bt('check_anchor', lang)}: {tally.get('anchor_memo', '')}"]
+    return {"sentences": out, "tail": tail, "flags": flags, "as_of_height": h, "campaign": slug, "proposal": pid}
+
+
+def brief_source(backend: Any, api: str = "URL") -> Callable[[str, int, str], "dict[str, Any]"]:
+    """(slug, proposal id, lang) -> :func:`brief_parts` from the API backend (api/backend.py): the proposal's
+    recomputed tally and the campaign's confirmed balance. KeyError if the proposal is not of that campaign."""
+    def source(slug: str, pid: int, lang: str) -> dict[str, Any]:
+        t = backend.proposal(int(pid))
+        if t is None or t["proposal"]["campaign_slug"] != slug:
+            raise KeyError(f"{slug}:P{pid}")
+        bal = int(backend.store.totals(slug)["balance_zat"])
+        return brief_parts(t, bal, lang, require_anchor=bool(getattr(backend.s, "require_anchor", False)), api=api)
+    return source
+
+
+def brief_maker(source: Callable[[str, int, str], "dict[str, Any]"], ai: Any,
+                env: dict[str, str] | None = None) -> MakeBrief:
+    """(slug, proposal id, lang) -> brief: the summary sentences reworded by ``ai`` behind the strict fact guard
+    (else the template sentences), then the verbatim tail. Only the summary leaves the machine."""
+    from . import inference as inf
+
+    def make(slug: str, pid: int, lang: str) -> dict[str, Any]:
+        data = source(slug, pid, lang)
+        res = inf.rephrase_result(" ".join(data["sentences"]), lang, ai, env=env)
+        return res | {"text": res["text"] + "\n\n" + "\n".join(data["tail"]), "summary": res["text"],
+                      "as_of_height": data["as_of_height"]}
     return make
 
 
