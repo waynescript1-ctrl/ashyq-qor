@@ -1713,6 +1713,7 @@ python infra/live.py status</code></pre>
       <nav class="crumbs"><a href="#/">${t("all")}</a> · <a href="#/audit">${t("audit_title")}</a></nav>
       <h1 class="camp-title">${t("ai_title")}</h1>
       <p class="audit-lead">${t("ai_lead")}</p>
+      <p><a href="#/books">${t("bk_link")}</a></p>
       ${demo}${body}`;
     loadQrs(main);
   }
@@ -2033,8 +2034,109 @@ python infra/live.py status</code></pre>
     }));
   }
 
+  // ------------------------------------------------------------ #/books: the paid AI service's own accounts
+  // Data: /api/paid-reports/ledger (python -m tools paidreport books --json --public; frozen in the static
+  // snapshot from docs/runs/paid-report-books.public.json). No nonce, campaign or text is in it; every string
+  // is escaped anyway, and a txid becomes a link only if it is 64 hex characters.
+  const BK_PRODUCTS = ["report", "brief", "zcg"];
+  const BK_NETS = { test: "testnet", main: "mainnet" };
+  const BK_EXPLORER = { test: "https://testnet.cipherscan.app/tx/", main: "https://cipherscan.app/tx/" };  // core/explorer.py
+  const bkNet = (n) => (BK_NETS[n] ? t(`bk_net_${n}`) : esc(n ?? t("zcg_unknown")));
+  const bkProduct = (p) => (BK_PRODUCTS.includes(p) ? t(`bk_p_${p}`) : esc(p ?? t("zcg_unknown")));
+  const bkCents = (c) => (isNum(c) ? num(c, 4) : t("zcg_unknown"));
+  const bkZec = (z, net) => (isNum(z) ? `${zec(z, 8)} ${net === "main" ? "ZEC" : net === "test" ? "TAZ" : ""}`.trim() : t("zcg_unknown"));
+  function bkTx(txid, net) {
+    const s = String(txid ?? "");
+    if (!/^[0-9a-f]{64}$/.test(s) || !BK_EXPLORER[net]) return `<code>${esc(s.slice(0, 80))}</code>`;
+    return `<a class="ext" href="${BK_EXPLORER[net]}${s}" target="_blank" rel="noopener noreferrer" title="${t("explorer_hint")}"><code>${shortTx(s)}</code><span class="sr-only"> ${t("bk_tx_sr", { n: bkNet(net) })}</span><span aria-hidden="true"> ↗</span></a>`;
+  }
+  const bkStatus = (s) => (["delivered", "repeat_order"].includes(s) ? t(`bk_st_${s}`) : esc(s ?? t("zcg_unknown")));
+  const bkSource = (s) => (["model", "model_retry", "template"].includes(s) ? t(`bk_src_${s}`) : "—");
+  const bkNets = (rows) => [...new Set(rows.map((r) => r.network))].map(bkNet).join(", ") || "—";
+  const bkNet0 = (s) => (isNum(s.net_cents) ? `${s.net_cents < 0 ? "−" : ""}${num(Math.abs(s.net_cents), 4)}` : t("zcg_unknown"));
+  const bkEven = (s) => (isNum(s.breakeven_usd_per_zec) ? t("bk_even_v", { p: num(s.breakeven_usd_per_zec, 2) }) : "—");
+
+  async function renderBooks() {
+    setTitle(t("bk_title"));
+    if (!state.books) {
+      main.innerHTML = `<p class="loading">…</p>`;
+      try { state.books = await api("/api/paid-reports/ledger"); } catch (e) {
+        if (e.status !== 404) return renderError();
+        main.innerHTML = `<div class="void"><h1>${t("bk_title")}</h1><p>${t("bk_missing")}</p><p class="hint">${t("bk_repro")}</p></div>`;
+        return;
+      }
+    }
+    const d = state.books, orders = Array.isArray(d.orders) ? d.orders : [], tot = d.totals || {};
+    const prods = d.products || {}, days = Array.isArray(d.days) ? d.days : [];
+    const cap = isNum(d.daily_cap_cents) ? d.daily_cap_cents : null;
+    const onlyTest = orders.length > 0 && orders.every((r) => r.network === "test");
+    const mainN = isNum(d.mainnet_orders) ? d.mainnet_orders : 0;
+    const prodRows = BK_PRODUCTS.map((p) => {
+      const s = prods[p] || {}, mine = orders.filter((r) => r.product === p);
+      return `<tr><th scope="row">${bkProduct(p)}</th><td>${bkNets(mine)}</td><td class="num">${nOr(s.orders)}</td>
+        <td class="num">${bkZec(s.received_zat, onlyTest ? "test" : "")}</td><td class="num">${bkCents(s.ai_cost_cents)}</td>
+        <td class="num">${nOr(s.template)}</td><td class="num">${bkNet0(s)}</td><td class="num">${bkEven(s)}</td></tr>`;
+    }).join("");
+    const dayRows = days.map((s) => {
+      const mine = orders.filter((r) => r.day === s.day);
+      const capCell = cap == null ? "—" : t(isNum(s.ai_cost_cents) && s.ai_cost_cents <= cap ? "bk_cap_under" : "bk_cap_over", { c: num(cap, 2) });
+      return `<tr><th scope="row">${esc(s.day)}</th><td>${bkNets(mine)}</td><td class="num">${nOr(s.orders)}</td>
+        <td class="num">${bkZec(s.received_zat, onlyTest ? "test" : "")}</td><td class="num">${bkCents(s.ai_cost_cents)}</td><td>${capCell}</td></tr>`;
+    }).join("") || `<tr><td colspan="6" class="empty">${t("bk_none")}</td></tr>`;
+    const orderRows = orders.map((r) => {
+      const txs = (Array.isArray(r.txids) ? r.txids : []).map((x) => bkTx(x, r.network)).join("<br>") || `<span class="hint">${t("bk_no_tx")}</span>`;
+      const at = r.paid_at && !isNaN(toDate(r.paid_at)) ? `${esc(r.day)} ${esc(String(r.paid_at).slice(11, 16))} UTC` : esc(r.day ?? t("zcg_unknown"));
+      return `<tr><td>${at}</td><th scope="row">${bkProduct(r.product)}</th><td>${bkNet(r.network)}</td><td class="bk-tx">${txs}</td>
+        <td class="num">${bkZec(r.received_zat, r.network)}</td><td class="num">${bkCents(r.ai_cost_cents)}</td><td>${bkSource(r.source)}</td><td>${bkStatus(r.status)}</td></tr>`;
+    }).join("") || `<tr><td colspan="8" class="empty">${t("bk_none")}</td></tr>`;
+    const table = (id, cols, body) => `
+        <div class="cmp-wrap" role="region" aria-labelledby="${id}" tabindex="0">
+          <table class="bk-table"><caption class="sr-only">${t(id.replace(/-/g, "_"))}</caption>
+            <thead><tr>${cols.map(([k, n]) => `<th scope="col"${n ? ' class="num"' : ""}>${t(k)}</th>`).join("")}</tr></thead>
+            <tbody>${body}</tbody></table>
+        </div>`;
+    main.innerHTML = `
+      <nav class="crumbs"><a href="#/">${t("all")}</a> · <a href="#/ai">${t("ai_title")}</a></nav>
+      <h1 class="camp-title">${t("bk_title")}</h1>
+      <p class="audit-lead">${t("bk_lead")}</p>
+      <section class="panel bk-honest" aria-labelledby="bk-honest-h">
+        <h2 id="bk-honest-h">${t("bk_honest_h")}</h2>
+        <ul>
+          ${orders.some((r) => r.network === "test") ? `<li>${t("bk_testnet_worthless")}</li>` : ""}
+          <li>${mainN === 0 ? t("bk_main_zero") : t("bk_main_n", { n: num(mainN) })}</li>
+          <li>${isNum(tot.breakeven_usd_per_zec) ? t("bk_even_line", { p: num(tot.breakeven_usd_per_zec, 2) }) : t("bk_even_none")}</li>
+          <li>${cap == null ? t("bk_cap_none") : t("bk_cap_line", { c: num(cap, 2) })}</li>
+        </ul>
+      </section>
+      <section class="cmp-sec" aria-labelledby="bk-tot-h">
+        <h2 id="bk-tot-h">${t("bk_tot_h")}</h2>
+        <dl class="zcg-tot">
+          <div><dt>${t("bk_c_orders")}</dt><dd>${nOr(tot.orders)} <span class="hint">${t("bk_t_model", { n: nOr(tot.model_orders) })}</span></dd></div>
+          <div><dt>${t("bk_c_received")}</dt><dd>${bkZec(tot.received_zat, onlyTest ? "test" : "")}</dd></div>
+          <div><dt>${t("bk_c_cost")}</dt><dd>${bkCents(tot.ai_cost_cents)}</dd></div>
+          <div><dt>${t("bk_c_template")}</dt><dd>${nOr(tot.template)}</dd></div>
+          <div><dt>${t("bk_c_net")}</dt><dd>${bkNet0(tot)}</dd></div>
+        </dl>
+      </section>
+      <section class="cmp-sec" aria-labelledby="bk-prod-h">
+        <h2 id="bk-prod-h">${t("bk_prod_h")}</h2>
+        ${table("bk-prod-h", [["bk_c_product"], ["bk_c_net_label"], ["bk_c_orders", 1], ["bk_c_received", 1], ["bk_c_cost", 1], ["bk_c_template", 1], ["bk_c_net", 1], ["bk_c_even", 1]], prodRows)}
+      </section>
+      <section class="cmp-sec" aria-labelledby="bk-day-h">
+        <h2 id="bk-day-h">${t("bk_day_h")}</h2>
+        ${table("bk-day-h", [["bk_c_day"], ["bk_c_net_label"], ["bk_c_orders", 1], ["bk_c_received", 1], ["bk_c_cost", 1], ["bk_c_cap"]], dayRows)}
+      </section>
+      <section class="cmp-sec" aria-labelledby="bk-ord-h">
+        <h2 id="bk-ord-h">${t("bk_ord_h")}</h2>
+        ${table("bk-ord-h", [["bk_c_when"], ["bk_c_product"], ["bk_c_net_label"], ["bk_c_tx"], ["bk_c_received", 1], ["bk_c_cost", 1], ["bk_c_source"], ["bk_c_status"]], orderRows)}
+        <p class="hint">${t("bk_tx_note")}</p>
+      </section>
+      <p class="hint">${t("bk_repro")}</p>`;
+  }
+
   function route() {
     if (location.hash !== "#/ai") stopAiPoll();
+    if (location.hash === "#/books") { stopPoll(); return renderBooks(); }
     if (location.hash === "#/zcg") { stopPoll(); return renderZcg(); }
     if (location.hash === "#/ai") { stopPoll(); return renderAi(); }
     if (location.hash === "#/audit") { stopPoll(); return renderAudit().then(autoReceipt); }
