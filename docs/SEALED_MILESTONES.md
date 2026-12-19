@@ -4,7 +4,7 @@ A grant paid in milestones has a weak point: the recipient's report for a milest
 
 ## How it works
 
-1. The recipient sends the milestone report. Someone (the fund, the recipient, a committee) seals it with Mör: `python -m mor batch ...` puts `MOR1|<Merkle root>|B<n>` in a memo of a sealer wallet and gives each document a proof file (`*.mor-proof.json`: the document's commitment, its Merkle path, the root, the seal txid and height).
+1. The recipient sends the milestone report. Someone (the fund, the recipient, a committee) seals it with Mör's `batch` command (run in the Mör repository), which puts `MOR1|<Merkle root>|B<n>` in a memo of a sealer wallet and gives each document a proof file (`*.mor-proof.json`: the document's commitment, its Merkle path, the root, the seal txid and height).
 2. The fund pays the milestone with a receipt that names the seal:
    `AQ1|<slug>|OUT|P<id>|M<n>|MOR1:<seal txid>:<document commitment> <note>`
    (`core.governance.seal_receipt(txid, commitment, note)` builds the receipt text; `core.memo.spend_memo(..., milestone=n)` the memo; 134 of the memo's 512 bytes).
