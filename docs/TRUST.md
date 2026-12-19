@@ -9,7 +9,7 @@
 | A mined donation, vote or spend cannot be changed or deleted | The fund follows the vote: a spend that ignores it is **flagged**, not blocked (no multisig yet) |
 | Anyone with the UFVK decrypts the same rows; the tally is a pure function of them | The page shows the chain faithfully (check: recompute with your own wallet) |
 | Only the fund can send an anchor memo, so a proposal's text is pinned before voting | testnet.zec.rocks serves complete, current blocks (it cannot forge notes; your own node removes this trust) |
-| A vote needs the next key of the donor's hash chain; a copy in a later block is ignored (a copy mined first in the same block can win once, until the donor votes again: [THREAT_MODEL.md](THREAT_MODEL.md) G3) | The bot does not keep `chat ↔ code` longer than it says |
+| A vote needs the next key of the donor's hash chain; a copy in a later block is ignored and a copy in the same block counts for no one (a copy mined in an earlier block can win once, until the donor votes again: [THREAT_MODEL.md](THREAT_MODEL.md) G3) | The bot does not keep `chat ↔ code` longer than it says |
 
 ## The cost of transparency
 

@@ -159,7 +159,7 @@ Only here do donor privacy and an open treasury hold together by mathematics ins
 
 ### What the network enforces, what you trust us for, and what it costs
 
-The network enforces: donors' addresses and balances stay hidden; only the spending key moves the money, and the server has none; a mined donation, vote or spend cannot be changed; everyone with the UFVK decrypts the same rows, so the tally is a pure function of them; only the fund can send an anchor, so a proposal's text is pinned before voting; a vote needs the next key of the donor's chain, so a copy in a later block is ignored (a copy mined first in the same block can win once, until the donor votes again: [THREAT_MODEL.md](docs/THREAT_MODEL.md) G3).
+The network enforces: donors' addresses and balances stay hidden; only the spending key moves the money, and the server has none; a mined donation, vote or spend cannot be changed; everyone with the UFVK decrypts the same rows, so the tally is a pure function of them; only the fund can send an anchor, so a proposal's text is pinned before voting; a vote needs the next key of the donor's chain, so a copy in a later block is ignored and a copy in the same block counts for no one (a copy mined in an earlier block can win once, until the donor votes again: [THREAT_MODEL.md](docs/THREAT_MODEL.md) G3).
 
 You trust the operator that: the published key belongs to the account the QR codes pay into (check by importing it and finding your own donation); receipt texts are true (the chain proves a spend and its memo, not what was bought); the fund follows the vote (a spend that ignores it is flagged, not blocked, as there is no multisig yet); and the page shows the chain faithfully (recompute with your own wallet).
 
