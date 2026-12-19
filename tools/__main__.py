@@ -31,6 +31,7 @@
   check     everything a reviewer runs offline: doctor, i18n, a11y, secrets, verify, tests
   path      one donation through the five tools from committed testnet records, offline: PASS/FAIL/SKIP per step (--json, --lang kk|ru|en; docs/PATH.md)
   pipeline  the whole pipeline with one verdict and a report: docs/pipeline/REPORT.md + .html
+  findings  what our tools found in Zcash: docs/findings.json -> docs/FINDINGS.md and the #/findings page data (--check)
   timeline  README "built before / during the event" from git history (--check: compare only)
   share     public demo from this PC: read-only server on 127.0.0.1 + the cloudflared command (tunnel only with --yes-publish)
   snapshot  static fallback folder (no server): the page plus a frozen audit and ledger
@@ -135,6 +136,8 @@ def main(argv: list[str] | None = None) -> int:
         from .pipeline import main as run
     elif cmd == "timeline":
         from .timeline import main as run
+    elif cmd == "findings":
+        from .findings import main as run
     elif cmd == "share":
         from .share import main as run
     elif cmd == "snapshot":
