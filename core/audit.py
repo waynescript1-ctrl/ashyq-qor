@@ -41,7 +41,7 @@ from pathlib import Path
 from typing import Any, Iterable
 
 from .explorer import tx_template, tx_url
-from .governance import load_proposal, tally_all
+from .governance import VoteRule, load_proposal, tally_all
 from .memo import MemoError, normalize_donor_code, parse_memo
 from .models import POOL_NOTE, LedgerTx, Proposal, ZAT_PER_ZEC
 from .sync import classify_tx
@@ -137,12 +137,17 @@ class Audit:
 
 
 def audit(txs: Iterable[LedgerTx], slugs: Iterable[str], proposals: Iterable[Proposal], as_of: int,
-          *, require_anchor: bool = False) -> Audit:
-    """Recompute totals and tallies at height ``as_of`` and check the invariants that need no server."""
+          *, require_anchor: bool = False, vote_rules: dict[str, VoteRule] | None = None) -> Audit:
+    """Recompute totals and tallies at height ``as_of`` and check the invariants that need no server.
+
+    ``vote_rules``: the campaigns' optional :class:`core.governance.VoteRule` (abstain, conflicts, delegation,
+    self votes, weight cap), applied by the same ``tally_all`` as ``python -m tools quarterly``. A proposal of a
+    campaign without a rule is checked exactly as before (same lines, same words).
+    """
     slugs = sorted(set(slugs))
     rows = sorted(classify_all(at_height(txs, as_of), set(slugs)), key=_order)
     props = list(proposals)
-    res = tally_all(props, rows, as_of, require_anchor=require_anchor)
+    res = tally_all(props, rows, as_of, require_anchor=require_anchor, vote_rules=vote_rules or None)
     a = Audit(as_of=as_of, slugs=slugs, rows=rows, fund=totals(rows),
               campaigns={s: totals(rows, s) for s in slugs},
               tallies={pid: res[pid].to_dict() for pid in sorted(res)})
@@ -162,8 +167,14 @@ def audit(txs: Iterable[LedgerTx], slugs: Iterable[str], proposals: Iterable[Pro
         counted = [v for v in t["votes"] if v["status"] == "counted"]
         yes = sum(v["weight_zat"] for v in counted if v["choice"] == "yes")
         no = sum(v["weight_zat"] for v in counted if v["choice"] == "no")
-        check(f"P{pid} tally = sum of counted votes", (yes, no) == (t["yes_zat"], t["no_zat"]),
-              f"yes {yes} no {no} zat")
+        if "vote_rule" in t:  # a campaign rule: the three-way sum, as tools/quarterly.py checks it
+            ab = sum(v["weight_zat"] for v in counted if v["choice"] == "abstain")
+            check(f"P{pid} tally = sum of counted votes", (yes, no, ab) == (t["yes_zat"], t["no_zat"],
+                                                                            t.get("abstain_zat", 0)),
+                  f"yes {yes} no {no} abstain {ab} zat")
+        else:
+            check(f"P{pid} tally = sum of counted votes", (yes, no) == (t["yes_zat"], t["no_zat"]),
+                  f"yes {yes} no {no} zat")
         codes = [v["donor_code"] for v in counted]
         check(f"P{pid} one counted vote per donor code", len(codes) == len(set(codes)), f"{len(codes)} counted")
         bad = [f"{s['txid'][:12]} ({s['flag']})" for s in t["spends"] if s.get("flag")]
@@ -185,12 +196,71 @@ def audit(txs: Iterable[LedgerTx], slugs: Iterable[str], proposals: Iterable[Pro
             # (CONTRACT.md, SECURITY_REVIEW.md): the line passes and says so, the tally keeps `not_anchored`.
             check(f"P{pid} text pinned on chain", True,
                   "WARNING no anchor: the text is not pinned on chain (a flag; anchors are not required)")
+        q = quorum_check(t)
+        if q is not None:
+            check(f"P{pid} quorum applied", *q)
     ps = pool_summary(rows)
     # Informational: a pool name is never a reason to fail (Orchard and Ironwood are both the fund's money).
     check("incoming pools are counted, none dropped", True,
           (", ".join(f"{k} {v} zat" for k, v in ps["in_zat"].items()) or "no incoming rows")
           + (f"; WARNING unexpected pool names: {', '.join(ps['unknown'])}" if ps["unknown"] else ""))
     return a
+
+
+def quorum_check(t: dict[str, Any]) -> tuple[bool, str] | None:
+    """Under a VoteRule with abstain and a quorum: does the status follow the quorum (for + against, plus abstain
+    with ``abstain_in_quorum``)? The same test as tools/quarterly.py; None for every other proposal."""
+    vr = t.get("vote_rule") or {}
+    if t.get("rule") or not (vr.get("abstain") and t["quorum_zat"]):
+        return None
+    took = t["yes_zat"] + t["no_zat"] + (t.get("abstain_zat", 0) if vr.get("abstain_in_quorum") else 0)
+    if t["status"] in ("approved", "rejected"):
+        ok = took >= t["quorum_zat"]
+    elif t["status"] == "no_quorum":
+        ok = took < t["quorum_zat"]
+    else:
+        ok = True
+    return ok, f"{t['status']}: took part {took} of quorum {t['quorum_zat']} zat"
+
+
+# --- campaign rules ----------------------------------------------------------
+
+VOTE_RULE_KEYS = ("exclude_self_votes", "weight_cap_zat", "abstain", "abstain_in_quorum", "exclude_conflicted",
+                  "delegation")
+
+
+def vote_rule_from_dict(raw: Any, where: str = "vote_rule") -> VoteRule | None:
+    """A campaign's ``vote_rule`` object from a fund file or an export: known keys only, booleans and one
+    non-negative integer (``weight_cap_zat``). None when absent or with every switch off (the default rules)."""
+    if raw is None:
+        return None
+    if not isinstance(raw, dict) or any(k not in VOTE_RULE_KEYS for k in raw):
+        raise ValueError(f"{where} must be an object with keys from {', '.join(VOTE_RULE_KEYS)}")
+    for k, v in raw.items():
+        if k != "weight_cap_zat" and not isinstance(v, bool):
+            raise ValueError(f"{where}.{k} must be true or false")
+    try:
+        rule = VoteRule(**raw)
+    except (TypeError, ValueError) as e:
+        raise ValueError(f"{where}: {e}") from None
+    return rule if rule != VoteRule() else None
+
+
+def vote_rules_of(campaigns: Iterable[dict[str, Any]]) -> dict[str, VoteRule]:
+    """``{slug: VoteRule}`` for the campaigns of a fund file that declare a ``vote_rule``."""
+    out = {}
+    for c in campaigns:
+        if not isinstance(c, dict):
+            continue
+        rule = vote_rule_from_dict(c.get("vote_rule"), f"campaign {c.get('slug')!r}: vote_rule")
+        if rule is not None:
+            out[str(c.get("slug"))] = rule
+    return out
+
+
+def load_vote_rules(path: str | Path) -> dict[str, VoteRule]:
+    doc = json.loads(Path(path).read_text(encoding="utf-8"))
+    return vote_rules_of(doc.get("campaigns", [])) if isinstance(doc, dict) else {}
 
 
 # --- comparing with the app --------------------------------------------------
@@ -221,7 +291,7 @@ def compare_with_api(a: Audit, summaries: dict[str, dict[str, Any]], api_proposa
         if app is None:
             out.append((f"P{pid}: published", False, "missing in the app"))
             continue
-        for k in ("status", "yes_zat", "no_zat", "spent_zat"):
+        for k in ("status", "yes_zat", "no_zat", "spent_zat") + (("abstain_zat",) if "abstain_zat" in t else ()):
             out.append((f"P{pid}: {k.removesuffix('_zat')}", app.get(k) == t[k], f"chain {t[k]} app {app.get(k)}"))
     return out
 
@@ -450,7 +520,8 @@ _ROW_FIELDS = ("txid", "direction", "amount_zat", "memo_raw", "block_height", "s
 
 
 def export_doc(txs: Iterable[LedgerTx], tip: int, slugs: Iterable[str], proposals: Iterable[Proposal], network: str,
-               app: tuple[dict[str, Any], list[dict[str, Any]]] | None = None) -> dict[str, Any]:
+               app: tuple[dict[str, Any], list[dict[str, Any]]] | None = None,
+               vote_rules: dict[str, VoteRule] | None = None) -> dict[str, Any]:
     """Everything an audit needs, in one file: the raw chain rows (only what a viewing key shows; campaign,
     donor code and kind are re-derived from the memo on import), the published campaigns and proposals,
     and optionally the app's own answers to compare with. ``rows_sha256`` lets two people check they
@@ -462,6 +533,8 @@ def export_doc(txs: Iterable[LedgerTx], tip: int, slugs: Iterable[str], proposal
         "proposals": [p.to_dict() for p in proposals], "rows": rows,
         "rows_sha256": sha256_hex(canonical_json(rows)),
     }
+    if vote_rules:  # only when a campaign has a rule: exports without one keep their bytes
+        doc["vote_rules"] = {s: r.to_dict() for s, r in sorted(vote_rules.items())}
     if app is not None:
         doc["app"] = {"campaigns": app[0], "proposals": app[1]}
     return doc
@@ -527,6 +600,19 @@ def _source(a: argparse.Namespace):
     if a.proposals:
         props = load_proposals_file(a.proposals)
     return chain, slugs, props, network
+
+
+def _vote_rules(a: argparse.Namespace, chain: Any) -> dict[str, VoteRule]:
+    """The campaigns' rules: from the export, or from the fund file (the demo chain has none)."""
+    if getattr(a, "from_export", None):
+        rules = chain.doc.get("vote_rules") or {}
+        if not isinstance(rules, dict):
+            raise ValueError("vote_rules must be an object")
+        out = {s: vote_rule_from_dict(r, f"vote_rules.{s}") for s, r in rules.items()}
+        return {s: r for s, r in out.items() if r is not None}
+    if a.mock:
+        return {}
+    return load_vote_rules(a.fund)
 
 
 def _print_checks(title: str, lines: list[tuple[str, bool, str]]) -> None:
@@ -602,6 +688,7 @@ def main(argv: list[str] | None = None) -> int:
         print("no source given: using the demo chain (--mock). DEMO DATA, not real coins.", file=sys.stderr)
     try:
         chain, slugs, props, network = _source(a)
+        a.vote_rules = _vote_rules(a, chain)
     except Exception as e:  # zecd unreachable, docker missing, bad key: say what, no traceback
         print(f"FAIL: cannot read the chain: {e}", file=sys.stderr)
         return 2
@@ -679,13 +766,13 @@ def _run(a: argparse.Namespace, chain: Any, slugs: list[str], props: list[Propos
         app = None
         if a.api or a.mock:
             app = api_snapshot(a.api, slugs) if a.api else inprocess_snapshot(slugs)
-        doc = export_doc(txs, as_of, slugs, props, network, app)
+        doc = export_doc(txs, as_of, slugs, props, network, app, getattr(a, "vote_rules", None))
         Path(a.out).write_bytes(canonical_json(doc))
         print(f"{a.out}: {len(doc['rows'])} rows at block {as_of}, rows sha256 {doc['rows_sha256']}"
               + (", with the app's answers" if app else "")
               + f"\ncheck it anywhere, offline: python -m core.audit verify --from-export {a.out}")
         return 0
-    res = audit(txs, slugs, props, as_of, require_anchor=a.require_anchor)
+    res = audit(txs, slugs, props, as_of, require_anchor=a.require_anchor, vote_rules=getattr(a, "vote_rules", None))
 
     if a.cmd == "receipt":
         doc = receipt(res, a.code)
@@ -703,7 +790,7 @@ def _run(a: argparse.Namespace, chain: Any, slugs: list[str], props: list[Propos
                 print(f"no mined rows in {a.month}", file=sys.stderr)
                 return 1
             start, end = hs
-            res = audit(txs, slugs, props, min(end, as_of), require_anchor=a.require_anchor)
+            res = audit(txs, slugs, props, min(end, as_of), require_anchor=a.require_anchor, vote_rules=getattr(a, "vote_rules", None))
         out = Path(a.out)
         out.mkdir(parents=True, exist_ok=True)
         for name, data in report_files(res, start, network).items():

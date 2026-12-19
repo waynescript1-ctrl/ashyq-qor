@@ -156,7 +156,8 @@ def test_no_route_besides_the_two_writes_mutates_and_other_methods_stay_closed()
             assert c.request(m, p, json={}).status_code in (404, 405)
         paths = {r.path for r in c.app.routes if "POST" in getattr(r, "methods", ())}
         assert {p for p in paths if p.startswith("/api/")} == {
-            "/api/campaigns/{slug}/request", "/api/lookup", "/api/proposals/{pid}/vote", "/api/voting", "/api/receipt", "/api/qr.svg"}
+            "/api/campaigns/{slug}/request", "/api/lookup", "/api/proposals/{pid}/vote", "/api/voting", "/api/receipt", "/api/qr.svg",
+            "/api/campaigns/{slug}/delegate"}  # a delegation link: a write route like a vote link (sandbox only)
 
 
 def test_oversized_and_malformed_sandbox_requests():

@@ -2,8 +2,8 @@
 
 What a stranger can do: read the page, the books, the audit files; look up a donor code or a vote
 key they already hold (POST, so the code stays out of URLs); render a QR; ask the offline helper.
-What a stranger cannot do: create payment requests or vote links (the only two routes that write a
-row), use any other method, use CORS, read an API schema, or put a code in a URL.
+What a stranger cannot do: create payment requests, vote links or delegation links (the only routes that
+make a payment link), use any other method, use CORS, read an API schema, or put a code in a URL.
 
 Every request also passes one per-address budget on top of the per-endpoint limits. The visitor's
 address is only ever used as a salted hash (salt = random per run, never stored) in the few log
@@ -24,7 +24,8 @@ log = logging.getLogger("ashyq.demo")
 # POST routes that only read (a POST so that a code never appears in a URL)
 READ_ONLY_POST = frozenset({"/api/lookup", "/api/voting", "/api/receipt", "/api/qr.svg"})
 # the routes that write a row: refused with 403 "demo_read_only"
-WRITE_ROUTES = (re.compile(r"^/api/campaigns/[^/]+/request$"), re.compile(r"^/api/proposals/[0-9]+/vote$"))
+WRITE_ROUTES = (re.compile(r"^/api/campaigns/[^/]+/request$"), re.compile(r"^/api/proposals/[0-9]+/vote$"),
+                re.compile(r"^/api/campaigns/[^/]+/delegate$"))
 # old GET forms that put a donor code in the URL
 CODE_IN_URL = ("/api/lookup/", "/api/voting/")
 MAX_PATH = 200
@@ -54,7 +55,7 @@ class PublicDemo:
 
     def __init__(self, app, *, limiter, resolve: Callable[[dict], str], salt: bytes | None = None, sandbox: bool = False):
         self.app = app
-        self.sandbox = sandbox  # the two write routes go to the per-visitor sandbox instead of being refused
+        self.sandbox = sandbox  # the write routes go to the per-visitor sandbox instead of being refused
         self.limiter = limiter
         self.resolve = resolve
         self.salt = salt or os.urandom(16)

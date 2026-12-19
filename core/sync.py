@@ -42,6 +42,8 @@ def classify_tx(tx: LedgerTx, known_slugs: set[str]) -> LedgerTx:
     * AQ1 donation memo on an incoming tx -> campaign + donor code, kind "donation";
     * AQ1 vote memo on an incoming tx -> campaign + donor code, kind "vote"
       (the vote itself is counted by core.governance, the coins by the totals);
+    * AQ1 DELEG memo on an incoming tx -> campaign + the delegating code, kind "deleg"
+      (core.governance applies it only under the campaign's delegation rule);
     * AQ1 spend memo on an outgoing tx -> campaign + receipt text as note, kind "spend";
     * memo naming an unknown campaign -> campaign None, note explains, kind "other";
     * anything else -> keeps what the adapter supplied, kind "other".
@@ -62,7 +64,12 @@ def classify_tx(tx: LedgerTx, known_slugs: set[str]) -> LedgerTx:
         # only the fund can send: this pins the text of proposal P<id> (core/governance.py)
         slug, code, kind = pm.campaign_slug, None, "anchor"
         note = f"P{pm.proposal_id} sha256 {pm.text}"
-    elif pm.kind in ("donation", "spend", "vote", "anchor"):
+    elif pm.kind == "deleg" and tx.direction == "in":
+        # a donor hands its weight to a delegate code (or revokes); what it does is decided by
+        # core.governance under the campaign's VoteRule(delegation=True), the coins count like a vote's
+        slug, code, kind = pm.campaign_slug, pm.donor_code, "deleg"
+        note = f"DELEG to {pm.delegate_code}" if pm.delegate_code else "DELEG revoked"
+    elif pm.kind in ("donation", "spend", "vote", "anchor", "deleg"):
         slug = pm.campaign_slug
         note = note or f"memo kind '{pm.kind}' does not match direction '{tx.direction}'"
         code = pm.donor_code if tx.direction == "in" else None

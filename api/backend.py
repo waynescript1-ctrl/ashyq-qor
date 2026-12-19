@@ -23,10 +23,12 @@ from core import explorer as explorer_mod
 from core import health as health_mod
 from core import votekey
 from core.chain_mock import MockChain, seed_demo
-from core.governance import (VOTE_AMOUNT_ZAT, VoteError, build_vote, check_disclosure, check_milestones, key_levels,
-                             tally_all, weights)
-from core.memo import SLUG_RE, MemoError, normalize_donor_code, validate_slug
+from core.governance import (VOTE_AMOUNT_ZAT, VoteError, VoteRule, build_vote, check_disclosure, check_milestones,
+                             check_recipient_codes, key_levels, load_proposal, tally_all, weights)
+from core.memo import (SLUG_RE, MemoError, deleg_memo, normalize_donor_code, normalize_vote_key, validate_slug,
+                       vote_memo)
 from core.models import MAX_MONEY_ZAT, Campaign, Proposal, utc_now_iso
+from core.zip321 import payment_uri
 from core.reconcile import reconcile
 from core.requests import RequestError, create_payment_request, purge_old_unpaid_requests
 from core.store import Store
@@ -183,6 +185,10 @@ class Backend:
             self.health_state: dict = json.loads(self.store.get_meta("health") or "{}")
         except ValueError:
             self.health_state = {}
+        # optional campaign rules (core.governance.VoteRule) and the codes each proposal declares (recipient,
+        # conflicted), both from the fund file; none by default, and then every answer is exactly as before
+        self.vote_rules: dict[str, VoteRule] = {}
+        self.declared: dict[int, dict[str, list[str]]] = {}
         self._fund_pending: str | None = settings.fund_file or None
         self._fund_mtime: float | None = None
         self._load_pending_fund()
@@ -227,8 +233,13 @@ class Backend:
         if not isinstance(doc, dict):
             raise ValueError("fund file must be a JSON object")
         camps, props = [], []
+        rules: dict[str, VoteRule] = {}
+        declared: dict[int, dict[str, list[str]]] = {}
         for c in doc.get("campaigns", []):
             slug = _slug(c.get("slug"))
+            rule = audit_mod.vote_rule_from_dict(c.get("vote_rule"), f"fund file: campaign {slug}: vote_rule")
+            if rule is not None:
+                rules[slug] = rule
             addr = c.get("address", "auto")
             if addr == "auto":
                 old = self.store.get_campaign(slug)
@@ -251,8 +262,11 @@ class Backend:
                 disclosure = {f"disclosure_{lang}": check_disclosure(p.get(f"disclosure_{lang}"))
                               for lang in ("kk", "ru", "en")}
                 milestones = check_milestones(p.get("milestones"), amount)
+                codes = {k: check_recipient_codes(p.get(k), k) for k in ("recipient_codes", "conflicted_codes")}
             except ValueError as e:
                 raise ValueError(f"fund file: proposal {p.get('id')!r}: {e}") from None
+            if any(codes.values()):
+                declared[_int(p, "id", 1, 10**9)] = {k: v for k, v in codes.items() if v}
             props.append(Proposal(
                 id=_int(p, "id", 1, 10**9), campaign_slug=slug, title_kk=_text(p, "title_kk"),
                 title_ru=_text(p, "title_ru"), title_en=_text(p, "title_en"),
@@ -265,6 +279,27 @@ class Backend:
             self.store.upsert_campaign(c)
         for pr in props:
             self.store.upsert_proposal(pr)
+        file_slugs = {c.slug for c in camps}
+        self.set_rules({s: r for s, r in self.vote_rules.items() if s not in file_slugs} | rules,
+                       {i: d for i, d in self.declared.items() if i not in {pr.id for pr in props}} | declared)
+
+    def set_rules(self, vote_rules: dict[str, VoteRule] | None = None,
+                  declared: dict[int, dict[str, list[str]]] | None = None) -> None:
+        """Campaign rules and declared codes (the fund file, or a test); derived views are rebuilt."""
+        self.vote_rules = dict(vote_rules or {})
+        self.declared = {int(k): dict(v) for k, v in (declared or {}).items()}
+        with self._cache_lock:
+            self._cache.clear()
+
+    def _proposals(self, slug: str | None = None) -> list[Proposal]:
+        """The store's proposals, with the codes the fund file declares for them (part of the anchored digest)."""
+        out = self.store.list_proposals(slug)
+        if not self.declared:
+            return out
+        return [load_proposal(p.to_dict() | self.declared[p.id]) if p.id in self.declared else p for p in out]
+
+    def _rules(self) -> dict[str, VoteRule] | None:
+        return self.vote_rules or None
 
     # ------------------------------------------------------------ sync
     def sync(self) -> int:
@@ -333,11 +368,12 @@ class Backend:
 
     def _all_tallies(self) -> dict[int, dict]:
         def build() -> dict[int, dict]:
-            props = self.store.list_proposals()
+            props = self._proposals()
             if not props:
                 return {}
             tip = self.store.get_tip() or 0
-            res = tally_all(props, self.store.list_ledger(), tip, require_anchor=self.s.require_anchor)
+            res = tally_all(props, self.store.list_ledger(), tip, require_anchor=self.s.require_anchor,
+                            vote_rules=self._rules())
             return {p.id: res[p.id].to_dict() for p in props}
 
         return self._cached("tallies", build)
@@ -368,7 +404,7 @@ class Backend:
         if c is None:
             return None
         t = self.store.totals(slug)
-        return {
+        out = {
             "campaign": c.to_dict(),
             "raised_zat": t["raised_zat"],
             "spent_zat": t["spent_zat"],
@@ -385,6 +421,9 @@ class Backend:
             "tip_height": self.store.get_tip(),
             "crowd": crowd_estimate(self.store.list_ledger(slug, "in")),
         }
+        if slug in self.vote_rules:  # only for a campaign with a rule: other answers keep their keys
+            out["vote_rule"] = self.vote_rules[slug].to_dict()
+        return out
 
     def campaigns(self) -> list[dict]:
         out = []
@@ -415,7 +454,7 @@ class Backend:
         An unpaid request answers exactly like an unknown code: whether a code was
         *requested* is off-chain metadata and must not be probeable.
         """
-        txs = self.store.lookup_donor(code)
+        txs = [x for x in self.store.lookup_donor(code) if x.kind != "deleg"]  # a delegation is not a donation
         if not txs:
             return "not_found", None
         rec = reconcile(code, self.store.get_request(code), txs).to_dict()
@@ -465,8 +504,8 @@ class Backend:
 
         def build():
             slugs = [c.slug for c in self.store.list_campaigns()]
-            return audit_mod.audit(self.store.list_ledger(), slugs, self.store.list_proposals(), h,
-                                   require_anchor=self.s.require_anchor)
+            return audit_mod.audit(self.store.list_ledger(), slugs, self._proposals(), h,
+                                   require_anchor=self.s.require_anchor, vote_rules=self._rules())
 
         return self._cached(f"audit:{h}", build)
 
@@ -560,16 +599,65 @@ class Backend:
         c = self.store.get_campaign(p.campaign_slug)
         ledger = self.store.list_ledger()
         tip = self.store.get_tip() or 0
+        rule = self.vote_rules.get(p.campaign_slug)
+        abstain = choice == "abstain"
         try:
+            if abstain and not (rule and rule.abstain):
+                raise VoteError("abstain_off")  # the campaign does not count abstain: it would be no vote
             if vote_key is not None and level is not None:
-                v = build_vote(p, c, ledger, tip, choice, vote_key=vote_key, level=level, lang=lang)
+                # build_vote checks the key, the weight, the level and the deadline for any choice; an abstain
+                # vote differs only in the choice field of the memo
+                v = build_vote(p, c, ledger, tip, "yes" if abstain else choice, vote_key=vote_key, level=level,
+                               lang=lang)
             else:
                 raise VoteError("vote_key_required")
         except VoteError as e:
-            raise BackendError(409 if str(e) in ("voting_closed", "stale_level") else 422, str(e)) from None
+            raise BackendError(409 if str(e) in ("voting_closed", "stale_level", "abstain_off") else 422,
+                               str(e)) from None
+        if abstain:
+            v.choice = "abstain"
+            v.memo = vote_memo(p.campaign_slug, p.id, v.donor_code, "abstain", v.level, vote_key)
+            v.uri = payment_uri(c.address, v.amount_zat, v.memo, label=f"P{p.id}: {p.title(lang)}")
         if self.s.mock_autopay is not None:
             self._autopay.append((time.time() + self.s.mock_autopay, "in", v.amount_zat, v.memo))
         return v.to_dict()
+
+    def delegate_request(self, slug: str, delegate_code: str | None, *, vote_key: str, level: int,
+                         lang: str = "kk") -> dict | None:
+        """A DELEG memo link (core/memo.py): the code's weight in this campaign goes with the delegate's votes,
+        or back to the code itself with ``delegate_code=None``. Like a vote it takes only the one key it
+        reveals; only under the campaign's VoteRule(delegation=True)."""
+        c = self.store.get_campaign(slug) if SLUG_RE.match(slug or "") else None
+        if c is None:
+            return None
+        rule = self.vote_rules.get(slug)
+        if not (rule and rule.delegation):
+            raise BackendError(409, "delegation_off")
+        try:
+            to = None if delegate_code is None else normalize_donor_code(delegate_code)
+        except MemoError:
+            raise BackendError(422, "bad_delegate") from None
+        if not 0 <= level <= votekey.CHAIN_LEN:
+            raise BackendError(422, "vote_keys_used_up" if level > votekey.CHAIN_LEN else "bad_level")
+        try:
+            code = votekey.code_of_base(votekey.step_n(normalize_vote_key(vote_key), level))
+        except MemoError:
+            raise BackendError(422, "bad_key") from None
+        if to == code:
+            raise BackendError(422, "self_delegation")
+        ledger = self.store.list_ledger()
+        tip = self.store.get_tip() or 0
+        w = weights(ledger, slug, tip).get(code, 0)
+        if w <= 0:
+            raise BackendError(422, "no_weight")
+        if level < key_levels(ledger).get(code, -1) + 1:
+            raise BackendError(409, "stale_level")
+        memo = deleg_memo(slug, code, to, level, vote_key)
+        uri = payment_uri(c.address, VOTE_AMOUNT_ZAT, memo, label=c.title(lang))
+        if self.s.mock_autopay is not None:
+            self._autopay.append((time.time() + self.s.mock_autopay, "in", VOTE_AMOUNT_ZAT, memo))
+        return {"campaign_slug": slug, "address": c.address, "amount_zat": VOTE_AMOUNT_ZAT, "donor_code": code,
+                "delegate_code": to, "level": level, "memo": memo, "uri": uri, "weight_zat": w}
 
 
 def normalize_code(code: str) -> str | None:
