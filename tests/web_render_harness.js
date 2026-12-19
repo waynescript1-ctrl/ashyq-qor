@@ -1,12 +1,12 @@
 // Renders web/app.js in Node with a tiny DOM stand-in and canned API answers, then prints every
 // HTML string the page assigned to innerHTML. Used by tests/test_security_web.py.
-//   node web_render_harness.js <web dir> <payload.json> <location hash>
+//   node web_render_harness.js <web dir> <payload.json> <location hash> [kk|ru|en]
 "use strict";
 const fs = require("fs");
 const path = require("path");
 const vm = require("vm");
 
-const [webDir, payloadPath, hash] = process.argv.slice(2);
+const [webDir, payloadPath, hash, lang = "en"] = process.argv.slice(2);
 const payload = JSON.parse(fs.readFileSync(payloadPath, "utf8"));
 const html = [];
 
@@ -33,7 +33,7 @@ globalThis.document = {
   createElement: () => makeEl("x"), body: { append() {} },
 };
 Object.defineProperty(globalThis, "navigator", { value: { language: "en", clipboard: {} }, configurable: true });
-globalThis.localStorage = { getItem: () => "en", setItem() {} };
+globalThis.localStorage = { getItem: () => lang, setItem() {} };
 globalThis.location = { hash };
 globalThis.addEventListener = () => {};
 globalThis.setInterval = () => 0;
@@ -47,7 +47,7 @@ globalThis.fetch = async (url, opts) => {
 };
 globalThis.URL.createObjectURL = () => "blob:stub";
 
-for (const f of ["i18n.js", "votekey.js", "app.js"]) {
+for (const f of ["i18n.js", "votekey.js", "compare.js", "app.js"]) {
   vm.runInThisContext(fs.readFileSync(path.join(webDir, f), "utf8"), { filename: f });
 }
 setTimeout(() => process.stdout.write(JSON.stringify({ html, title: document.title })), 300);

@@ -114,8 +114,13 @@ def run_checks() -> list[Check]:
     checks.append(Check("PASS" if "prefers-reduced-motion" in css else "FAIL", "reduced motion respected in CSS"))
     checks.append(Check("PASS" if ":focus-visible" in css else "FAIL", "visible keyboard focus"))
     checks += check_html((WEB / "index.html").read_text(encoding="utf-8"))
-    js = (WEB / "app.js").read_text(encoding="utf-8")
+    js = "\n".join((WEB / f).read_text(encoding="utf-8") for f in ("app.js", "compare.js") if (WEB / f).is_file())
     checks += check_templates("\n".join(line for line in js.splitlines() if not line.lstrip().startswith("//")))
+    # tables wider than a phone scroll inside a region: it must be reachable by keyboard and named
+    regions = re.findall(r'<div class="cmp-wrap"[^>]*>', js)
+    bad = [r for r in regions if 'tabindex="0"' not in r or "aria-label" not in r]
+    checks.append(Check("FAIL" if bad else "PASS", "scrollable tables are focusable and named",
+                        f"{len(regions)} regions" if not bad else ", ".join(bad)))
     return checks
 
 
