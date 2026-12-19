@@ -2551,9 +2551,13 @@ python infra/live.py status</code></pre>
     explorer_tx: { test: "https://testnet.cipherscan.app/tx/{txid}" } };
   async function loadMine() {
     const list = await api("/api/campaigns");
-    const camps = await Promise.all((Array.isArray(list) ? list : []).filter((x) => typeof x?.campaign?.slug === "string")
-      .map((x) => api(`/api/campaigns/${encodeURIComponent(x.campaign.slug)}`).catch(() => null)));
-    state.mine = { camps: camps.filter(Boolean), at: Date.now() };
+    const camps = [];
+    for (const x of (Array.isArray(list) ? list : []).filter((y) => typeof y?.campaign?.slug === "string")) {
+      // one after another, as the campaign page does: same requests for every visitor, light on the server
+      const c = await api(`/api/campaigns/${encodeURIComponent(x.campaign.slug)}`).catch(() => null);
+      if (c) camps.push(c);
+    }
+    state.mine = { camps, at: Date.now() };
   }
   const mnBlock = (b) => (isNum(b) ? t("pt_block", { b: num(b) }) : t("pending"));
   const mnTx = (txid) => (/^[0-9a-f]{64}$/.test(String(txid ?? "")) ? `<code title="${esc(txid)}">${shortTx(txid)}</code>${exLink(txid)}` : `<code>${esc(String(txid ?? "").slice(0, 80))}</code>`);
