@@ -22,7 +22,8 @@ from typing import Callable
 log = logging.getLogger("ashyq.demo")
 
 # POST routes that only read (a POST so that a code never appears in a URL)
-READ_ONLY_POST = frozenset({"/api/lookup", "/api/voting", "/api/receipt", "/api/qr.svg"})
+READ_ONLY_POST = frozenset({"/api/lookup", "/api/voting", "/api/receipt", "/api/qr.svg",
+                            "/api/reports"})  # in the demo it answers a labelled sample: nothing is written
 # the routes that write a row: refused with 403 "demo_read_only"
 WRITE_ROUTES = (re.compile(r"^/api/campaigns/[^/]+/request$"), re.compile(r"^/api/proposals/[0-9]+/vote$"),
                 re.compile(r"^/api/campaigns/[^/]+/delegate$"))
@@ -34,7 +35,8 @@ BODY_LIMIT = 2048
 # per address and 60 s; the whole page is ~10 files, so this is a generous reading budget
 ALL_BUDGET = (240, 60.0)
 DEMO_LIMITS = {"lookup": (20, 60.0), "voting": (20, 60.0), "request": (5, 60.0), "vote": (5, 60.0),
-               "qr": (30, 60.0), "ask": (10, 60.0), "report": (10, 60.0), "demo_all": ALL_BUDGET}
+               "qr": (30, 60.0), "ask": (10, 60.0), "report": (10, 60.0), "quote": (5, 60.0),
+               "demo_all": ALL_BUDGET}
 
 
 def log_id(salt: bytes, client: str) -> str:

@@ -174,6 +174,8 @@ def other_network_note(make, data_net: str, pay_net: str):
                                                    coin=pr.coin_name(data_net))
         out["text"] = note + "\n\n" + out["text"]
         return out
+    if hasattr(make, "snapshot"):  # the note is the same for every order: same data, same text
+        wrapped.snapshot = make.snapshot  # type: ignore[attr-defined]
     return wrapped
 
 
@@ -359,7 +361,8 @@ def public_row(r: dict[str, Any]) -> dict[str, Any]:
             "paid_at": paid_at, "day": day, "ai_cost_cents": _pub_cents(r.get("ai_cost_cents")),
             "calls": r.get("calls") if isinstance(r.get("calls"), int) and 0 <= r["calls"] < 100 else 0,
             "source": r.get("source") if r.get("source") in pr.SOURCES else "",
-            "status": r.get("status") if r.get("status") in PUBLIC_STATUSES else "other"} | _held_and_calls(r)
+            "status": r.get("status") if r.get("status") in PUBLIC_STATUSES else "other"} | _held_and_calls(r) | (
+        {"reused": True} if r.get("reused") is True else {})  # same data, reused: no model call, AI cost 0
 
 
 def _held_and_calls(r: dict[str, Any]) -> dict[str, Any]:
@@ -397,7 +400,7 @@ def public_orders(book: dict[str, Any]) -> list[dict[str, Any]]:
             "ai_cost_cents": cost, "calls": len(r.get("attempts") or []) or (1 if cost else 0),
             "source": r.get("source", ""), "status": r.get("status", ""),
             # the hold and each call, as the book has them (absent in a book that predates the field)
-            "held_cents": r.get("authorized_cents"), "attempts": r.get("attempts")}))
+            "held_cents": r.get("authorized_cents"), "attempts": r.get("attempts"), "reused": r.get("reused")}))
     return out
 
 
@@ -415,6 +418,7 @@ def _stats(rows: list[dict[str, Any]], usd_per_zec: float | None) -> dict[str, A
     return {"orders": sum(bool(x["txids"]) for x in rows), "model_orders": sum(x["calls"] > 0 for x in rows),
             "delivered": sum(x["status"] == "delivered" for x in rows),
             "template": sum(x["status"] == "delivered" and x["source"] == "template" for x in rows),
+            "reused": sum(bool(x.get("reused")) for x in rows),
             "received_zat": got, "ai_cost_cents": cost,
             # testnet coins have no value: the net in money is the mainnet revenue (at the given rate) minus the cost
             "net_cents": round(float(Decimal(main_in) / ZAT_PER_ZEC) * (usd_per_zec or 0) * 100 - cost, 4)
@@ -422,8 +426,62 @@ def _stats(rows: list[dict[str, Any]], usd_per_zec: float | None) -> dict[str, A
             "breakeven_usd_per_zec": round(cost / 100 / float(zec_in), 2) if got and cost else None}
 
 
+USD_RATE_FILE = ROOT / "docs" / "runs" / "zec-usd.rate.json"  # {"usd_per_zec", "date", "source"}; none committed yet
+
+
+def dated_usd_rate(path: Path = USD_RATE_FILE) -> dict[str, Any] | None:
+    """A ZEC-to-USD price stored in the repository with the day it was read, or None (then the payback line
+    says it needs a price instead of guessing one)."""
+    import json
+
+    try:
+        d = json.loads(Path(path).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    rate, day, src = (d.get(k) if isinstance(d, dict) else None for k in ("usd_per_zec", "date", "source"))
+    if not (isinstance(rate, (int, float)) and not isinstance(rate, bool) and 0 < rate < 1e7
+            and isinstance(day, str) and _DAY.match(day)):
+        return None
+    return {"usd_per_zec": float(rate), "date": day, "source": src[:200] if isinstance(src, str) else ""}
+
+
+def _when(r: dict[str, Any]) -> str:
+    return r["paid_at"] or (f"{r['day']}T23:59:59+00:00" if r["day"] else "")
+
+
+def payback(rows: list[dict[str, Any]], usd_per_zec: float | None = None, rate_date: str | None = None) -> dict[str, Any]:
+    """The one payback line of the front page and #/books, from the public rows: mainnet ZEC received (and its
+    USD value at a given price) against every cent of AI the service paid Overpay, testnet orders included (that
+    money was real). ``status``: ``since`` (revenue has covered the AI cost from ``since`` on, order by order),
+    ``not_yet``, or ``needs_price`` (mainnet ZEC came in but no price is given: then ``breakeven_usd_per_zec``,
+    the price above which it covers its AI). Testnet coins are counted apart and never valued."""
+    rows = sorted(rows, key=_when)
+    main_zat = sum(x["received_zat"] for x in rows if x["network"] == "main")
+    test_zat = sum(x["received_zat"] for x in rows if x["network"] != "main")
+    cost = _sum_cents(rows)
+    rate = usd_per_zec if usd_per_zec and usd_per_zec > 0 else None
+    since = None
+    if rate:
+        got = spent = 0.0
+        for x in rows:
+            spent = inf.add_cents(spent, x["ai_cost_cents"])
+            if x["network"] == "main":
+                got += x["received_zat"] / ZAT_PER_ZEC * rate * 100
+            covered = (got > 0 or spent > 0) and round(got, 4) >= spent
+            since = (since or x["paid_at"] or x["day"]) if covered else None
+    status = "since" if since else "not_yet" if rate or not main_zat else "needs_price"
+    days, paid = [x["day"] for x in rows if x["day"]], [x["paid_at"] for x in rows if x["paid_at"]]
+    # as of the last UTC day in the books; the last payment time only where a row recorded one
+    return {"status": status, "since": since, "as_of": max(days) if days else None,
+            "last_paid_at": max(paid) if paid else None,
+            "revenue_main_zat": main_zat, "revenue_test_zat": test_zat,
+            "revenue_usd": round(main_zat / ZAT_PER_ZEC * rate, 4) if rate else None,
+            "ai_cost_cents": cost, "usd_per_zec": rate, "rate_date": rate_date if rate else None,
+            "breakeven_usd_per_zec": round(cost / 100 / (main_zat / ZAT_PER_ZEC), 2) if main_zat and cost else None}
+
+
 def public_books(book: dict[str, Any], *, cap_cents: float | None = None, usd_per_zec: float | None = None,
-                 also: list[dict[str, Any]] | None = None) -> dict[str, Any]:
+                 also: list[dict[str, Any]] | None = None, rate_date: str | None = None) -> dict[str, Any]:
     """The public accounts: per order, per product, per UTC day and in total; no nonce, no buyer data beyond
     txid, amount and time, no key. ``also``: rows recorded elsewhere (already in the public shape)."""
     rows = public_orders(book) + [public_row(x) for x in (also or [])]
@@ -443,7 +501,9 @@ def public_books(book: dict[str, Any], *, cap_cents: float | None = None, usd_pe
             # testnet coins and mainnet ZEC never add up to one amount: each network on its own as well
             "by_network": {n: _stats([x for x in rows if x["network"] == n], usd_per_zec)
                            for n in ("test", "main") if any(x["network"] == n for x in rows)},
-            "totals": _stats(rows, usd_per_zec)}
+            "totals": _stats(rows, usd_per_zec),
+            # one line for the front page and #/books: does the service pay for its own AI, and since when
+            "payback": payback(rows, usd_per_zec, rate_date)}
 
 
 def load_public(path: Path = PUBLIC_RECORD) -> dict[str, Any] | None:
@@ -458,10 +518,13 @@ def load_public(path: Path = PUBLIC_RECORD) -> dict[str, Any] | None:
         return None
     cap = d.get("daily_cap_cents")
     rate = d.get("usd_per_zec")
+    rate = float(rate) if isinstance(rate, (int, float)) and not isinstance(rate, bool) and rate > 0 else None
+    dated = None if rate else dated_usd_rate()  # a price only with the day it was read; else none at all
     out = public_books({"price_zat": d.get("price_zat") if isinstance(d.get("price_zat"), int) else None},
                        cap_cents=_pub_cents(cap) or None if isinstance(cap, (int, float)) else None,
-                       usd_per_zec=float(rate) if isinstance(rate, (int, float)) and rate > 0 else None,
-                       also=[x for x in d["orders"] if isinstance(x, dict)])
+                       usd_per_zec=rate or (dated or {}).get("usd_per_zec"),
+                       also=[x for x in d["orders"] if isinstance(x, dict)],
+                       rate_date=(dated or {}).get("date"))
     for k in ("record", "note"):  # where the rows come from, a plain sentence
         if isinstance(d.get(k), str):
             out[k] = d[k][:500]

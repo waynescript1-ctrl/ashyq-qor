@@ -171,7 +171,8 @@ def test_daily_spend_cap_stops_ordering_and_says_so(tmp_path, overpay):
     paid = app.state.paid
     with TestClient(app) as c:
         assert c.get("/api/paid-reports/offer").json()["paid_model"] is True
-        qs = [c.post("/api/paid-reports/quote", json={"campaign": SLUG, "lang": "en"}).json() for _ in range(3)]
+        # three languages: three different inputs (the same one twice would be reused, with no model call)
+        qs = [c.post("/api/paid-reports/quote", json={"campaign": SLUG, "lang": lang}).json() for lang in ("en", "ru", "kk")]
         for q in qs:
             c.post("/api/paid-reports/simulate", json={"nonce": q["nonce"]})
         paid.run_once()

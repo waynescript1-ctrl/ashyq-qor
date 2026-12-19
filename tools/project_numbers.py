@@ -38,7 +38,9 @@ BADGE = re.compile(r"(!\[tests: )(\d[\d,]*)( passed\]\(https://img\.shields\.io/
 DOCS = ["README.md", "SECURITY.md", "PRIVACY.md", "bot/README.md", "docs/*.md"]
 NODE = re.compile(r"^(\S+?)::")
 # tests that need an optional extra and skip without it (README states them as "skipped")
-OPTIONAL_TESTS = {"tests/unit/test_qr.py::test_png_decodes_back_if_decoder_available"}
+# (the QR decode needs pyzbar; the packaging test is opt-in with ASHYQ_PACKAGING_VENV=1, it needs the network)
+OPTIONAL_TESTS = {"tests/unit/test_qr.py::test_png_decodes_back_if_decoder_available",
+                  "tests/test_packaging.py::test_editable_install_in_a_fresh_venv"}
 
 
 # --- counting -------------------------------------------------------------------------
@@ -63,6 +65,37 @@ def collect_test_ids(root: Path = ROOT) -> list[str]:
     return ids
 
 
+def browser_test_ids(ids: list[str], root: Path = ROOT) -> list[str]:
+    """The ids that need Playwright and Chromium: a module that importorskips playwright, a test whose
+    decorator names it, or a test that takes a fixture which does (a plain install skips all of them)."""
+    import ast
+
+    out = []
+    trees: dict[str, ast.Module] = {}
+    for i in ids:
+        rel, _, name = i.partition("::")
+        name = re.split(r"[\[:]", name)[0]
+        f = root / rel
+        if not f.suffix == ".py" or not f.exists():
+            continue
+        text = f.read_text(encoding="utf-8")
+        if "playwright" not in text:
+            continue
+        tree = trees.setdefault(rel, ast.parse(text))
+        funcs = {n.name: n for n in tree.body if isinstance(n, ast.FunctionDef)}
+        module_skip = any("playwright" in ast.get_source_segment(text, n) for n in tree.body
+                          if isinstance(n, ast.Expr))
+        fn = funcs.get(name)
+        if fn is None:
+            continue
+        deco = any("playwright" in ast.get_source_segment(text, d) for d in fn.decorator_list)
+        fixture = any(a.arg in funcs and "playwright" in ast.get_source_segment(text, funcs[a.arg])
+                      for a in fn.args.args)
+        if module_skip or deco or fixture:
+            out.append(i)
+    return out
+
+
 def _kb(b: int) -> str:
     return f"{b / 1024:.0f}"
 
@@ -78,6 +111,7 @@ def counts(root: Path = ROOT, ids: list[str] | None = None) -> dict[str, tuple[s
         "tests_total": (str(len(ids)), "pytest --collect-only -q"),
         "tests_passed": (str(len(ids) - optional), "pytest --collect-only -q, minus tests that need optional extras"),
         "tests_skipped": (str(optional), "tools/project_numbers.py OPTIONAL_TESTS"),
+        "tests_browser": (str(len(browser_test_ids(ids, root))), "tools/project_numbers.py browser_test_ids"),
     }
     results = redteam.run_all()
     out["redteam_total"] = (str(len(results)), "python -m tools redteam")

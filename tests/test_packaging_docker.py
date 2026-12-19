@@ -65,9 +65,11 @@ def test_compose_config_resolves_with_every_profile():
     r = subprocess.run(["docker", "compose", "-f", str(D / "docker-compose.yml"), "--profile", "watch",
                         "--profile", "bot", "config", "--services"], cwd=ROOT, capture_output=True, text=True,
                        timeout=60)
-    if r.returncode and "docker" in r.stderr.lower() and "compose" in r.stderr.lower() and "unknown" in r.stderr:
+    # Docker Desktop's WSL stub and some CLIs print their errors to stdout, others to stderr: read both.
+    out = f"{r.stdout}\n{r.stderr}"
+    if r.returncode and "docker" in out.lower() and "compose" in out.lower() and "unknown" in out.lower():
         pytest.skip("docker compose plugin missing")
-    if r.returncode and ("could not be found" in r.stderr or "Cannot connect to the Docker daemon" in r.stderr):
+    if r.returncode and ("could not be found" in out or "Cannot connect to the Docker daemon" in out):
         pytest.skip("Docker CLI present but not usable here (e.g. a WSL stub without Docker Desktop)")
-    assert r.returncode == 0, r.stderr
+    assert r.returncode == 0, out
     assert set(r.stdout.split()) == {"app", "zecd-watch", "bot"}

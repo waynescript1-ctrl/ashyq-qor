@@ -152,7 +152,7 @@ def test_end_to_end_paid_report(world, capsys):
 
     # the model adds a number: the guard rejects it, the template is published, the call is still paid for
     Overpay.mode = "lie"
-    r = pr.quote(SLUG, "en", ADDR)
+    r = pr.quote(SLUG, "ru", ADDR)  # ru: an en report of the same data would be reused (no model call)
     chain.add_tx("in", pr.PRICE_ZAT, r["memo"], mined=True)
     assert run() == [("paid", r["nonce"]), ("delivered", r["nonce"])]
     v = pr.public_view(pr.load_book(book), r["nonce"])

@@ -17,13 +17,22 @@ what a public web page needs on top of it:
 
 An expired quote only frees its slot: the watcher reads memos, so a payment that arrives late with the
 quoted memo is still delivered.
+
+HTTP 402 (docs/OVERPAY.md#http-402-payment-required): ``POST /api/reports`` (or ``GET /api/reports/new``) answers
+**402 Payment Required** with the nonce, the amount, a fresh address, the memo, the ZIP 321 link and the
+expiry; ``GET /api/reports/<nonce>`` answers 402 with the same while unpaid, 202 once the payment is seen,
+200 with the report once delivered and 409 on a conflict (:func:`report_resource`). A server that sells
+nothing (the replay, the public demo, the static snapshot) answers 402 with a :data:`SAMPLE`: no nonce, no
+address, no link, ``payable: false``.
 """
 from __future__ import annotations
 
 import logging
 import os
+import re
 import threading
 import time
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable
 
@@ -37,6 +46,102 @@ log = logging.getLogger("ashyq.paid")
 
 DEMO_BOOK_FILE = "paid_reports.demo.json"
 MAX_QUOTES = 5_000
+IDEMPOTENCY_KEY_RE = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
+POLL_AFTER_S = 15  # Retry-After of a 202 (payment seen, report being made)
+
+# What a server that sells nothing answers to POST /api/reports: shaped like a quote, never payable.
+SAMPLE: dict[str, Any] = {
+    "sample": True, "payable": False, "status": "sample", "detail": "payment_required",
+    "note": "SAMPLE ONLY: this server is a read-only replay or demo and sells nothing. There is no nonce, no "
+            "address and no link to pay. A server run with PAID_REPORTS=1 answers the same request with a real "
+            "quote: a fresh address of its watch-only wallet, the memo and a ZIP 321 link.",
+    "nonce": None, "amount_zat": pr.PRICE_ZAT, "amount_zec": "0.001", "address": None, "memo": None,
+    "zip321": None, "uri": None, "expires_at": None,
+    "memo_format": "AQ1 RPT <campaign> <lang> <nonce>",
+    "fields": ["nonce", "amount_zat", "amount_zec", "address", "memo", "zip321", "expires_at"],
+}
+
+
+def iso(ts: float) -> str:
+    return datetime.fromtimestamp(ts, timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
+
+
+def zec_text(zat: int) -> str:
+    return f"{zat / 100_000_000:.8f}".rstrip("0").rstrip(".")
+
+
+def memo_of(row: dict[str, Any], nonce: str) -> str:
+    """The memo that pays for a book row (a report, a brief or a ZCG review)."""
+    kind, slug, lang, pid = pr._what(row)
+    if kind == "zcg":
+        return pr.zcg_memo(lang, nonce)
+    if kind == "brief":
+        return pr.brief_memo(slug, int(pid), lang, nonce)
+    return pr.report_memo(slug, lang, nonce)
+
+
+def payment_info(nonce: str, *, amount_zat: int, memo: str, address: str | None, expires: float | None,
+                 now: float, extra: dict[str, Any] | None = None) -> dict[str, Any]:
+    """The body of a 402: what to pay, where, with which memo, until when. No txid, no client address."""
+    from core.zip321 import payment_uri
+
+    uri = payment_uri(address, amount_zat, memo) if address else None
+    out = {"detail": "payment_required", "nonce": nonce, "amount_zat": amount_zat, "amount_zec": zec_text(amount_zat),
+           "address": address, "memo": memo, "zip321": uri, "uri": uri,
+           "expires_at": iso(expires) if expires is not None else None,
+           "expires_in_s": max(0, int(expires - now)) if expires is not None else None,
+           "poll": f"/api/reports/{nonce}"}
+    return out | (extra or {})
+
+
+def _quote_what(q: dict[str, Any]) -> tuple:
+    return (q.get("kind") or "report", q["campaign"], q["lang"], q.get("proposal"))
+
+
+def report_resource(book: dict[str, Any], nonce: str, quote: dict[str, Any] | None = None, *,
+                    now: float | None = None) -> tuple[int, dict[str, Any], dict[str, str]] | None:
+    """(HTTP status, body, headers) of ``GET /api/reports/<nonce>``; None for a nonce never quoted or paid.
+
+    402 while unpaid (quoted, expired, underpaid: the payment info), 202 once the payment is seen (waiting for
+    a confirmation, paid, held by the daily cap), 200 with the report once delivered, 409 when the nonce was
+    paid for another product than it was quoted for, paid twice for different products, or names no campaign
+    or proposal of this fund (kept, no report)."""
+    n = pr.normalize_nonce(nonce)
+    if n is None:
+        return None
+    now = time.time() if now is None else now
+    v = pr.public_view(book, n)
+    row = (book.get("reports") or {}).get(n)
+    conflicts = sum(1 for p in (book.get("payments") or {}).values()
+                    if isinstance(p, dict) and p.get("nonce") == n and p.get("status") == "conflict")
+    if v is None:
+        if quote is None:
+            return None
+        expired = now > quote["expires"]
+        return 402, payment_info(n, amount_zat=quote["amount_zat"], memo=quote["memo"], address=quote["address"],
+                                 expires=quote["expires"], now=now,
+                                 extra=_quote_fields(quote) | {"status": "expired" if expired else "quoted"}), {}
+    if quote is not None and row is not None and _quote_what(quote) != pr._what(row):
+        return 409, {"detail": "conflict", "nonce": n, "status": "conflict",
+                     "reason": "the nonce was paid for another product than it was quoted for"}, {}
+    st = v["status"]
+    if st == "delivered":
+        return 200, v | ({"conflicting_payments": conflicts} if conflicts else {}), {}
+    if conflicts or st in ("unknown_campaign", "unknown_proposal"):
+        return 409, v | {"detail": "conflict", "conflicting_payments": conflicts}, {}
+    if st == "underpaid":
+        missing = int(v.get("missing_zat") or 0)
+        return 402, v | payment_info(n, amount_zat=missing, memo=memo_of(row, n),
+                                     address=(quote or {}).get("address"), expires=None, now=now), {}
+    return 202, v, {"Retry-After": str(POLL_AFTER_S)}
+
+
+def _quote_fields(q: dict[str, Any]) -> dict[str, Any]:
+    out = {"kind": q.get("kind") or "report", "campaign": q["campaign"], "lang": q["lang"],
+           "network": q.get("network"), "coin": pr.coin_name(q.get("network") or "test")}
+    if q.get("proposal") is not None:
+        out["proposal"] = q["proposal"]
+    return out
 
 
 def _num(env: dict[str, str], name: str, default: float) -> float:
@@ -75,6 +180,7 @@ class PaidReports:
         self.wake = threading.Event()
         self.stopping = False
         self.quotes: dict[str, dict[str, Any]] = {}  # nonce -> campaign, lang, address, memo, client, expires
+        self.idem: dict[tuple[str, str], tuple[tuple, str]] = {}  # (client, Idempotency-Key) -> (request, nonce)
         self.last_error: str | None = None
         self.last_pass: float | None = None
 
@@ -111,6 +217,9 @@ class PaidReports:
         for n, q in list(self.quotes.items()):
             if now > q["expires"] + 86_400:
                 del self.quotes[n]
+        for k, (_, n) in list(self.idem.items()):
+            if n not in self.quotes:
+                del self.idem[k]
 
     def quote(self, slug: str, lang: str, client: str, proposal: int | None = None) -> dict[str, Any]:
         if not self.enabled:
@@ -138,8 +247,52 @@ class PaidReports:
             q = pr.quote(slug, lang, address, int(book.get("price_zat") or pr.PRICE_ZAT), proposal=proposal)
             self.quotes[q["nonce"]] = {"campaign": slug, "lang": lang, "address": address, "memo": q["memo"],
                                        "amount_zat": q["amount_zat"], "client": client, "expires": now + self.ttl,
-                                       "kind": q["kind"], "proposal": proposal}
+                                       "kind": q["kind"], "proposal": proposal, "network": q["network"]}
         return q | {"expires_in_s": int(self.ttl), "demo": self.demo, "min_conf": self.min_conf}
+
+    def create(self, slug: str, lang: str, client: str, proposal: int | None = None,
+               idempotency_key: str | None = None) -> tuple[dict[str, Any], bool]:
+        """The body of a 402 for a new quote (``POST /api/reports``), and whether it repeats an earlier one.
+
+        With an ``Idempotency-Key`` the same client sending the same request again gets the same quote back
+        (no second nonce, no second slot); the same key with another request is a 409."""
+        if not self.enabled:
+            raise BackendError(404, "paid_reports_off")
+        request = (slug, lang, proposal)
+        if idempotency_key is not None:
+            if not IDEMPOTENCY_KEY_RE.match(idempotency_key):
+                raise BackendError(422, "bad_idempotency_key")
+            with self.lock:
+                hit = self.idem.get((client, idempotency_key))
+                q = self.quotes.get(hit[1]) if hit else None
+            if hit and hit[0] != request:
+                raise BackendError(409, "idempotency_key_reused")
+            if q is not None:
+                return self._info(hit[1], q), True
+        n = self.quote(slug, lang, client, proposal)["nonce"]
+        with self.lock:
+            if idempotency_key is not None:
+                self.idem[(client, idempotency_key)] = (request, n)
+            q = self.quotes[n]
+        return self._info(n, q), False
+
+    def _info(self, n: str, q: dict[str, Any]) -> dict[str, Any]:
+        now = self.clock()
+        return payment_info(n, amount_zat=q["amount_zat"], memo=q["memo"], address=q["address"], expires=q["expires"],
+                            now=now, extra=_quote_fields(q) | {"status": "expired" if now > q["expires"] else "quoted",
+                                                              "demo": self.demo, "min_conf": self.min_conf,
+                                                              "sample": False, "payable": True})
+
+    def resource(self, nonce: str) -> tuple[int, dict[str, Any], dict[str, str]] | None:
+        """``GET /api/reports/<nonce>`` (:func:`report_resource`) with the quote this server holds in memory."""
+        n = pr.normalize_nonce(nonce)
+        if n is None:
+            return None
+        book = self._book() if self.enabled else pr.load_book(pr.book_path())
+        out = report_resource(book, n, self.quotes.get(n) if self.enabled else None, now=self.clock())
+        if out is not None and self.enabled:
+            out[1]["demo"] = self.demo
+        return out
 
     def _address(self) -> str:
         if self.demo:
@@ -176,6 +329,19 @@ class PaidReports:
         return b | {"demo": self.demo, "price_zat": int(book.get("price_zat") or pr.PRICE_ZAT),
                     "daily_cap_cents": self.cap_cents, "spent_today_cents": self.spent_today(book),
                     "cap_reached": self.cap_reached(book), "model": self.ai.name}
+
+    def payback(self) -> dict[str, Any]:
+        """The payback line (tools.paidreport.payback): from this server's own book when it sells reports (at
+        INFERENCE_USD_PER_ZEC, if set), else from the committed public record; 404 if neither exists."""
+        from tools import paidreport as tp
+
+        if self.enabled:
+            return tp.public_books(self._book(), usd_per_zec=self.usd_per_zec())["payback"] | {
+                "demo": self.demo, "books": "live"}
+        d = tp.load_public()
+        if d is None:
+            raise BackendError(404, "not_found")
+        return d["payback"] | {"books": "record"}
 
     def simulate(self, nonce: str) -> dict[str, Any]:
         """DEMO DATA only: the quoted payment appears in the MockChain's mempool; the watcher confirms it."""
