@@ -23,3 +23,7 @@ docs/pipeline/logs/
 .coverage
 
 dist/
+
+# AI helper usage counter (python -m tools explain --cost): counts only, local to this machine
+data/inference_usage.json
+data/.usage-*

@@ -1,0 +1,21 @@
+{
+ "_comment": "Draft: the fund pays for the plain-language helper's AI inference only if donors vote yes (docs/AI_HELPER.md). With the overpay backend the money buys Overpay credits, loaded in ZEC at https://overpay.com/credits/load (at least $1); each call is then charged per token from those credits. Same shape as the fund file's 'campaigns' and 'drafts': copy both into the fund file, replace the PLACEHOLDER with the ZEC address that page shows for the load, set amount_zat from 'python -m tools explain --cost', then publish with 'python infra/live.py propose --draft 90'. Not published anywhere yet.",
+ "campaign": {
+  "slug": "ai-helper",
+  "title_kk": "Түсіндіретін көмекшінің AI шығыны",
+  "title_ru": "Расходы помощника-объяснителя на ИИ",
+  "title_en": "AI cost of the plain-language helper",
+  "address": "auto",
+  "goal_zat": 10000000
+ },
+ "draft": {
+  "id": 90,
+  "campaign_slug": "ai-helper",
+  "title_kk": "Көмекшінің осы айдағы AI шығынын төлеу",
+  "title_ru": "Оплатить ИИ помощника за этот месяц",
+  "title_en": "Pay for the helper's AI inference this month",
+  "amount_zat": 5000000,
+  "recipient": "Overpay credits for the helper's AI inference, loaded in ZEC at overpay.com/credits/load; ZEC address: PLACEHOLDER (replace with the address that page shows before publishing)",
+  "quorum_bps": 2000
+ }
+}

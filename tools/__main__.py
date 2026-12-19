@@ -9,7 +9,7 @@
   docs      every command, path, link and anchor in the docs exists; numbers match
   promises  no overclaims ("fully anonymous", "untraceable", "guaranteed") in docs, page and bot texts
   ask       offline Zcash and fund helper (no language model): ask "question" [--lang kk|ru|en], ask --eval
-  explain   a campaign's audit in 4-6 plain sentences (kk/ru/en): explain <slug> --lang ru [--llm]
+  explain   a campaign's audit in 4-6 plain sentences (kk/ru/en): explain <slug> --lang ru [--llm | --backend overpay]; --cost: AI helper cost vs the fund
   crosscheck  audit rows vs a transaction list from your own wallet (zecd JSON or the fork's journal CSV): MATCH/MISMATCH per txid
   export    auditor pack of a campaign (ledger.csv, proposals.csv, balance_check.json, manifest.json): export <slug> --format zip; --verify <zip>
   poster    printable A4 poster for a campaign (kk/ru, QR, how to check the books): poster <slug> --url URL
