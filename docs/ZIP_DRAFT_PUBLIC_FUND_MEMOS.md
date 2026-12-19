@@ -932,7 +932,7 @@ the same text). Checked by `tests/test_memo_vectors.py`.
 7. **Vote cost.** Each vote is a separate transaction with a fee. Batching or a cheaper signal
    would need a different design.
 8. **Review period and veto.** ZIP 1016 has a review period before voting and a key-holder veto.
-   Neither is a field of a proposal here yet; a fund can only lengthen the voting time. TODO: add
+   Neither is a field of a proposal here yet; a fund can only lengthen the voting time. Planned: add
    both as optional proposal fields (entering the digest only when set) once the reference
    implementation reads them, with vectors.
 9. **Ordering inside a block.** Txid order lets a mempool copier win once (Security

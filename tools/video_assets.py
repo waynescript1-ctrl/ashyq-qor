@@ -15,6 +15,7 @@ long as its voice, the pictures are trimmed or hold their last frame.
 from __future__ import annotations
 
 import argparse
+import os
 import re
 import shutil
 import subprocess
@@ -28,7 +29,8 @@ ROOT = Path(__file__).resolve().parent.parent
 SRT_DIR = ROOT / "docs" / "video"
 DIST = ROOT / "dist"
 CAPTURE = DIST / "capture"
-DEFAULT_ASSETS = Path(r"C:\Users\wayne\Desktop\funpay лоты и заработок\ХАКАТОН\ZCASH\VIDEO_INTRO")
+# Narration and intro footage live outside the repo; point ASHYQ_VIDEO_ASSETS (or --assets) at them.
+DEFAULT_ASSETS = Path(os.environ.get("ASHYQ_VIDEO_ASSETS") or (ROOT.parent / "VIDEO_INTRO"))
 MAX_LINE, MAX_LINES, MAX_CPS, MIN_DUR = 42, 2, 17.0, 1.0
 LEAD_IN, TAIL = 0.2, 0.3  # silence at the start and end of a slot
 LANGS = {"en": 0, "kk": 1, "ru": 2}

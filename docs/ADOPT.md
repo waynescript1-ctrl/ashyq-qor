@@ -63,7 +63,7 @@ flagged `over_milestone`. The grant's text, disclosure and milestones are pinned
 SHA-256 before voting, so a later edit shows as `anchor_mismatch`. Voters who lack time can buy a
 pre-vote brief of one proposal ([OVERPAY.md](OVERPAY.md)).
 
-TODO: a review period before voting and a veto by key holders (both in ZIP 1016) are not proposal
+Not yet supported: a review period before voting and a veto by key holders (both in ZIP 1016) are not proposal
 fields yet; until they are, a round can only lengthen its voting time (`--hours`).
 
 ## Recipe 4: a DAO's treasury (`grants`, run by its members)

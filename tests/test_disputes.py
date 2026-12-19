@@ -177,6 +177,26 @@ def test_late_dispute_is_ignored():
     assert DISPUTED not in t.flags
 
 
+def test_dispute_naming_another_campaign_is_ignored():
+    """Attack: a donor of another fund sends a DISPUTE whose memo names that fund but this proposal's number."""
+    p = proposal()
+    t = run(base(p) + [dispute(3, PAY1 + 1, slug="other-fund"), dispute(1, PAY1 + 2)], p)
+    assert memo_status(t) == [("dispute", CODES[3], "wrong_campaign"), ("dispute", CODES[1], "counted")]
+    assert t.disputes["payouts"][0]["disputed_zat"] == ZEC and DISPUTED not in t.flags
+
+
+def test_dispute_of_a_proposal_that_does_not_exist_holds_nothing():
+    """Attack: a dispute names a proposal id the fund never published; it holds no payout and says why."""
+    from core.disputes import own_disputes
+
+    p = proposal()
+    rows = base(p, PAY2) + [dispute(1, PAY1 + 1, pid=9)]
+    t = run(rows, p)
+    assert t.spent_zat == ZEC and t.disputes["memos"] == [] and DISPUTED not in t.flags
+    mine = own_disputes([p], rows, TIP, CODES[1], None, {SLUG: rule()})
+    assert [(m["proposal_id"], m["status"]) for m in mine] == [(9, "unknown_proposal")]
+
+
 def test_many_small_donors_stay_below_a_weight_threshold():
     """Attack: dispute spam from many tiny donations. The threshold is weight, not a count of codes."""
     p = proposal()
