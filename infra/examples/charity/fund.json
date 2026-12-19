@@ -1,0 +1,14 @@
+{
+ "_comment": "Made by python -m tools newfund, preset 'simple' (a simple open fund: donations in, receipts out, no voting), network test. Load it with FUND_FILE. address 'auto' = a fresh address of the fund's watch-only wallet.",
+ "campaigns": [
+  {
+   "slug": "paws-almaty",
+   "title_kk": "Алматы мысықтары",
+   "title_ru": "Кошки Алматы",
+   "title_en": "Paws of Almaty",
+   "address": "auto",
+   "goal_zat": 500000000
+  }
+ ],
+ "proposals": []
+}

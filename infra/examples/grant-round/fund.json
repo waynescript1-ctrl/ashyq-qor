@@ -1,0 +1,43 @@
+{
+ "_comment": "Made by python -m tools newfund, preset 'grants' (a grant round: donors vote on each grant for a week, quorum 20%, paid in milestones, with a conflict-of-interest disclosure), network test. Load it with FUND_FILE. address 'auto' = a fresh address of the fund's watch-only wallet. 'drafts' are not shown until published: python infra/live.py propose --draft 1 --hours 168 sets the deadline and pins the text on chain.",
+ "campaigns": [
+  {
+   "slug": "grants-q1",
+   "title_kk": "Community grants Q1",
+   "title_ru": "Community grants Q1",
+   "title_en": "Community grants Q1",
+   "address": "auto",
+   "goal_zat": 0
+  }
+ ],
+ "proposals": [],
+ "drafts": [
+  {
+   "id": 1,
+   "campaign_slug": "grants-q1",
+   "title_kk": "Бірінші ұсыныс (ауыстырыңыз)",
+   "title_ru": "Первое предложение (замените)",
+   "title_en": "First proposal (replace me)",
+   "amount_zat": 10000000,
+   "recipient": "who is paid and how to check them (replace me)",
+   "quorum_bps": 2000,
+   "disclosure_kk": "",
+   "disclosure_ru": "",
+   "disclosure_en": "",
+   "milestones": [
+    {
+     "title_kk": "Бірінші кезең",
+     "title_ru": "Первый этап",
+     "title_en": "First milestone",
+     "amount_zat": 6000000
+    },
+    {
+     "title_kk": "Екінші кезең",
+     "title_ru": "Второй этап",
+     "title_en": "Second milestone",
+     "amount_zat": 4000000
+    }
+   ]
+  }
+ ]
+}
