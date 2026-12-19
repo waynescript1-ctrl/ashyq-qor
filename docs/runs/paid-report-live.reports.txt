@@ -1,0 +1,42 @@
+nonce: 4YE739S9HN
+campaign: auyl-mektep
+lang: ru
+status: delivered
+paid_zat: 100000
+extra_zat: 0
+created_at: 2026-12-19T07:41:51+00:00
+price_zat: 100000
+source: model
+note: reworded by Overpay AI Inference (openai/gpt-5-mini) at overpay.com; every number, txid, donor code and verdict checked against the template
+backend: overpay
+as_of_height: 4761691
+delivered_at: 2026-12-19T07:42:04+00:00
+charged_cents: 0.332
+
+Проект «Книги для сельской школы». Собрано 0 ZEC, пожертвований: 0, учтены блоки до 4761691. Пока ничего не потрачено и предложений на трату нет. Остаток 0 ZEC пересчитан по данным кошелька только для просмотра: пройдено проверок 8 из 8. Если хотите проверить сами — добавьте опубликованный ключ просмотра в кошелёк только для просмотра и запустите: python -m core.audit verify --ufvk KEY --birthday H --api URL.
+
+----
+nonce: G56R5D61RF
+campaign: baspana-almaty
+lang: kk
+status: delivered
+paid_zat: 100000
+extra_zat: 0
+created_at: 2026-12-19T07:43:24+00:00
+price_zat: 100000
+source: model
+note: reworded by Overpay AI Inference (openai/gpt-5-mini) at overpay.com; every number, txid, donor code and verdict checked against the template
+backend: overpay
+as_of_height: 4761695
+delivered_at: 2026-12-19T07:43:42+00:00
+charged_cents: 0.5622
+
+Қарапайым тілмен:
+
+- Алматыдағы жануарлар баспанасына азық үшін 0,0502 ZEC жиналды, қайырмалылық саны: 2, 4761695 блокқа дейін есептелді (оның 0,0002 ZEC дауыстармен келді).
+- 0,0302 ZEC жұмсалды: 0,0301 ZEC — төленді (түбіртек: run 2: 30 kg dry food, invoice 12); 0,0001 ZEC — ұсыныс мәтіндерін желіде бекіту үшін комиссия.
+- Жұмсау ұсыныстары әзірге жоқ.
+- Қалғаны 0,02 ZEC — бұл тек қарауға арналған әмияннан қайта есептелді: 8 тексерудің 8 өтті.
+- Өзіңіз тексергіңіз келсе: жарияланған қарау кілтін тек қарауға арналған әмиянға қосып, python -m core.audit verify --ufvk KEY --birthday H --api URL командасын іске қосыңыз.
+
+----

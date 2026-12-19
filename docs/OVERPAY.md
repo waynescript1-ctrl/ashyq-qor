@@ -20,7 +20,7 @@ with a foreign memo and no campaign.
 or `POST /api/v1/merchant_credits/load/zcash` for one load, mainnet only). Sending earned ZEC there from a
 spending wallet is a manual step; this service does not move money, and testnet TAZ cannot buy credits.
 
-## Live run (needs the wallets running; not run yet)
+## Live run (needs the wallets running)
 
     python infra/wsl_wallets.py --set run2 up
     export CHAIN=zecd ZECD_URL=http://127.0.0.1:18272/ FUND_FILE=infra/fund2.json   # RPC password as for the API
@@ -42,10 +42,23 @@ testnet TAZ has no price, the rate values it as if it were ZEC.
 | Whole flow, all rules | MockChain + a stubbed Overpay order API (`tests/test_paid_report.py`) | passes, no network |
 | Report path with real inference | `python -m tools paidreport demo --backend overpay`: MockChain payment (DEMO DATA), real Overpay order | delivered, guard passed, 0.3986 cents |
 | Overpay charge reading | 3 earlier live orders read back (GET only) | captured 0.4761, 0.3458, 0.46 cents of 5 authorized |
-| Live testnet payment into watch2 | the commands above | not run yet |
+| Live testnet payment into watch2 | the commands above, 19 Dec 2026 | 2 paid, 2 delivered, guard passed; 0.332 and 0.5622 cents ([record](runs/paid-report-live.reports.txt), [books](runs/paid-report-live.books.txt)) |
 
 Measured: one report costs about 0.35 to 0.48 US cents of inference (gpt-5-mini, about 2,000 tokens,
 most of them reasoning). At 0.001 ZEC per report the service pays for its own inference at any ZEC price
 above about $5. Before 2026-12-19 `explain --cost` showed "charged 0": the charge is a fraction of a cent
 and was truncated to an integer. It is now read from `captured_cents` as a decimal;
 `python -m tools explain --cost --from-overpay` shows the account's own figures next to the local counter.
+
+## Live record, 19 Dec 2026 (public testnet)
+
+Two payments of 0.001 TAZ from the donor wallet to fresh addresses of the fund2 watch-only wallet, one
+confirmation each, then the report delivered within about 15 seconds:
+
+| Nonce | Campaign, language | Payment txid | Overpay charge |
+|---|---|---|---|
+| 4YE739S9HN | auyl-mektep, ru | d545601f44624023f624a58b2ccbcfcf58f5ad82ad4a58398f878d840d263bb2 | 0.332 cents |
+| G56R5D61RF | baspana-almaty, kk | 616df6ee3ff3932a86700bb6646906c71bf4132a521e93e7022c1df7f4b7d2ed | 0.5622 cents |
+
+Revenue 0.002 TAZ against 0.8942 cents of inference: at any ZEC price above about $4.50 the reports pay for
+their own AI. TAZ has no market value, so "self-funding" here is arithmetic, not earned money.
