@@ -53,6 +53,7 @@ The site is a static replay of recorded testnet data, marked as a replay: no liv
 - **First mainnet sale, 19 Dec 2026:** tx [`5161a2d6…7a2a`](https://cipherscan.app/tx/5161a2d699a5d9675fe9c0009a7040bcb2d60164bd5b2909ca93032aa58e7a2a), block 3,693,463; the receive-only service delivered the report 15 seconds later on its own, for 0.4466 cents of AI.
 - **Every number checked:** a fact guard keeps the model's wording only if it keeps every number, txid and verdict of the audit; otherwise the template text goes out ([OVERPAY.md](docs/OVERPAY.md)).
 - **Public books:** [#/books](https://ashyq-qor.pages.dev/#/books) compares ZEC in with cents of AI out, per order and per day; a report pays for its AI above about $5.60 per ZEC, the worst measured campaign report ([ADOPTER_VALUE.md](docs/ADOPTER_VALUE.md)).
+- **HTTP 402 for machines:** `POST /api/reports` answers 402 Payment Required with nonce, amount, a fresh address, memo, ZIP 321 link and expiry; the same URL per nonce turns 200 with the report once paid, and a second order of identical data reuses the text at AI cost 0 ([OVERPAY.md](docs/OVERPAY.md#http-402-payment-required)).
 
 > **What is proven, and what is not.**
 > *Proven:* on public testnet, a fresh fund's books recount from its viewing key (<!--n:live2_status-->AUDIT PASS 8/8 on a fresh fund (19 Dec 2026)<!--/n-->, [LIVE_RUN.md](docs/LIVE_RUN.md)) and a quarterly round passes 14/14; on mainnet, one paid report was sold and delivered by the server on its own.

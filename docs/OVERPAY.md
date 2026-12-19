@@ -117,6 +117,62 @@ paid reports wait ("held") until the next day; `python -m tools paidreport serve
 On `CHAIN=mock` everything is DEMO DATA in a separate book file, and only there a "Simulate payment" button
 stands in for the wallet. Off in the public demo (read-only).
 
+## HTTP 402 Payment Required
+
+The same sale for a program instead of a page: one request, one answer that says what to pay.
+
+    curl -si -X POST http://127.0.0.1:8000/api/reports -H 'content-type: application/json' \
+         -H 'Idempotency-Key: order-7f3a' -d '{"campaign": "auyl-mektep", "lang": "ru"}'
+    # HTTP/1.1 402 Payment Required
+    # Location: /api/reports/4YE739S9HN
+    # {"status": "quoted", "nonce": "4YE739S9HN", "amount_zat": 100000, "amount_zec": "0.001",
+    #  "address": "<fresh address of the watch-only wallet>", "memo": "AQ1 RPT auyl-mektep ru 4YE739S9HN",
+    #  "zip321": "zcash:...?amount=0.001&memo=...", "expires_at": "2026-12-20T11:00:00Z", ...}
+
+`GET /api/reports/new?campaign=&lang=[&proposal=]` gives the same for clients that can only GET. The quote is
+the one `paidreport quote` and `POST /api/paid-reports/quote` make (same price, memo, a fresh address of the
+watch-only wallet, the same expiry, pending limit and daily cap). Then poll `GET /api/reports/<nonce>`:
+
+| Status | When | Body |
+|---|---|---|
+| 402 Payment Required | quoted, expired (a late payment with the memo is still delivered), underpaid | the payment info; underpaid: the missing amount with the same memo |
+| 202 Accepted, `Retry-After: 15` | payment seen: waiting for a confirmation, paid, held by the daily cap | the status |
+| 200 OK | delivered | the report, as before |
+| 409 Conflict | the nonce was paid for another product than quoted, paid twice for different products before delivery, or names no campaign or proposal of this fund (kept, no report) | the status |
+| 404 | never quoted on this server and never paid | `not_found`, the same for a malformed nonce |
+
+Rules: quote creation is rate-limited (`quote`: 10 a minute per client; 5 in the public demo) on top of the
+3 pending quotes per client; 503 `daily_cap_reached` once the day's AI cap is spent. An `Idempotency-Key`
+header (1 to 64 of `A-Z a-z 0-9 _ -`) returns the same quote for the same request from the same client,
+without a second nonce or slot; the same key with another request is 409 `idempotency_key_reused`. No answer
+carries a txid, the client's address, a viewing key or an API key. A server that sells nothing (the replay, the
+public demo, the static snapshot, `PAID_REPORTS` off) answers 402 with a labelled sample: `sample: true`,
+`payable: false`, no nonce, no address, no link. Code: `api/paidreports.py`; tests: `tests/test_http_402.py`.
+
+## Same data, reused
+
+A report says the same thing for every buyer as long as its input is the same. Each product's maker computes
+a snapshot, sha256 of exactly what it would send to the model (campaign report: the audit's template
+sentences; brief: the summary and the verbatim tail; ZCG review: the same of the replay). A paid order whose
+product, campaign, language and snapshot match an order already delivered with the model's text gets that
+text again: no model call, AI cost 0 (so the daily cap does not hold it), the note "same data, reused" on the
+report and on its row in `#/books`, where its margin is the whole price. A new donation, block or vote changes
+the input, so the next order is a new call. A template text is not reused (the next order gives the model
+another chance). Which earlier order it came from is kept in the private book only. Tested in
+`tests/test_payback_and_reuse.py`.
+
+## Payback line
+
+The front page and `#/books` show one line from the public books (`payback` in the export,
+`GET /api/paid-reports/payback`): mainnet ZEC received (and its USD value at a price), testnet coins apart
+and never valued, against every cent of AI paid to Overpay, testnet orders included (that money was real);
+then "self-funding since <time>" (the order from which revenue has covered the AI cost), "not yet", or, when
+mainnet ZEC came in but no dated price is stored, the ZEC price above which it pays for its AI; and the day of
+the books with the last recorded payment time. No price is guessed: a price is used only from the record's
+`usd_per_zec` (or `INFERENCE_USD_PER_ZEC` on a live server) or from a dated price file (`USD_RATE_FILE` in `tools/paidreport.py`) with the day
+it was read; none is committed, so the committed record says: 0.001 ZEC against 3.4785 cents, it covers its AI
+above $34.78 per ZEC.
+
 ## Public books (`#/books`)
 
 The page `#/books` shows the service's own accounts so anyone can check whether it pays for its AI: per
