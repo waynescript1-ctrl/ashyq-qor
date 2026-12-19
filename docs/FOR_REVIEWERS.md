@@ -92,7 +92,7 @@ The dotted arrows are outside the server: the wallets hold spending keys, and th
 
 **What does the viewing key reveal, and what not?** It shows every donation, vote and spend of the fund's account, with amounts and memos, forever; it cannot spend and cannot be revoked. It does not show who the donor is or their other payments. See [TRUST.md](TRUST.md#the-cost-of-transparency) and `tests/unit/test_audit.py::test_read_ufvk_refuses_non_viewing_keys`.
 
-**Can the fund operator steal?** Yes: the operator holds the spending key, and a spend that ignores a vote is only flagged. The flag, the amount and the memo are public, so it is caught, not prevented. Threshold custody is a design note only ([FUTURE_FROST.md](FUTURE_FROST.md)). See `tests/unit/test_governance.py::test_spend_flags`.
+**Can the fund operator steal?** Yes: the operator holds the spending key, and a spend that ignores a vote is only flagged. The flag, the amount and the memo are public, so it is caught, not prevented. On demo data a payout needs 2 of 3 treasurers' FROST authorization, but the on-chain spend is still one key ([FROST.md](FROST.md)). See `tests/unit/test_governance.py::test_spend_flags`.
 
 **What stops a fake donor or a double vote?** Weight counts only confirmed donations. A vote must reveal the next key of the donor's hash chain, so a copied or forged key is ignored. The reasoning is in [THREAT_MODEL.md](THREAT_MODEL.md#governance-donors-decide) (G1 to G4). Tests: `tests/unit/test_governance.py::test_copied_key_is_ignored`, `::test_forged_key_is_rejected`, `::test_weight_counts_repeated_code_and_ignores_unconfirmed`.
 

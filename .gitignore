@@ -32,3 +32,6 @@ data/paid_reports.json
 # pip install -e . / python -m build
 *.egg-info/
 /build/
+
+# FROST signer build output (cargo build in tools/frost)
+tools/frost/target/
