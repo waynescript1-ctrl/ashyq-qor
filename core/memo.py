@@ -5,7 +5,10 @@ Spend:     ``AQ1|<campaign_slug>|OUT|<receipt text>``
            ``AQ1|<campaign_slug>|OUT|P<proposal_id>|<receipt text>`` (spend under an approved proposal)
            ``AQ1|<campaign_slug>|OUT|P<proposal_id>|M<n>|<receipt text>`` (milestone n of it; the
            ``M<n>|`` label stays in the text here, core/governance.py reads it)
-Vote:      ``AQ1|<campaign_slug>|VOTE|P<proposal_id>|<donor_code>|<yes|no|abstain>|<level>.<vote_key>``
+           Any spend's receipt may end with the word ``SEAL:<seal txid>:<manifest root>``: the Mör seal of the last
+           reporting period's public outputs (campaign rule ``payout_needs_period_seal``, docs/SEALING.md;
+           :func:`period_seal_word`, :func:`parse_period_seal`)
+Vote:     ``AQ1|<campaign_slug>|VOTE|P<proposal_id>|<donor_code>|<yes|no|abstain>|<level>.<vote_key>``
 Anchor:    ``AQ1|<campaign_slug>|PROP|P<proposal_id>|<sha256 hex of the proposal>`` (sent by the fund)
 Veto:      ``AQ1|<campaign_slug>|VETO|P<proposal_id>|<sha256 hex of the reason>`` (sent by the fund)
 Report:    ``AQ1|<campaign_slug>|RPT|P<proposal_id>|M<n>|<sha256 hex of the milestone report>`` (sent by the fund)
@@ -60,6 +63,8 @@ DISPUTE_REASONS = ("not_delivered", "poor_quality", "over_paid", "wrong_recipien
 RESOLUTIONS = ("uphold", "reverse")  # uphold: the payout stands, the hold lifts; reverse: the disputers are right
 NO_SEAL = "none"
 _SEAL_FIELD_RE = re.compile(r"^MOR1:([0-9a-f]{64}):([0-9a-f]{64})$")
+PERIOD_SEAL_MARK = "SEAL"  # the last word of a spend's receipt: SEAL:<seal txid>:<manifest root>
+_PERIOD_SEAL_RE = re.compile(r"(?:^|[ \t])SEAL:([0-9a-f]{64}):([0-9a-f]{64})$")
 SEP = "|"
 _ASCII_WS = " \t"
 _DIGEST_RE = re.compile(r"^[0-9a-f]{64}$")
@@ -156,17 +161,18 @@ def _clean_text(text: str) -> str:
     return " ".join(text.replace("\x00", "").split())
 
 
-def _fit(prefix: str, text: str, truncate: bool) -> str:
-    memo = prefix + text
+def _fit(prefix: str, text: str, truncate: bool, suffix: str = "") -> str:
+    """``prefix + text + suffix`` within the memo field; with ``truncate`` only ``text`` is cut."""
+    memo = prefix + text + suffix
     if len(memo.encode("utf-8")) <= MEMO_MAX_BYTES:
         return memo
     if not truncate:
         raise MemoError(f"memo is {len(memo.encode('utf-8'))} bytes; the limit is {MEMO_MAX_BYTES}")
-    budget = MEMO_MAX_BYTES - len(prefix.encode("utf-8"))
+    budget = MEMO_MAX_BYTES - len(prefix.encode("utf-8")) - len(suffix.encode("utf-8"))
     if budget < 0:
         raise MemoError("memo prefix alone exceeds the limit")
     cut = text.encode("utf-8")[:budget].decode("utf-8", errors="ignore")
-    return prefix + cut.rstrip()
+    return prefix + (cut.rstrip() + suffix).lstrip()
 
 
 def validate_slug(slug: str) -> str:
@@ -193,15 +199,35 @@ def parse_proposal_id(value: str | int) -> int:
     return int(m.group(1))
 
 
+def period_seal_word(seal_txid: str, manifest_root: str) -> str:
+    """``SEAL:<seal txid>:<manifest root>``, lower-case hex: the word a payout's receipt ends with under the campaign
+    rule ``payout_needs_period_seal`` (the Mör seal of the last ended period's public outputs, docs/SEALING.md)."""
+    txid, root = str(seal_txid).strip().lower(), str(manifest_root).strip().lower()
+    if not (_DIGEST_RE.match(txid) and _DIGEST_RE.match(root)):
+        raise MemoError("seal txid and manifest root must be 64 hex characters each")
+    return f"{PERIOD_SEAL_MARK}:{txid}:{root}"
+
+
+def parse_period_seal(receipt: str | None) -> tuple[str, str] | None:
+    """``(seal txid, manifest root)`` when the receipt's LAST word is ``SEAL:<64 hex>:<64 hex>`` (lower-case hex,
+    after a space or tab, or the whole receipt); otherwise None. A ``SEAL:`` word anywhere else is plain text."""
+    m = _PERIOD_SEAL_RE.search((receipt or "").rstrip(_ASCII_WS + "\r\n\x00"))
+    return (m.group(1), m.group(2)) if m else None
+
+
 def spend_memo(
     campaign_slug: str, receipt_text: str, *, proposal_id: int | None = None, milestone: int | None = None,
-    truncate: bool = False,
+    truncate: bool = False, period_seal: tuple[str, str] | None = None,
 ) -> str:
-    """``AQ1|<slug>|OUT|[P<id>|[M<n>|]]<receipt>``; a milestone needs a proposal."""
+    """``AQ1|<slug>|OUT|[P<id>|[M<n>|]]<receipt>[ SEAL:<txid>:<root>]``; a milestone needs a proposal.
+
+    ``period_seal``: ``(seal txid, manifest root)`` appended as the receipt's last word (:func:`period_seal_word`);
+    with ``truncate`` the receipt is cut, never the seal word."""
     validate_slug(campaign_slug)
     text = _clean_text(receipt_text)
     if not text:
         raise MemoError("a spend memo needs a receipt text")
+    suffix = " " + period_seal_word(*period_seal) if period_seal is not None else ""
     parts = [PREFIX, campaign_slug, SPEND_MARK]
     if proposal_id is not None:
         parts.append(f"P{parse_proposal_id(proposal_id)}")
@@ -210,7 +236,7 @@ def spend_memo(
                 or not 1 <= milestone <= 99:
             raise MemoError("milestone must be 1..99 and needs a proposal id")
         parts.append(f"M{milestone}")
-    return _fit(SEP.join((*parts, "")), text, truncate)
+    return _fit(SEP.join((*parts, "")), text, truncate, suffix)
 
 
 def vote_memo(campaign_slug: str, proposal_id: int, donor_code: str, choice: str, level: int, vote_key: str) -> str:
