@@ -11,6 +11,9 @@ How the governance ideas for Zcash voting map onto this repository. "Not yet" me
 | Membership voting for local communities | Partly: members are the donors of one campaign (a donor code with a counted donation). Weight is money, not one member one vote; with equal dues it is one member one vote (`python -m tools club demo`, demo data) |
 | Participatory budgeting | Partly: donors approve or reject each proposal; `python -m tools club budget` (demo data) funds approved proposals from the top by yes weight until one budget runs out, with a fixed tie rule. The split is computed by the tool, not enforced on chain |
 | Conflict-of-interest disclosure | Proposal `disclosure_kk/ru/en`, shown on the card in kk / ru / en ("none declared" when empty), part of the anchored digest, so a silent edit shows as `anchor_mismatch` (same test file) |
+| Self-dealing (forum thread "Does Coinholder Voting enable self-dealing?") | Partly: proposal `recipient_codes`, the donor codes the recipient declares as their own, pinned in the anchored digest; their votes are flagged `self_vote` and summed apart, and the campaign rule `exclude_self_votes` keeps them out ([below](#self-dealing-large-holders-check-my-vote)). Undeclared codes cannot be detected |
+| Large holders | Partly: campaign rule `weight_cap_zat`, the most weight one donor code gives. It caps a code, not a person |
+| "Did my vote count?" | `python -m tools myvote CODE --campaign SLUG` and the panel "Check my vote" on the campaign page: donations, each vote's key level, counted or not and why. Only the public donor code, never the vote-key seed |
 | Treasury coordination with FROST | Not yet. Spends are checked against approved, final proposals (`not_approved`, `before_deadline`, `before_finality`, `over_amount`), but one spending key signs; the FROST plan is in [FUTURE_FROST.md](FUTURE_FROST.md) |
 
 ## The four starter steps (Student Club Voting)
@@ -35,6 +38,18 @@ Zcash's Coinholder-Controlled Fund (ZIP 1016) runs grant rounds every quarter: a
 | ZIP 1014: report every quarter | `python -m tools quarterly --from H --to H`: incoming, decisions, payouts, milestone reports, flags and the audit, as `.md` and `.csv`; the same rows give the same bytes | [tests/test_quarterly.py](../tests/test_quarterly.py) | Written by anyone with the viewing key, not by the recipient |
 
 Not done yet: the app (`/api/proposals`), the page, the bot and `python -m core.audit` use the default rules, and the page has no labels for the rule's statuses and flags (`ZIP1016_ONLY` in `core/governance.py`). The `zip1016` rule is passed to `core.governance.tally_all(..., rules={slug: Zip1016Rule(...)})` explicitly, as `tools/club.py` and `tools/quarterly.py` do. VETO and RPT rows are fees the fund pays itself; the app's sync does not assign them to a campaign, so they count in the fund's spent total, not the campaign's.
+
+## Self-dealing, large holders, check my vote
+
+Two optional rules per campaign, `core.governance.VoteRule`, passed as `tally_all(..., vote_rules={slug: VoteRule(...)})`. A campaign without one, and a proposal without `recipient_codes`, is tallied exactly as before: the run-2 tally and the demo tally keep the same bytes (`tests/test_selfvote.py`), and the run-2 audit still gives `PASS: 8/8 checks`.
+
+| Pain point | Our rule | Where tested | Limit |
+|---|---|---|---|
+| A recipient votes for their own grant | Proposal `recipient_codes` (declared by the recipient, inside the anchored digest). Their votes carry `self_vote` and the tally adds `self_votes` (yes, no, voters) shown apart on the card; with `VoteRule(exclude_self_votes=True)` they get the status `self_vote`, do not count, and their weight leaves the eligible weight | [tests/test_selfvote.py](../tests/test_selfvote.py) | Codes are pseudonymous: a code the recipient does not declare looks like any donor's. The rule makes a declared conflict visible and enforceable, not an undeclared one |
+| One large holder decides | `VoteRule(weight_cap_zat=N)`: one code gives at most N zatoshi of weight; the vote row keeps `capped_from_zat`; the eligible weight and a `quorum_bps` quorum use the capped weights | [tests/test_weightcap.py](../tests/test_weightcap.py) | It limits one code, not one person: donating through several codes gets around it (`::test_known_limit_splitting_donations_across_codes_bypasses_the_cap`) |
+| A donor cannot tell whether their vote counted | `python -m tools myvote CODE --campaign SLUG` (demo chain, or `--from-export FILE`; `--exclude-self-votes`, `--weight-cap-zat N`) and the panel "Check my vote" on the campaign page: donations, each vote's proposal and key level, counted or not, and why not (`replaced`, `pending`, `late`, `stale_key`, `bad_key`, `no_weight`, `voted_before_review_end`, `self_vote`, `capped`) | [tests/test_myvote.py](../tests/test_myvote.py) | Takes only the donor code, which is already public in every memo; a pasted vote key is refused. The page computes the answer in the browser from what it already shows |
+
+Not done yet: like `zip1016`, the app (`/api/proposals`), the bot and `python -m core.audit` use the default rules, and the fund file has no field for a campaign's `VoteRule`. `recipient_codes` is read wherever proposals are loaded with `core.governance.load_proposal` (audit exports, proposals files), not yet from the app's store.
 
 ## Ballot secrecy, eligibility, double votes
 
