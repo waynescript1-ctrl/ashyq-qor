@@ -2174,7 +2174,8 @@ python infra/live.py status</code></pre>
   // ------------------------------------------------------------ #/path: one donation through the five tools
   // Data: /api/path (python -m tools path --json, frozen in the static snapshot by tools/snapshot.py path_page;
   // the API does not serve it). Every string is escaped; a txid is a link only if it is 64 hex characters, a
-  // file only if it is a plain repository path under docs/, a repository only if it is owner/name.
+  // file only if it is a plain repository path under docs/, a repository only if it is owner/name (its host is
+  // taken from repo_url: the page itself holds no external URL).
   const PT_STATUS = ["PASS", "FAIL", "SKIP", "SEPARATE"];
   const PT_KEYS = ["link", "wallet", "name", "fund", "seal"];
   const ptRepo = (d) => (typeof d?.repo_url === "string" && /^https:\/\/github\.com\/[\w.-]+\/[\w.-]+$/.test(d.repo_url) ? d.repo_url : "");
@@ -2207,7 +2208,7 @@ python infra/live.py status</code></pre>
       <div class="pt-body">
         <h3 id="pt-s${n}">${head} ${ptBadge(s?.status)}</h3>
         ${key ? `<p class="pt-proves"><span class="pt-k">${t("pt_proves")}</span> ${t(`pt_${key}_p`)}</p>` : ""}
-        ${sep ? `<p class="pt-sepnote">${t("pt_sep_note")}${repo ? ` <a class="ext" href="https://github.com/${esc(repo)}" target="_blank" rel="noopener noreferrer"><code>${esc(repo)}</code><span aria-hidden="true"> ↗</span></a>` : ""}</p>` : ""}
+        ${sep ? `<p class="pt-sepnote">${t("pt_sep_note")}${repo && ptRepo(d) ? ` <a class="ext" href="${esc(ptRepo(d).replace(/[^/]+\/[^/]+$/, "") + repo)}" target="_blank" rel="noopener noreferrer"><code>${esc(repo)}</code><span aria-hidden="true"> ↗</span></a>` : repo ? ` <code>${esc(repo)}</code>` : ""}</p>` : ""}
         ${lines.length ? `<ul class="pt-evs" aria-label="${t("pt_ev")}">${lines.map((l) => ptLine(d, l)).join("")}</ul>` : ""}
       </div></li>`;
   }
