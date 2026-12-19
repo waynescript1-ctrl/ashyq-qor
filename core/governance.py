@@ -51,6 +51,26 @@ milestone with ``AQ1|slug|OUT|P<id>|M<n>|receipt``; the tally reports spent per
 milestone, flags ``over_milestone`` when one tranche is paid past its amount,
 and flags a spend naming a milestone the proposal does not have
 (``unknown_milestone``, not counted).
+
+Optional, after Zcash's Coinholder-Controlled Fund (ZIP 1016): the rule ``zip1016`` per campaign
+(:class:`Zip1016Rule`, passed to :func:`tally_all` as ``rules={slug: rule}``). A campaign without
+it is tallied exactly as before: VETO and RPT memos and milestone due heights change nothing, and
+an abstain vote is not a vote. With it:
+
+* An absolute quorum in zatoshi (yes + no + abstain weight must reach it, replacing
+  ``quorum_bps``), simple majority of yes over no, and a public review window: votes mined at or
+  below ``review_until`` are ``voted_before_review_end`` and do not count (the proposal gets the
+  same flag). ``abstain`` votes count toward the quorum only (``abstain_ignored`` when the rule
+  says ``abstain=False``).
+* Veto: the fund sends ``AQ1|slug|VETO|P<id>|<sha256 of the reason>`` (outgoing, so only the
+  spending key can). The proposal's status becomes ``vetoed``; a spend mined after the veto is
+  flagged ``vetoed`` and not counted (spends before it keep their own checks).
+* Milestone reports: a milestone may carry ``due_height`` (inside the anchored digest). The
+  fund pins the recipient's report with ``AQ1|slug|RPT|P<id>|M<n>|<sha256 of the report>``.
+  A spend for M(k+1) mined before a block with the report of Mk (when Mk has a due height) is
+  ``paid_without_report`` (not counted); an approved proposal whose milestone has no report by
+  its due height is flagged ``milestone_overdue`` (under ZIP 1016 that is the signal to hold a
+  new vote: here a new proposal).
 """
 
 from __future__ import annotations
@@ -72,6 +92,32 @@ FINALITY_DEPTH = 10  # same as core.sync.REORG_MARGIN: deeper reorgs are not exp
 MAX_MILESTONES = 12
 DISCLOSURE_MAX_CHARS = 600
 _MILESTONE_RE = re.compile(r"^[Mm]([1-9][0-9]?)[ \t]*\|[ \t]*(.*)$", re.S)
+ZIP1016_MAINNET_QUORUM_ZAT = 420_000 * 100_000_000  # ZIP 1016: 420,000 ZEC must take part on mainnet
+# Statuses and flags that only a zip1016 rule produces. The app, the page and the bot do not pass a rule yet,
+# so they never meet these values (the page's labels cover the default rules); once the app applies the rule,
+# web/i18n.js needs a label for each (docs/GOVERNANCE_FIT.md, "ZIP 1016 in small").
+VOTED_EARLY, ABSTAIN_IGNORED = "voted_before_review_end", "abstain_ignored"  # vote statuses
+VETOED = "vetoed"  # proposal status and spend flag
+PAID_WITHOUT_REPORT, MILESTONE_OVERDUE = "paid_without_report", "milestone_overdue"  # flags
+ZIP1016_ONLY = (VOTED_EARLY, ABSTAIN_IGNORED, VETOED, PAID_WITHOUT_REPORT, MILESTONE_OVERDUE)
+
+
+@dataclass(frozen=True)
+class Zip1016Rule:
+    """A campaign rule after ZIP 1016: absolute quorum, simple majority, a public review window first.
+
+    ``quorum_zat``: yes + no + abstain weight that must take part (absolute, not a share).
+    ``review_until``: votes mined at or below this height are early (``voted_before_review_end``).
+    ``abstain``: whether ``abstain`` votes count toward the quorum.
+    """
+
+    quorum_zat: int
+    review_until: int
+    abstain: bool = True
+
+    def to_dict(self) -> dict[str, Any]:
+        return {"name": "zip1016", "quorum_zat": self.quorum_zat, "review_until": self.review_until,
+                "abstain": self.abstain}
 
 
 @dataclass
@@ -108,8 +154,21 @@ class Tally:
     anchor: dict[str, Any] | None = None  # first on-chain anchor of this proposal
     finalized: bool = False  # tip is FINALITY_DEPTH blocks past the deadline
     milestones: list[dict[str, Any]] = field(default_factory=list)  # each with n and spent_zat
+    rule: Zip1016Rule | None = None  # the campaign's zip1016 rule, if any
+    abstain_zat: int = 0
+    abstain_voters: int = 0
+    veto: dict[str, Any] | None = None  # first on-chain veto of this proposal
 
     def to_dict(self) -> dict[str, Any]:
+        d = self._base_dict()
+        # keys of the optional ZIP 1016 features appear only when used, so older outputs stay byte-identical
+        if self.rule is not None:
+            d.update(rule=self.rule.to_dict(), abstain_zat=self.abstain_zat, abstain_voters=self.abstain_voters)
+        if self.veto is not None:
+            d["veto"] = self.veto
+        return d
+
+    def _base_dict(self) -> dict[str, Any]:
         p = self.proposal.to_dict()
         p["digest"] = proposal_digest(self.proposal)
         return {
@@ -279,16 +338,46 @@ def anchors(ledger: Iterable[LedgerTx]) -> dict[tuple[str, int], list[dict[str, 
     return out
 
 
+def _fund_notes(ledger: Iterable[LedgerTx], kind: str) -> dict[tuple, list[dict[str, Any]]]:
+    """Confirmed outgoing memos of ``kind`` ("veto" | "report"), keyed by (slug, proposal[, milestone])."""
+    out: dict[tuple, list[dict[str, Any]]] = {}
+    for t in sorted(ledger, key=_order):
+        if t.direction != "out" or not _confirmed(t):
+            continue  # like anchors: only the spending key can send "out"
+        pm = parse_memo(t.memo_raw)
+        if pm.kind == kind:
+            key = (pm.campaign_slug, pm.proposal_id) + ((pm.milestone,) if kind == "report" else ())
+            out.setdefault(key, []).append({"txid": t.txid, "block_height": t.block_height, "digest": pm.text})
+    return out
+
+
+def vetoes(ledger: Iterable[LedgerTx]) -> dict[tuple[str, int], list[dict[str, Any]]]:
+    """(campaign_slug, proposal_id) -> confirmed vetoes sent by the fund, in chain order."""
+    return _fund_notes(ledger, "veto")
+
+
+def reports(ledger: Iterable[LedgerTx]) -> dict[tuple[str, int, int], list[dict[str, Any]]]:
+    """(campaign_slug, proposal_id, milestone) -> confirmed milestone reports pinned by the fund, in chain order."""
+    return _fund_notes(ledger, "report")
+
+
 def tally_all(
-    proposals: Iterable[Proposal], ledger: Iterable[LedgerTx], tip_height: int, *, require_anchor: bool = False
+    proposals: Iterable[Proposal], ledger: Iterable[LedgerTx], tip_height: int, *, require_anchor: bool = False,
+    rules: dict[str, Zip1016Rule] | None = None,
 ) -> dict[int, Tally]:
-    """Tally every proposal at once from the fund's ledger (all campaigns, all rows, each txid once)."""
+    """Tally every proposal at once from the fund's ledger (all campaigns, all rows, each txid once).
+
+    ``rules``: optional ``{campaign_slug: Zip1016Rule}``; campaigns without one keep the default rules.
+    """
     ledger = unique_rows(ledger)
+    rules = rules or {}
     props = {p.id: p for p in proposals}
     results: dict[int, Tally] = {}
     w_cache: dict[tuple[str, int], dict[str, int]] = {}
     donors = _donor_codes(ledger)
     anchored = anchors(ledger)
+    vetoed = vetoes(ledger)
+    reported = reports(ledger)
 
     def weight_map(p: Proposal) -> dict[str, int]:
         k = (p.campaign_slug, p.deadline_height)
@@ -306,9 +395,16 @@ def tally_all(
             blocks_left=max(0, p.deadline_height - tip_height),
             eligible_zat=sum(eligible.values()),
             finalized=tip_height >= p.deadline_height + FINALITY_DEPTH,
+            rule=rules.get(p.campaign_slug),
         )
         r.milestones = [dict(m, n=i + 1, spent_zat=0) for i, m in enumerate(p.milestones)]
-        if p.quorum_bps:
+        for m in r.milestones if r.rule is not None else ():
+            found_r = reported.get((p.campaign_slug, p.id, m["n"]))
+            if found_r:
+                m["report"] = found_r[0]
+        if r.rule is not None:
+            r.quorum_zat = r.rule.quorum_zat  # absolute (ZIP 1016), not a share of the eligible weight
+        elif p.quorum_bps:
             # quorum of the weight eligible at the deadline (so far, while voting is open); round up
             r.quorum_zat = -(-r.eligible_zat * p.quorum_bps // 10_000)
         digest = proposal_digest(p)
@@ -327,6 +423,9 @@ def tally_all(
     for t, pm, row in _vote_rows(_vote_txs(ledger), donors):
         pid, code = pm.proposal_id, pm.donor_code
         p = props.get(pid)
+        rule = results[pid].rule if p is not None else None
+        if pm.choice == "abstain" and rule is None:
+            continue  # without the zip1016 rule an abstain is no vote (as before the rule existed); its key still counts
         if not row.status:  # the one vote of its code that the key rules let through in its block
             if p is None:
                 row.status = "unknown_proposal"
@@ -334,6 +433,12 @@ def tally_all(
                 row.status = "wrong_campaign"
             elif t.block_height > p.deadline_height:
                 row.status = "late"
+            elif rule is not None and t.block_height <= rule.review_until:
+                row.status = VOTED_EARLY  # cast during the public review window
+                if VOTED_EARLY not in results[pid].flags:
+                    results[pid].flags.append(VOTED_EARLY)
+            elif pm.choice == "abstain" and not rule.abstain:
+                row.status = ABSTAIN_IGNORED
             else:
                 row.weight_zat = weight_map(p).get(code, 0)
                 if row.weight_zat <= 0:
@@ -353,20 +458,28 @@ def tally_all(
         if row.choice == "yes":
             r.yes_zat += row.weight_zat
             r.yes_voters += 1
+        elif row.choice == "abstain":  # only counted under a zip1016 rule: quorum, not majority
+            r.abstain_zat += row.weight_zat
+            r.abstain_voters += 1
         else:
             r.no_zat += row.weight_zat
             r.no_voters += 1
 
+    voted: dict[int, str] = {}  # status before a veto: spends made before it are judged on this
     for r in results.values():
-        if r.status == "open":
-            continue
-        if r.yes_voters or r.no_voters:
-            r.status = "approved" if r.yes_zat > r.no_zat else "rejected"
-            if r.yes_zat + r.no_zat < r.quorum_zat:
-                r.status = "no_quorum"
-        if require_anchor and r.status == "approved" and (r.anchor is None or "anchor_mismatch" in r.flags
-                                                          or "anchored_late" in r.flags):
-            r.status = "not_anchored"
+        if r.status != "open":
+            if r.yes_voters or r.no_voters or r.abstain_voters:
+                r.status = "approved" if r.yes_zat > r.no_zat else "rejected"
+                if r.yes_zat + r.no_zat + r.abstain_zat < r.quorum_zat:
+                    r.status = "no_quorum"
+            if require_anchor and r.status == "approved" and (r.anchor is None or "anchor_mismatch" in r.flags
+                                                              or "anchored_late" in r.flags):
+                r.status = "not_anchored"
+        voted[r.proposal.id] = r.status
+        found_v = vetoed.get((r.proposal.campaign_slug, r.proposal.id)) if r.rule is not None else None
+        if found_v:
+            r.veto = found_v[0]
+            r.status = VETOED
 
     # spends that reference proposals
     for t in sorted(ledger, key=_order):
@@ -391,12 +504,16 @@ def tally_all(
             entry["flag"] = "wrong_campaign"
         elif ms and entry["milestone"] > len(r.milestones):
             entry["flag"] = "unknown_milestone"  # names a tranche the anchored text does not have
-        elif r.status != "approved":
-            entry["flag"] = "not_approved" if r.status != "open" else "before_deadline"
+        elif r.veto is not None and h > r.veto["block_height"]:
+            entry["flag"] = VETOED  # paid after the fund vetoed the proposal
+        elif voted[r.proposal.id] != "approved":
+            entry["flag"] = "not_approved" if voted[r.proposal.id] != "open" else "before_deadline"
         elif h <= dl:
             entry["flag"] = "before_deadline"  # paid while the vote was still open
         elif h <= dl + FINALITY_DEPTH:
             entry["flag"] = "before_finality"  # paid before the result was final (a reorg could still flip it)
+        elif ms and r.rule is not None and _missing_report(r.milestones, entry["milestone"], h):
+            entry["flag"] = PAID_WITHOUT_REPORT  # the previous milestone's report was not pinned first
         r.spends.append(entry)
         if _confirmed(t) and "flag" not in entry:
             r.spent_zat += t.amount_zat
@@ -410,14 +527,32 @@ def tally_all(
             r.flags.append("over_amount")
         if any(m["spent_zat"] > m["amount_zat"] for m in r.milestones):
             r.flags.append("over_milestone")
+        for m in r.milestones if r.rule is not None else ():
+            if "due_height" in m:
+                rep = m.get("report")
+                m["overdue"] = (rep["block_height"] > m["due_height"]) if rep else tip_height > m["due_height"]
+        if r.status == "approved" and any(m.get("overdue") for m in r.milestones):
+            r.flags.append(MILESTONE_OVERDUE)  # ZIP 1016: a missed milestone can trigger a new vote
     return results
+
+
+def _missing_report(milestones: list[dict[str, Any]], n: int, height: int) -> bool:
+    """A spend for milestone ``n`` mined at ``height`` needs the report of milestone n-1 in an earlier
+    block, when n-1 has a due height (the order inside one block is not visible with the viewing key)."""
+    if n < 2 or n - 1 > len(milestones):
+        return False
+    prev = milestones[n - 2]
+    if "due_height" not in prev:
+        return False
+    rep = prev.get("report")
+    return rep is None or rep["block_height"] >= height
 
 
 def check_milestones(raw: Any, amount_zat: int) -> list[dict[str, Any]]:
     """Validate a proposal's milestones; ValueError names the first problem.
 
     Each is ``{title_kk, title_ru, title_en, amount_zat}`` (titles 1..200 chars,
-    amount > 0); at most MAX_MILESTONES, and together they add up to the proposal's
+    amount > 0), optionally with ``due_height`` (the report is due by then); at most MAX_MILESTONES, and together they add up to the proposal's
     amount exactly, so every zatoshi of it belongs to one tranche.
     """
     if raw in (None, []):
@@ -438,6 +573,11 @@ def check_milestones(raw: Any, amount_zat: int) -> list[dict[str, Any]]:
         if isinstance(a, bool) or not isinstance(a, int) or a <= 0:
             raise ValueError(f"milestone M{i}: amount_zat must be a positive integer")
         item["amount_zat"] = a
+        if m.get("due_height") is not None:  # optional: the report of this milestone is due by this height
+            d = m["due_height"]
+            if isinstance(d, bool) or not isinstance(d, int) or d <= 0:
+                raise ValueError(f"milestone M{i}: due_height must be a positive integer")
+            item["due_height"] = d
         out.append(item)
     if sum(m["amount_zat"] for m in out) != amount_zat:
         raise ValueError("milestones must add up to the proposal's amount_zat")

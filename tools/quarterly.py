@@ -1,0 +1,306 @@
+"""Quarterly transparency report: python -m tools quarterly --from H --to H [--out DIR] [source]
+
+What came in, what was decided, what was paid and what was flagged between two block heights, as
+Markdown and CSV. ZIP 1014 asks grant recipients to report every quarter; this is that report for a
+fund whose books anyone can recount with its viewing key.
+
+Sources (all read only what a viewing key shows):
+  (default)               the quarterly round of ``python -m tools club ccf`` (DEMO DATA, rule zip1016)
+  --mock                  the app's demo chain (DEMO DATA, default rules)
+  --from-export FILE      an export of ``python -m core.audit export`` (e.g. docs/runs/live-run-2.audit.json)
+  --zip1016 QUORUM_ZAT:REVIEW_UNTIL   apply the zip1016 rule to every campaign of the source
+
+Same chain data and heights give byte-identical files. Docs: docs/GOVERNANCE_FIT.md ("ZIP 1016 in small").
+"""
+
+from __future__ import annotations
+
+import argparse
+import csv
+import io
+import sys
+from pathlib import Path
+from typing import Any, Iterable
+
+from core.audit import audit
+from core.governance import Zip1016Rule, tally_all
+from core.memo import parse_memo
+from core.models import LedgerTx, Proposal, ZAT_PER_ZEC
+
+CSV_COLUMNS = ["section", "block_height", "txid", "campaign", "proposal", "milestone", "amount_zat", "status",
+               "flag", "detail"]
+_FORMULA_START = ("=", "+", "-", "@", "\t", "\r")
+
+
+def _zec(zat: int) -> str:
+    whole, frac = divmod(zat, ZAT_PER_ZEC)
+    return f"{whole}.{frac:08d}"
+
+
+def _safe(s: Any) -> str:
+    s = str(s)
+    return "'" + s if s.startswith(_FORMULA_START) else s
+
+
+# --- the audit with a rule ------------------------------------------------------------
+
+
+def rule_audit(txs: Iterable[LedgerTx], slugs: Iterable[str], proposals: Iterable[Proposal], as_of: int,
+               rules: dict[str, Zip1016Rule] | None) -> tuple[dict[int, dict[str, Any]], list[tuple[str, bool, str]]]:
+    """core.audit's invariants, with the per-proposal lines recomputed under ``rules``.
+
+    The fund-wide lines (unique rows, raised, balance, pools) come from core.audit unchanged; the
+    per-proposal lines (tally = counted votes, one vote per code, spends backed, text pinned) are the
+    same checks over the rule-aware tally, so a vetoed or overdue proposal is judged by the rule.
+    """
+    props = list(proposals)
+    a = audit(txs, slugs, props, as_of)
+    res = tally_all(props, a.rows, as_of, rules=rules)
+    tallies = {pid: res[pid].to_dict() for pid in sorted(res)}
+    checks = [c for c in a.checks if not c[0].startswith("P")]
+    for pid, t in tallies.items():
+        counted = [v for v in t["votes"] if v["status"] == "counted"]
+        sums = tuple(sum(v["weight_zat"] for v in counted if v["choice"] == c) for c in ("yes", "no", "abstain"))
+        checks.append((f"P{pid} tally = sum of counted votes",
+                       sums == (t["yes_zat"], t["no_zat"], t.get("abstain_zat", 0)),
+                       f"yes {sums[0]} no {sums[1]} abstain {sums[2]} zat"))
+        codes = [v["donor_code"] for v in counted]
+        checks.append((f"P{pid} one counted vote per donor code", len(codes) == len(set(codes)), f"{len(codes)} counted"))
+        bad = [f"{s['txid'][:12]} ({s['flag']})" for s in t["spends"] if s.get("flag")]
+        checks.append((f"P{pid} spends backed by the vote", not bad, "none flagged" if not bad else "flagged " + ",".join(bad)))
+        anchor = t.get("anchor")
+        if anchor and anchor.get("matches") and "anchor_mismatch" not in t["flags"]:
+            checks.append((f"P{pid} text pinned on chain", True, f"anchor at {anchor['block_height']}"))
+        elif anchor or "anchor_mismatch" in t["flags"]:
+            checks.append((f"P{pid} text pinned on chain", False, "anchor does not match the published text"))
+        else:  # as core.audit without REQUIRE_ANCHOR: a flag on the proposal, not a failed invariant
+            checks.append((f"P{pid} text pinned on chain", True, "WARNING no anchor (a flag; anchors are not required)"))
+        if t.get("rule"):
+            took = t["yes_zat"] + t["no_zat"] + t.get("abstain_zat", 0)
+            if t["status"] in ("approved", "rejected"):
+                ok_q = took >= t["quorum_zat"]
+            elif t["status"] == "no_quorum":
+                ok_q = took < t["quorum_zat"]
+            else:
+                ok_q = True
+            checks.append((f"P{pid} zip1016 quorum applied", ok_q,
+                           f"{t['status']}: took part {took} of quorum {t['quorum_zat']} zat"))
+    return tallies, checks
+
+
+# --- the report -------------------------------------------------------------------------
+
+
+def quarterly(txs: Iterable[LedgerTx], slugs: Iterable[str], proposals: Iterable[Proposal], tip: int,
+              from_h: int, to_h: int, rules: dict[str, Zip1016Rule] | None = None,
+              source: str = "") -> dict[str, Any]:
+    """Incoming, decisions, payouts and flags of the heights ``from_h..to_h`` (state as of ``to_h``)."""
+    as_of = min(to_h, tip)
+    slugs = sorted(set(slugs))
+    tallies, checks = rule_audit(txs, slugs, proposals, as_of, rules)
+    a = audit(txs, slugs, proposals, as_of)
+    rows = [r for r in a.rows if r.block_height is not None and from_h <= r.block_height <= as_of]
+    incoming: dict[str, dict[str, int]] = {}
+    for r in rows:
+        if r.direction != "in":
+            continue
+        c = incoming.setdefault(r.campaign_slug or "(unassigned)", {"donations": 0, "donations_zat": 0, "votes": 0,
+                                                                     "votes_zat": 0})
+        k = "votes" if r.kind == "vote" else "donations"
+        c[k] += 1
+        c[k + "_zat"] += r.amount_zat
+    decisions, payouts, flags, notes = [], [], [], []
+    for pid, t in tallies.items():
+        p = t["proposal"]
+        dl = p["deadline_height"]
+        veto = t.get("veto")
+        if from_h <= dl <= as_of or (veto and from_h <= veto["block_height"] <= as_of):
+            decisions.append({"proposal": pid, "campaign": p["campaign_slug"], "title_en": p["title_en"],
+                              "deadline_height": dl, "status": t["status"], "yes_zat": t["yes_zat"],
+                              "no_zat": t["no_zat"], "abstain_zat": t.get("abstain_zat", 0),
+                              "quorum_zat": t["quorum_zat"], "finalized": t["finalized"],
+                              "veto_height": veto["block_height"] if veto else None,
+                              "veto_digest": veto["digest"] if veto else ""})
+        for s in t["spends"]:
+            if s["block_height"] is not None and from_h <= s["block_height"] <= as_of:
+                payouts.append({"proposal": pid, "campaign": p["campaign_slug"], "block_height": s["block_height"],
+                                "txid": s["txid"], "milestone": s.get("milestone"), "amount_zat": s["amount_zat"],
+                                "flag": s.get("flag", ""), "counted": not s.get("flag")})
+        for f in t["flags"]:
+            flags.append({"proposal": pid, "campaign": p["campaign_slug"], "flag": f})
+        for m in t["milestones"]:
+            if "due_height" in m or "report" in m:
+                rep = m.get("report")
+                notes.append({"proposal": pid, "milestone": m["n"], "due_height": m.get("due_height"),
+                              "report_height": rep["block_height"] if rep else None,
+                              "report_digest": rep["digest"] if rep else "", "overdue": bool(m.get("overdue")),
+                              "spent_zat": m["spent_zat"], "amount_zat": m["amount_zat"]})
+    for r in rows:  # payments out that name no proposal (fees of anchors, vetoes and reports included)
+        pm = parse_memo(r.memo_raw)
+        if r.direction == "out" and pm.proposal_id is None:
+            payouts.append({"proposal": None, "campaign": r.campaign_slug, "block_height": r.block_height,
+                            "txid": r.txid, "milestone": None, "amount_zat": r.amount_zat, "flag": "",
+                            "counted": True, "kind": r.kind})
+        elif r.direction == "out" and pm.kind in ("anchor", "veto", "report"):
+            payouts.append({"proposal": pm.proposal_id, "campaign": pm.campaign_slug, "block_height": r.block_height,
+                            "txid": r.txid, "milestone": pm.milestone, "amount_zat": r.amount_zat, "flag": "",
+                            "counted": True, "kind": pm.kind})
+    payouts.sort(key=lambda x: (x["block_height"], x["txid"]))
+    return {"source": source, "from_height": from_h, "to_height": as_of, "campaigns": slugs,
+            "rules": {s: r.to_dict() for s, r in sorted((rules or {}).items())},
+            "incoming": incoming, "decisions": decisions, "payouts": payouts, "flags": flags, "milestones": notes,
+            "closing": {"raised_zat": a.fund.raised_zat, "spent_zat": a.fund.spent_zat,
+                        "balance_zat": a.fund.balance_zat},
+            "checks": checks, "ok": all(ok for _, ok, _ in checks)}
+
+
+def to_markdown(q: dict[str, Any]) -> str:
+    L = [f"# Quarterly transparency report, blocks {q['from_height']} to {q['to_height']}", ""]
+    if q["source"]:
+        L += [f"Source: {q['source']}.", ""]
+    L += ["Every number here is recomputed from chain rows a viewing key shows (`python -m tools quarterly`). "
+          "ZIP 1014 asks for a report every quarter; the same command over the same rows gives the same file.", ""]
+    if q["rules"]:
+        for s, r in q["rules"].items():
+            L.append(f"Rule `zip1016` on `{s}`: quorum {_zec(r['quorum_zat'])} ZEC (absolute), simple majority, "
+                     f"votes count after block {r['review_until']} (public review), abstain counts for quorum: "
+                     f"{'yes' if r['abstain'] else 'no'}.")
+        L.append("")
+    L += ["## Incoming", "", "| Campaign | Donations | ZEC | Votes | ZEC |", "|---|---|---|---|---|"]
+    for s, c in sorted(q["incoming"].items()):
+        L.append(f"| {s} | {c['donations']} | {_zec(c['donations_zat'])} | {c['votes']} | {_zec(c['votes_zat'])} |")
+    L += ["", "## Decisions", "", "| Proposal | Title | Deadline | Status | Yes | No | Abstain | Quorum | Veto |",
+          "|---|---|---|---|---|---|---|---|---|"]
+    for d in q["decisions"]:
+        veto = f"block {d['veto_height']}, reason sha256 {d['veto_digest'][:12]}..." if d["veto_height"] else ""
+        L.append(f"| P{d['proposal']} | {d['title_en']} | {d['deadline_height']} | {d['status']} | {_zec(d['yes_zat'])} "
+                 f"| {_zec(d['no_zat'])} | {_zec(d['abstain_zat'])} | {_zec(d['quorum_zat'])} | {veto} |")
+    L += ["", "## Payouts", "", "| Block | Proposal | Milestone | ZEC | What | Flag |", "|---|---|---|---|---|---|"]
+    for p in q["payouts"]:
+        what = p.get("kind") or "grant"
+        L.append(f"| {p['block_height']} | {'P' + str(p['proposal']) if p['proposal'] else ''} "
+                 f"| {'M' + str(p['milestone']) if p['milestone'] else ''} | {_zec(p['amount_zat'])} | {what} "
+                 f"| {p['flag']} |")
+    if q["milestones"]:
+        L += ["", "## Milestone reports", "", "| Proposal | Milestone | Due | Report | Overdue | Spent / amount ZEC |",
+              "|---|---|---|---|---|---|"]
+        for m in q["milestones"]:
+            rep = f"block {m['report_height']}, sha256 {m['report_digest'][:12]}..." if m["report_height"] else "none"
+            L.append(f"| P{m['proposal']} | M{m['milestone']} | {m['due_height'] or ''} | {rep} "
+                     f"| {'yes' if m['overdue'] else 'no'} | {_zec(m['spent_zat'])} / {_zec(m['amount_zat'])} |")
+    L += ["", "## Flags", ""]
+    L += [f"- P{f['proposal']}: `{f['flag']}`" for f in q["flags"]] or ["- none"]
+    c = q["closing"]
+    L += ["", "## Closing balance (whole fund)", "",
+          f"Raised {_zec(c['raised_zat'])} ZEC, spent {_zec(c['spent_zat'])} ZEC, balance {_zec(c['balance_zat'])} ZEC "
+          f"at block {q['to_height']}.", "", "## Audit", ""]
+    L += [f"- {'PASS' if ok else 'FAIL'} {name}: {detail}" for name, ok, detail in q["checks"]]
+    k = sum(1 for _, ok, _ in q["checks"] if ok)
+    L += ["", f"{'AUDIT PASS' if q['ok'] else 'AUDIT FAIL'} {k}/{len(q['checks'])}", ""]
+    return "\n".join(L)
+
+
+def to_csv(q: dict[str, Any]) -> str:
+    buf = io.StringIO()
+    w = csv.writer(buf, lineterminator="\n")
+    w.writerow(CSV_COLUMNS)
+    for s, c in sorted(q["incoming"].items()):
+        w.writerow(["incoming", "", "", s, "", "", c["donations_zat"], "", "", f"{c['donations']} donations"])
+        w.writerow(["incoming", "", "", s, "", "", c["votes_zat"], "", "", f"{c['votes']} votes"])
+    for d in q["decisions"]:
+        w.writerow(["decision", d["deadline_height"], "", d["campaign"], f"P{d['proposal']}", "", d["yes_zat"],
+                    d["status"], "", _safe(f"yes {d['yes_zat']} no {d['no_zat']} abstain {d['abstain_zat']} "
+                                           f"quorum {d['quorum_zat']}" + (f" veto {d['veto_digest']}" if d["veto_height"] else ""))])
+    for p in q["payouts"]:
+        w.writerow(["payout", p["block_height"], p["txid"], p["campaign"] or "", f"P{p['proposal']}" if p["proposal"] else "",
+                    f"M{p['milestone']}" if p["milestone"] else "", p["amount_zat"],
+                    "counted" if p["counted"] else "not counted", p["flag"], p.get("kind") or "grant"])
+    for m in q["milestones"]:
+        w.writerow(["milestone", m["report_height"] or "", "", "", f"P{m['proposal']}", f"M{m['milestone']}",
+                    m["spent_zat"], "overdue" if m["overdue"] else "ok", "milestone_overdue" if m["overdue"] else "",
+                    f"due {m['due_height']} report {m['report_digest']}"])
+    for f in q["flags"]:
+        w.writerow(["flag", "", "", f["campaign"], f"P{f['proposal']}", "", "", "", f["flag"], ""])
+    return buf.getvalue()
+
+
+def write(q: dict[str, Any], out: Path) -> tuple[Path, Path]:
+    out.mkdir(parents=True, exist_ok=True)
+    stem = f"quarterly-{q['from_height']}-{q['to_height']}"
+    md, cs = out / f"{stem}.md", out / f"{stem}.csv"
+    md.write_bytes(to_markdown(q).encode("utf-8"))
+    cs.write_bytes(to_csv(q).encode("utf-8"))
+    return md, cs
+
+
+# --- sources ----------------------------------------------------------------------------
+
+
+def _source(a: argparse.Namespace) -> tuple[list[LedgerTx], list[str], list[Proposal], int, dict, str]:
+    rules: dict[str, Zip1016Rule] = {}
+    if a.from_export:
+        from core.audit import load_export, load_fund
+        from core.governance import load_proposal
+
+        chain = load_export(a.from_export)
+        slugs, props = list(chain.doc["slugs"]), [load_proposal(p) for p in chain.doc["proposals"]]
+        if a.fund:
+            slugs, props = load_fund(a.fund)
+        src = f"export {Path(a.from_export).name} ({chain.doc['network']})"
+        txs, tip = chain.list_transactions(), chain.tip_height()
+    elif a.mock:
+        from core.chain_mock import DEMO_CAMPAIGNS, MockChain
+
+        chain = MockChain()
+        slugs, props = [c.slug for c in DEMO_CAMPAIGNS], list(chain.proposals)
+        src = "the app's demo chain (DEMO DATA)"
+        txs, tip = chain.list_transactions(), chain.tip_height()
+    else:
+        from .club import CCF_SLUG, CcfRound
+
+        r = CcfRound("en")
+        r.run()
+        slugs, props, rules = [CCF_SLUG], r.proposals, {CCF_SLUG: r.rule}
+        src = "the quarterly round of `python -m tools club ccf` (DEMO DATA, MockChain)"
+        txs, tip = r.chain.list_transactions(), r.tip
+    if a.zip1016:
+        try:
+            q, rv = (int(x) for x in a.zip1016.split(":"))
+        except ValueError:
+            raise SystemExit("--zip1016 must be QUORUM_ZAT:REVIEW_UNTIL, e.g. 8000000:3150010") from None
+        rules = {s: Zip1016Rule(quorum_zat=q, review_until=rv) for s in slugs}
+    return txs, slugs, props, tip, rules, src
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(prog="python -m tools quarterly", description=__doc__.split("\n\n")[0])
+    ap.add_argument("--from", dest="from_h", type=int, help="first block height of the quarter (default: 0)")
+    ap.add_argument("--to", dest="to_h", type=int, help="last block height (default: the tip)")
+    ap.add_argument("--out", default="dist/quarterly", help="output directory (default dist/quarterly)")
+    src = ap.add_mutually_exclusive_group()
+    src.add_argument("--mock", action="store_true", help="the app's demo chain (DEMO DATA)")
+    src.add_argument("--from-export", metavar="FILE", help="an export file of python -m core.audit export")
+    ap.add_argument("--fund", help="published campaigns and proposals for --from-export (default: those in the export)")
+    ap.add_argument("--zip1016", metavar="QUORUM_ZAT:REVIEW_UNTIL", help="apply the zip1016 rule to every campaign")
+    a = ap.parse_args(argv)
+    from .report import safe_stdout
+
+    safe_stdout()
+    txs, slugs, props, tip, rules, source = _source(a)
+    from_h = a.from_h if a.from_h is not None else 0
+    to_h = a.to_h if a.to_h is not None else tip
+    if from_h > to_h:
+        ap.error("--from must not be above --to")
+    q = quarterly(txs, slugs, props, tip, from_h, to_h, rules, source)
+    md, cs = write(q, Path(a.out))
+    k = sum(1 for _, ok, _ in q["checks"] if ok)
+    print(f"{md}\n{cs}\nblocks {q['from_height']}..{q['to_height']}: {len(q['decisions'])} decisions, "
+          f"{len(q['payouts'])} payouts, {len(q['flags'])} flags; "
+          f"{'AUDIT PASS' if q['ok'] else 'AUDIT FAIL'} {k}/{len(q['checks'])}")
+    for f in q["flags"]:
+        print(f"  P{f['proposal']}: {f['flag']}")
+    return 0 if q["ok"] else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

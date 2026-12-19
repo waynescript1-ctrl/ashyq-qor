@@ -7,6 +7,10 @@ Spend:     ``AQ1|<campaign_slug>|OUT|<receipt text>``
            ``M<n>|`` label stays in the text here, core/governance.py reads it)
 Vote:      ``AQ1|<campaign_slug>|VOTE|P<proposal_id>|<donor_code>|<yes|no>|<level>.<vote_key>``
 Anchor:    ``AQ1|<campaign_slug>|PROP|P<proposal_id>|<sha256 hex of the proposal>`` (sent by the fund)
+Veto:      ``AQ1|<campaign_slug>|VETO|P<proposal_id>|<sha256 hex of the reason>`` (sent by the fund)
+Report:    ``AQ1|<campaign_slug>|RPT|P<proposal_id>|M<n>|<sha256 hex of the milestone report>`` (sent by the fund)
+
+A vote's choice may also be ``abstain``; it counts only under the ``zip1016`` rule (core/governance.py).
 
 The memo is UTF-8 and at most 512 bytes (a Zcash memo field). Donor codes are
 8 random Crockford base32 characters, generated per payment request and never
@@ -34,10 +38,13 @@ PREFIX = "AQ1"
 SPEND_MARK = "OUT"
 VOTE_MARK = "VOTE"
 ANCHOR_MARK = "PROP"
+VETO_MARK = "VETO"
+REPORT_MARK = "RPT"
 SEP = "|"
 _ASCII_WS = " \t"
 _DIGEST_RE = re.compile(r"^[0-9a-f]{64}$")
-CHOICES = ("yes", "no")
+_MILESTONE_REF_RE = re.compile(r"^[Mm]([1-9][0-9]?)$")
+CHOICES = ("yes", "no", "abstain")  # abstain counts only under the zip1016 rule (core/governance.py)
 VOTE_KEY_LEN = 16
 
 CROCKFORD = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
@@ -51,7 +58,7 @@ _SPEND_REF_RE = re.compile(r"^[Pp]([1-9][0-9]{0,8})[ \t]*\|[ \t]*(.*)$", re.S)
 _VOTE_KEY_RE = re.compile(rf"^([0-9]{{1,3}})\.([{CROCKFORD}]{{{VOTE_KEY_LEN}}})$")
 _NORMALIZE = str.maketrans({"I": "1", "L": "1", "O": "0", "-": None, " ": None})
 
-MemoKind = Literal["donation", "spend", "vote", "anchor", "foreign", "empty"]
+MemoKind = Literal["donation", "spend", "vote", "anchor", "veto", "report", "foreign", "empty"]
 
 
 class MemoError(ValueError):
@@ -69,6 +76,7 @@ class ParsedMemo:
     choice: str | None = None  # vote: "yes" | "no"
     vote_level: int | None = None  # vote: position of the revealed key in the donor's key chain
     vote_key: str | None = None  # vote: the revealed key (16 Crockford chars)
+    milestone: int | None = None  # report: the milestone M<n> it reports on
 
 
 # --- donor codes -----------------------------------------------------------
@@ -189,7 +197,7 @@ def vote_memo(campaign_slug: str, proposal_id: int, donor_code: str, choice: str
     code = normalize_donor_code(donor_code)
     choice = str(choice).strip().lower()
     if choice not in CHOICES:
-        raise MemoError("vote choice must be 'yes' or 'no'")
+        raise MemoError("vote choice must be 'yes', 'no' or 'abstain'")
     if isinstance(level, bool) or not isinstance(level, int) or not 0 <= level <= 999:
         raise MemoError("vote key level must be 0..999")
     key = normalize_vote_key(vote_key)
@@ -208,6 +216,33 @@ def anchor_memo(campaign_slug: str, proposal_id: int, digest: str) -> str:
     if not _DIGEST_RE.match(d):
         raise MemoError("proposal digest must be 64 hex characters (sha256)")
     return SEP.join((PREFIX, campaign_slug, ANCHOR_MARK, f"P{pid}", d))
+
+
+def _digest(value: str, what: str) -> str:
+    d = str(value).strip().lower()
+    if not _DIGEST_RE.match(d):
+        raise MemoError(f"{what} digest must be 64 hex characters (sha256)")
+    return d
+
+
+def veto_memo(campaign_slug: str, proposal_id: int, reason_digest: str) -> str:
+    """``AQ1|<slug>|VETO|P<id>|<sha256 hex of the reason>``: the fund vetoes a proposal.
+
+    Like an anchor, it counts only on a transaction the fund sends (outgoing, visible with the viewing key);
+    the reason text is published elsewhere and pinned by its hash.
+    """
+    validate_slug(campaign_slug)
+    return SEP.join((PREFIX, campaign_slug, VETO_MARK, f"P{parse_proposal_id(proposal_id)}",
+                     _digest(reason_digest, "veto reason")))
+
+
+def report_memo(campaign_slug: str, proposal_id: int, milestone: int, report_digest: str) -> str:
+    """``AQ1|<slug>|RPT|P<id>|M<n>|<sha256 hex of the report>``: the fund pins the recipient's milestone report."""
+    validate_slug(campaign_slug)
+    if isinstance(milestone, bool) or not isinstance(milestone, int) or not 1 <= milestone <= 99:
+        raise MemoError("milestone must be 1..99")
+    return SEP.join((PREFIX, campaign_slug, REPORT_MARK, f"P{parse_proposal_id(proposal_id)}", f"M{milestone}",
+                     _digest(report_digest, "report")))
 
 
 _DROP_CATEGORIES = {"Cc", "Cf", "Co", "Cs", "Cn"}
@@ -296,6 +331,8 @@ def parse_memo(memo: str | bytes | None) -> ParsedMemo:
         return _parse_vote(slug, text, stripped, raw)
     if marker.upper() == ANCHOR_MARK:
         return _parse_anchor(slug, text, stripped, raw)
+    if marker.upper() in (VETO_MARK, REPORT_MARK):
+        return _parse_fund_note(marker.upper(), slug, text, stripped, raw)
     try:
         code = normalize_donor_code(marker)
     except MemoError:
@@ -313,6 +350,27 @@ def _parse_anchor(slug: str, rest: str, stripped: str, raw: str) -> ParsedMemo:
     except MemoError:
         return ParsedMemo("foreign", slug, None, stripped, raw)
     return ParsedMemo("anchor", slug, None, f[1], raw, proposal_id=pid)
+
+
+def _parse_fund_note(marker: str, slug: str, rest: str, stripped: str, raw: str) -> ParsedMemo:
+    """VETO ``P<id>|<sha256 hex>`` or RPT ``P<id>|M<n>|<sha256 hex>``; anything else is 'foreign'."""
+    f = [x.strip(_ASCII_WS) for x in rest.split(SEP)]
+    want = 2 if marker == VETO_MARK else 3
+    try:
+        if len(f) != want or not rest.isascii() or not _DIGEST_RE.match(f[-1]):
+            raise MemoError(f"{marker} memo needs P<id>|{'M<n>|' if want == 3 else ''}<sha256 hex>")
+        pid = parse_proposal_id(f[0])
+        ms = None
+        if want == 3:
+            m = _MILESTONE_REF_RE.match(f[1])
+            if not m:
+                raise MemoError("bad milestone")
+            ms = int(m.group(1))
+    except MemoError:
+        return ParsedMemo("foreign", slug, None, stripped, raw)
+    if marker == VETO_MARK:
+        return ParsedMemo("veto", slug, None, f[-1], raw, proposal_id=pid)
+    return ParsedMemo("report", slug, None, f[-1], raw, proposal_id=pid, milestone=ms)
 
 
 def _parse_vote(slug: str, rest: str, stripped: str, raw: str) -> ParsedMemo:

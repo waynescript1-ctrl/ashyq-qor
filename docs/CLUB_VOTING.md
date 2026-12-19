@@ -28,6 +28,15 @@ Both run on a fresh MockChain (no real coins, no network) and print every step i
 
 In the demo P1 is funded, P2 does not fit what is left, P3 is funded. The allocation is computed by the tool and printed; the chain enforces nothing about the budget, but each spend is still checked against its own proposal and the audit passes.
 
+## A quarterly round after ZIP 1016
+
+```bash
+python -m tools club ccf --lang en       # or ru, kk
+python -m tools quarterly --from 3150001 --to 3150046 --out dist/quarterly
+```
+
+`club ccf` (DEMO DATA, MockChain, no app) runs a Coinholder-Controlled Fund round in small: six coinholders fund it, four proposals are pinned on chain, a vote cast during the 8-block public review is `voted_before_review_end`, votes need an absolute quorum of 0.08 ZEC and a simple majority (one abstain counts toward the quorum only), the fund vetoes P2 with a `VETO` memo, P1 pays M2 only after the report of M1 is pinned with an `RPT` memo, and P4's report of M1 misses its due height (`milestone_overdue`). It prints the flags and ends with `AUDIT PASS 24/24`. `quarterly` writes that round's transparency report (incoming, decisions, payouts, flags) as `.md` and `.csv`; `--mock` and `--from-export` read other sources. Rules and what is not done: [GOVERNANCE_FIT.md](GOVERNANCE_FIT.md#zip-1016-in-small).
+
 ## Compare page
 
 `#/compare` (header on wide screens, footer everywhere) opens `#/c/<slug>/compare` for the first campaign with proposals: proposals side by side (status, amount, yes and no weight with voters, turnout, deadline, disclosure, milestones spent against approved, counted and flagged payments) and the campaign's spending over time (a step chart and a table with running totals). It reads only `GET /api/campaigns/<slug>`, so it works on the demo (`python -m tools demo`) and in the static replay of live run 2 (`python -m tools snapshot --chain replay`, then open `dist/snapshot-live2/index.html#/compare`). Code: `web/compare.js`; tests: `tests/test_compare_page.py`.
