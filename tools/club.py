@@ -1,4 +1,4 @@
-"""Student club voting on DEMO DATA: python -m tools club demo|budget|ccf [--members N] [--lang kk|ru|en]
+"""Student club voting: python -m tools club demo|budget|ccf|page|live [--members N] [--lang kk|ru|en]
 
 ``demo``: a club of N members pays dues, the treasurer publishes a proposal (with a conflict-of-interest
 disclosure and two milestones) and pins its text on chain, each member's eligibility is checked, votes are
@@ -8,6 +8,10 @@ collected, the tally is read, the spend waits for the result to be final, and th
 from the top by weighted "yes" votes until the budget runs out (rule: :func:`allocate`).
 
 ``page``: the budget round as data for the page ``#/club`` (docs/club/page.json).
+
+``live``: the club round of live run 6 on Zcash testnet (docs/LIVE_RUN_6.md), recomputed from its export
+(docs/runs/live-run-6.export.json) and fund file: dues, ballots, both counts, the budget split, the payouts with
+their FROST authorizations and the audit -> docs/club/live.json, which the page shows first (the demo stays).
 
 ``ccf``: a quarterly round after ZIP 1016 (Coinholder-Controlled Fund): four proposals, a public review
 window, an absolute quorum, one veto by the fund and one overdue milestone report (:class:`CcfRound`).
@@ -791,26 +795,184 @@ def page_json(members: int = 6) -> dict[str, Any]:
     }
 
 
-def write_page(check: bool = False) -> int:
+def write_page(check: bool = False, doc: dict[str, Any] | None = None, path: Path = PAGE, how: str = "page") -> int:
     import json
 
-    text = json.dumps(page_json(), ensure_ascii=False, indent=1) + "\n"
+    text = json.dumps(page_json() if doc is None else doc, ensure_ascii=False, indent=1) + "\n"
     if check:
-        same = PAGE.is_file() and PAGE.read_text(encoding="utf-8") == text
-        print(f"{PAGE}: {'up to date' if same else 'out of date (run python -m tools club page)'}")
+        same = path.is_file() and path.read_text(encoding="utf-8") == text
+        print(f"{path}: {'up to date' if same else f'out of date (run python -m tools club {how})'}")
         return 0 if same else 1
-    PAGE.parent.mkdir(parents=True, exist_ok=True)
-    PAGE.write_text(text, encoding="utf-8", newline="\n")
-    print(f"{PAGE}: written")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text, encoding="utf-8", newline="\n")
+    print(f"{path}: written")
     return 0
+
+
+# --- the club on Zcash testnet (live run 6): the same page, every number recomputed from the chain rows ---------
+
+ROOT = Path(__file__).resolve().parent.parent
+LIVE_PAGE = ROOT / "docs" / "club" / "live.json"
+LIVE_FUND = ROOT / "docs" / "runs" / "live-run-6.fund.json"
+LIVE_EXPORT = ROOT / "docs" / "runs" / "live-run-6.export.json"
+LIVE_EXPLORER = "https://testnet.cipherscan.app/tx/{txid}"
+
+
+def live_json(fund_file: Path = LIVE_FUND, export_file: Path = LIVE_EXPORT) -> dict[str, Any]:
+    """What the page #/club shows for the live club round: the fund file names the club (key ``club``: campaign,
+    budget share, member labels), the export holds the chain rows a viewing key shows (``python -m core.audit
+    export``). Dues, ballots, tallies, the budget split under both counts, the payouts with their FROST
+    authorizations and the audit are all recomputed here from those rows; nothing is typed in by hand."""
+    import json
+
+    from core.audit import _order, at_height, audit, classify_all, load_export
+    from core.governance import load_proposal, tally_all
+    from core.memo import parse_memo
+
+    fund = json.loads(Path(fund_file).read_text(encoding="utf-8"))
+    club = fund.get("club") or {}
+    slug = club.get("slug")
+    camp = next((c for c in fund.get("campaigns", []) if c.get("slug") == slug), None)
+    if camp is None:
+        raise ValueError(f"{fund_file}: the key 'club' must name a campaign of the file")
+    bps = int(club.get("budget_bps", 7500))
+    labels: dict[str, str] = dict(club.get("members") or {})
+    chain = load_export(export_file)
+    as_of, txs = chain.tip_height(), chain.list_transactions()
+    slugs = list(chain.doc["slugs"])
+    all_props = [load_proposal(p) for p in chain.doc["proposals"]]
+    props = [p for p in all_props if p.campaign_slug == slug]
+    rows = sorted(classify_all(at_height(txs, as_of), set(slugs)), key=_order)
+
+    dues: dict[str, dict[str, Any]] = {}
+    for t in rows:
+        pm = parse_memo(t.memo_raw)
+        if t.direction == "in" and t.block_height and pm.kind == "donation" and pm.campaign_slug == slug:
+            d = dues.setdefault(pm.donor_code, {"dues_zat": 0, "txids": []})
+            d["dues_zat"] += t.amount_zat
+            d["txids"].append(t.txid)
+    raised = sum(d["dues_zat"] for d in dues.values())
+    budget = raised * bps // 10_000
+    members = [{"name": labels.get(code, code), "code": code, "dues_zat": d["dues_zat"], "txids": d["txids"]}
+               for code, d in sorted(dues.items(), key=lambda kv: (labels.get(kv[0], kv[0]), kv[0]))]
+    tallies = tally_all(props, rows, as_of)
+    names = {m["code"]: m["name"] for m in members}
+    out_props, ballots, by_heads, payouts = [], [], [], []
+    for p in props:
+        t = tallies[p.id].to_dict()
+        counted = [v for v in t["votes"] if v["status"] == "counted"]
+        yes_h = sum(1 for v in counted if v["choice"] == "yes")
+        no_h = sum(1 for v in counted if v["choice"] == "no")
+        heads_status = t["status"] if t["status"] == "open" else "approved" if yes_h > no_h else "rejected"
+        out_props.append({"id": p.id, "title_kk": p.title_kk, "title_ru": p.title_ru, "title_en": p.title_en,
+                          "amount_zat": p.amount_zat, "recipient": p.recipient, "status": t["status"],
+                          "yes_zat": t["yes_zat"], "no_zat": t["no_zat"], "yes_heads": yes_h, "no_heads": no_h,
+                          "heads_status": heads_status, "deadline_height": p.deadline_height,
+                          "anchor_txid": (t.get("anchor") or {}).get("txid")})
+        by_heads.append({"proposal": {"id": p.id, "amount_zat": p.amount_zat}, "yes_zat": yes_h, "no_zat": no_h,
+                         "status": heads_status})
+        ballots += [{"proposal": p.id, "name": names.get(v["donor_code"], v["donor_code"]), "code": v["donor_code"],
+                     "choice": v["choice"], "weight_zat": v["weight_zat"], "status": v["status"], "txid": v["txid"],
+                     "block_height": v["block_height"]} for v in sorted(t["votes"], key=lambda v: (
+                         v["block_height"] or 0, v["txid"]))]
+        payouts += [{"proposal": p.id, "txid": s["txid"], "block_height": s.get("block_height"),
+                     "amount_zat": s["amount_zat"], "receipt": s.get("note", "")} for s in t["spends"]]
+    weighted = allocate([tallies[p.id].to_dict() for p in props], budget)
+    heads = allocate(by_heads, budget)
+    for row in heads["rows"]:
+        row["yes_heads"], row["no_heads"] = row.pop("yes_zat"), row.pop("no_zat")
+    a = audit(txs, slugs, all_props, as_of, require_anchor=True)
+    passed, checks = sum(1 for _, ok, _ in a.checks if ok), len(a.checks)
+    frost = fund.get("frost")
+    if frost and slug in (frost.get("campaigns") or []):
+        from core.frost_auth import FEE_MAX_ZAT, audit_lines, audit_payouts
+
+        lines = audit_lines(txs, slugs, all_props, as_of, frost, network=chain.doc["network"])
+        passed, checks = passed + sum(1 for _, ok, _ in lines if ok), checks + len(lines)
+        by_tx = {r["txid"]: r for r in audit_payouts({p.id: tallies[p.id] for p in props},
+                                                      frost.get("authorizations") or [], frost["group"],
+                                                      network=chain.doc["network"], fee_max_zat=FEE_MAX_ZAT)}
+        for po in payouts:
+            r = by_tx.get(po["txid"]) or {}
+            if r.get("ok") and r.get("fee_zat"):  # the chain row is the payment plus the fee
+                po["amount_zat"], po["fee_zat"] = r["amount_zat"], r["fee_zat"]
+            po["frost"] = {"auth_id": r.get("auth_id"), "ok": bool(r.get("ok")), "signers": r.get("signers", []),
+                           "threshold": r.get("threshold"), "n": r.get("n")}
+    return {
+        "demo": False, "source": "python -m tools club live", "fund_file": Path(fund_file).name,
+        "export_file": Path(export_file).name, "chain": f"Zcash {chain.doc['network']}",
+        "network": chain.doc["network"], "run": "live run 6", "doc": "docs/LIVE_RUN_6.md", "slug": slug,
+        "as_of": as_of, "rows_sha256": chain.doc["rows_sha256"], "explorer": LIVE_EXPLORER,
+        "club": {"title_kk": camp["title_kk"], "title_ru": camp["title_ru"], "title_en": camp["title_en"]},
+        "equal_dues": len({m["dues_zat"] for m in members}) == 1, "budget_bps": bps,
+        "raised_zat": raised, "budget_zat": budget, "members": members, "proposals": out_props, "ballots": ballots,
+        "allocation": weighted, "allocation_heads": heads, "payouts": payouts,
+        "frost_group_vk": (frost or {}).get("group", {}).get("group_vk"),
+        "audit": {"passed": passed, "checks": checks},
+    }
+
+
+TL: dict[str, dict[str, str]] = {
+    "banner": {
+        "kk": "ТІРІ ДЕРЕКТЕР: Zcash testnet (TAZ, нақты ақша емес), 6-тірі сынақ, блок {h}. Бәрі блокчейн жолдарынан қайта есептелді.",
+        "ru": "ЖИВЫЕ ДАННЫЕ: Zcash testnet (TAZ, не настоящие деньги), живой прогон 6, блок {h}. Всё пересчитано из строк блокчейна.",
+        "en": "LIVE DATA: Zcash testnet (TAZ, not real money), live run 6, block {h}. Everything recomputed from chain rows.",
+    },
+    "heads": {"kk": "  P{id}: бір мүше, бір дауыс: иә {y}, жоқ {n} адам: {st}",
+              "ru": "  P{id}: один участник, один голос: за {y}, против {n} чел.: {st}",
+              "en": "  P{id}: one member one vote: yes {y}, no {n} members: {st}"},
+    "alloc": {"kk": "  P{id} {amount} ZEC, иә {y} адам: {r}", "ru": "  P{id} {amount} ZEC, за {y} чел.: {r}",
+              "en": "  P{id} {amount} ZEC, yes {y} members: {r}"},
+    "payout": {"kk": "  Төлем P{id} {amount} ZEC, tx {tx}…: {f}", "ru": "  Выплата P{id} {amount} ZEC, tx {tx}…: {f}",
+               "en": "  Payout P{id} {amount} ZEC, tx {tx}…: {f}"},
+    "frost_ok": {"kk": "FROST {k}/{n} қазынашы қол қойды ({who})", "ru": "FROST: подписали {k} из {n} казначеев ({who})",
+                 "en": "FROST: signed by {k} of {n} treasurers ({who})"},
+    "frost_no": {"kk": "FROST рұқсаты жоқ", "ru": "нет разрешения FROST", "en": "no FROST authorization"},
+}
+
+
+def say_live(d: dict[str, Any], lang: str = "en", out=print) -> None:
+    """The live round in plain words (the same numbers as docs/club/live.json)."""
+    out(TL["banner"][lang].format(h=d["as_of"]))
+    out("")
+    out(T["s1"][lang])
+    for m in d["members"]:
+        out(T["paid"][lang].format(name=m["name"], code=m["code"], amount=zec(m["dues_zat"]), h="-")
+            .replace(", блок -", "").replace(", block -", ""))
+    out(T["raised"][lang].format(v=zec(d["raised_zat"])))
+    out(T["budget"][lang].format(v=zec(d["budget_zat"])))
+    out("")
+    out(T["s5"][lang])
+    for p in d["proposals"]:
+        out(T["tally"][lang].format(id=p["id"], st=T["st_" + p["status"]][lang], y=zec(p["yes_zat"]), yv=p["yes_heads"],
+                                    n=zec(p["no_zat"]), nv=p["no_heads"]))
+        out(TL["heads"][lang].format(id=p["id"], y=p["yes_heads"], n=p["no_heads"],
+                                     st=T["st_" + p["heads_status"]][lang]))
+    out("")
+    out(T["b6"][lang])
+    for r in d["allocation_heads"]["rows"]:
+        out(TL["alloc"][lang].format(id=r["id"], amount=zec(r["amount_zat"]), y=r["yes_heads"],
+                                     r=T["r_" + r["result"]][lang]))
+    out(T["left"][lang].format(v=zec(d["allocation_heads"]["left_zat"])))
+    for po in d["payouts"]:
+        f = po.get("frost") or {}
+        st = (TL["frost_ok"][lang].format(k=len(f["signers"]), n=f["n"], who=", ".join(map(str, f["signers"])))
+              if f.get("ok") else TL["frost_no"][lang])
+        out(TL["payout"][lang].format(id=po["proposal"], amount=zec(po["amount_zat"]), tx=po["txid"][:16], f=st))
+    out("")
+    k, n = d["audit"]["passed"], d["audit"]["checks"]
+    out(T["verdict_ok" if k == n else "verdict_bad"][lang].format(k=k, n=n))
 
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="python -m tools club", description=__doc__.split("\n\n")[0])
-    ap.add_argument("what", choices=("demo", "budget", "ccf", "page"),
+    ap.add_argument("what", choices=("demo", "budget", "ccf", "page", "live"),
                     help="demo: one proposal end to end; budget: three compete; ccf: a ZIP 1016 quarterly round; "
-                         "page: write docs/club/page.json for the page #/club (--check: compare only)")
-    ap.add_argument("--check", action="store_true", help="page: only say whether docs/club/page.json is up to date")
+                         "page: write docs/club/page.json for the page #/club (--check: compare only); "
+                         "live: the club round of live run 6 recomputed from its testnet export -> docs/club/live.json")
+    ap.add_argument("--check", action="store_true", help="page, live: only say whether the file is up to date")
+    ap.add_argument("--fund-file", type=Path, default=LIVE_FUND, help="live: the fund file naming the club")
+    ap.add_argument("--from-export", type=Path, default=LIVE_EXPORT, help="live: python -m core.audit export file")
     ap.add_argument("--members", type=int, default=6, help="club size, 3 to 40 (default 6; the last one has not paid)")
     ap.add_argument("--lang", choices=("kk", "ru", "en"), default="en")
     ap.add_argument("--frost", action="store_true",
@@ -823,6 +985,10 @@ def main(argv: list[str] | None = None) -> int:
     safe_stdout()
     if a.what == "page":
         return write_page(a.check)
+    if a.what == "live":
+        doc = live_json(a.fund_file, a.from_export)
+        say_live(doc, a.lang)
+        return write_page(a.check, doc, LIVE_PAGE, "live")
     if a.what == "ccf":
         if a.frost:
             from core.frost_auth import Treasurers, build_signer

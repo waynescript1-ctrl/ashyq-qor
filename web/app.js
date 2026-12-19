@@ -2156,14 +2156,22 @@ python infra/live.py status</code></pre>
   }
 
   // ------------------------------------------------------------ #/club: membership voting and participatory budgeting
-  // Data: /api/club (python -m tools club page -> docs/club/page.json, DEMO DATA on a MockChain; frozen in the static
-  // snapshot). Every number comes from that file; every string from it is escaped.
+  // Data: /api/club (the live testnet round of live run 6: python -m tools club live -> docs/club/live.json, "demo":
+  // false; without it the DEMO DATA of python -m tools club page -> docs/club/page.json) and /api/club/demo (always the
+  // demo). Both are frozen in the static snapshot. Every number comes from those files; every string is escaped.
   const CL_ST = ["approved", "rejected", "open", "no_votes", "no_quorum"];
   const CL_RES = ["funded", "does_not_fit", "not_approved", "open"];
   const CL_VS = ["counted", "replaced"];
   const clSt = (s) => (CL_ST.includes(s) ? t(`cl_st_${s}`) : esc(s));
   const clRes = (s) => (CL_RES.includes(s) ? t(`cl_r_${s}`) : esc(s));
   const clZec = (z) => (isNum(z) ? zec(z) : t("zcg_unknown"));
+  // a transaction of the live round: linked to the explorer the file names (a plain https URL with one {txid})
+  const clTx = (d, id) => {
+    const s = String(id ?? ""), u = d.explorer;
+    if (!/^[0-9a-f]{64}$/.test(s)) return "";
+    if (typeof u !== "string" || !/^https:\/\/[a-z0-9.-]+\/[^"'<>\s\\{}]*\{txid\}$/.test(u)) return `<code>${shortTx(s)}</code>`;
+    return `<a class="ext" href="${esc(u.replace("{txid}", s))}" target="_blank" rel="noopener noreferrer" title="${t("explorer_hint")}"><code>${shortTx(s)}</code><span aria-hidden="true"> ↗</span></a>`;
+  };
 
   function clAlloc() {
     const d = state.club, heads = state.clubView === "heads";
@@ -2184,16 +2192,31 @@ python infra/live.py status</code></pre>
 
   async function renderClub() {
     setTitle(t("cl_title"));
-    if (!state.club) {
+    const src = state.clubSrc === "demo" ? "demo" : "main";
+    state.clubData = state.clubData || {};
+    if (!state.clubData[src]) {
       main.innerHTML = `<p class="loading">…</p>`;
-      try { state.club = await api("/api/club"); } catch (e) {
+      try { state.clubData[src] = await api(src === "demo" ? "/api/club/demo" : "/api/club"); } catch (e) {
         if (e.status !== 404) return renderError();
         main.innerHTML = `<div class="void"><h1>${t("cl_title")}</h1><p>${t("cl_missing")}</p><p class="hint">${t("cl_repro")}</p></div>`;
         return;
       }
     }
     state.clubView = state.clubView || "weight";
-    const d = state.club;
+    const d = state.club = state.clubData[src];
+    const live = d.demo === false;
+    // the live round is shown first; the demo stays one click away (and the way back, when a live round exists)
+    const other = live ? `<button type="button" class="btn ghost" data-cl-src="demo">${t("cl_show_demo")}</button>`
+      : (src === "demo" ? `<button type="button" class="btn ghost" data-cl-src="main">${t("cl_show_live")}</button>` : "");
+    const label = live
+      ? `<p class="cl-live" role="note"><strong>${t("cl_live_label")}</strong> ${t("cl_live", { h: nOr(d.as_of), r: esc(d.run || "") })} ${other}</p>`
+      : (d.demo !== false ? `<p class="cl-demo" role="note"><strong>${t("cl_demo_label")}</strong> ${t("cl_demo")} ${other}</p>` : "");
+    const payouts = (d.payouts || []).map((po) => {
+      const f = po.frost || {};
+      const fr = f.ok ? t("cl_frost_ok", { k: nOr((f.signers || []).length), n: nOr(f.n), w: esc((f.signers || []).join(", ")), id: esc(f.auth_id || "") })
+        : t("cl_frost_no");
+      return `<tr><th scope="row">P${esc(po.proposal)}</th><td class="num">${clZec(po.amount_zat)}</td><td>${clTx(d, po.txid)}</td><td>${fr}</td></tr>`;
+    }).join("");
     const names = Object.fromEntries((d.members || []).map((m) => [m.code, m.name]));
     const members = (d.members || []).map((m) => `<tr><th scope="row">${esc(m.name)}</th><td><code>${esc(m.code)}</code></td>
       <td class="num">${m.dues_zat ? clZec(m.dues_zat) : `<span class="hint">${t("cl_unpaid")}</span>`}</td>
@@ -2205,15 +2228,15 @@ python infra/live.py status</code></pre>
         <td>${t("cl_heads_v", { y: nOr(p.yes_heads), n: nOr(p.no_heads) })}<br><b>${clSt(p.heads_status)}</b>${differ ? ` <span class="cl-flag">${t("cl_differ")}</span>` : ""}</td></tr>`;
     }).join("");
     const ballots = (d.ballots || []).map((b) => `<tr><td>P${esc(b.proposal)}</td><th scope="row">${esc(names[b.code] || b.name)}</th><td><code>${esc(b.code)}</code></td>
-      <td>${choiceWord(b.choice)}</td><td class="num">${clZec(b.weight_zat)}</td><td>${CL_VS.includes(b.status) ? t(`cl_vs_${b.status}`) : esc(b.status)}</td></tr>`).join("");
+      <td>${choiceWord(b.choice)}</td><td class="num">${clZec(b.weight_zat)}</td><td>${CL_VS.includes(b.status) ? t(`cl_vs_${b.status}`) : esc(b.status)}${b.txid ? ` ${clTx(d, b.txid)}` : ""}</td></tr>`).join("");
     const a = d.audit || {};
     main.innerHTML = `
       <h1 class="camp-title">${t("cl_title")}</h1>
-      ${d.demo !== false ? `<p class="cl-demo" role="note"><strong>${t("cl_demo_label")}</strong> ${t("cl_demo")}</p>` : ""}
+      ${label}
       <p class="audit-lead">${t("cl_lead", { c: esc(title(d.club || {})) })}</p>
       <section class="cmp-sec" aria-labelledby="cl-mem-h">
         <h2 id="cl-mem-h">${t("cl_members_h")}</h2>
-        <p class="hint">${t("cl_members_note")}</p>
+        <p class="hint">${t(live ? "cl_members_note_live" : "cl_members_note")}</p>
         <div class="cmp-wrap" role="region" aria-labelledby="cl-mem-h" tabindex="0">
           <table class="cl-table"><caption class="sr-only">${t("cl_members_h")}</caption>
             <thead><tr><th scope="col">${t("cl_c_member")}</th><th scope="col">${t("cl_c_code")}</th><th scope="col" class="num">${t("cl_c_dues")}</th><th scope="col" class="num">${t("cl_c_weight")}</th><th scope="col" class="num">${t("cl_c_head")}</th></tr></thead>
@@ -2252,9 +2275,19 @@ python infra/live.py status</code></pre>
             <tbody>${ballots}</tbody></table>
         </div>
       </section>
+      ${payouts ? `<section class="cmp-sec" aria-labelledby="cl-pay-h">
+        <h2 id="cl-pay-h">${t("cl_payouts_h")}</h2>
+        <p class="hint">${t("cl_payouts_note")}</p>
+        <div class="cmp-wrap" role="region" aria-labelledby="cl-pay-h" tabindex="0">
+          <table class="cl-table"><caption class="sr-only">${t("cl_payouts_h")}</caption>
+            <thead><tr><th scope="col">${t("cl_c_prop")}</th><th scope="col" class="num">${t("cl_c_amount")}</th><th scope="col">${t("cl_c_tx")}</th><th scope="col">${t("cl_c_frost")}</th></tr></thead>
+            <tbody>${payouts}</tbody></table>
+        </div>
+      </section>` : ""}
       <p>${t("cl_audit", { k: nOr(a.passed), n: nOr(a.checks) })}</p>
-      <p class="hint">${t("cl_repro")}</p>`;
+      <p class="hint">${t(live ? "cl_repro_live" : "cl_repro")}</p>`;
     clAlloc();
+    main.querySelectorAll("[data-cl-src]").forEach((b) => b.addEventListener("click", () => { state.clubSrc = b.dataset.clSrc; renderClub(); }));
     main.querySelectorAll("[data-cl-view]").forEach((b) => b.addEventListener("click", () => { state.clubView = b.dataset.clView; clAlloc(); }));
   }
 

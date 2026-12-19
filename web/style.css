@@ -1084,3 +1084,5 @@ th[aria-sort="ascending"] .zcg-sort, th[aria-sort="descending"] .zcg-sort { colo
 .install-bar p { margin: 0; flex: 1 1 260px; }
 .install-off { min-height: 44px; padding: 8px 12px; background: none; border: 1px solid var(--night-rule); border-radius: 6px; color: var(--night-ink-2); font: inherit; cursor: pointer; }
 .install-off:hover { color: var(--night-ink); border-color: var(--night-ink-2); }
+.cl-live { margin: 0 0 12px; padding: 8px 12px; font-size: 14px; color: var(--ink); background: var(--surface); border: 1.5px solid var(--ink-2); border-radius: 6px; }
+.cl-live .btn, .cl-demo .btn { margin-left: 6px; }

@@ -87,7 +87,8 @@ def freeze(chain: str = "mock") -> dict[str, dict]:
             get(f"/api/campaigns/{REPLAY_PACK}/export?format=json")
         for p in get("/api/proposals") or []:
             get(f"/api/proposals/{p['proposal']['id']}")
-        get("/api/club")  # the club vote and budget (#/club): python -m tools club page, DEMO DATA
+        get("/api/club")  # the club vote and budget (#/club): the live round of live run 6 (python -m tools club live)
+        get("/api/club/demo")  # ... and the DEMO DATA round it falls back to (python -m tools club page)
         get("/api/zcg")  # the ZCG grants replay (#/zcg): tools/zcg_replay.py on docs/zcg_replay/grants.json
         # HTTP 402: a server that sells nothing answers a labelled sample (no nonce, no address, no link)
         r = c.get(f"/api/reports/new?campaign={campaigns[0]['campaign']['slug']}&lang=en") if campaigns else None
