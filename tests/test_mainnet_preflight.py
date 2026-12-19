@@ -60,7 +60,9 @@ def test_complete_mainnet_config_is_ready(tmp_path, infra):
     assert "0.001 ZEC (100000 zat)" in text and "receive-only" in text
 
 
-def test_an_empty_mainnet_config_lists_what_is_missing(infra):
+def test_an_empty_mainnet_config_lists_what_is_missing(infra, tmp_path, monkeypatch):
+    # the default book path points into data/, which may hold a local testnet book: use an empty one
+    monkeypatch.setattr(tpr.pr, "book_path", lambda env=None: tmp_path / "paid_reports.json")
     got = bad(tpr.preflight("main", {}, infra))
     assert got["ZCASH_NETWORK"] == "MISSING" and got["CHAIN"] == "MISSING" and got["ZECD_URL"] == "MISSING"
     assert got["VIEWING_KEY"] == "WRONG"  # falls back to the testnet key file: never accepted on mainnet
