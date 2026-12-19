@@ -8,6 +8,8 @@
     python infra/live.py spend --proposal 1 --receipt "invoice 12" # only once P1 is approved and final
     python infra/live.py veto --proposal 3 --reason "..."         # fund -> itself, AQ1|slug|VETO|P3|<sha256>
     python infra/live.py report --proposal 2 --milestone 1 --report "..."  # AQ1|slug|RPT|P2|M1|<sha256>
+    python infra/live.py vcommit --donor A --proposal 5 --choice yes   # secret_ballot: sealed vote, salt kept
+    python infra/live.py vreveal --donor A --proposal 5           # ... opened after the deadline
     python infra/live.py member --label R1                        # committee member: key chain, prints its code
     python infra/live.py draw --proposal 4                        # review_draw: reviewers from the block hash
     python infra/live.py rcommit --member R1 --proposal 4 --opinion approve   # sealed opinion: commitment
@@ -450,7 +452,7 @@ class Live:
         tip = int(bc.get("blocks") or 0)
         props = self.proposals()
         if props:
-            res = tally_all(props, self.ledger(), tip)
+            res = tally_all(props, self.ledger(), tip, ballot_rules=self.ballot_rules())
             for p in props:
                 r = res[p.id]
                 self.out(f"P{p.id} {p.campaign_slug}: {r.status}, deadline {p.deadline_height} "
@@ -576,6 +578,12 @@ class Live:
             raise Failed(f"unknown donor {a.donor!r}; donate first")
         seed, code = d["seed"], d["code"]
         p = self.proposal(a.proposal)
+        if p.campaign_slug in self.ballot_rules():
+            if not getattr(a, "force", False):
+                raise Refused(f"campaign {p.campaign_slug!r} has secret_ballot: a plain vote shows its choice to the "
+                              "fund's viewing key at once and is flagged unsealed, never counted; use vcommit, then "
+                              "vreveal after the deadline (--force sends it anyway)")
+            self.out("  --force: a plain vote under secret_ballot: it will be unsealed and not counted")
         if self.api is not None:
             t0 = time.monotonic()
             while True:  # the app must have synced the donation before it gives the code weight
@@ -619,19 +627,21 @@ class Live:
         tip = self.tip()
         rule = parse_zip1016(getattr(a, "zip1016", None))
         rules = {p.campaign_slug: rule} if rule else None
-        r = tally_all(self.proposals(), self.ledger(), tip, rules=rules)[p.id]
+        ballots = self.ballot_rules()
+        r = tally_all(self.proposals(), self.ledger(), tip, rules=rules, ballot_rules=ballots)[p.id]
         quorum_ok = r.yes_zat + r.no_zat >= r.quorum_zat
         self.out(f"P{p.id} at tip {tip}: {r.status}, yes {r.yes_zat} no {r.no_zat}, quorum "
                  f"{r.quorum_zat} ({'met' if quorum_ok else 'NOT met'}), finalized {r.finalized}, "
                  f"anchor {'matches' if r.anchor and r.anchor['matches'] else 'missing/mismatch'}")
         problems = []
         if r.status != "approved":
-            problems.append(f"status is {r.status}" + (f" ({r.blocks_left} blocks to the deadline)"
+            problems.append(f"status is {r.status}" + (f" ({r.blocks_left} blocks until the vote closes)"
                                                        if r.status == "open" else ""))
         if not quorum_ok:
             problems.append("quorum not met")
         if r.status == "approved" and not r.finalized:
-            final_at = p.deadline_height + FINALITY_DEPTH
+            b = ballots.get(p.campaign_slug)
+            final_at = p.deadline_height + (b.reveal_blocks if b else 0) + FINALITY_DEPTH
             problems.append(f"result not final until height {final_at} ({final_at - tip} blocks): "
                             "a reorg could still change it, and the tally flags such a spend before_finality")
         ms = getattr(a, "milestone", None)
@@ -726,6 +736,12 @@ class Live:
         camps = self.load_fund()["campaigns"]
         return review_rules_of(camps), rules_of(camps)
 
+    def ballot_rules(self) -> dict[str, Any]:
+        """``secret_ballot`` rules of the fund file's campaigns: ``{slug: SecretBallotRule}`` (core/ballot.py)."""
+        from core.audit import ballot_rules_of
+
+        return ballot_rules_of(self.load_fund()["campaigns"])
+
     def key_owner(self, label: str) -> tuple[str, str]:
         """(seed, code) of a donor or committee member of this run (seeds only in the state file)."""
         st = self.load_state()
@@ -736,7 +752,8 @@ class Live:
 
     def next_level(self, code: str, ledger: list[LedgerTx]) -> int:
         """One key chain per code: above every verified level the code revealed (votes, delegations, disputes,
-        resolutions, reviewer memos; mined or pending) and every level this run sent."""
+        resolutions, sealed votes, reviewer memos; mined or pending) and every level this run sent."""
+        from core.ballot import parse_commit_memo
         from core.draw import parse_review_memo
         from core.memo import parse_dispute_memo
 
@@ -750,8 +767,8 @@ class Live:
             else:
                 pm = parse_memo(t.memo_raw)
                 if pm.kind == "foreign" and pm.campaign_slug is not None:
-                    pm = parse_dispute_memo(t.memo_raw) or pm
-                if pm.kind not in ("vote", "deleg", "dispute", "resolve"):
+                    pm = parse_dispute_memo(t.memo_raw) or parse_commit_memo(t.memo_raw) or pm
+                if pm.kind not in ("vote", "deleg", "dispute", "resolve", "vcommit"):
                     continue
                 c, lvl, key = pm.donor_code, pm.vote_level, pm.vote_key
             if c == code and votekey.verify(key, lvl, code):
@@ -910,6 +927,95 @@ class Live:
                  f"(commit phase ended at {end}, reveals count until {last})")
         self.send_keyed("rreveal", p.campaign_slug, memo, code, level, a.no_wait, proposal=p.id, member=a.member,
                         opinion=c["opinion"])
+        return 0
+
+    # --- sealed donor votes (campaign rule secret_ballot, core/ballot.py) ----------------------------------------
+
+    def _ballot(self, p: Proposal, ledger: list[LedgerTx], tip: int) -> tuple[Any, Any]:
+        """(rule, Tally) of ``p`` under the campaign's secret_ballot, judged at ``tip``."""
+        rules = self.ballot_rules()
+        rule = rules.get(p.campaign_slug)
+        if rule is None:
+            raise Refused(f"campaign {p.campaign_slug!r} has no secret_ballot rule in {self.fund_file.name}: "
+                          "vote with a plain VOTE instead")
+        return rule, tally_all(self.proposals(), ledger, tip, ballot_rules=rules)[p.id]
+
+    def cmd_vcommit(self, a: argparse.Namespace) -> int:
+        from core.ballot import commit_memo, commitment, new_salt, normalize_choice, parse_commit_memo
+        from core.governance import weights
+
+        p = self.proposal(a.proposal)
+        seed, code = self.key_owner(a.donor)
+        choice = normalize_choice(a.choice)
+        ledger, tip = self.ledger(), self.tip()
+        self._ballot(p, ledger, tip)
+        if not anchors(ledger).get((p.campaign_slug, p.id)):
+            raise Refused(f"P{p.id} is not pinned on chain yet: commit once its anchor is mined")
+        if tip >= p.deadline_height:
+            raise Refused(f"the deadline of P{p.id} is block {p.deadline_height} (tip {tip}): a commitment mined "
+                          "after it is late and does not count")
+        if weights(ledger, p.campaign_slug, tip).get(code, 0) <= 0:
+            raise Refused(f"{a.donor} ({code}) has no mined donation to {p.campaign_slug}: no weight to vote with")
+        st = self.load_state()
+        key_ = f"P{p.id}:{code}"
+        if key_ in st.get("ballots", {}) and not a.replace:
+            raise Refused(f"{a.donor} already committed on P{p.id}; --replace sends a new one (the last one binds, "
+                          "the earlier salt can no longer open it)")
+        salt = new_salt()
+        digest = commitment(p.campaign_slug, p.id, code, choice, salt)
+        level = self.next_level(code, ledger)
+        memo = commit_memo(p.campaign_slug, p.id, code, digest, level, votekey.key_at(seed, level))
+        pm = parse_commit_memo(memo)
+        if pm is None or pm.text != digest or pm.donor_code != code or not votekey.verify(pm.vote_key, level, code):
+            raise Failed(f"VCOMMIT memo does not parse back: {memo!r}")
+        st.setdefault("ballots", {})[key_] = {"choice": choice, "salt": salt, "digest": digest}
+        self.save_state(st)  # the salt is kept before anything is sent: without it the vote can never be opened
+        self.out(f"{a.donor} ({code}) commits a sealed vote on P{p.id} with key level {level}: sha256 {digest} "
+                 f"(choice and salt stay in {self.state_file.name} until the reveal; deadline {p.deadline_height})")
+        self.send_keyed("vcommit", p.campaign_slug, memo, code, level, a.no_wait, proposal=p.id, donor=a.donor)
+        return 0
+
+    def cmd_vreveal(self, a: argparse.Namespace) -> int:
+        from core.ballot import new_salt, normalize_choice, parse_reveal_memo, reveal_memo
+
+        p = self.proposal(a.proposal)
+        _seed, code = self.key_owner(a.donor)
+        ledger, tip = self.ledger(), self.tip()
+        _rule, r = self._ballot(p, ledger, tip)
+        until = r.ballot["reveal_until"]
+        c = self.load_state().get("ballots", {}).get(f"P{p.id}:{code}")
+        choice = normalize_choice(a.choice) if a.choice else (c or {}).get("choice")
+        salt = (new_salt() if a.salt == "new" else a.salt) if a.salt else (c or {}).get("salt")
+        problems = []
+        if c is None:
+            problems.append(f"{a.donor} has no commitment on P{p.id} in this run: the reveal opens nothing")
+        elif (choice, salt) != (c["choice"], c["salt"]):
+            problems.append("this choice and salt do not open the stored commitment: reveal_mismatch")
+        if c is not None and not any(x["code"] == code and x["digest"] == c["digest"] for x in r.ballot["commits"]):
+            problems.append(f"{a.donor}'s commitment is not on chain yet")
+        if tip < p.deadline_height:
+            problems.append(f"voting is open until block {p.deadline_height} (tip {tip}): a reveal now is "
+                            "reveal_early, it makes the choice public and does not count")
+        if tip >= until:
+            problems.append(f"the reveal window closed at block {until} (tip {tip}): reveal_late")
+        if choice is None or salt is None:
+            raise Refused("; ".join(problems) or "nothing to reveal")
+        if problems:
+            if not a.force:
+                raise Refused("reveal refused: " + "; ".join(problems) + " (--force sends it anyway)")
+            self.out("  --force: revealing anyway: " + "; ".join(problems))
+        memo = reveal_memo(p.campaign_slug, p.id, code, choice, salt)
+        rm = parse_reveal_memo(memo)
+        if rm is None or rm.donor_code != code or rm.choice != choice or rm.text != salt:
+            raise Failed(f"VREVEAL memo does not parse back: {memo!r}")
+        self.out(f"{a.donor} ({code}) reveals {choice} on P{p.id} (deadline {p.deadline_height}, reveals count "
+                 f"in blocks {p.deadline_height + 1}..{until}; a reveal carries no key: the salt opens the commitment)")
+        txid = self.send("donor", self.campaign(p.campaign_slug).address, VOTE_AMOUNT_ZAT, memo)
+        self.add_step("vreveal", txid, VOTE_AMOUNT_ZAT, memo, code=code, proposal=p.id, donor=a.donor,
+                      choice=choice, **({"forced": "; ".join(problems)} if problems else {}))
+        self.out(f"  txid {txid}")
+        if not a.no_wait:
+            self.wait_seen(txid, "in")
         return 0
 
     def _dispute_rule(self, p: Proposal) -> Any:
@@ -1625,7 +1731,23 @@ def parser() -> argparse.ArgumentParser:
     v.add_argument("--donor", required=True)
     v.add_argument("--proposal", type=int, required=True)
     v.add_argument("--choice", choices=("yes", "no"), required=True)
+    v.add_argument("--force", action="store_true", help="send a plain vote even where the campaign has "
+                   "secret_ballot (it is flagged unsealed and not counted)")
     v.add_argument("--no-wait", action="store_true")
+    vc = sub.add_parser("vcommit", help="secret_ballot: a sealed vote, sha256(choice, salt), before the deadline")
+    vc.add_argument("--donor", required=True)
+    vc.add_argument("--proposal", type=int, required=True)
+    vc.add_argument("--choice", choices=("yes", "no", "abstain"), required=True)
+    vc.add_argument("--replace", action="store_true", help="commit again (the last commitment binds)")
+    vc.add_argument("--no-wait", action="store_true")
+    vr = sub.add_parser("vreveal", help="secret_ballot: open the donor's commitment in the reveal window")
+    vr.add_argument("--donor", required=True)
+    vr.add_argument("--proposal", type=int, required=True)
+    vr.add_argument("--choice", choices=("yes", "no", "abstain"), default=None,
+                    help="default: the committed choice (another one needs --force: reveal_mismatch)")
+    vr.add_argument("--salt", default=None, help="default: the stored salt; 'new' = a fresh random one (needs --force)")
+    vr.add_argument("--force", action="store_true", help="send a reveal the audit will not count")
+    vr.add_argument("--no-wait", action="store_true")
     s = sub.add_parser("spend", help="fund -> recipient under an approved, final proposal")
     s.add_argument("--proposal", type=int, required=True)
     s.add_argument("--receipt", required=True, help="receipt text for the memo")
