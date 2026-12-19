@@ -1063,3 +1063,10 @@ th[aria-sort="ascending"] .zcg-sort, th[aria-sort="descending"] .zcg-sort { colo
   .mn-table td { display: block; padding: 2px 0; border: 0; }
   .mn-table td[data-l]::before { content: attr(data-l) ": "; color: var(--ink-2); font-size: 13px; }
 }
+
+/* ---------------------------------------------------------------- installable page (web/pwa.js): the install hint */
+.install-bar { max-width: var(--wrap); margin: 0 auto 6px; padding: 8px var(--gut); display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; font-size: 14px; background: var(--surface); color: var(--night-ink); border-block: 1px solid var(--night-rule); }
+.install-bar[hidden], .install-bar [hidden] { display: none; }
+.install-bar p { margin: 0; flex: 1 1 260px; }
+.install-off { min-height: 44px; padding: 8px 12px; background: none; border: 1px solid var(--night-rule); border-radius: 6px; color: var(--night-ink-2); font: inherit; cursor: pointer; }
+.install-off:hover { color: var(--night-ink); border-color: var(--night-ink-2); }

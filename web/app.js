@@ -91,8 +91,21 @@
   const spendRef = (memo) => { const m = /^AQ1\|[^|]+\|OUT\|P(\d+)\|/.exec(memo || ""); return m ? +m[1] : null; };
 
   // ------------------------------------------------------------ api
+  // web/sw.js answers a public read from its last good copy when the network is gone and says when it was fetched
+  let offlineAt = null;
+  function noteOffline(at) {
+    offlineAt = at === null ? null : at || offlineAt || "";
+    showOffline();
+  }
+  function showOffline() {
+    const el = document.getElementById("offline-banner");
+    if (!el) return;
+    el.hidden = offlineAt === null;
+    if (offlineAt !== null) el.textContent = t("offline_copy", { time: offlineAt && when(offlineAt) ? when(offlineAt) : "?" });
+  }
   async function api(path, opts) {
     const r = await fetch(path, { credentials: "same-origin", referrerPolicy: "no-referrer", ...opts });
+    if (!opts?.method || opts.method === "GET") noteOffline(r.headers?.get?.("X-AQ-Offline") ?? null);
     let bad = false;
     const body = await r.json().catch(() => { bad = true; return {}; });
     if (r.ok && bad) { const e = new Error("bad_response"); e.status = r.status; throw e; }  // a 200 that is not JSON (proxy page, captive portal) is a failed load, not data
@@ -1948,6 +1961,7 @@ python infra/live.py status</code></pre>
     document.querySelectorAll("[data-lang]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.lang === state.lang)));
     applyTheme();
     showHealth();
+    showOffline();
     const tipEl = document.getElementById("p-tip");
     if (tipEl && state.health?.tip_height) tipEl.textContent = num(state.health.tip_height);
   }
