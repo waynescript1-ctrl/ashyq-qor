@@ -21,8 +21,17 @@ def test_emit_exit_codes(capsys):
     assert json.loads(capsys.readouterr().out) == [{"status": "PASS", "name": "a", "detail": ""}]
 
 
-def test_doctor_has_no_failures_here():
+def test_doctor_has_no_failures_here(tmp_path, monkeypatch):
+    real_data_check = doctor.check_data_dir
+
+    def data_check_in_tmp():  # the write probe goes to a temp data/, never the repo's real one
+        with monkeypatch.context() as m:
+            m.setattr(doctor, "ROOT", tmp_path)
+            return real_data_check()
+
+    monkeypatch.setattr(doctor, "check_data_dir", data_check_in_tmp)
     checks = doctor.run_checks(port=1)  # port 1: nothing to bind, just reported
+    assert (tmp_path / "data").is_dir() and not (tmp_path / "data" / ".doctor-probe").exists()
     names = {c.name for c in checks}
     assert {"Python", "deps: requirements.txt", "public UFVK (infra/fund.ufvk.txt)",
             "page loads nothing from third parties", "no secret files tracked"} <= names
