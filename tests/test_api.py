@@ -1,5 +1,6 @@
 import base64
 import json
+import re
 import sys
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
@@ -206,6 +207,10 @@ def test_static_page_local_assets_no_cors(client):
     # nothing is loaded from another origin: no CDN, no analytics
     for name in ("index.html", "app.js", "style.css", "i18n.js"):
         text = (ROOT / "web" / name).read_text(encoding="utf-8")
+        # not loads, so allowed: the link-preview tags name this site's own address (crawlers need it absolute),
+        # and #/ecosystem links to the tools' repositories on GitHub
+        text = re.sub(r'<meta property="og:(?:url|image)" content="https://ashyq-qor\.pages\.dev/[\w.-]*">', "", text)
+        text = text.replace('const ECO_GH = "https://github.com/";', "")
         assert "http://" not in text.replace("http://www.w3.org", "") and "https://" not in text, name
     r = client.get("/api/campaigns", headers={"Origin": "https://other.example"})
     assert "access-control-allow-origin" not in r.headers
