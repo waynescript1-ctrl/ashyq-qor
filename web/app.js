@@ -429,7 +429,7 @@
         ${kzt(zat) ? `<p class="kzt">${kzt(zat)}</p>` : ""}
       </div>`;
     main.innerHTML = `
-      <nav class="crumbs"><a href="#/">${t("all")}</a> · <a href="#/c/${esc(c.slug)}/timeline">${t("tl_link")}</a>${(d.proposals || []).length ? ` · <a href="#/c/${esc(c.slug)}/compare">${t("cmp_title")}</a>` : ""}</nav>
+      <nav class="crumbs"><a href="#/">${t("all")}</a> · <a href="#/c/${esc(c.slug)}/timeline">${t("tl_link")}</a>${(d.proposals || []).length ? ` · <a href="#/c/${esc(c.slug)}/compare">${t("cmp_title")}</a>` : ""} · <a href="#/mine">${t("mn_title")}</a></nav>
       <h1 class="camp-title">${esc(title(c))}</h1>
       <p class="cta-row"><a class="btn big cta" href="#donate" data-goto-donate>${t("cta_donate")}</a> <a class="btn ghost" href="#ver-h" data-goto-verify>${t("cta_check")}</a></p>
       <div class="figs">
@@ -1278,6 +1278,7 @@ zecd run</code></pre>
     else if (ev.target.id === "mv-form") submitMyVote(ev);
     else if (ev.target.id === "ai-form") submitAi(ev);
     else if (ev.target.id === "ai-find-form") submitAiFind(ev);
+    else if (ev.target.id === "mine-form") submitMine(ev);
   });
   main.addEventListener("change", async (ev) => {
     if (ev.target.id !== "rep-month") return;
@@ -1329,7 +1330,12 @@ zecd run</code></pre>
     if (ev.target.closest("[data-goto-donate]")) { ev.preventDefault(); deepLink("donate"); return; }
     if (ev.target.closest("[data-goto-verify]")) { ev.preventDefault(); document.getElementById("ver-h")?.scrollIntoView({ block: "start" }); return; }
     if (ev.target.closest("[data-goto-receipt]")) { ev.preventDefault(); document.getElementById("rc2-h")?.scrollIntoView({ block: "start" }); document.getElementById("rc-code")?.focus({ preventScroll: true }); return; }
-    if (ev.target.closest("[data-retry]")) { state.list = null; state.camp = null; state.audit = null; route(); return; }
+    if (ev.target.closest("[data-retry]")) { state.list = null; state.camp = null; state.audit = null; state.mine = null; route(); return; }
+    if (ev.target.closest("[data-mine-clear]")) {  // forget what was typed and what was found
+      ["mn-code", "mn-txid"].forEach((id) => { const el = document.getElementById(id); if (el) el.value = ""; });
+      const out = document.getElementById("mn-out"); if (out) out.innerHTML = "";
+      document.getElementById("mn-code")?.focus(); return;
+    }
     const gp = ev.target.closest("[data-goto-prop]");
     if (gp) { ev.preventDefault(); gotoProp(gp.dataset.gotoProp); return; }
     const gt = ev.target.closest("[data-goto-tx]");
@@ -2264,6 +2270,119 @@ python infra/live.py status</code></pre>
       <p class="hint">${t("bk_repro")}</p>`;
   }
 
+  // ------------------------------------------------------------ #/mine: my donation, checked here from public data
+  // The page loads the same public ledgers every visitor loads (/api/campaigns and each /api/campaigns/<slug>,
+  // or the frozen snapshot) BEFORE anything is typed, then searches them in this browser (web/mine.js). The
+  // code and the txid are never put in a request, a URL, the history or storage. The seal is the last period
+  // the fund sealed with Mör (testnet: linked to the explorer only when this page runs on testnet) (docs/seals/<period>/manifest.json; tests/test_mine_page.py keeps them equal).
+  const MINE_SEAL = { period: "2026-Q4", root: "48a672f3bfc8798e1b4ac874f34ef88670e4b81575c814324d3c9fe66a9ac662",
+    txid: "85baacf915970db92a149750a0feb67757f2c200747417d6b3a4a8f0b369f89d", block: 4762782, leaves: 7, network: "test" };
+  async function loadMine() {
+    const list = await api("/api/campaigns");
+    const camps = [];
+    for (const x of (Array.isArray(list) ? list : []).filter((y) => typeof y?.campaign?.slug === "string")) {
+      // one after another, as the campaign page does: same requests for every visitor, light on the server
+      const c = await api(`/api/campaigns/${encodeURIComponent(x.campaign.slug)}`).catch(() => null);
+      if (c) camps.push(c);
+    }
+    state.mine = { camps, at: Date.now() };
+  }
+  const mnBlock = (b) => (isNum(b) ? t("pt_block", { b: num(b) }) : t("pending"));
+  const mnTx = (txid) => (/^[0-9a-f]{64}$/.test(String(txid ?? "")) ? `<code title="${esc(txid)}">${shortTx(txid)}</code>${exLink(txid)}` : `<code>${esc(String(txid ?? "").slice(0, 80))}</code>`);
+  const mnCamp = (c) => `<a href="#/c/${esc(c.slug)}">${esc(title(c))}</a>`;
+  const mnPct = (p) => (isNum(p) ? `${num(p, p < 1 ? 2 : 1)}%` : "");
+  function mineCampHtml(x) {
+    const c = x.campaign, m = x.money;
+    const gifts = x.gifts.map((g) => `<tr><td data-l="${t("col_amount")}"><b>${zec(g.amount_zat, 8)}</b> ZEC</td>
+        <td data-l="${t("mn_col_block")}">${mnBlock(g.block)}</td><td data-l="${t("tx")}">${mnTx(g.txid)}</td></tr>`).join("");
+    const votes = x.votes.map((v) => {
+      const id = Number(v.proposal.id), ok = v.status === "counted";
+      const why = !ok ? v.status : (v.capped_from_zat ? "capped" : "");
+      return `<li class="${ok ? "" : "warn"}"><b>P${Number.isSafeInteger(id) ? id : "?"}</b> ${esc(v.proposal[`title_${state.lang}`] || v.proposal.title_en || "")}
+        · ${choiceWord(v.choice)} · ${t("mv_level", { n: num(isNum(v.level) ? v.level : 0) })} · <b>${t(ok ? "mv_counted" : "mv_not_counted")}</b>${ok && isNum(v.weight_zat) && v.weight_zat ? ` ${zec(v.weight_zat)} ZEC` : ""}
+        ${why ? `<span class="hint">${t("mv_why_" + why)}</span>` : ""}
+        <span class="mn-ref">${mnBlock(v.block)} · ${mnTx(v.txid)}</span></li>`;
+    }).join("");
+    const other = x.other.map((o) => `<li>${o.tag ? `<code>${esc(o.tag)}</code>` : esc(o.kind || "")}${/REVEAL/.test(o.tag) ? ` · ${t("mn_reveal")}` : ""}
+        <span class="mn-ref">${mnBlock(o.block)} · ${mnTx(o.txid)}</span></li>`).join("");
+    const spends = m.spends.map((s) => `<tr><td data-l="${t("mn_col_spend")}">${s.proposal ? `<b>P${s.proposal}</b> ` : ""}${noteHtml(s.note)}<span class="mn-ref">${mnBlock(s.block)} · ${mnTx(s.txid)}</span></td>
+        <td data-l="${t("col_amount")}">${zec(s.amount_zat)} ZEC</td>
+        <td data-l="${t("mn_col_share")}"><b>≈ ${zec(s.share_zat, 8)} ZEC</b> <span class="hint">(${mnPct(s.pct)})</span></td></tr>`).join("");
+    return `<section class="panel mn-camp" aria-labelledby="mn-c-${esc(c.slug)}">
+      <h3 id="mn-c-${esc(c.slug)}">${mnCamp(c)}</h3>
+      ${gifts ? `<div class="cmp-wrap" role="region" aria-label="${t("mn_gifts_h")}" tabindex="0"><table class="bk-table mn-table"><caption>${t("mn_gifts_h")}</caption>
+        <thead><tr><th scope="col">${t("col_amount")}</th><th scope="col">${t("mn_col_block")}</th><th scope="col">${t("tx")}</th></tr></thead><tbody>${gifts}</tbody></table></div>` : `<p class="hint">${t("mn_no_gifts")}</p>`}
+      <h4>${t("mn_votes_h")}</h4>
+      ${votes ? `<ul class="mv-list">${votes}</ul>` : `<p class="hint">${t("mv_no_votes")}</p>`}
+      ${other ? `<h4>${t("mn_other_h")}</h4><ul class="mv-list">${other}</ul>` : ""}
+      <h4>${t("mn_money_h")}</h4>
+      ${m.put_zat ? `<p>${t("mn_money_lead", { v: `<b>${zec(m.put_zat, 8)} ZEC</b>` })}</p>
+      ${spends ? `<div class="cmp-wrap" role="region" aria-label="${t("mn_money_h")}" tabindex="0"><table class="bk-table mn-table"><caption class="sr-only">${t("mn_money_h")}</caption>
+        <thead><tr><th scope="col">${t("mn_col_spend")}</th><th scope="col">${t("col_amount")}</th><th scope="col">${t("mn_col_share")}</th></tr></thead><tbody>${spends}</tbody></table></div>`
+        : `<p class="hint">${t("mn_no_spends")}</p>`}
+      <p class="mn-left">${t("mn_left", { v: `<b>≈ ${zec(m.left_zat, 8)} ZEC</b>` })}${m.fees_zat ? ` <span class="hint">${t("mn_fees", { v: zec(m.fees_zat, 8) })}</span>` : ""}</p>`
+        : `<p class="hint">${t("mn_no_coins")}</p>`}
+    </section>`;
+  }
+  function mineResultHtml(r) {
+    if (r.error) return `<p class="msg" role="alert">${t("mn_e_" + r.error)}</p>`;
+    const T = r.totals;
+    return `<h2 id="mn-res-h" tabindex="-1">${t("mn_res_h", { code: esc(r.code) })}</h2>
+      <p class="msg ok">${t("mn_sum", { n: num(T.gifts), v: zec(T.given_zat, 8), c: num(r.camps.length), k: num(T.counted), m: num(T.votes) })}${T.pending_zat ? ` ${t("mn_sum_pending", { v: zec(T.pending_zat, 8) })}` : ""}</p>
+      <p class="mn-est"><b>${t("mn_est_k")}</b> ${t("mn_est")}</p>
+      ${r.camps.map(mineCampHtml).join("")}
+      <p class="hint">${t("mv_local")}</p>`;
+  }
+  function mineSealHtml() {
+    const s = MINE_SEAL;
+    return `<section class="panel mn-seal" aria-labelledby="mn-seal-h">
+      <h2 id="mn-seal-h">${t("mn_seal_h")}</h2>
+      <p>${t("mn_seal", { p: esc(s.period), n: num(s.leaves) })}</p>
+      <p class="pt-refs">${state.meta.network === "testnet" && exLink(s.txid) ? `<code title="${esc(s.txid)}">${shortTx(s.txid)}</code>${exLink(s.txid)}` : `<code title="${esc(s.txid)}">${shortTx(s.txid)}</code>`} <span class="pt-chip">${t("pt_block", { b: num(s.block) })}</span> <span class="hint">${t("mn_seal_root")} <code title="${esc(s.root)}">${esc(s.root.slice(0, 16))}…</code></span></p>
+      <p class="hint">${t("mn_seal_note")} <code>python -m tools seal --verify</code></p>
+    </section>`;
+  }
+  async function renderMine() {
+    setTitle(t("mn_title"));
+    const form = `
+      <nav class="crumbs"><a href="#/">${t("all")}</a> · <a href="#/audit">${t("audit_title")}</a></nav>
+      <h1 class="camp-title">${t("mn_title")}</h1>
+      <p class="audit-lead">${t("mn_lead")}</p>
+      <form id="mine-form" class="panel find mn-form" autocomplete="off" aria-describedby="mn-priv-short">
+        <label for="mn-code">${t("mn_code")}</label>
+        <input id="mn-code" name="mn-code" maxlength="24" spellcheck="false" autocapitalize="characters" autocomplete="off" placeholder="A1B2C3D4" inputmode="text">
+        <label for="mn-txid">${t("mn_txid")} <span class="hint">${t("mn_optional")}</span></label>
+        <input id="mn-txid" name="mn-txid" maxlength="80" spellcheck="false" autocapitalize="off" autocomplete="off" placeholder="${t("mn_txid_ph")}">
+        <p class="hint" id="mn-priv-short">${t("mn_priv_short")}</p>
+        <div class="row"><button class="btn">${t("mn_btn")}</button> <button type="button" class="btn ghost" data-mine-clear>${t("mn_clear")}</button></div>
+      </form>
+      <div id="mn-out" class="mn-out" aria-live="polite"></div>`;
+    const privacy = `
+      <section class="panel mn-priv" aria-labelledby="mn-priv-h">
+        <h2 id="mn-priv-h">${t("mn_priv_h")}</h2>
+        <h3>${t("mn_priv_here_h")}</h3><ul><li>${t("mn_priv_here_1")}</li><li>${t("mn_priv_here_2")}</li><li>${t("mn_priv_here_3")}</li></ul>
+        <h3>${t("mn_priv_vk_h")}</h3><ul><li>${t("mn_priv_vk_1")}</li><li>${t("mn_priv_vk_2")}</li><li>${t("mn_priv_vk_3")}</li></ul>
+        <p class="hint">${t("mn_priv_vs")}</p>
+      </section>`;
+    if (!state.mine) {
+      main.innerHTML = form.replace(`<div id="mn-out" class="mn-out" aria-live="polite"></div>`, `<p class="loading">…</p>`);
+      try { await loadMine(); } catch { return renderError(); }
+      if (location.hash !== "#/mine") return;
+    }
+    main.innerHTML = form + mineSealHtml() + privacy;
+  }
+  function submitMine(ev) {
+    ev.preventDefault();
+    const ci = document.getElementById("mn-code"), ti = document.getElementById("mn-txid"), out = document.getElementById("mn-out");
+    if (!out || !state.mine) return;
+    if (looksLikeKey(ci.value)) { ci.value = ""; out.innerHTML = `<p class="msg" role="alert">${t("mv_is_key")}</p>`; return; }
+    const code = ci.value.trim() ? normCode(ci.value) : "";
+    if (code && !looksLikeCode(code)) { out.innerHTML = `<p class="msg" role="alert">${esc(codeError(ci.value))}</p>`; return; }
+    if (!code && !ti.value.trim()) { out.innerHTML = `<p class="msg" role="alert">${t("mn_e_empty")}</p>`; return; }
+    out.innerHTML = mineResultHtml(window.AQMine.compute(code, ti.value, state.mine.camps));
+    document.getElementById("mn-res-h")?.focus?.();
+  }
+
   // ------------------------------------------------------------ #/path: one donation through the five tools
   // Data: /api/path (python -m tools path --json, frozen in the static snapshot by tools/snapshot.py path_page;
   // the API does not serve it). Every string is escaped; a txid is a link only if it is 64 hex characters, a
@@ -2537,6 +2656,7 @@ python infra/live.py status</code></pre>
 
   function route() {
     if (location.hash !== "#/ai") stopAiPoll();
+    if (location.hash === "#/mine") { stopPoll(); return renderMine(); }
     if (location.hash === "#/findings") { stopPoll(); return renderFindings(); }
     if (location.hash === "#/ecosystem") { stopPoll(); return renderEcosystem(); }
     if (location.hash === "#/path") { stopPoll(); return renderPath(); }
@@ -2576,6 +2696,7 @@ python infra/live.py status</code></pre>
   addEventListener("hashchange", () => {
     if (location.hash && !location.hash.startsWith("#/")) return;  // in-page anchors (#prop-1, #tx-...)
     if (location.hash === "#/audit") state.audit = null;  // fresh report every time the page is opened
+    if (location.hash === "#/mine") state.mine = null;  // and fresh public ledgers
     enter(); route(); main.focus({ preventScroll: true }); scrollTo(0, 0); });
 
   applyChrome();

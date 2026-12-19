@@ -47,7 +47,7 @@ globalThis.fetch = async (url, opts) => {
 };
 globalThis.URL.createObjectURL = () => "blob:stub";
 
-for (const f of ["i18n.js", "votekey.js", "compare.js", "app.js"]) {
+for (const f of ["i18n.js", "votekey.js", "compare.js", "mine.js", "app.js"]) {
   vm.runInThisContext(fs.readFileSync(path.join(webDir, f), "utf8"), { filename: f });
 }
 setTimeout(() => process.stdout.write(JSON.stringify({ html, title: document.title })), 300);

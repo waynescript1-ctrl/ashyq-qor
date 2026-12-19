@@ -157,7 +157,7 @@ def test_findings_page_escapes_hostile_strings(tmp_path):
 def test_nav_footer_and_ecosystem_link_the_page():
     html = (WEB / "index.html").read_text(encoding="utf-8")
     nav = re.findall(r'<a class="nav-audit[^"]*" href="(#/[a-z]+)"', html)
-    assert nav[0] == "#/findings" and nav[1] == "#/path" and nav[2] == "#/ecosystem"
+    assert nav[0] == "#/findings" and nav[1] == "#/mine" and nav[2] == "#/path" and nav[3] == "#/ecosystem"
     assert 'href="#/findings" data-i18n="fd_title"' in html  # footer
     js = (WEB / "app.js").read_text(encoding="utf-8")
     eco = js[js.index("function renderEcosystem()"):js.index("// ---", js.index("function renderEcosystem()"))]
