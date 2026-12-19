@@ -26,8 +26,8 @@ given. Steps are in [INTEGRATE.md](INTEGRATE.md); the architecture is in [ARCHIT
 - The books are public: `python -m tools paidreport books` prints reports sold, ZEC received, AI cost and
   "self-funding: yes/no".
 
-What is not measured yet: demand. The mainnet service is running receive-only and has had no buyer at the
-time of writing; every sale so far was in testnet coins.
+What is barely measured yet: demand. The mainnet service is running receive-only and has had one buyer so far
+(19 Dec 2026, 0.001 ZEC, tx `5161a2d699a5d9675fe9c0009a7040bcb2d60164bd5b2909ca93032aa58e7a2a`, AI cost 0.4466 cents); every other sale was in testnet coins.
 
 ## Why it is safe to run
 

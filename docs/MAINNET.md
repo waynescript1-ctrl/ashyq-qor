@@ -1,8 +1,8 @@
 # Paid reports on Zcash mainnet, receive-only
 
 **Status.** The code, the checks and the example configuration are ready, and a mainnet watch-only
-wallet has been made and synced for the first sale (19 Dec 2026, birthday height 3,692,861); **no mainnet
-payment has been received yet**. Every paid report so far was paid in testnet TAZ ([OVERPAY.md](OVERPAY.md)).
+wallet has been made and synced for the first sale (19 Dec 2026, birthday height 3,692,861); **the first mainnet
+payment arrived on 19 Dec 2026**: 0.001 ZEC, tx `5161a2d699a5d9675fe9c0009a7040bcb2d60164bd5b2909ca93032aa58e7a2a`, block 3,693,463; the report was delivered 15 s later by the service on its own, AI cost 0.4466 cents ([OVERPAY.md](OVERPAY.md)).
 This page is the operator's step list for the first real sale: one buyer pays 0.001 ZEC with a memo and gets
 a campaign's audit in plain words.
 
@@ -120,7 +120,7 @@ spending key sits in the server's environment.
 
 The price is 0.001 ZEC (`PRICE_ZAT` = 100,000 zatoshi). One report cost 0.33 to 0.56 US cents of
 inference on testnet ([OVERPAY.md](OVERPAY.md#live-record-19-dec-2026-public-testnet)), so it pays for its
-own AI at any ZEC price above about $6. The Overpay key spends Overpay credits, which you load yourself
+own AI at any ZEC price above about $5.60 ([ADOPTER_VALUE.md](ADOPTER_VALUE.md)). The Overpay key spends Overpay credits, which you load yourself
 (mainnet ZEC, a separate wallet: the service never sends). Set `PAID_REPORTS_DAILY_CAP_CENTS` (50 = 50 US
 cents a UTC day, about 100 reports): above it new quotes are refused and paid reports wait until the next
 UTC day. On mainnet `serve` will not start without a cap.
