@@ -4,6 +4,8 @@ Start with the [project README](../README.md). Everything below is reference.
 
 | Read this | When you want to |
 |---|---|
+| [DETAILS.md](DETAILS.md) | read the long parts of the README: governance pain points, the proof in full, the status table, a picture tour, every extra with its command, the license table |
+| [TIMELINE.md](TIMELINE.md) | see every commit, split at the event start, generated from `git log` |
 | [BUILD_LOG.md](BUILD_LOG.md) | see what was built before the event and what during it, the boundary commit, third-party code and AI use |
 | [SUBMISSION.md](SUBMISSION.md) | copy the submission form text, get the final commit hash, run the checklist |
 | [FOR_REVIEWERS.md](FOR_REVIEWERS.md) | review the project in five minutes: quickstart, replay snapshot, crosscheck, club demo, demo with the AI report page, code map, what is real, FAQ |
