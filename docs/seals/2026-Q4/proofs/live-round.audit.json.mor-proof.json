@@ -1,0 +1,22 @@
+{
+  "format": "mor-proof/1",
+  "file": "live-round.audit.json",
+  "commitment": "0dd49a799f1f2cf25d6cfcac495bcdb39ced1467ed25fa71b5c731a2268401d2",
+  "salt": "3f13afdf87f609b4c3e590f585e4ce850eb10bc1ae6837726eb63732d55405b5",
+  "index": 1,
+  "size": 7,
+  "path": [
+    "6223e38818f326e2f389ad696075e5a4614e7a2c595ffbf19ff24c44c25aeacc",
+    "bb088e3433af28a734c6e67f79631fe21d54c3ea1358a52e434eca186a2b3e9c",
+    "d489bf5a883c44c52cd5e6e4fa49a9b5c6d8b195828dd039b24622bc2b274a50"
+  ],
+  "root": "48a672f3bfc8798e1b4ac874f34ef88670e4b81575c814324d3c9fe66a9ac662",
+  "memo": "MOR1|48a672f3bfc8798e1b4ac874f34ef88670e4b81575c814324d3c9fe66a9ac662|B7",
+  "txid": "85baacf915970db92a149750a0feb67757f2c200747417d6b3a4a8f0b369f89d",
+  "sealed": {
+    "txid": "85baacf915970db92a149750a0feb67757f2c200747417d6b3a4a8f0b369f89d",
+    "height": 4762782,
+    "time": "2026-12-19T15:10:11+00:00",
+    "network": "test"
+  }
+}

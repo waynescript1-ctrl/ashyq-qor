@@ -1,0 +1,22 @@
+{
+  "format": "mor-proof/1",
+  "file": "paid-report-books.public.json",
+  "commitment": "a9ec2c09a2fec076a8db20bba999b7c62c8e7f3fc5993acaee6e41489dec6f49",
+  "salt": "aea0136c3acd6455f118205e5510f5294386377ac42576aa48797d1866845b56",
+  "index": 2,
+  "size": 7,
+  "path": [
+    "1902b6dbab6ea04ff3afc1cee027330952ea168bd9348042739f981df7f92f51",
+    "3916491101e4e9106aeb0b5e55f832264ee16b7bd4b8989a25668e6127d6b049",
+    "d489bf5a883c44c52cd5e6e4fa49a9b5c6d8b195828dd039b24622bc2b274a50"
+  ],
+  "root": "48a672f3bfc8798e1b4ac874f34ef88670e4b81575c814324d3c9fe66a9ac662",
+  "memo": "MOR1|48a672f3bfc8798e1b4ac874f34ef88670e4b81575c814324d3c9fe66a9ac662|B7",
+  "txid": "85baacf915970db92a149750a0feb67757f2c200747417d6b3a4a8f0b369f89d",
+  "sealed": {
+    "txid": "85baacf915970db92a149750a0feb67757f2c200747417d6b3a4a8f0b369f89d",
+    "height": 4762782,
+    "time": "2026-12-19T15:10:11+00:00",
+    "network": "test"
+  }
+}
