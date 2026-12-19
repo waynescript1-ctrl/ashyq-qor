@@ -215,7 +215,7 @@ def seal_check_line(pid: int, t: dict[str, Any]) -> tuple[str, bool, str]:
     bad = [s for s in sealed if not s["seal"].get("ok")]
     if not bad:
         return (f"P{pid} milestone reports sealed", True,
-                f"{len(sealed)} milestone payout(s), each after a verified Mör seal" if sealed else "no milestone payouts")
+                f"{len(sealed)} milestone payout(s), each after a verified seal" if sealed else "no milestone payouts")
     return (f"P{pid} milestone reports sealed", False,
             "paid without a sealed report: " + ", ".join(f"{s['txid'][:12]} M{s.get('milestone')} ({s['seal']['why']})"
                                                           for s in bad))

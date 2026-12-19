@@ -372,6 +372,22 @@ its `amount_zat` the proposal is flagged `over_milestone`. `M0`, three digits, o
 proposal reference are not milestones: they stay part of the receipt. Flags record what happened;
 the chain cannot stop a fund from spending.
 
+**Sealed milestone reports (optional campaign rule `milestone_needs_seal`).** A fund MAY declare that
+a milestone payout counts only after the milestone's report was sealed with a time-stamping memo of
+the Mör format (`MOR1|<root>|B<n>`, a Merkle root over document commitments, sent by a sealer wallet).
+The spend's receipt then names the seal as a word of its own, in lower-case hex:
+`MOR1:<seal txid>:<document commitment>`, for example
+`AQ1|slug|OUT|P1|M1|MOR1:975cd7e7...c080:33c31e74...d6fa report`. It uses 134 of the receipt's bytes;
+the first such word counts. Under the rule, a reader holding the Mör proof file of that commitment and
+the sealer's seal transactions (txid, height, memo) MUST flag a milestone payout
+`paid_without_sealed_report`, and not count it, unless: the proof's path rebuilds its root from the
+commitment (RFC 9162 inclusion proof); the proof names the same seal txid; that transaction's memo is
+`MOR1|<that root>|B<proof size>`; it was mined at a height below the payout's; and no other
+(proposal, milestone) was paid earlier, in chain order, against the same commitment. The check comes
+after `paid_without_report`. Without the rule the word is ordinary receipt text. The seal list is the
+sealer's export; a reader who does not trust it confirms the txid and height with the sealer's
+viewing key. Reference: `core/audit_seal.py`, [SEALED_MILESTONES.md](SEALED_MILESTONES.md).
+
 **Vote payment.** A vote is a shielded payment to a fund address with the vote memo. The
 reference implementation asks for 10 000 zatoshi. The tally does not depend on the vote's
 amount; its coins are part of what the fund received.

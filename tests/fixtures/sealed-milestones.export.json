@@ -1,0 +1,90 @@
+{
+ "format": "ashyq-qor-export/1",
+ "network": "demo (synthetic rows)",
+ "proposals": [
+  {
+   "amount_zat": 100000000,
+   "campaign_slug": "sealed-test",
+   "created_at": "",
+   "deadline_height": 4762050,
+   "disclosure_en": "",
+   "disclosure_kk": "",
+   "disclosure_ru": "",
+   "id": 1,
+   "milestones": [
+    {
+     "amount_zat": 50000000,
+     "title_en": "e1",
+     "title_kk": "k1",
+     "title_ru": "r1"
+    },
+    {
+     "amount_zat": 50000000,
+     "title_en": "e2",
+     "title_kk": "k2",
+     "title_ru": "r2"
+    }
+   ],
+   "quorum_bps": 0,
+   "recipient": "r",
+   "title_en": "t",
+   "title_kk": "t",
+   "title_ru": "t"
+  }
+ ],
+ "rows": [
+  {
+   "amount_zat": 300000000,
+   "block_height": 4762000,
+   "direction": "in",
+   "memo_raw": "AQ1|sealed-test|05VA0QHP|",
+   "seen_at": "2026-12-19T12:00:00+00:00",
+   "txid": "0000000000000000000000000000000000000000000000000000000000000001"
+  },
+  {
+   "amount_zat": 100000000,
+   "block_height": 4762000,
+   "direction": "in",
+   "memo_raw": "AQ1|sealed-test|QKY61CPF|",
+   "seen_at": "2026-12-19T12:00:00+00:00",
+   "txid": "0000000000000000000000000000000000000000000000000000000000000002"
+  },
+  {
+   "amount_zat": 10000,
+   "block_height": 4762001,
+   "direction": "out",
+   "memo_raw": "AQ1|sealed-test|PROP|P1|91ea3aea397c483d89dd9a131f5d6850e516e32ab81adfffacc8e01eb1b8ffc6",
+   "seen_at": "2026-12-19T12:00:00+00:00",
+   "txid": "0000000000000000000000000000000000000000000000000000000000000003"
+  },
+  {
+   "amount_zat": 10000,
+   "block_height": 4762010,
+   "direction": "in",
+   "memo_raw": "AQ1|sealed-test|VOTE|P1|05VA0QHP|yes|0.7NS9NANXQWWV3HWA",
+   "seen_at": "2026-12-19T12:00:00+00:00",
+   "txid": "0000000000000000000000000000000000000000000000000000000000000004"
+  },
+  {
+   "amount_zat": 50000000,
+   "block_height": 4762300,
+   "direction": "out",
+   "memo_raw": "AQ1|sealed-test|OUT|P1|M1|MOR1:975cd7e78cebe229555c619bd58ead0fc3c041286228846aee5b51a67562c080:33c31e7452c7099d2c1d55a0e3cdd04d15d20806395de41b96f807f5c666d6fa M1 report: quarterly-0-4761185.md",
+   "seen_at": "2026-12-19T12:00:00+00:00",
+   "txid": "0000000000000000000000000000000000000000000000000000000000000005"
+  },
+  {
+   "amount_zat": 50000000,
+   "block_height": 4762305,
+   "direction": "out",
+   "memo_raw": "AQ1|sealed-test|OUT|P1|M2|MOR1:975cd7e78cebe229555c619bd58ead0fc3c041286228846aee5b51a67562c080:195284a526e0492bd36c2ede36a32584c898acd3e478157a5e90277755e9f623 M2 report: quarterly-0-4761185.csv",
+   "seen_at": "2026-12-19T12:00:00+00:00",
+   "txid": "0000000000000000000000000000000000000000000000000000000000000006"
+  }
+ ],
+ "rows_sha256": "073b28ecfdebcae8a6317489e4d46082b2708089359d91a2480280ab7d8e0ff6",
+ "slugs": [
+  "sealed-test"
+ ],
+ "tip_height": 4762400
+}

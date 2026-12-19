@@ -194,7 +194,7 @@ def test_audit_fails_like_a_veto_violation_and_passes_with_the_seal():
     p = proposal()
     ok = audit(ledger(p, [(1, sealed(QMD), PAY)]), [SLUG], [p], TIP, seal_rules={SLUG: mor()})
     assert ok.ok
-    assert ("P1 milestone reports sealed", True, "1 milestone payout(s), each after a verified Mör seal") in ok.checks
+    assert ("P1 milestone reports sealed", True, "1 milestone payout(s), each after a verified seal") in ok.checks
     p2 = proposal()
     bad = audit(ledger(p2, [(1, "no seal", PAY)]), [SLUG], [p2], TIP, seal_rules={SLUG: mor()})
     lines = {n: (k, d) for n, k, d in bad.checks}
@@ -234,3 +234,13 @@ def test_quarterly_lists_the_seal(tmp_path):
     assert "## Sealed milestone reports" in md and "sealed before payment" in md
     assert "paid without a sealed report (no_reference)" in md
     assert "seal " + SEAL_TX in to_csv(q)
+
+
+def test_example_export_in_the_docs(capsys):
+    """docs/SEALED_MILESTONES.md runs this file (synthetic fund rows, real seal evidence)."""
+    exp = Path(__file__).resolve().parent / "fixtures" / "sealed-milestones.export.json"
+    args = ["verify", "--from-export", str(exp)]
+    assert audit_main(args + ["--milestone-needs-seal", SLUG, "--mor-proof", str(PROOFS), "--mor-seals", str(SEALS)]) == 0
+    assert "PASS: 9/9 checks" in capsys.readouterr().out
+    assert audit_main(args) == 0  # without the rule: the default audit, no seal line
+    assert "PASS: 8/8 checks" in capsys.readouterr().out
