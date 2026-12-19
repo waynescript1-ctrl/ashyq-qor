@@ -25,5 +25,5 @@ packages = ["core", "api", "bot", "tools"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["."]
-addopts = "-q"
+# no -q here: the README runs `pytest -q`, and -q twice hides the "N passed, M skipped" line
 filterwarnings = ["ignore:Using `httpx` with `starlette.testclient` is deprecated"]
