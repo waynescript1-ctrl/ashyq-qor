@@ -120,7 +120,7 @@
   "source": "tools/project_numbers.py browser_test_ids"
  },
  "tests_passed": {
-  "text": "2543",
+  "text": "2546",
   "source": "pytest --collect-only -q, minus tests that need optional extras"
  },
  "tests_skipped": {
@@ -128,7 +128,7 @@
   "source": "tools/project_numbers.py OPTIONAL_TESTS"
  },
  "tests_total": {
-  "text": "2545",
+  "text": "2548",
   "source": "pytest --collect-only -q"
  },
  "txids_onchain": {
