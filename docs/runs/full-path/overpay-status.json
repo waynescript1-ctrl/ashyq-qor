@@ -1,0 +1,70 @@
+{
+ "probed_at": "2026-12-20T07:46:54Z",
+ "service": "Overpay AI Inference",
+ "listing_id": "7d695e95-6c9c-5a26-a685-57fec7f8bfad",
+ "backend": "overpay",
+ "command": "python -m tools overpay-status",
+ "prompt": "fixed instruction + one public demo sentence (tools/overpay_status.py PROBE_TEXT)",
+ "outcome": "rejected",
+ "model": null,
+ "answer": "Overpay rejected: upstream_unavailable on 5 models, 0 cents charged",
+ "models_tried": [
+  "openai/gpt-5-mini",
+  "anthropic/claude-haiku-4.5",
+  "deepseek/deepseek-chat",
+  "meta-llama/llama-3.3-70b-instruct",
+  "mistralai/mistral-large-2512"
+ ],
+ "attempts": [
+  {
+   "model": "openai/gpt-5-mini",
+   "outcome": "rejected",
+   "reason_code": "upstream_unavailable",
+   "order_id": "8b8bf15f-289d-487a-94c3-70901917a403",
+   "charged_cents": 0
+  },
+  {
+   "model": "anthropic/claude-haiku-4.5",
+   "outcome": "rejected",
+   "reason_code": "upstream_unavailable",
+   "order_id": "5a297c11-0a0d-4c19-988f-299d9021ff05",
+   "charged_cents": 0
+  },
+  {
+   "model": "deepseek/deepseek-chat",
+   "outcome": "rejected",
+   "reason_code": "upstream_unavailable",
+   "order_id": "ddcf7425-307a-4a9a-a985-04fc5a5796a5",
+   "charged_cents": 0
+  },
+  {
+   "model": "meta-llama/llama-3.3-70b-instruct",
+   "outcome": "rejected",
+   "reason_code": "upstream_unavailable",
+   "order_id": "e8d5ff2f-543d-4aba-80b6-0b08e43c8504",
+   "charged_cents": 0
+  },
+  {
+   "model": "mistralai/mistral-large-2512",
+   "outcome": "rejected",
+   "reason_code": "upstream_unavailable",
+   "order_id": "a98e127d-1443-42e4-8ede-963b8cab92ad",
+   "charged_cents": 0
+  }
+ ],
+ "reason_codes": [
+  "upstream_unavailable"
+ ],
+ "charged_cents": 0.0,
+ "history": [
+  {
+   "probed_at": "2026-12-20T07:46:54Z",
+   "outcome": "rejected",
+   "model": null,
+   "reason_codes": [
+    "upstream_unavailable"
+   ],
+   "charged_cents": 0.0
+  }
+ ]
+}

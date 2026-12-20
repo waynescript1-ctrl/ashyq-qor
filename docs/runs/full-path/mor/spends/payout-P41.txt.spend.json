@@ -1,0 +1,17 @@
+{
+  "format": "mor-grant-spend/1",
+  "grant_id": "ashyq-qor/bir-jol",
+  "milestone": "P41",
+  "line": "P41",
+  "amount": "0.0003",
+  "currency": "ZEC",
+  "date": "2026-12-20",
+  "description": "P41 payout, FROST 2 of 3",
+  "receipt_file": "payout-P41.txt",
+  "receipt_sha256": "09ef5844fbae0c7c4ea3725a100f6e9eefaceabfdc32abdbcbcd064c4ee6b4a2",
+  "payment": {
+    "txid": "c7ba0744048d684483cb2d23066e6fa74bab0b5a326dccda74560d51f5397f4d",
+    "value_zat": 30000,
+    "zreceipt": null
+  }
+}

@@ -1,0 +1,45 @@
+Full path: one testnet donor through five projects, each step checked offline
+
+#  step      project                    txid                                                             check
+1  link      zip321-kit                 -                                                                PASS
+2  donation  Ashyq Qor                  0bc3cfdcfbf19ff1c8f231c36b010aa3a69a21c71e839ab46499da1da4cedd5b PASS
+3  vote      Ashyq Qor                  c35d1f5d840188f95ef79061888cddf733e0ca2201b6d1844b61735e814e715f PASS
+4  payout    Ashyq Qor + FROST 2 of 3   c7ba0744048d684483cb2d23066e6fa74bab0b5a326dccda74560d51f5397f4d PASS
+5  seal      Mor                        -                                                                NOT CHECKED
+6  report    Overpay                    -                                                                FAIL
+7  cashier   Unstoppable Wallet KZ      -                                                                NOT CHECKED
+8  name      Zingo x ZNS                -                                                                NOT CHECKED
+
+1 link (zip321-kit): PASS
+         link zcash:utest1y28lfjqqce8f6uurmlheazhftwkplamz2vdmvt2evkpd...B6%D0%BE%D0%B1%D0%B0 (docs/runs/full-path/donation-link.txt)
+    PASS the link pays the payee the donor's policy allowlists (docs/runs/full-path/donor-policy.json)
+    PASS recorded verdict before paying: ALLOW (docs/runs/full-path/donation-link.txt.guard.json)
+    PASS the link asks for what donation 0bc3cfdcfbf19ff1... carries on chain: 50000 zat, memo 'AQ1|bir-jol|DGDVP62M|full path: one donor'
+    PASS python -m zip321 guard LINK --policy POLICY --dry-run (zip321-kit, re-run now): ALLOW
+2 donation (Ashyq Qor): PASS
+         export docs/runs/full-path.export.json: 139 rows a viewing key shows, rows sha256 9085a8f051e4ee32... (checked), tip 4765162
+    PASS donation 0bc3cfdcfbf19ff1... block 4765133: 50000 zat to bir-jol, donor code DGDVP62M
+3 vote (Ashyq Qor): PASS
+    PASS P41 anchored in 9a9bc898e9cce3d1... (the anchored sha256 is the published text)
+    PASS vote c35d1f5d840188f9... block 4765136: yes by DGDVP62M with weight 50000 zat, counted
+    PASS P41 approved at tip 4765162, deadline 4765144, final from 4765154: yes 50000 no 0
+4 payout (Ashyq Qor + FROST 2 of 3): PASS
+    PASS payout c7ba0744048d6844... block 4765159: memo 'AQ1|bir-jol|OUT|P41|invoice 71: school library books FROST:16c9993f151c9e8f'
+    PASS FROST:16c9993f151c9e8f signed by 2 of 3 treasurers (2, 3): RedPallas signature valid under the group key 1fe63e36452a8329... for exactly P41, 30000 zat + fee 10000 to «Кітап» дүкені
+    PASS paid at block 4765159, after the deadline 4765144 + 10 blocks of finality
+         the on-chain spend is signed by the fund's one wallet key; FROST gates it in the software (docs/FROST.md)
+5 seal (Mor): NOT CHECKED
+         not sealed: Mor's sealer wallet (morseal, RPC 18292) was stopped at 07:39 UTC by another process and was not restarted by this run; the spend record is prepared (mor grant-spend --dry-run), not sealed
+6 report (Overpay): FAIL
+    FAIL Overpay AI Inference, probed 2026-12-20T07:46:54Z: rejected (upstream_unavailable on 5 models, 0 cents charged) (docs/runs/full-path/overpay-status.json)
+         the donor report did not come back through Overpay; nothing was faked in its place
+7 cashier (Unstoppable Wallet KZ): NOT CHECKED
+         ZIP-321 cashier: a tenge invoice as a payment request with an AQ1 memo; this donor did not pay through it
+         repository waynescript1-ctrl/unstoppable-kazakhstan, branch kazakhstan-edition: docs/CASHIER.md
+         checked on a device: no
+8 name (Zingo x ZNS): NOT CHECKED
+         a ZNS name for the fund, registered from Receive and checked before paying; the fund has no ZNS name on record, so this donor paid the address
+         repository waynescript1-ctrl/zingo-zns-profile, branch pc/name-register: docs/NAME_REGISTRATION.md
+         checked on a device: no
+
+FULL PATH FAIL: 4 PASS, 1 FAIL, 3 NOT CHECKED; 3 testnet transactions

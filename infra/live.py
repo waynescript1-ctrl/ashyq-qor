@@ -500,6 +500,12 @@ class Live:
         addr, zat = self.check_link(req["uri"], memo)
         if zat != amount:
             raise Failed(f"link asks {zat} zat, wanted {amount}")
+        if getattr(a, "link_out", None):
+            Path(a.link_out).parent.mkdir(parents=True, exist_ok=True)
+            Path(a.link_out).write_text(req["uri"] + "\n", encoding="utf-8")
+            self.out(f"  link {req['uri']} -> {a.link_out}")
+        if getattr(a, "guard", None):
+            self.guard_link(req["uri"], Path(a.guard), getattr(a, "link_out", None))
         self.out(f"donor {a.donor}: {zec(zat)} ZEC to {slug}, memo {memo!r}")
         txid = self.send("donor", addr, zat, memo)
         st["donors"][a.donor] = {"seed": seed, "code": code, "slug": slug}
@@ -509,6 +515,31 @@ class Live:
         if not a.no_wait:
             self.wait_seen(txid, "in")
         return 0
+
+    def guard_link(self, uri: str, policy: Path, link_out: str | None) -> None:
+        """The donor's side, before paying: zip321-kit's ``guard`` (a separate project, found next to this
+        repository or in $ZIP321_KIT_DIR) must ALLOW the link under the donor's policy; DENY or no kit refuses."""
+        from tools.path import find_sibling
+
+        kit = find_sibling("zip321-kit", "zip321/guard.py", "ZIP321_KIT_DIR")
+        if kit is None:
+            raise Refused("--guard: zip321-kit not found (put it next to this repository or set ZIP321_KIT_DIR)")
+        env = {**os.environ, "PYTHONPATH": str(kit), "PYTHONIOENCODING": "utf-8"}
+        r = subprocess.run([sys.executable, "-m", "zip321", "guard", uri, "--policy", str(Path(policy).resolve()),
+                            "--dry-run", "--json"], cwd=kit, env=env, capture_output=True, text=True,
+                           encoding="utf-8", timeout=60)
+        try:
+            verdict = json.loads(r.stdout)
+        except ValueError:
+            raise Refused(f"--guard: zip321 guard gave no verdict (exit {r.returncode}): {r.stderr.strip()[:200]}") from None
+        if link_out:
+            Path(str(link_out) + ".guard.json").write_text(json.dumps(verdict, indent=1, ensure_ascii=False) + "\n",
+                                                          encoding="utf-8")
+        reasons = [x.get("code") if isinstance(x, dict) else x for x in verdict.get("reasons", [])]
+        self.out(f"  zip321 guard: {verdict.get('verdict')} (exit {r.returncode})"
+                 + (f", reasons {reasons}" if reasons else ""))
+        if r.returncode != 0 or verdict.get("verdict") != "ALLOW":
+            raise Refused(f"zip321 guard did not allow the link: {reasons}")
 
     def cmd_propose(self, a: argparse.Namespace) -> int:
         doc = self.load_fund()
@@ -1976,6 +2007,8 @@ def parser() -> argparse.ArgumentParser:
     ap.add_argument("--wallet-set", choices=sorted(WALLET_SETS), default="run1",
                     help="run2 = fresh fund2 + watch2 wallets (ports 18262/18272), infra/fund2.json, "
                          "state infra/secrets/live3-testnet.json; the donor wallet is shared")
+    ap.add_argument("--donor-port", type=int, default=None,
+                    help="RPC port of the donor wallet, instead of the wallet set's shared one")
     ap.add_argument("--fund-file", type=Path, default=None)
     ap.add_argument("--state", type=Path, default=None)
     ap.add_argument("--record-file", type=Path, default=ROOT / "docs" / "LIVE_RUN.md")
@@ -1987,6 +2020,8 @@ def parser() -> argparse.ArgumentParser:
     d.add_argument("--amount", required=True, help="ZEC, e.g. 0.2")
     d.add_argument("--slug", default=None, help="campaign (default: the first in the fund file)")
     d.add_argument("--note", default="", help="short text in the memo")
+    d.add_argument("--link-out", default=None, metavar="FILE", help="write the payment link here before paying")
+    d.add_argument("--guard", default=None, metavar="POLICY", help="zip321-kit guard policy: pay only on ALLOW")
     d.add_argument("--no-wait", action="store_true")
     p = sub.add_parser("propose", help="publish a draft proposal and anchor it on chain")
     p.add_argument("--draft", type=int, required=True, help="id of a draft in the fund file")
@@ -2119,6 +2154,8 @@ def parser() -> argparse.ArgumentParser:
 def build_live(a: argparse.Namespace) -> Live:
     ws = getattr(a, "wallet_set", "run1")
     net = net_for(a.net, ws)
+    if getattr(a, "donor_port", None):  # a donor wallet of its own (the shared one may be in use by another run)
+        net = dataclasses.replace(net, ports={**net.ports, "donor": a.donor_port})
     rpcs = {name: ZecdRpc(f"http://127.0.0.1:{port}/", "zec", resolve_password(net, name), timeout=120)
             for name, port in net.ports.items()}
     fund_file = a.fund_file or (ROOT / "infra" / "fund.json" if net.name == "testnet"

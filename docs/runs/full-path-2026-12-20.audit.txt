@@ -1,0 +1,117 @@
+Full path (docs/PATH.md, "The full path"): every command of the 20 Dec 2026 run and its output, in order.
+L = python infra/live.py --wallet-set run2 --donor-port 18232 --api none --fund-file docs/runs/full-path.fund.json --state infra/secrets/full-path-testnet.json
+(--donor-port 18232 was added after the donation: the shared donor wallet was being emptied by another run; the
+vote's fee and the payout's recipient address are in the retired run-1 fund wallet, 18232. Times: 07:33-07:58 UTC.)
+Repeated refusals while coins matured or the result was not final are folded into one counted line.
+No key, seed or password is printed; key shares stay in infra/secrets (gitignored).
+
+== 0. the shared donor wallet was empty: the fund pays live run 6's approved, final P8 to it (FROST 1 + 3)
+$ $L votes --proposal 8
+P8 klub-r6: approved, deadline 4764075, yes 300000 no 100000, eligible 400000, quorum 0
+  c7dead5b0f75bc13.. block 4764021 TKZQ5YYG (?) L1 yes     weight  100000  counted
+  6d0e91a2856a226c.. block 4764022 M72ZQCFN (?) L1 yes     weight  100000  counted
+  daf461a045736a6d.. block 4764025 8H6ZKVNB (?) L1 yes     weight  100000  counted
+  66cfe27cbc6c0293.. block 4764031 JFCWQ5GZ (?) L1 no      weight  100000  counted
+exit 0
+
+$ $L frost-sign --proposal 8 --signers 1,3 --dir infra/secrets/frost-run6 --out infra/secrets/full-path-auth/p8-13.json
+P8 at tip 4765120: approved, final, yes 300000 no 100000; the message to sign:
+  | ashyq-qor payout authorization v1
+  | network: testnet
+  | fund: klub-r6
+  | proposal: P8
+  | milestone: -
+  | amount_zat: 100000
+  | recipient: «Жол» турагенттігі
+  | decision: 694895414d8b5368ab8d1c96bcd7cf8927f6e7e35d264025e9ebc404675f43f3
+FROST:c61c867ff0da14a6: signed by treasurers 1, 3 -> infra/secrets/full-path-auth/p8-13.json
+exit 0
+
+$ $L spend --proposal 8 --receipt invoice 62: tickets --frost infra/secrets/full-path-auth/p8-13.json
+P8 at tip 4765121: approved, yes 300000 no 100000, quorum 0 (met), finalized True, anchor matches
+  FROST: FROST:c61c867ff0da14a6 authorized by 2 of 3 treasurers (1, 3), for P8 100000 zat to «Жол» турагенттігі
+fund -> utest1wzwy4rdqxggmn0wftz.. 0.00100000 ZEC, memo 'AQ1|klub-r6|OUT|P8|invoice 62: tickets FROST:c61c867ff0da14a6'
+  txid 9ec10beb981a506ff5b77c713359d8da71c41c1b585840ffe9fb9535838aca7e
+  watch-only wallet: out 9ec10beb981a506f.. mined at 4765122, 135000 zat, memo 'AQ1|klub-r6|OUT|P8|invoice 62: tickets FROST:c61c867ff0da14a6'
+exit 0
+
+== 1. the donation: zip321-kit's guard must ALLOW the link, then the donor pays it
+$ $L donate --donor F --amount 0.0005 --slug bir-jol --note full path: one donor --link-out docs/runs/full-path/donation-link.txt --guard docs/runs/full-path/donor-policy.json
+  (7 attempts refused: the donor wallet had no spendable note yet (Insufficient funds); first: FAILED Failed: donor send failed: z_sendmany opid-d8c0667c-3a96-48a3-9063-a50029ecd616: {"creation_time": 1797)
+
+$ $L donate --donor F --amount 0.0005 --slug bir-jol --note full path: one donor --link-out docs/runs/full-path/donation-link.txt --guard docs/runs/full-path/donor-policy.json
+  link zcash:utest1y28lfjqqce8f6uurmlheazhftwkplamz2vdmvt2evkpdymd5lzh4eaawn5zqv9l0d99smzgx4fm4nd07d73k5vkdvqmdjq9d6ycnl8jg?amount=0.0005&memo=QVExfGJpci1qb2x8REdEVlA2Mk18ZnVsbCBwYXRoOiBvbmUgZG9ub3I&label=... -> docs/runs/full-path/donation-link.txt
+  zip321 guard: ALLOW (exit 0)   (verdict: docs/runs/full-path/donation-link.txt.guard.json)
+donor F: 0.00050000 ZEC to bir-jol, memo 'AQ1|bir-jol|DGDVP62M|full path: one donor'
+  txid 0bc3cfdcfbf19ff1c8f231c36b010aa3a69a21c71e839ab46499da1da4cedd5b
+  (the retry loop was stopped while this command waited for the watch-only wallet, so its last lines were not
+   captured; the txid is from the run's state file, and the export shows it: in, block 4765133, 50000 zat)
+
+$ $L donate --donor F --amount 0.0005 --slug bir-jol --note full path: one donor --link-out docs/runs/full-path/donation-link.txt --guard docs/runs/full-path/donor-policy.json
+REFUSED donor 'F' already donated in this run; use another --donor label
+exit 2
+(a retry after the donation was sent: refused, nothing sent)
+
+== 2. the proposal, anchored on chain, and the donor's vote
+$ $L propose --draft 41 --blocks 12
+P41 bir-jol 'Books for the school library' 0.00080000 ZEC to «Кітап» дүкені
+  tip 4765132, deadline 4765144: 12 blocks (given)
+  sha256 708fbcb1dad87c5ca7070d07db5a0b6e5670b96e4dcdb211f531f5225c0c68a4
+  anchor memo 'AQ1|bir-jol|PROP|P41|708fbcb1dad87c5ca7070d07db5a0b6e5670b96e4dcdb211f531f5225c0c68a4'
+  txid 9a9bc898e9cce3d12840e3845acfbc8e0ee791871f84c985ae2e09f3aa07db16; full-path.fund.json now publishes P41 (the app reloads it)
+  watch-only wallet: out 9a9bc898e9cce3d1.. mined at 4765134, 10000 zat, memo 'AQ1|bir-jol|PROP|P41|708fbcb1dad87c5ca7070d07db5a0b6e5670b96e4dcdb211f531f5225c0c68a4'
+exit 0
+
+$ $L vote --donor F --proposal 41 --choice yes
+donor F (DGDVP62M) votes yes on P41 with key level 0, weight 50000 zat
+  txid c35d1f5d840188f95ef79061888cddf733e0ca2201b6d1844b61735e814e715f
+  watch-only wallet: in c35d1f5d840188f9.. mined at 4765136, 10000 zat, memo 'AQ1|bir-jol|VOTE|P41|DGDVP62M|yes|0.EWVV2F8HD2EFW235'
+exit 0
+
+== 3. after the deadline (4765144) and 10 blocks of finality: treasurers 2 and 3 sign, the fund pays
+$ $L frost-sign --proposal 41 --signers 2,3 --dir infra/secrets/frost-run6 --out infra/secrets/full-path-auth/p41-23.json
+  (13 attempts refused: the result was not final yet; first: REFUSED treasurers sign only an approved, final proposal: P41 is open at tip 4765137, final False)
+
+$ $L frost-sign --proposal 41 --signers 2,3 --dir infra/secrets/frost-run6 --out infra/secrets/full-path-auth/p41-23.json
+P41 at tip 4765156: approved, final, yes 50000 no 0; the message to sign:
+  | ashyq-qor payout authorization v1
+  | network: testnet
+  | fund: bir-jol
+  | proposal: P41
+  | milestone: -
+  | amount_zat: 30000
+  | recipient: «Кітап» дүкені
+  | decision: c3799f07cbff1b56232055c495547cb4384568d77bd8de09e4e5a8d38dda0b60
+FROST:16c9993f151c9e8f: signed by treasurers 2, 3 -> infra/secrets/full-path-auth/p41-23.json
+exit 0
+
+$ $L spend --proposal 41 --receipt invoice 71: school library books --frost infra/secrets/full-path-auth/p41-23.json
+P41 at tip 4765156: approved, yes 50000 no 0, quorum 0 (met), finalized True, anchor matches
+  FROST: FROST:16c9993f151c9e8f authorized by 2 of 3 treasurers (2, 3), for P41 30000 zat to «Кітап» дүкені
+fund -> utest1pqlp0pkmmwg5hcqhrz.. 0.00030000 ZEC, memo 'AQ1|bir-jol|OUT|P41|invoice 71: school library books FROST:16c9993f151c9e8f'
+  txid c7ba0744048d684483cb2d23066e6fa74bab0b5a326dccda74560d51f5397f4d
+  watch-only wallet: out c7ba0744048d6844.. mined at 4765159, 40000 zat, memo 'AQ1|bir-jol|OUT|P41|invoice 71: school library books FROST:16c9993f151c9e8f'
+exit 0
+
+== 4. the fund's export (watch-only wallet watch2, viewing key only)
+$ ZECD_URL=http://127.0.0.1:18272/ python -m core.audit export --zecd --fund docs/runs/full-path.fund.json --network testnet --out docs/runs/full-path.export.json
+docs/runs/full-path.export.json: 139 rows at block 4765162, rows sha256 9085a8f051e4ee3292d79ef7bc5c3362e624b9cf77d795029783ebb8bab6c63a
+
+== 5. a donor report through Overpay AI Inference
+$ python -m tools overpay-status --out docs/runs/full-path/overpay-status.json
+  openai/gpt-5-mini                    rejected  upstream_unavailable   order 8b8bf15f  0 cents
+  anthropic/claude-haiku-4.5           rejected  upstream_unavailable   order 5a297c11  0 cents
+  deepseek/deepseek-chat               rejected  upstream_unavailable   order ddcf7425  0 cents
+  meta-llama/llama-3.3-70b-instruct    rejected  upstream_unavailable   order e8d5ff2f  0 cents
+  mistralai/mistral-large-2512         rejected  upstream_unavailable   order a98e127d  0 cents
+  answer: Overpay rejected: upstream_unavailable on 5 models, 0 cents charged
+exit 1
+
+== 6. Mör: the spend record of the payout
+$ python -m mor grant-spend docs/runs/full-path/mor/spends/payout-P41.txt --grant ashyq-qor/bir-jol --milestone P41 --line P41 --amount 0.0003 --currency ZEC --date 2026-12-20 --description "P41 payout, FROST 2 of 3" --paid-txid c7ba0744048d684483cb2d23066e6fa74bab0b5a326dccda74560d51f5397f4d --paid-zat 30000 --chain zecd --rpc http://127.0.0.1:18292/ --dry-run
+spend record: docs/runs/full-path/mor/spends/payout-P41.txt.spend.json  (0.0003 ZEC on 'P41', receipt sha256 09ef5844fbae0c7c...)
+file:  payout-P41.txt.spend.json (491 bytes)
+memo:  MOR1|<commitment>|S
+(dry run: nothing sent)
+Not sealed: Mör's sealer wallet (morseal, RPC 18292) received SIGTERM at 07:39:59 UTC from another process
+(its log) and was not running; this run did not restart a wallet another run had stopped.
