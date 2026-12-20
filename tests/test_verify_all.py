@@ -27,16 +27,16 @@ def test_all_pass_exit_0(monkeypatch, capsys):
     assert out.strip().endswith("VERIFY-ALL PASS 2/2")
 
 
-@pytest.mark.parametrize("bad", ["txids", "audit-ccf", "audit-run6", "path", "buyer-guard", "retally"])
+@pytest.mark.parametrize("bad", ["txids", "audit-ccf", "audit-run6", "path", "buyer-guard", "retally", "retally-anon"])
 def test_any_fail_exit_1_and_named(monkeypatch, capsys, bad):
     real = V.checks()
-    assert [n for n, _ in real] == ["txids", "audit-ccf", "audit-run6", "path", "buyer-guard", "retally"]
+    assert [n for n, _ in real] == ["txids", "audit-ccf", "audit-run6", "path", "buyer-guard", "retally", "retally-anon"]
     items = [(n, (lambda: V.Result(False, 1, 2, "1 of 2")) if n == bad else _ok()) for n, _ in real]
     monkeypatch.setattr(V, "checks", lambda offline=False: items)
     assert V.main([]) == 1
     out = capsys.readouterr().out
     assert f"FAIL  {bad}" in out
-    assert out.strip().endswith(f"VERIFY-ALL FAIL 5/6: {bad}")
+    assert out.strip().endswith(f"VERIFY-ALL FAIL 6/7: {bad}")
 
 
 def test_a_check_that_crashes_is_a_fail(monkeypatch, capsys):
@@ -85,7 +85,8 @@ def test_txids_offline_counts():
 
 
 def test_real_offline_checks_pass():
-    for fn in (V.check_audit_ccf, V.check_audit_run6, V.check_path, V.check_buyer_guard, V.check_retally):
+    for fn in (V.check_audit_ccf, V.check_audit_run6, V.check_path, V.check_buyer_guard, V.check_retally,
+               V.check_retally_anon):
         r = fn()
         assert r.ok and r.passed == r.total > 0, (fn.__name__, r)
     assert V.check_audit_ccf().total == 24

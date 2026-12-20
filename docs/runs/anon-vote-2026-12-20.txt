@@ -1,0 +1,117 @@
+Anonymous club vote on Zcash testnet, 20 Dec 2026 (docs/ANON_VOTE.md). Wallets: fund2 (the fund), its watch-only
+twin (viewing key infra/fund2.ufvk.txt only) and the shared donor wallet. Every member below is a label of that one
+donor wallet. Explorer: https://testnet.cipherscan.app/tx/<txid>. No seeds, tokens or private keys are in this file;
+which ballot belongs to which member is deliberately not recorded.
+
+== round R1
+campaign klub-anon, proposal P10 'A 3D printer for the club', 200000 zat
+issuer key RSABSSA-SHA384-PSS-Randomized, 2048 bits, sha256 670fae0f496df135e5d6888546a50926177cb1eaa264b20ded3230d5150f2e70
+issuance below height 4765082; ballots count from 4765083 to the deadline 4765152
+anchor of P10 (its text names the key sha256 and the window): 514faed75377035939aba0954a17337e2d3560378ed468364630dc23986dbb83 block 4765063
+  memo AQ1|klub-anon|PROP|P10|88248b35fa00a0e63fd773b1cfa95ebf198e9d2eda406be423450160ee18f0b1
+
+== round R2
+campaign klub-anon, proposal P11 'The club's summer camp', 150000 zat
+issuer key RSABSSA-SHA384-PSS-Randomized, 2048 bits, sha256 4b95ed0ae6f7af68b8fdae5b653ae245e099056ddc4a145b85ab74f590d4c1d2
+issuance below height 4765155; ballots count from 4765156 to the deadline 4765305
+anchor of P11 (its text names the key sha256 and the window): ba3125864a3aa5fc8957ddff810207ea52002597a8917e96342f856d8ee6eb81 block 4765137
+  memo AQ1|klub-anon|PROP|P11|d8813c72bac12921b1d88b4786a48a84ecaed558daa54ad106cc25af45987304
+
+== dues (one payment each; the first batched attempt credited one member only, see docs/ANON_VOTE.md)
+batched attempt, 10 outputs, read as one row: e99c5a9420eebd2d04086c60055ee337cc48fddbe054bda4cafd2055d0808155 block 4765058
+M1   R4BSM57D  8ca0feee9ffc6e59e3dc7299da7d69ef0745427158b5490b784705c1efd36559 block 4765068
+M2   XAWXZF0N  40daab668d03ce188b930c87af8b3c20432303be64129b1fc920a39384bcf89c block 4765068
+M3   D48KQM4Z  48d59e54a43f0956f3ab9e38e7ca182326d2fca8e4c6b8f50cf44eb270d0c749 block 4765068
+M4   AH7SY68A  abce503291d3e22d8c058698400bb20b193e9ec471fba05c7637c202cb6adba1 block 4765068
+M5   M55CSJV5  112f40d8bc9d743fbbb27a494b7102afc4acce38dc2b29a3f6ebbd5405f7d429 block 4765069
+M6   TA638XV7  243cfa69d7ca99b59a9cf90970fa8af42eccef9e4b23481ed67c949df5ec6a7b block 4765069
+M7   6W9FPP1S  e99c5a9420eebd2d04086c60055ee337cc48fddbe054bda4cafd2055d0808155 block 4765058
+M8   DTTWWFPH  7503ee7007858f94c2eae9bb7803ff22ac868b00535b21e415bc14023ba4520b block 4765069
+M9   YN1VZ3C9  5ff948d4159d1adbb0c9f8dfcc93ac7fa47507b9d7b2ebc7992d4239a6b82771 block 4765069
+M10  M498G4NT  7e22672d24492f8846b27642ec394731c681547504a51c8f7d20a68cac6fb374 block 4765069
+
+== issuance log R1 (10 tokens; published in docs/runs/anon-vote.fund.json, key 'anon_rounds')
+6W9FPP1S key level 1 at tip 4765063: blinded sha256 dd2e32700a93c72eceaf9890444b8d3da7fcc7f469b65e61fd5fae1341a34d49
+R4BSM57D key level 1 at tip 4765068: blinded sha256 ea70d085bc1b5010d8ac5a8dff89ec95403616a9086ffa8d24bc84f45b31d641
+XAWXZF0N key level 1 at tip 4765068: blinded sha256 951c2c4d4df30876743d82f11aec3d5e2e6d968f2d1f836ca7b485215ce0220a
+D48KQM4Z key level 1 at tip 4765068: blinded sha256 3f2cae9398f711279c002471ab2fec8e30a7cf5a6b8ff1b57d65a83e1f078e7e
+AH7SY68A key level 1 at tip 4765068: blinded sha256 03d394bcfe9b527f51cbe0f6da6c9a337c9b2cbf45a6495bdc8384423f55f509
+M55CSJV5 key level 1 at tip 4765069: blinded sha256 09de65b1daa2bd2c53a02698a10c59d0da86b3b3e522ea958f7a259f7a3e3fc0
+TA638XV7 key level 1 at tip 4765069: blinded sha256 d2a24cd3d055fba7ab6cdfaf5ec2a099510d08ee0e84e463ffb7afdb53960925
+DTTWWFPH key level 1 at tip 4765069: blinded sha256 e8ac10de728334f7e0256bdb7c6b48c2f467a252a9db51b225d31c5335c1140d
+YN1VZ3C9 key level 1 at tip 4765069: blinded sha256 78b8a03882ec372aea378d925b2026cfcbe2100098277a1cdc346ef5d123782e
+M498G4NT key level 1 at tip 4765069: blinded sha256 ec6cc7e7c89c6b5f040f603218de87dfe3df1b63560679671030988bf1bbb97d
+
+== issuance log R2 (10 tokens; published in docs/runs/anon-vote.fund.json, key 'anon_rounds')
+R4BSM57D key level 2 at tip 4765140: blinded sha256 8b19dbb14de5b35b4c500d5130cd39202267dfd9a247bee52a9e02e30385f992
+XAWXZF0N key level 2 at tip 4765140: blinded sha256 808eec905d7ae9bd8ccce5af57a06e9ac67794b468e3d37580429bf85a9847b5
+D48KQM4Z key level 2 at tip 4765140: blinded sha256 9bc4cfa334535a64a4cf0261f4360ae92fb819ae97f932874a0f9c070fcd3854
+AH7SY68A key level 2 at tip 4765140: blinded sha256 c69f662ea9fa725d1e6582f2b1d371ebb733eec5d98657c849673b6ad477f13a
+M55CSJV5 key level 2 at tip 4765140: blinded sha256 f2132aec8f8b26b760ae1654b9885d3035afa3b5ef38df6e1776384743590eb3
+TA638XV7 key level 2 at tip 4765140: blinded sha256 81b5f7fa9efe7c0f83ceba63e31fc6fada9d6eb87bb3cba255b064ef42cb7096
+6W9FPP1S key level 2 at tip 4765140: blinded sha256 be99ff2a0b6319c2b686dfe0e8871269f6d885f27fff78fa40b8978660d00602
+DTTWWFPH key level 2 at tip 4765140: blinded sha256 eee92dc3b7c686c3db579e62d738702f152999cb0258c7e844228f56437a05ff
+YN1VZ3C9 key level 2 at tip 4765140: blinded sha256 2076da256023660fb22808229fe599ee6c91278f5a173a94fdade76ff358a121
+M498G4NT key level 2 at tip 4765140: blinded sha256 e6ce552338e05e844e1242101ceb979f79d1bb69fa091aa180b47064ab0c2d36
+
+note: R2 tokens first issued with key level 1 (already public in the R1 log) were discarded before any R2 ballot and issued again with level 2
+
+== ballots (memo AQ1|klub-anon|AVOTE|R1|P10|<choice>|<token>|<signature>, 0.0001 TAZ each, donor wallet -> fund)
+R1 8ead677087ee112ac3a8e651626c48f0bd4d40c1b71436d3db0b51858d223ca9 block 4765070: yes attack: valid token before issuance closed           -> too_early
+R1 4a38d1659352e1fed7a0d6f38f279f97d5641c597385bd774ffeba1b9013e504 block 4765088: no  honest ballot                                        -> counted
+R1 5d5503dd0f8fb10ac23f7d113aaa84d401262a8e9518df5895af89e17aa55c8d block 4765092: yes honest ballot                                        -> counted
+R1 d942547f4c1503e33b1956babf4df813219345b7b62a04b1ff50202e6d16569a block 4765100: no  attack: signature cut short                          -> malformed
+R1 d7c5964ea6b5a43aaf5ebb4012dc2164409975039cb0ec2e391543a96d5f4484 block 4765115: yes honest ballot                                        -> counted
+R1 fc778463ec393c74f57c904927fbff4dd50402fccfc30fe7c279830596c84154 block 4765120: yes honest ballot                                        -> counted
+R1 e33c14f6ec5e2238e55fc36fd332bfa2b99ee313f38e2d20e7dd61f9c325fb6f block 4765132: yes honest ballot                                        -> counted
+R1 ea4a92b3245ac2435616a7c68bb7edff79a36006c9ef09d063418e8b6edaa211 block 4765136: no  honest ballot                                        -> counted
+R1 6a7d360d0eb3e923bf1ef360664fefba14ce5f14e05fbd6fa6ee691ce568018e block 4765138: no  honest ballot                                        -> counted
+R1 0842f5a867b78115e73ac13fe787448765c797fa03dd5a603d18cc4454d04534 block 4765143: yes attack: a counted token again, other choice          -> double_vote
+R1 880be8bd420b5efb5dc8ccb421b380d7c8dafe706ebd85fa3d27849122952c18 block 4765146: yes honest ballot                                        -> counted
+R1 010ee64a68b0626adbc160d1ca6e7040910d6a553db54649c7b608a590c6926c block 4765148: yes honest ballot                                        -> counted
+R1 ebd7e8b0fdc3280d7a8f9b89963ce76ecc74b0bccc08a3460dbf1f8f7b483757 block 4765150: no  attack: random signature                             -> bad_signature
+R1 49376f19cab5e762c80f342e8745b4316a3443f738980f3bf5b0c16e5f0f96f5 block 4765153: no  attack: token signed with the attacker's own RSA key -> bad_signature
+R1 1e63ffdf531a1f3d2fef9c7240365c47eb907a6dc3e687ce5e09bfe4309384c1 block 4765154: no  attack: valid token after the deadline               -> late
+R2 49bd146a4414f063907002a9b89413215bc4f0283bdcfc1d6fa1148db16274f0 block 4765160: no  honest ballot                                        -> counted
+R2 80b487bd1cc47ed3a57de1778bae486b3171a7ad8aa2c87a34b969e3c699ff0f block 4765165: no  honest ballot                                        -> counted
+R2 6d294dd431b4c413c01bc8aa73f8d0b37f8d77102468d6267a8938b7052b7d22 block 4765169: no  honest ballot                                        -> counted
+R2 3daf89b04dc7d9fe8033204d4a5444a8e57cd669bc7ebc594101e1237405b61c block 4765184: yes honest ballot                                        -> counted
+R2 ea14ce0caad24b6eceffd57ee7e810715d8f98b6be3b738ae4790410401231cf block 4765189: no  attack: a counted token again, other choice          -> double_vote
+R2 22d112473536e18b595801e364433697a69c2b337d5a69fa48d64409c91b09a5 block 4765195: no  honest ballot                                        -> counted
+R2 6499abcdc7bc3f530ec298f99919d505a8714cef130d1be27a8033a68ed84671 block 4765203: yes honest ballot                                        -> counted
+R2 54e9ab864a9f70f249f0af79cd1b10c312e72357196d45e90de07be115bfc866 block 4765207: no  honest ballot                                        -> counted
+R2 04467716c149dc178794bbb30245af7b9df7779e11d19b9842c4924eeb8818d5 block 4765211: no  attack: a valid round-1 token presented in round 2   -> bad_signature
+R2 e298e750bbb7fb919d903295c4eed536ae608ed3462152881151fcb033fd010d block 4765245: no  honest ballot                                        -> counted
+R2 9acf47ab8fb3edb420982d8f6e029c27490b66cc54cfae867aeee5e4d274a7b2 block 4765256: yes honest ballot                                        -> counted
+R2 ec0dd0b4b085b18d7f657ce1a5789173599f4f5028128a96a8fce73471c7778e block 4765261: yes honest ballot                                        -> counted
+R2 9586b2a4546c57a5b5842e60ba3d066c6beea9edeb581daf9c0cb03705490999 block 4765309: yes attack: valid token after the deadline               -> late
+
+== export: python -m core.audit export --zecd (the watch-only wallet), tip 4765310, rows sha256 9b8cdd526d06f94fe4298444e7dd5d5ab158e39a82d557b7d39110038dac9d4d
+
+$ python -m tools anonvote page --check
+docs\club\anon.json: up to date
+
+$ python -m tools retally anon
+Separate recount of the anonymous rounds (block 4765310), recomputed / published:
+  PASS  export rows: rows_sha256 recomputed
+  PASS  as of block: 4765310 / 4765310
+  PASS  R1 key sha256: 670fae0f496df135
+  PASS  R1 issuance log (keys open codes, codes paid dues, before the window, no key shown twice): 10 tokens
+  PASS  R1 tokens issued: 10 / 10
+  PASS  R1 counted ballots: 9 / 9
+  PASS  P10 yes: 6 / 6
+  PASS  P10 no: 3 / 3
+  PASS  P10 abstain: 0 / 0
+  PASS  P10 status: approved / approved
+  PASS  P10 text with key and window pinned: True / True
+  PASS  R2 key sha256: 4b95ed0ae6f7af68
+  PASS  R2 issuance log (keys open codes, codes paid dues, before the window, no key shown twice): 10 tokens
+  PASS  R2 tokens issued: 10 / 10
+  PASS  R2 counted ballots: 10 / 10
+  PASS  P11 yes: 4 / 4
+  PASS  P11 no: 6 / 6
+  PASS  P11 abstain: 0 / 0
+  PASS  P11 status: rejected / rejected
+  PASS  P11 text with key and window pinned: True / True
+  PASS  status of every ballot: 28 / 28 ballots: bad_signature 3, counted 19, double_vote 2, late 2, malformed 1, too_early 1
+RETALLY ANON PASS 21/21

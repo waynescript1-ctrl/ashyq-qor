@@ -1,0 +1,383 @@
+{
+ "demo": false,
+ "source": "python -m tools anonvote page",
+ "network": "testnet",
+ "chain": "Zcash testnet",
+ "doc": "docs/ANON_VOTE.md",
+ "fund_file": "anon-vote.fund.json",
+ "export_file": "anon-vote.export.json",
+ "as_of": 4765310,
+ "rows_sha256": "9b8cdd526d06f94fe4298444e7dd5d5ab158e39a82d557b7d39110038dac9d4d",
+ "explorer": "https://testnet.cipherscan.app/tx/{txid}",
+ "club": {
+  "title_kk": "Студенттік клуб: жасырын дауыс",
+  "title_ru": "Студенческий клуб: анонимное голосование",
+  "title_en": "Student club: anonymous vote"
+ },
+ "variant": "RSABSSA-SHA384-PSS-Randomized",
+ "key_bits": 2048,
+ "members": [
+  {
+   "code": "6W9FPP1S",
+   "dues_zat": 1000000
+  },
+  {
+   "code": "AH7SY68A",
+   "dues_zat": 100000
+  },
+  {
+   "code": "D48KQM4Z",
+   "dues_zat": 100000
+  },
+  {
+   "code": "DTTWWFPH",
+   "dues_zat": 100000
+  },
+  {
+   "code": "M498G4NT",
+   "dues_zat": 100000
+  },
+  {
+   "code": "M55CSJV5",
+   "dues_zat": 100000
+  },
+  {
+   "code": "R4BSM57D",
+   "dues_zat": 100000
+  },
+  {
+   "code": "TA638XV7",
+   "dues_zat": 100000
+  },
+  {
+   "code": "XAWXZF0N",
+   "dues_zat": 100000
+  },
+  {
+   "code": "YN1VZ3C9",
+   "dues_zat": 100000
+  }
+ ],
+ "rounds": [
+  {
+   "round": 1,
+   "slug": "klub-anon",
+   "key_id": "670fae0f496df135e5d6888546a50926177cb1eaa264b20ded3230d5150f2e70",
+   "votes_from": 4765082,
+   "tokens_issued": 10,
+   "members_issued": 10,
+   "issued_sha256": "50a7a96e818520a32474dbdffdc6c81cddd72b48e86d4f49860db805b04fbf43",
+   "counted": 9,
+   "flags": [],
+   "proposals": [
+    {
+     "id": 10,
+     "yes": 6,
+     "no": 3,
+     "abstain": 0,
+     "status": "approved",
+     "deadline_height": 4765152,
+     "pinned": true,
+     "title_kk": "Клубқа 3D-принтер",
+     "title_ru": "3D-принтер для клуба",
+     "title_en": "A 3D printer for the club",
+     "amount_zat": 200000,
+     "anchor_sha256": "88248b35fa00a0e63fd773b1cfa95ebf198e9d2eda406be423450160ee18f0b1"
+    }
+   ],
+   "issuance_problems": []
+  },
+  {
+   "round": 2,
+   "slug": "klub-anon",
+   "key_id": "4b95ed0ae6f7af68b8fdae5b653ae245e099056ddc4a145b85ab74f590d4c1d2",
+   "votes_from": 4765155,
+   "tokens_issued": 10,
+   "members_issued": 10,
+   "issued_sha256": "50285f9236ed0e99657c1bb349988782c5bdb7cad408abab64b4c69a4f83d98c",
+   "counted": 10,
+   "flags": [],
+   "proposals": [
+    {
+     "id": 11,
+     "yes": 4,
+     "no": 6,
+     "abstain": 0,
+     "status": "rejected",
+     "deadline_height": 4765305,
+     "pinned": true,
+     "title_kk": "Клубтың жазғы лагері",
+     "title_ru": "Летний лагерь клуба",
+     "title_en": "The club's summer camp",
+     "amount_zat": 150000,
+     "anchor_sha256": "d8813c72bac12921b1d88b4786a48a84ecaed558daa54ad106cc25af45987304"
+    }
+   ],
+   "issuance_problems": []
+  }
+ ],
+ "ballots": [
+  {
+   "txid": "8ead677087ee112ac3a8e651626c48f0bd4d40c1b71436d3db0b51858d223ca9",
+   "height": 4765070,
+   "round": 1,
+   "proposal": 10,
+   "choice": "yes",
+   "status": "too_early",
+   "nullifier": "0a59ae91bd6865549d1667538c89bd08c2db498db14bbdca5f6356258d8325fe"
+  },
+  {
+   "txid": "4a38d1659352e1fed7a0d6f38f279f97d5641c597385bd774ffeba1b9013e504",
+   "height": 4765088,
+   "round": 1,
+   "proposal": 10,
+   "choice": "no",
+   "status": "counted",
+   "nullifier": "3ac5e1c6a8a65bbe5f0c3f96d52cfba41182eed2da67b7f844eb071ef44e7a50"
+  },
+  {
+   "txid": "5d5503dd0f8fb10ac23f7d113aaa84d401262a8e9518df5895af89e17aa55c8d",
+   "height": 4765092,
+   "round": 1,
+   "proposal": 10,
+   "choice": "yes",
+   "status": "counted",
+   "nullifier": "966b71ce56adc478c3877abed1e51583ecbb8a8a5d122c4b3a8a6192dee3d111"
+  },
+  {
+   "txid": "d942547f4c1503e33b1956babf4df813219345b7b62a04b1ff50202e6d16569a",
+   "height": 4765100,
+   "round": 1,
+   "proposal": 10,
+   "choice": "no",
+   "status": "malformed",
+   "nullifier": null
+  },
+  {
+   "txid": "d7c5964ea6b5a43aaf5ebb4012dc2164409975039cb0ec2e391543a96d5f4484",
+   "height": 4765115,
+   "round": 1,
+   "proposal": 10,
+   "choice": "yes",
+   "status": "counted",
+   "nullifier": "081ade7919f4770c10e0f416a195a72828922c01f1ff5ac5d18df6786fe49581"
+  },
+  {
+   "txid": "fc778463ec393c74f57c904927fbff4dd50402fccfc30fe7c279830596c84154",
+   "height": 4765120,
+   "round": 1,
+   "proposal": 10,
+   "choice": "yes",
+   "status": "counted",
+   "nullifier": "77814b869cc54e2f8ffbcbc650414c5dbccf2fcc17222affe93e138cb400ca81"
+  },
+  {
+   "txid": "e33c14f6ec5e2238e55fc36fd332bfa2b99ee313f38e2d20e7dd61f9c325fb6f",
+   "height": 4765132,
+   "round": 1,
+   "proposal": 10,
+   "choice": "yes",
+   "status": "counted",
+   "nullifier": "5a7ed9fe0a905925c81359c8f15fb6826da96aff1607c5eb4c133362f70dbde6"
+  },
+  {
+   "txid": "ea4a92b3245ac2435616a7c68bb7edff79a36006c9ef09d063418e8b6edaa211",
+   "height": 4765136,
+   "round": 1,
+   "proposal": 10,
+   "choice": "no",
+   "status": "counted",
+   "nullifier": "4ec15fa20f94664cab11bae792c22c9390ea315af05db20aefecc9ed833f0618"
+  },
+  {
+   "txid": "6a7d360d0eb3e923bf1ef360664fefba14ce5f14e05fbd6fa6ee691ce568018e",
+   "height": 4765138,
+   "round": 1,
+   "proposal": 10,
+   "choice": "no",
+   "status": "counted",
+   "nullifier": "b957786c3b2e1a72c4a2a33252095aaf523258a1a1575ac26eaf79210276bc0d"
+  },
+  {
+   "txid": "0842f5a867b78115e73ac13fe787448765c797fa03dd5a603d18cc4454d04534",
+   "height": 4765143,
+   "round": 1,
+   "proposal": 10,
+   "choice": "yes",
+   "status": "double_vote",
+   "nullifier": "b957786c3b2e1a72c4a2a33252095aaf523258a1a1575ac26eaf79210276bc0d"
+  },
+  {
+   "txid": "880be8bd420b5efb5dc8ccb421b380d7c8dafe706ebd85fa3d27849122952c18",
+   "height": 4765146,
+   "round": 1,
+   "proposal": 10,
+   "choice": "yes",
+   "status": "counted",
+   "nullifier": "b873179788a29c70003269408bf3a7a03276dc4cbbc1c61029593e9f6a970c2b"
+  },
+  {
+   "txid": "010ee64a68b0626adbc160d1ca6e7040910d6a553db54649c7b608a590c6926c",
+   "height": 4765148,
+   "round": 1,
+   "proposal": 10,
+   "choice": "yes",
+   "status": "counted",
+   "nullifier": "c4ef4d122bfea8835b09375b5c1f3524fa7866439e576f6bfd667aba64792da5"
+  },
+  {
+   "txid": "ebd7e8b0fdc3280d7a8f9b89963ce76ecc74b0bccc08a3460dbf1f8f7b483757",
+   "height": 4765150,
+   "round": 1,
+   "proposal": 10,
+   "choice": "no",
+   "status": "bad_signature",
+   "nullifier": "fdbaea384b6b49d6151659e6d0579855ff99a8a03674b44476f0afdc40a6d2a4"
+  },
+  {
+   "txid": "49376f19cab5e762c80f342e8745b4316a3443f738980f3bf5b0c16e5f0f96f5",
+   "height": 4765153,
+   "round": 1,
+   "proposal": 10,
+   "choice": "no",
+   "status": "bad_signature",
+   "nullifier": "eacf3e7751696a1982d5aa47c39f784f900b1428f8a9be2f331e6cca99da220e"
+  },
+  {
+   "txid": "1e63ffdf531a1f3d2fef9c7240365c47eb907a6dc3e687ce5e09bfe4309384c1",
+   "height": 4765154,
+   "round": 1,
+   "proposal": 10,
+   "choice": "no",
+   "status": "late",
+   "nullifier": "0a59ae91bd6865549d1667538c89bd08c2db498db14bbdca5f6356258d8325fe"
+  },
+  {
+   "txid": "49bd146a4414f063907002a9b89413215bc4f0283bdcfc1d6fa1148db16274f0",
+   "height": 4765160,
+   "round": 2,
+   "proposal": 11,
+   "choice": "no",
+   "status": "counted",
+   "nullifier": "4761bfd8285d94f676824c6803f135c5d60e4f6ecae514d8d4524808dab6e62e"
+  },
+  {
+   "txid": "80b487bd1cc47ed3a57de1778bae486b3171a7ad8aa2c87a34b969e3c699ff0f",
+   "height": 4765165,
+   "round": 2,
+   "proposal": 11,
+   "choice": "no",
+   "status": "counted",
+   "nullifier": "cbe883e610bc016412c821098a70d816d08c4feb92c6257f9b79f27143432a0d"
+  },
+  {
+   "txid": "6d294dd431b4c413c01bc8aa73f8d0b37f8d77102468d6267a8938b7052b7d22",
+   "height": 4765169,
+   "round": 2,
+   "proposal": 11,
+   "choice": "no",
+   "status": "counted",
+   "nullifier": "ae32f33a303f5817a3d190f3b721ba4ba44ae80c00d5a058d2c324b30aca695f"
+  },
+  {
+   "txid": "3daf89b04dc7d9fe8033204d4a5444a8e57cd669bc7ebc594101e1237405b61c",
+   "height": 4765184,
+   "round": 2,
+   "proposal": 11,
+   "choice": "yes",
+   "status": "counted",
+   "nullifier": "d09b76a91c14549a991626d3c6b40be778d2bfe2041d7394bafd38830dd8907c"
+  },
+  {
+   "txid": "ea14ce0caad24b6eceffd57ee7e810715d8f98b6be3b738ae4790410401231cf",
+   "height": 4765189,
+   "round": 2,
+   "proposal": 11,
+   "choice": "no",
+   "status": "double_vote",
+   "nullifier": "d09b76a91c14549a991626d3c6b40be778d2bfe2041d7394bafd38830dd8907c"
+  },
+  {
+   "txid": "22d112473536e18b595801e364433697a69c2b337d5a69fa48d64409c91b09a5",
+   "height": 4765195,
+   "round": 2,
+   "proposal": 11,
+   "choice": "no",
+   "status": "counted",
+   "nullifier": "62b3f065edc6e98f31d9f2b13f316bbcd8c56c6e898d62e050fa76b0d4a6c923"
+  },
+  {
+   "txid": "6499abcdc7bc3f530ec298f99919d505a8714cef130d1be27a8033a68ed84671",
+   "height": 4765203,
+   "round": 2,
+   "proposal": 11,
+   "choice": "yes",
+   "status": "counted",
+   "nullifier": "8b04302e779b14508c42babe0b58a80ff0b8716fcd9a48070dfb6af7a9a06100"
+  },
+  {
+   "txid": "54e9ab864a9f70f249f0af79cd1b10c312e72357196d45e90de07be115bfc866",
+   "height": 4765207,
+   "round": 2,
+   "proposal": 11,
+   "choice": "no",
+   "status": "counted",
+   "nullifier": "9e055380e9ce788da2bd7e66b44ddc5634c9a939a333a57fcf4fc02ce2518c9a"
+  },
+  {
+   "txid": "04467716c149dc178794bbb30245af7b9df7779e11d19b9842c4924eeb8818d5",
+   "height": 4765211,
+   "round": 2,
+   "proposal": 11,
+   "choice": "no",
+   "status": "bad_signature",
+   "nullifier": "71b91ad4d4440ec7995803d994fa7d97d8a74f0c852d360470f29c163c3b8924"
+  },
+  {
+   "txid": "e298e750bbb7fb919d903295c4eed536ae608ed3462152881151fcb033fd010d",
+   "height": 4765245,
+   "round": 2,
+   "proposal": 11,
+   "choice": "no",
+   "status": "counted",
+   "nullifier": "063413b7df83c0a0a2bda8416ffe2deadcf662a12e56e3ddbea047b7c358db41"
+  },
+  {
+   "txid": "9acf47ab8fb3edb420982d8f6e029c27490b66cc54cfae867aeee5e4d274a7b2",
+   "height": 4765256,
+   "round": 2,
+   "proposal": 11,
+   "choice": "yes",
+   "status": "counted",
+   "nullifier": "11b32844285973a524f6af5d090ee9b5f928614bfd3f9ee76f705ae0e34c2270"
+  },
+  {
+   "txid": "ec0dd0b4b085b18d7f657ce1a5789173599f4f5028128a96a8fce73471c7778e",
+   "height": 4765261,
+   "round": 2,
+   "proposal": 11,
+   "choice": "yes",
+   "status": "counted",
+   "nullifier": "5fbadb5e49392ae0f321fe428671be5622ad0b223ac8960c33ccecd89140821f"
+  },
+  {
+   "txid": "9586b2a4546c57a5b5842e60ba3d066c6beea9edeb581daf9c0cb03705490999",
+   "height": 4765309,
+   "round": 2,
+   "proposal": 11,
+   "choice": "yes",
+   "status": "late",
+   "nullifier": "9e055380e9ce788da2bd7e66b44ddc5634c9a939a333a57fcf4fc02ce2518c9a"
+  }
+ ],
+ "rejected": {
+  "double_vote": 2,
+  "conflict": 0,
+  "bad_signature": 3,
+  "too_early": 1,
+  "late": 2,
+  "unknown_round": 0,
+  "wrong_proposal": 0,
+  "malformed": 1
+ }
+}

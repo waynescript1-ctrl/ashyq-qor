@@ -1073,7 +1073,7 @@ th[aria-sort="ascending"] .zcg-sort, th[aria-sort="descending"] .zcg-sort { colo
 .cl-differ { background: var(--altyn-wash); }
 .cl-flag { display: inline-block; font-size: 13px; font-weight: 600; color: var(--ink); }
 .cl-views { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 12px; }
-.cl-views .btn[aria-pressed="true"] { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+.cl-views .btn[aria-pressed="true"], .cl-views .btn[aria-current="page"] { background: var(--ink); color: var(--paper); border-color: var(--ink); }
 .cl-res { font-weight: 600; }
 .cl-res-funded { text-decoration: underline; text-underline-offset: 3px; }
 @media (max-width: 480px) { .top .nav-club { display: none; } }
