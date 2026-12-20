@@ -373,6 +373,7 @@
  "rejected": {
   "double_vote": 2,
   "conflict": 0,
+  "token_reused": 0,
   "bad_signature": 3,
   "too_early": 1,
   "late": 2,

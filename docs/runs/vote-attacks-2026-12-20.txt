@@ -1,0 +1,102 @@
+Vote attack lab: 23 attacks, 5 honest cases, real counting code
+
+ 1. CAUGHT  ballot_stuffing  [pseudonymous]
+     attack: a code that never donated votes yes
+     check:  core.governance._vote_rows: code not among confirmed donors -> no_weight
+     result: status no_weight, P2 yes +0 zat
+ 2. CAUGHT  double_vote  [pseudonymous]
+     attack: one donor votes yes twice (next key level) to count twice
+     check:  core.governance.tally_all: one counted vote per code and proposal, the other replaced / stale_key
+     result: first replaced, second counted, yes +1 ZEC
+ 3. CAUGHT  vote_over_weight  [pseudonymous]
+     attack: donate 0.1 ZEC, then send the vote memo with 10 ZEC attached
+     check:  core.governance.weights: weight = confirmed donation memos only, a vote tx's own amount is no weight
+     result: status counted, yes +0.1 ZEC (not 10)
+ 4. CAUGHT  vote_after_deadline  [pseudonymous]
+     attack: a donor votes on a closed proposal with a valid next key
+     check:  core.governance.tally_all: vote mined above deadline_height -> late
+     result: status late
+ 5. CAUGHT  reused_vote_key  [pseudonymous]
+     attack: copy a donor's revealed vote key from the chain, flip the choice
+     check:  core.governance._vote_rows: level not above the code's highest revealed level -> stale_key
+     result: status stale_key
+ 6. CAUGHT  vote_on_transparent_tx  [pseudonymous]
+     attack: a source reports a vote memo on a transparent receive (no memo exists there on chain)
+     check:  core.governance._vote_txs: rows whose pool is only 'transparent' carry no vote
+     result: status not counted as a vote, yes +0 zat
+ 7. CAUGHT  spend_against_vote  [pseudonymous]
+     attack: the treasurer pays out under a proposal donors rejected
+     check:  core.audit: 'P3 spends backed by the vote' FAIL, tally flag not_approved
+     result: audit FAIL (flagged a49c9ab23271 (not_approved)), flags ['not_approved']
+ 8. CAUGHT  changed_proposal_text  [pseudonymous]
+     attack: after the vote, the approved proposal's amount is edited x10
+     check:  core.audit: 'P1 text pinned on chain' FAIL (anchor sha256 != published text)
+     result: audit FAIL: anchor does not match the published text
+ 9. CAUGHT  anon_stuffing_no_dues  [anonymous]
+     attack: a non-member asks the issuer for a voting token
+     check:  core.anonvote.issue: no confirmed dues before issuance closed -> refused no_dues
+     result: refused: no_dues
+10. CAUGHT  anon_double_vote  [anonymous]
+     attack: a member spends the same token twice on one proposal, other choice
+     check:  core.anonvote.tally: nullifier already counted in an earlier block -> double_vote
+     result: status double_vote, P10 yes/no/abstain (1, 0, 0)
+11. CAUGHT  anon_extra_tokens  [anonymous]
+     attack: a member with dues for one token asks for a second one
+     check:  core.anonvote.issue: tokens_for(dues) already issued -> refused already_issued; check_issued flags a log with more tokens than dues
+     result: refused already_issued; issuer log check: 1M8QEB06: 2 tokens for 100000 zat of dues
+12. CAUGHT  replay_other_proposal  [anonymous]
+     attack: copy a member's counted P10 ballot from the chain and cast its token on P11 of the same round
+     check:  core.anonvote.tally: token already on chain in an earlier block of the round -> token_reused
+     result: status token_reused, P11 yes/no/abstain (0, 0, 0)
+13. CAUGHT  replay_other_proposal_outside_round  [anonymous]
+     attack: a counted round-1 ballot renumbered to P12, a proposal of round 2
+     check:  core.anonvote.tally: proposal not in the round named by the ballot -> wrong_proposal
+     result: status wrong_proposal
+14. CAUGHT  replay_other_round  [anonymous]
+     attack: a valid round-1 token cast as a round-2 ballot (same key)
+     check:  core.anonvote.tally: RSASSA-PSS verify over 'AQ1-anon-token|slug|R2|token' fails -> bad_signature
+     result: status bad_signature
+15. CAUGHT  forged_blind_signature  [anonymous]
+     attack: a ballot with a made-up token signed by the attacker's own RSA key, and one with random signature bytes
+     check:  core.anonvote.tally: RSASSA-PSS verify under the round's pinned key fails -> bad_signature
+     result: statuses ('bad_signature', 'bad_signature')
+16. CAUGHT  ballot_after_deadline  [anonymous]
+     attack: a valid token cast one block after the deadline
+     check:  core.anonvote.tally: block > deadline_height -> late
+     result: status late
+17. CAUGHT  ballot_before_window  [anonymous]
+     attack: a ballot mined while tokens are still issued (links by time)
+     check:  core.anonvote.tally: block <= votes_from -> too_early
+     result: status too_early
+18. CAUGHT  reused_token_same_block  [anonymous]
+     attack: a copied token sent in the same block as the owner's ballot, other choice
+     check:  core.anonvote.tally: one nullifier twice in one block with different choices -> conflict (neither counts)
+     result: statuses ('conflict', 'conflict')
+19. CAUGHT  anon_ballot_on_transparent_tx  [anonymous]
+     attack: a source reports a ballot memo on a transparent receive
+     check:  core.anonvote.tally: rows whose pool is only 'transparent' carry no ballot
+     result: status not a ballot
+20. CAUGHT  anon_changed_proposal_text  [anonymous]
+     attack: after the vote, the proposal text is edited to drop the round's key and window
+     check:  core.anonvote.tally(anchors, digests): pinned sha256 != text, or text lacks key and window -> not_anchored
+     result: P10 status not_anchored (6 yes)
+21. CAUGHT  issuer_extra_ballots  [anonymous]
+     attack: the issuer signs two tokens for itself off the log and votes them when every member voted
+     check:  core.anonvote.tally: counted ballots > logged tokens -> more_ballots_than_tokens, approval flagged
+     result: flags ['more_ballots_than_tokens'], P10 status flagged (limit: caught only above the logged token count)
+22. CAUGHT  tampered_tally_club  [published tally]
+     attack: the page's published yes weight of the club vote (docs/club/live.json) is raised by 1 zat
+     check:  tools/retally.compare: recount from the export != published -> FAIL line
+     result: FAIL P7 yes_zat: 400000 / 400001
+23. CAUGHT  tampered_tally_anon  [published tally]
+     attack: the anonymous round's published count (docs/club/anon.json) gets one more yes
+     check:  tools/retally.anon_compare: recount with RFC 8017 PSS written again != published -> FAIL line
+     result: FAIL P10 yes: 6 / 7
+
+H1. PASS  honest_donor_vote  [pseudonymous]: a donor gives 2 ZEC and votes yes with key level 0 -> status counted, yes +2 ZEC, app = audit
+H2. PASS  honest_payout  [pseudonymous]: the fund's approved, paid P1 and its pinned text -> PASS (none flagged), text pinned
+H3. PASS  honest_anon_round  [anonymous]: nine members vote once each inside the window -> 9 counted, P10 (6, 3, 0)
+H4. PASS  honest_two_proposals_one_block  [anonymous]: a member votes on both proposals of the round in one block (one token, two nullifiers) -> statuses ('counted', 'counted')
+H5. PASS  honest_published_tallies  [published tally]: the committed club and anonymous pages against the separate recount -> club 31/31, anon 21/21
+
+23 of 23 attacks caught, 5 of 5 honest cases pass

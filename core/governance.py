@@ -150,7 +150,7 @@ from .ballot import REVEAL_FLAGS, REVEALED, SECRET_BALLOT, commitment as ballot_
     parse_reveal_memo
 from .memo import (CHOICE_ALIASES, MemoError, anchor_memo, normalize_donor_code, parse_dispute_memo, parse_memo,
                    parse_period_seal, vote_memo)
-from .models import Campaign, LedgerTx, Proposal
+from .models import Campaign, LedgerTx, Proposal, pool_is_transparent
 from .zip321 import payment_uri
 
 VOTE_AMOUNT_ZAT = 10_000  # 0.0001 ZEC: the vote is a real (tiny) donation, so its coins are counted as raised
@@ -647,7 +647,7 @@ def weights(ledger: Iterable[LedgerTx], campaign_slug: str, max_height: int | No
     """donor_code -> confirmed donations to ``campaign_slug`` at height <= max_height (each txid once)."""
     w: dict[str, int] = {}
     for t in unique_rows(ledger):
-        if t.direction != "in" or not _confirmed(t):
+        if t.direction != "in" or not _confirmed(t) or pool_is_transparent(t.pool):
             continue
         pm = parse_memo(t.memo_raw)
         if pm.kind != "donation" or pm.campaign_slug != campaign_slug or pm.donor_code is None:
@@ -663,7 +663,7 @@ def _vote_txs(ledger: Iterable[LedgerTx]) -> list[tuple[LedgerTx, Any]]:
     raise the code's key level, so a key revealed in any of them can never be reused in another)."""
     out = []
     for t in ledger:
-        if t.direction != "in":
+        if t.direction != "in" or pool_is_transparent(t.pool):  # no memo field on a transparent output
             continue
         pm = parse_memo(t.memo_raw)
         if pm.kind in ("vote", "deleg"):

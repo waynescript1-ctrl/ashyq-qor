@@ -37,6 +37,13 @@ def join_pools(pools: "Iterable[Any]") -> str:
     return "+".join(names)
 
 
+def pool_is_transparent(pool: str) -> bool:
+    """True when every pool a row names is "transparent": a transparent output has no memo field on chain, so a memo
+    on such a row came from the source, not from the chain, and carries no vote, ballot or vote weight."""
+    names = {p for p in (pool or "").lower().split("+") if p}
+    return bool(names) and names <= {"transparent"}
+
+
 def pool_is_unknown(pool: str) -> bool:
     """A non-empty pool that is not Orchard or Ironwood (a warning flag, not a reason to drop)."""
     return any(p not in KNOWN_POOLS for p in (pool or "").split("+") if p)

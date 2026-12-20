@@ -134,5 +134,17 @@
  "txids_onchain": {
   "text": "181 of 181 found on chain (179 testnet, 2 mainnet)",
   "source": "docs/runs/txids-2026-12-20.json (python -m tools txids --record)"
+ },
+ "vote_attacks_caught": {
+  "text": "23",
+  "source": "python -m tools vote-attacks"
+ },
+ "vote_attacks_honest": {
+  "text": "5",
+  "source": "python -m tools vote-attacks"
+ },
+ "vote_attacks_total": {
+  "text": "23",
+  "source": "python -m tools vote-attacks"
  }
 }

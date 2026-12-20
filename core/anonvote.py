@@ -27,7 +27,13 @@ A round (key ``anon_rounds`` of the fund file):
    an earlier block. Same nullifier in the same block with different choices: none counts (``conflict``).
    Counted ballots above the logged token count make the round ``more_ballots_than_tokens``.
 
-Statuses of a ballot: counted, double_vote, conflict, bad_signature, too_early, late, unknown_round,
+   A token is public once a ballot carrying it is on chain. In a round with several proposals its ballots on
+   the other proposals therefore count only in the block of its first counted ballot; a later one is
+   ``token_reused`` (anyone who reads the chain could have copied the token to a proposal its owner had not
+   voted on yet). A member votes on all proposals of a round in one block.
+   Rows whose pool is only "transparent" carry no ballot: a transparent output has no memo on chain.
+
+Statuses of a ballot: counted, double_vote, conflict, token_reused, bad_signature, too_early, late, unknown_round,
 wrong_proposal, malformed. A rejected ballot does not use its nullifier up.
 
 Against linking by time: ballots before ``votes_from`` are rejected (``too_early``), so every token was
@@ -49,12 +55,13 @@ from typing import Any, Iterable
 from . import blindsig as bs
 from . import votekey
 from .memo import MEMO_MAX_BYTES, parse_memo
+from .models import pool_is_transparent
 
 MARK = "AVOTE"
 TOKEN_LEN = 32
 CHOICES = ("yes", "no", "abstain")
-STATUSES = ("counted", "double_vote", "conflict", "bad_signature", "too_early", "late", "unknown_round",
-            "wrong_proposal", "malformed")
+STATUSES = ("counted", "double_vote", "conflict", "token_reused", "bad_signature", "too_early", "late",
+            "unknown_round", "wrong_proposal", "malformed")
 _B64 = re.compile(r"^[A-Za-z0-9_-]+$")
 
 
@@ -173,7 +180,8 @@ def dues_by_code(rows: Iterable[dict[str, Any]], slug: str, upto: int | None = N
     out: dict[str, int] = {}
     for r in rows:
         h = r.get("block_height")
-        if r.get("direction") != "in" or h is None or (upto is not None and h > upto):
+        if r.get("direction") != "in" or h is None or (upto is not None and h > upto) or \
+                pool_is_transparent(r.get("pool") or ""):
             continue
         pm = parse_memo(r.get("memo_raw") or "")
         if pm.kind == "donation" and pm.campaign_slug == slug and pm.donor_code:
@@ -290,7 +298,7 @@ def tally(rounds: list[Round], proposals: dict[int, dict[str, Any]], rows: Itera
             continue
         seen.add((r["txid"], r["direction"]))
         h = r.get("block_height")
-        if h is None or h > tip:
+        if h is None or h > tip or pool_is_transparent(r.get("pool") or ""):
             continue
         b = parse_ballot(r.get("memo_raw") or "")
         if b is not None:
@@ -316,6 +324,7 @@ def tally(rounds: list[Round], proposals: dict[int, dict[str, Any]], rows: Itera
         if len(b["sig"]) != rnd.key.modulus_len:
             out["status"] = "malformed"  # a signature of the wrong length (cut short, padded)
             continue
+        out["_token"] = (rnd.campaign_slug, rnd.id, b["token"])
         out["nullifier"] = nullifier(rnd.campaign_slug, rnd.id, b["pid"], b["token"])
         msg = b["prefix"] + token_message(rnd.campaign_slug, rnd.id, b["token"])
         if not bs.verify(rnd.key, msg, b["sig"]):
@@ -326,20 +335,29 @@ def tally(rounds: list[Round], proposals: dict[int, dict[str, Any]], rows: Itera
             out["status"] = "late"
         else:
             by_block.setdefault((r["block_height"], out["nullifier"]), []).append(out)
+    token_at: dict[tuple[str, int, bytes], int] = {}  # token -> block of its first counted ballot
     for (h, nf), group in sorted(by_block.items()):
         if nf in used:
             for o in group:
                 o["status"] = "double_vote"
+            continue
+        first = token_at.get(group[0]["_token"])
+        if first is not None and first < h:
+            for o in group:
+                o["status"] = "token_reused"
             continue
         if len({o["choice"] for o in group}) > 1:
             for o in group:
                 o["status"] = "conflict"
             continue
         used[nf] = h
+        token_at.setdefault(group[0]["_token"], h)
         group = sorted(group, key=lambda o: o["txid"])
         group[0]["status"] = "counted"
         for o in group[1:]:
             o["status"] = "double_vote"
+    for o in ballots:
+        o.pop("_token", None)
     results = []
     for rnd in rounds:
         counted = [b for b in ballots if b["status"] == "counted" and b["round"] == rnd.id
