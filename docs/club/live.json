@@ -1,0 +1,326 @@
+{
+ "demo": false,
+ "source": "python -m tools club live",
+ "fund_file": "live-run-6.fund.json",
+ "export_file": "live-run-6.export.json",
+ "chain": "Zcash testnet",
+ "network": "testnet",
+ "run": "live run 6",
+ "doc": "docs/LIVE_RUN_6.md",
+ "slug": "klub-r6",
+ "as_of": 4764102,
+ "rows_sha256": "38a61f8496a26c2c4b20584e20ed3d2b2bf2d198845accf4feb8cc2c73692738",
+ "explorer": "https://testnet.cipherscan.app/tx/{txid}",
+ "club": {
+  "title_kk": "Студенттік робототехника клубы (6-сынақ)",
+  "title_ru": "Студенческий клуб робототехники (прогон 6)",
+  "title_en": "Student robotics club (run 6)"
+ },
+ "equal_dues": true,
+ "budget_bps": 7500,
+ "raised_zat": 400000,
+ "budget_zat": 300000,
+ "members": [
+  {
+   "name": "A",
+   "code": "TKZQ5YYG",
+   "dues_zat": 100000,
+   "txids": [
+    "e323882c6afca99282151818fe6e6b370dbde6a9e2ce196a7637fa12e7d83689"
+   ]
+  },
+  {
+   "name": "B",
+   "code": "M72ZQCFN",
+   "dues_zat": 100000,
+   "txids": [
+    "9e44dca6d45815f4e70163e8a60fec95149560aa31387ec293bc19488b8c8948"
+   ]
+  },
+  {
+   "name": "C",
+   "code": "8H6ZKVNB",
+   "dues_zat": 100000,
+   "txids": [
+    "991019e53be466edd0d28807a4c14405cdb4134565bcbf9c6baccc7761202c9e"
+   ]
+  },
+  {
+   "name": "D",
+   "code": "JFCWQ5GZ",
+   "dues_zat": 100000,
+   "txids": [
+    "c5218bc35cd3c69744365cbec9db85eeca39bf673f074de44c1f48cce768c920"
+   ]
+  }
+ ],
+ "proposals": [
+  {
+   "id": 7,
+   "title_kk": "Робот жинағы",
+   "title_ru": "Набор для робота",
+   "title_en": "Robot kit",
+   "amount_zat": 200000,
+   "recipient": "«Робот» дүкені",
+   "status": "approved",
+   "yes_zat": 400000,
+   "no_zat": 0,
+   "yes_heads": 4,
+   "no_heads": 0,
+   "heads_status": "approved",
+   "deadline_height": 4764072,
+   "anchor_txid": "a73e5c45e51bedf02a890e1dea289727ddfc431cdd41c11b8e62663341fc0b74"
+  },
+  {
+   "id": 8,
+   "title_kk": "Хакатонға жол ақысы",
+   "title_ru": "Поездка на хакатон",
+   "title_en": "Trip to a hackathon",
+   "amount_zat": 150000,
+   "recipient": "«Жол» турагенттігі",
+   "status": "approved",
+   "yes_zat": 300000,
+   "no_zat": 100000,
+   "yes_heads": 3,
+   "no_heads": 1,
+   "heads_status": "approved",
+   "deadline_height": 4764075,
+   "anchor_txid": "420676925b9279a27b32ec29fdc46838b5fd8dca1343b12b570ddf0b1395fe66"
+  },
+  {
+   "id": 9,
+   "title_kk": "Клуб футболкалары",
+   "title_ru": "Футболки клуба",
+   "title_en": "Club T-shirts",
+   "amount_zat": 100000,
+   "recipient": "«Тігін» ательесі",
+   "status": "rejected",
+   "yes_zat": 100000,
+   "no_zat": 300000,
+   "yes_heads": 1,
+   "no_heads": 3,
+   "heads_status": "rejected",
+   "deadline_height": 4764078,
+   "anchor_txid": "ff9212dae8b070d345c9eaa8fdd1198033eee52891cade032307d5469f34d6e0"
+  }
+ ],
+ "ballots": [
+  {
+   "proposal": 7,
+   "name": "A",
+   "code": "TKZQ5YYG",
+   "choice": "yes",
+   "weight_zat": 100000,
+   "status": "counted",
+   "txid": "bf3dd9bc4dc086eb2d0a69e49fd2d601a6468300f46bba3d3d2c1d288c0fc3ff",
+   "block_height": 4764015
+  },
+  {
+   "proposal": 7,
+   "name": "B",
+   "code": "M72ZQCFN",
+   "choice": "yes",
+   "weight_zat": 100000,
+   "status": "counted",
+   "txid": "e4055780cdb396a339a1aefc2041e3fd8b37df3563d186791226682521163a66",
+   "block_height": 4764017
+  },
+  {
+   "proposal": 7,
+   "name": "C",
+   "code": "8H6ZKVNB",
+   "choice": "yes",
+   "weight_zat": 100000,
+   "status": "counted",
+   "txid": "69974a4d1fd58ca144e3ef1433e9c150ed031765c852e495fc39bf93c217c3fe",
+   "block_height": 4764018
+  },
+  {
+   "proposal": 7,
+   "name": "D",
+   "code": "JFCWQ5GZ",
+   "choice": "yes",
+   "weight_zat": 100000,
+   "status": "counted",
+   "txid": "3394b60f4e46d6fceee4fcf4c75ee5e956958f3530b8ffc373e086addff9c014",
+   "block_height": 4764020
+  },
+  {
+   "proposal": 8,
+   "name": "A",
+   "code": "TKZQ5YYG",
+   "choice": "yes",
+   "weight_zat": 100000,
+   "status": "counted",
+   "txid": "c7dead5b0f75bc1332ba2ae0be46beb04bd33f34d95233f47711ee982c9ab2a6",
+   "block_height": 4764021
+  },
+  {
+   "proposal": 8,
+   "name": "B",
+   "code": "M72ZQCFN",
+   "choice": "yes",
+   "weight_zat": 100000,
+   "status": "counted",
+   "txid": "6d0e91a2856a226c51039a4e568b92949b3837722dc91be126c17895fd3d34da",
+   "block_height": 4764022
+  },
+  {
+   "proposal": 8,
+   "name": "C",
+   "code": "8H6ZKVNB",
+   "choice": "yes",
+   "weight_zat": 100000,
+   "status": "counted",
+   "txid": "daf461a045736a6de4b85a2e4afce5586e934ee875cc75073387becfb7de8bb1",
+   "block_height": 4764025
+  },
+  {
+   "proposal": 8,
+   "name": "D",
+   "code": "JFCWQ5GZ",
+   "choice": "no",
+   "weight_zat": 100000,
+   "status": "counted",
+   "txid": "66cfe27cbc6c0293f4d55d061277febd4562ff38b4a3c4cc744b9ebdf15bc63e",
+   "block_height": 4764031
+  },
+  {
+   "proposal": 9,
+   "name": "A",
+   "code": "TKZQ5YYG",
+   "choice": "yes",
+   "weight_zat": 100000,
+   "status": "counted",
+   "txid": "a779c55c52fd9f097b7e26bd53d6e9373d00db8a5719b230e047b5f10179ad96",
+   "block_height": 4764032
+  },
+  {
+   "proposal": 9,
+   "name": "B",
+   "code": "M72ZQCFN",
+   "choice": "no",
+   "weight_zat": 100000,
+   "status": "counted",
+   "txid": "f10a3cd01f6c8981425a79b573ca12db3c7ec26ea9943c535418d947007ce44b",
+   "block_height": 4764034
+  },
+  {
+   "proposal": 9,
+   "name": "C",
+   "code": "8H6ZKVNB",
+   "choice": "no",
+   "weight_zat": 100000,
+   "status": "counted",
+   "txid": "18bf7c47ac2deddaf736d732782953b54e4228582a8c4c7b8fd26384f3091ca2",
+   "block_height": 4764037
+  },
+  {
+   "proposal": 9,
+   "name": "D",
+   "code": "JFCWQ5GZ",
+   "choice": "no",
+   "weight_zat": 100000,
+   "status": "counted",
+   "txid": "34f5492070ad1d369687291d31d02aabe657df9df76d9385bedeec1f9f9e346e",
+   "block_height": 4764040
+  }
+ ],
+ "allocation": {
+  "budget_zat": 300000,
+  "rows": [
+   {
+    "id": 7,
+    "amount_zat": 200000,
+    "yes_zat": 400000,
+    "no_zat": 0,
+    "status": "approved",
+    "result": "funded",
+    "left_zat": 100000
+   },
+   {
+    "id": 8,
+    "amount_zat": 150000,
+    "yes_zat": 300000,
+    "no_zat": 100000,
+    "status": "approved",
+    "result": "does_not_fit",
+    "left_zat": 100000
+   },
+   {
+    "id": 9,
+    "amount_zat": 100000,
+    "yes_zat": 100000,
+    "no_zat": 300000,
+    "status": "rejected",
+    "result": "not_approved",
+    "left_zat": 100000
+   }
+  ],
+  "funded": [
+   7
+  ],
+  "left_zat": 100000
+ },
+ "allocation_heads": {
+  "budget_zat": 300000,
+  "rows": [
+   {
+    "id": 7,
+    "amount_zat": 200000,
+    "status": "approved",
+    "result": "funded",
+    "left_zat": 100000,
+    "yes_heads": 4,
+    "no_heads": 0
+   },
+   {
+    "id": 8,
+    "amount_zat": 150000,
+    "status": "approved",
+    "result": "does_not_fit",
+    "left_zat": 100000,
+    "yes_heads": 3,
+    "no_heads": 1
+   },
+   {
+    "id": 9,
+    "amount_zat": 100000,
+    "status": "rejected",
+    "result": "not_approved",
+    "left_zat": 100000,
+    "yes_heads": 1,
+    "no_heads": 3
+   }
+  ],
+  "funded": [
+   7
+  ],
+  "left_zat": 100000
+ },
+ "payouts": [
+  {
+   "proposal": 7,
+   "txid": "1aca7bf3ca5cd67c44e5b1812caa5db7128714680b03b08b6c0f162da0267518",
+   "block_height": 4764092,
+   "amount_zat": 150000,
+   "receipt": "invoice 61: robot kit FROST:b46da344a32cfc7e",
+   "fee_zat": 10000,
+   "frost": {
+    "auth_id": "b46da344a32cfc7e",
+    "ok": true,
+    "signers": [
+     1,
+     2
+    ],
+    "threshold": 2,
+    "n": 3
+   }
+  }
+ ],
+ "frost_group_vk": "1fe63e36452a8329f560973265082be6c66c0102164dd8aa2ed281755acdfe2a",
+ "audit": {
+  "passed": 21,
+  "checks": 21
+ }
+}

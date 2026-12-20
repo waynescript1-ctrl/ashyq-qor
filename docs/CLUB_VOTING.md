@@ -47,8 +47,9 @@ python -m tools quarterly --from 3150001 --to 3150046 --out dist/quarterly
 
 ## What is demo and what is live
 
-- Demo: the club, its members, dues, votes and spends in `club demo` and `club budget` exist only in memory and are labelled DEMO DATA. No club exists on testnet.
-- Live: the same rules ran on public testnet in run 2 ([LIVE_RUN.md](LIVE_RUN.md)); its replay shows on the Compare page.
+- Demo: the club, its members, dues, votes and spends in `club demo` and `club budget` exist only in memory and are labelled DEMO DATA.
+- Live: a club round ran on Zcash testnet in [live run 6](LIVE_RUN_6.md): four members (four donor codes) paid equal dues of 0.001 TAZ, voted one member one vote on three budget lines, and the funded line was paid with a 2-of-3 FROST authorization. `python -m tools club live` recomputes everything from the run's export into [club/live.json](club/live.json); `#/club` shows it first, labelled LIVE DATA, and the demo one click away (`GET /api/club` serves the live round when its file is there, `GET /api/club/demo` always the demo).
+- Earlier: the same vote rules ran on public testnet in run 2 ([LIVE_RUN.md](LIVE_RUN.md)); its replay shows on the Compare page.
 - Not built: the budget split is not enforced on chain or in the API, and votes are weighted by money, not one person one vote; equal dues are the club's way to make them equal.
 
 ## One thing we found

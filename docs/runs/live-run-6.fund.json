@@ -1,0 +1,176 @@
+{
+ "_comment": "Fund file of live run 6 (docs/LIVE_RUN_6.md): a copy of docs/runs/live-run-5.fund.json (same fund2 wallet and viewing key) with one new campaign, klub-r6, a student club whose four members pay equal dues, and three budget lines P7, P8, P9 published by 'python infra/live.py propose'. The key 'club' tells 'python -m tools club live' which campaign is the club and what share of the dues is the budget; the key 'frost' is the treasurers' public FROST group and the authorizations of the payouts (written by infra/live.py frost-keygen and spend --frost). No keys: donor key-chain seeds and the treasurers' shares stay in the gitignored infra/secrets.",
+ "campaigns": [
+  {
+   "slug": "baspana-almaty",
+   "title_kk": "Алматыдағы жануарлар баспанасына азық",
+   "title_ru": "Корм для приюта животных в Алматы",
+   "title_en": "Food for an animal shelter in Almaty",
+   "address": "auto",
+   "goal_zat": 500000000
+  },
+  {
+   "slug": "auyl-mektep",
+   "title_kk": "Ауыл мектебіне кітаптар",
+   "title_ru": "Книги для сельской школы",
+   "title_en": "Books for a village school",
+   "address": "auto",
+   "goal_zat": 300000000
+  },
+  {
+   "slug": "kitaphana-r3",
+   "title_kk": "Аудандық кітапханаға кітаптар (3-сынақ)",
+   "title_ru": "Книги для районной библиотеки (прогон 3)",
+   "title_en": "Books for a district library (run 3)",
+   "address": "auto",
+   "goal_zat": 1000000
+  },
+  {
+   "slug": "oqu-zaly-r4",
+   "title_kk": "Ауыл кітапханасының оқу залы (4-сынақ)",
+   "title_ru": "Читальный зал сельской библиотеки (прогон 4)",
+   "title_en": "Reading room of a village library (run 4)",
+   "address": "auto",
+   "goal_zat": 1000000
+  },
+  {
+   "slug": "sport-zaly-r5",
+   "title_kk": "Ауыл мектебінің спорт залы (5-сынақ)",
+   "title_ru": "Спортзал сельской школы (прогон 5)",
+   "title_en": "Sports hall of a village school (run 5)",
+   "address": "auto",
+   "goal_zat": 1000000
+  },
+  {
+   "slug": "klub-r6",
+   "title_kk": "Студенттік робототехника клубы (6-сынақ)",
+   "title_ru": "Студенческий клуб робототехники (прогон 6)",
+   "title_en": "Student robotics club (run 6)",
+   "address": "auto",
+   "goal_zat": 1000000
+  }
+ ],
+ "proposals": [
+  {
+   "id": 6,
+   "campaign_slug": "sport-zaly-r5",
+   "title_kk": "Спорт залына волейбол торы мен 4 доп",
+   "title_ru": "Волейбольная сетка и 4 мяча для спортзала",
+   "title_en": "A volleyball net and 4 balls for the sports hall",
+   "amount_zat": 300000,
+   "recipient": "«Спорт» дүкені",
+   "quorum_bps": 8000,
+   "deadline_height": 4763692,
+   "created_at": "2026-12-19T20:46:05+00:00"
+  },
+  {
+   "id": 7,
+   "campaign_slug": "klub-r6",
+   "title_kk": "Робот жинағы",
+   "title_ru": "Набор для робота",
+   "title_en": "Robot kit",
+   "amount_zat": 200000,
+   "recipient": "«Робот» дүкені",
+   "deadline_height": 4764072,
+   "created_at": "2026-12-19T23:44:19+00:00"
+  },
+  {
+   "id": 8,
+   "campaign_slug": "klub-r6",
+   "title_kk": "Хакатонға жол ақысы",
+   "title_ru": "Поездка на хакатон",
+   "title_en": "Trip to a hackathon",
+   "amount_zat": 150000,
+   "recipient": "«Жол» турагенттігі",
+   "deadline_height": 4764075,
+   "created_at": "2026-12-19T23:45:37+00:00"
+  },
+  {
+   "id": 9,
+   "campaign_slug": "klub-r6",
+   "title_kk": "Клуб футболкалары",
+   "title_ru": "Футболки клуба",
+   "title_en": "Club T-shirts",
+   "amount_zat": 100000,
+   "recipient": "«Тігін» ательесі",
+   "deadline_height": 4764078,
+   "created_at": "2026-12-19T23:46:23+00:00"
+  }
+ ],
+ "drafts": [
+  {
+   "id": 7,
+   "campaign_slug": "klub-r6",
+   "title_kk": "Робот жинағы",
+   "title_ru": "Набор для робота",
+   "title_en": "Robot kit",
+   "amount_zat": 200000,
+   "recipient": "«Робот» дүкені"
+  },
+  {
+   "id": 8,
+   "campaign_slug": "klub-r6",
+   "title_kk": "Хакатонға жол ақысы",
+   "title_ru": "Поездка на хакатон",
+   "title_en": "Trip to a hackathon",
+   "amount_zat": 150000,
+   "recipient": "«Жол» турагенттігі"
+  },
+  {
+   "id": 9,
+   "campaign_slug": "klub-r6",
+   "title_kk": "Клуб футболкалары",
+   "title_ru": "Футболки клуба",
+   "title_en": "Club T-shirts",
+   "amount_zat": 100000,
+   "recipient": "«Тігін» ательесі"
+  }
+ ],
+ "club": {
+  "slug": "klub-r6",
+  "budget_bps": 7500,
+  "members": {
+   "TKZQ5YYG": "A",
+   "M72ZQCFN": "B",
+   "8H6ZKVNB": "C",
+   "JFCWQ5GZ": "D"
+  }
+ },
+ "frost": {
+  "group": {
+   "format": "ashyq-frost-group/1",
+   "ciphersuite": "FROST(Pallas, BLAKE2b-512)",
+   "keygen": "dkg",
+   "threshold": 2,
+   "n": 3,
+   "group_vk": "1fe63e36452a8329f560973265082be6c66c0102164dd8aa2ed281755acdfe2a",
+   "verifying_shares": {
+    "1": "aa9e01d0c6219c231d38fc9ea6ec2630ad43bbc62b8043a1549e75e584a4fc00",
+    "2": "2c7aae5f5f549f2e1418d6942869bc2d8594c00ef9817b1d68b12c167e990b2b",
+    "3": "6ca511d339a952cb9b565da8fa2aa5e66855966de8d3b4b45acd120068ca82ae"
+   }
+  },
+  "campaigns": [
+   "klub-r6"
+  ],
+  "authorizations": [
+   {
+    "ciphersuite": "FROST(Pallas, BLAKE2b-512)",
+    "format": "ashyq-frost-auth/1",
+    "group_vk": "1fe63e36452a8329f560973265082be6c66c0102164dd8aa2ed281755acdfe2a",
+    "message_hex": "61736879712d716f72207061796f757420617574686f72697a6174696f6e2076310a6e6574776f726b3a20746573746e65740a66756e643a206b6c75622d72360a70726f706f73616c3a2050370a6d696c6573746f6e653a202d0a616d6f756e745f7a61743a203135303030300a726563697069656e743a20c2abd0a0d0bed0b1d0bed182c2bb20d0b4d2afd0bad0b5d0bdd1960a6465636973696f6e3a20643437656536323465363066396536663130396538303332346437363662343965653661336136313437656630663735323666326436666531376534666139650a",
+    "n": 3,
+    "randomized_vk": "1059a56b1cc2e148f3e84317069526f6f967796585a4f39ebbfcdfd28cd51c83",
+    "randomizer": "f2edf93f01f456578220503d72dba7422492a9c96c65f79f4052e2db8bfe0210",
+    "rerandomized": true,
+    "signature": "6fd188b34d93bd58b2dbd001cdcaefbf44e13e878beaa144e72baa34cf721134a81d196e3b00b7fa9019193f0d737f26d0bbee853f85263ff7b856ea4069ed2f",
+    "signed_by": "frost",
+    "signers": [
+     1,
+     2
+    ],
+    "threshold": 2
+   }
+  ]
+ }
+}

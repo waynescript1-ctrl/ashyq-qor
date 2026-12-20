@@ -11,7 +11,18 @@ of every payout.
 still signed by one wallet key. We have no testnet transaction whose Orchard spend is signed by the FROST
 group key, so we do not claim one. What that step needs is [below](#what-is-not-on-chain-and-what-the-full-step-needs).
 
-All of it runs on DEMO DATA (MockChain), with keys made fresh in a temporary folder and deleted at the end.
+The demo below runs on DEMO DATA (MockChain), with keys made fresh in a temporary folder and deleted at the end.
+On Zcash testnet the same check gated a real payout in [live run 6](LIVE_RUN_6.md): `infra/live.py spend` refused
+it without an authorization, with one treasurer's signature and with a wrong amount (no transaction sent), and sent
+it with two treasurers' authorization; `python -m core.audit verify --frost` shows that authorization next to the
+payout's txid.
+
+```
+python infra/live.py frost-keygen --dir infra/secrets/frost-run6 --campaign klub-r6   # once: shares stay in secrets
+python infra/live.py frost-sign --proposal 7 --signers 1,2 --dir infra/secrets/frost-run6 --out auth.json
+python infra/live.py spend --proposal 7 --receipt "invoice 61: robot kit" --frost auth.json
+python -m core.audit verify --from-export docs/runs/live-run-6.export.json --require-anchor --frost docs/runs/live-run-6.fund.json
+```
 
 ## Reproduce in under 2 minutes
 
@@ -182,4 +193,4 @@ wallet; only the message changes from our authorization text to the transaction'
 - `frost-core` 0.6.0 is the release the NCC Group audit covered; re-randomized FROST was not covered by that audit (frost.zfnd.org). `reddsa` 0.5.1 is the last published `reddsa` with the `frost` feature; the ZF demo uses newer code from git.
 - Keygen runs the three DKG parties in one process for the demo. With real treasurers, each runs `part1` to `part3` on their own machine and the round-2 packages travel encrypted to each recipient.
 - The signer list in an authorization is what the coordinator says; the proof is the signature, which only a threshold of shares can make.
-- The check is used by `club ccf --frost` and `frost demo` on the MockChain. `infra/live.py spend` (the live testnet runs) does not ask for an authorization yet.
+- The check is used by `club ccf --frost` and `frost demo` on the MockChain, and on testnet by `infra/live.py spend` once the fund file's FROST record covers the campaign (live run 6, below).

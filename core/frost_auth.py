@@ -59,6 +59,20 @@ SPENDAUTH_BASEPOINT = bytes.fromhex("63c975b884721a8d0ca1707be30c7f0c5f445f3e7c1
 PERSONAL = b"Zcash_RedPallasH"
 
 
+# Why a payout is refused (and the audit fails it): the rows of docs/RULES_MAP.md ("FROST payout authorization").
+WHY = {
+    "no_authorization": "no FROST authorization",
+    "below_threshold": "treasurers, ",  # "signed by 1 of 3 treasurers, 2 needed"
+    "other_spend": "the authorization is for another spend",
+    "bad_signature": "the signature does not verify under the group key",
+    "other_group": "signed under another group key than the fund publishes",
+    "reused": "already paid a payout",
+    "not_approved": "not approved",
+    "not_final": "is approved but not final",
+    "unpublished": "but no such authorization was published",
+}
+
+
 class PayoutRefused(ValueError):
     """The payout is refused: no valid 2-of-3 FROST authorization for exactly this spend."""
 

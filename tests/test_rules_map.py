@@ -7,7 +7,7 @@ import re
 from pathlib import Path
 
 from core import audit as A
-from core import ballot, disputes, draw, governance as G, votekey
+from core import ballot, disputes, draw, frost_auth, governance as G, votekey
 from core.governance import FINALITY_DEPTH, key_levels, proposal_digest, tally_all
 from core.memo import anchor_memo, spend_memo, vote_memo
 from core.models import LedgerTx, Proposal
@@ -116,6 +116,7 @@ def rules_in_code() -> set[str]:
     ids |= {f"ballot:{k}" for k in ballot.WHY}
     ids |= {f"dispute:{k}" for k in disputes.WHY}
     ids |= {f"review:{k}" for k in draw.WHY}
+    ids |= {f"frost:{k}" for k in frost_auth.WHY}
     src = (ROOT / "core" / "governance.py").read_text(encoding="utf-8")
     ids |= {f"spend:{_res(t, G)}" for t in re.findall(r'entry\["flag"\] = ([A-Z_]+|"[a-z_]+")', src)}
     ids |= {f"spend:{f}" for f in disputes.HOLD_FLAGS}
@@ -126,6 +127,13 @@ def rules_in_code() -> set[str]:
     asrc = (ROOT / "core" / "audit.py").read_text(encoding="utf-8")
     ids |= {f"audit:{n}" for n in re.findall(r'check\(f?"(?:P\{pid\} )?([^"{]+)"', asrc)}
     return ids
+
+
+def test_frost_reasons_are_the_texts_the_check_gives():
+    """Each FROST row names a reason core/frost_auth.py really writes (the WHY texts are found in its source)."""
+    src = (ROOT / "core" / "frost_auth.py").read_text(encoding="utf-8").split("WHY = {", 1)[1].split("\n}\n", 1)[1]
+    for k, text in frost_auth.WHY.items():
+        assert text in src, k
 
 
 def map_rows() -> dict[str, str]:
