@@ -59,6 +59,20 @@ SPENDAUTH_BASEPOINT = bytes.fromhex("63c975b884721a8d0ca1707be30c7f0c5f445f3e7c1
 PERSONAL = b"Zcash_RedPallasH"
 
 
+# Why a payout is refused (and the audit fails it): the rows of docs/RULES_MAP.md ("FROST payout authorization").
+WHY = {
+    "no_authorization": "no FROST authorization",
+    "below_threshold": "treasurers, ",  # "signed by 1 of 3 treasurers, 2 needed"
+    "other_spend": "the authorization is for another spend",
+    "bad_signature": "the signature does not verify under the group key",
+    "other_group": "signed under another group key than the fund publishes",
+    "reused": "already paid a payout",
+    "not_approved": "not approved",
+    "not_final": "is approved but not final",
+    "unpublished": "but no such authorization was published",
+}
+
+
 class PayoutRefused(ValueError):
     """The payout is refused: no valid 2-of-3 FROST authorization for exactly this spend."""
 
@@ -319,11 +333,19 @@ def require_payout_authorization(auth: dict[str, Any] | None, group: dict[str, A
     return chk
 
 
+FEE_MAX_ZAT = 50_000  # ZIP 317 fee headroom, as infra/live.py FEE_RESERVE_ZAT
+
+
 def audit_payouts(tallies: dict[int, Any], auths: Iterable[dict[str, Any]], group: dict[str, Any], *,
-                  network: str) -> list[dict[str, Any]]:
+                  network: str, fee_max_zat: int = 0) -> list[dict[str, Any]]:
     """One row per payout on the chain: the authorization its receipt names and whether it is valid for that
     payout (proposal, milestone, amount, the decision, the recipient the proposal names). An authorization
-    counts for one payout only."""
+    counts for one payout only.
+
+    A wallet's outgoing row is the payment plus the network fee (core/chain_zecd.py), and the fee is set by the
+    wallet when it builds the transaction, after the treasurers signed. With ``fee_max_zat`` the row may be at
+    most that much above the authorized amount; the difference is reported as ``fee_zat``. 0 (the MockChain,
+    which has no fees) means the amounts must be equal."""
     by_id = {auth_id(a): a for a in auths if a.get("signature")}
     used: list[str] = []
     rows = []
@@ -331,17 +353,64 @@ def audit_payouts(tallies: dict[int, Any], auths: Iterable[dict[str, Any]], grou
         for s in t.spends:
             aid = parse_auth_word(s.get("note"))
             a = by_id.get(aid) if aid else None
-            sp = spend_for(network, t.proposal, t, s["amount_zat"], t.proposal.recipient, s.get("milestone"))
+            amount, fee = s["amount_zat"], 0
+            try:
+                authorized = int(parse_message(bytes.fromhex(str((a or {}).get("message_hex", "")))).get("amount_zat"))
+            except (TypeError, ValueError):
+                authorized = None
+            if authorized is not None and 0 < amount - authorized <= fee_max_zat:
+                amount, fee = authorized, amount - authorized
+            sp = spend_for(network, t.proposal, t, amount, t.proposal.recipient, s.get("milestone"))
             chk = check_authorization(a, group, sp, used)
             if a is None and aid:
                 chk.reasons = [f"FROST:{aid} named, but no such authorization was published"]
             if chk.ok:
                 used.append(chk.id)
             rows.append({"txid": s["txid"], "block_height": s.get("block_height"), "proposal_id": pid,
-                         "milestone": s.get("milestone"), "amount_zat": s["amount_zat"], "auth_id": aid,
+                         "milestone": s.get("milestone"), "amount_zat": amount, "fee_zat": fee, "auth_id": aid,
                          "ok": chk.ok, "signers": chk.signers, "threshold": chk.threshold, "n": chk.n,
                          "reasons": chk.reasons})
     return rows
+
+
+def load_frost_doc(path: str | Path) -> dict[str, Any]:
+    """The fund's public FROST record: ``{"group": {...}, "campaigns": [slug, ...], "authorizations": [...]}``, as a
+    file of its own or as the key ``frost`` of a fund file (infra/live.py writes it there). Raises ValueError."""
+    doc = json.loads(Path(path).read_text(encoding="utf-8"))
+    doc = doc.get("frost", doc) if isinstance(doc, dict) else None
+    if not isinstance(doc, dict) or not isinstance(doc.get("group"), dict) or not doc["group"].get("group_vk"):
+        raise ValueError(f"{path}: no FROST group (expected the key 'frost' with a 'group')")
+    if not isinstance(doc.get("campaigns") or [], list) or not isinstance(doc.get("authorizations") or [], list):
+        raise ValueError(f"{path}: 'campaigns' and 'authorizations' must be lists")
+    return doc
+
+
+def audit_lines(txs: Iterable[Any], slugs: Iterable[str], proposals: Iterable[Any], as_of: int,
+                frost_doc: dict[str, Any], *, network: str) -> list[tuple[str, bool, str]]:
+    """One audit line per payout of the campaigns the FROST record covers: the payout txid next to the
+    authorization its receipt names, and whether that authorization is a valid 2-of-3 signature of exactly that
+    payout (:func:`audit_payouts`). Campaigns the record does not list are not checked (their payouts predate it)."""
+    from .audit import _order, at_height, classify_all
+    from .governance import tally_all
+
+    camps = set(frost_doc.get("campaigns") or [])
+    props = [p for p in proposals if p.campaign_slug in camps]
+    rows = sorted(classify_all(at_height(txs, as_of), set(slugs)), key=_order)
+    tallies = tally_all(props, rows, as_of)
+    lines = []
+    for r in audit_payouts(tallies, frost_doc.get("authorizations") or [], frost_doc["group"], network=network,
+                           fee_max_zat=FEE_MAX_ZAT):
+        ms = f" M{r['milestone']}" if r.get("milestone") else ""
+        what = (f"by {len(r['signers'])} of {r['n']} treasurers ({', '.join(map(str, r['signers']))})" if r["ok"]
+                else "; ".join(r["reasons"]))
+        fee = f" + fee {r['fee_zat']}" if r.get("fee_zat") else ""
+        lines.append((f"P{r['proposal_id']}{ms} payout authorized by FROST {r['threshold']} of {r['n']}", r["ok"],
+                      f"tx {r['txid']} block {r['block_height']} {r['amount_zat']} zat{fee}, "
+                      f"{AUTH_WORD}:{r['auth_id'] or '-'} {what}"))
+    if not lines:
+        lines.append((f"payouts authorized by FROST ({', '.join(sorted(camps)) or 'no campaign'})", True,
+                      "no payout yet"))
+    return lines
 
 
 # ---- the Rust signer (tools/frost) ----------------------------------------------------------------------------------
@@ -381,13 +450,19 @@ def build_signer(quiet: bool = True) -> Path | None:
 
 
 class Treasurers:
-    """The three treasurers of a demo, each share in its own file of a temporary folder (deleted on close)."""
+    """The three treasurers, each share in its own file of one folder. Without ``folder`` (a demo) the folder is
+    temporary and deleted on close; with it (a live run: a gitignored folder under infra/secrets) the shares are
+    made once by the key generation and kept, so later payouts are signed with the same group key."""
 
-    def __init__(self, binary: Path, n: int = 3, t: int = 2):
+    def __init__(self, binary: Path, n: int = 3, t: int = 2, folder: Path | None = None):
         self.bin = binary
-        self._tmp = tempfile.TemporaryDirectory(prefix="ashyq-frost-")
-        self.dir = Path(self._tmp.name)
-        self._run("keygen", "--dir", str(self.dir), "--n", str(n), "--t", str(t))
+        self._tmp = None if folder is not None else tempfile.TemporaryDirectory(prefix="ashyq-frost-")
+        self.dir = Path(folder) if folder is not None else Path(self._tmp.name)
+        self.dir.mkdir(parents=True, exist_ok=True)
+        if not (self.dir / "group.json").exists():
+            r = self._run("keygen", "--dir", str(self.dir), "--n", str(n), "--t", str(t))
+            if r.returncode != 0:
+                raise RuntimeError(f"keygen failed: {r.stderr.strip()}")
         self.group = {k: v for k, v in json.loads((self.dir / "group.json").read_text()).items()}
 
     def _run(self, *args: str) -> subprocess.CompletedProcess:
@@ -415,7 +490,11 @@ class Treasurers:
                                             "verifying_shares")}
 
     def close(self) -> None:
-        self._tmp.cleanup()
+        if self._tmp is not None:
+            self._tmp.cleanup()
+        else:  # a kept folder: only the shares and the group stay, not the last message and authorization
+            for name in ("message.txt", "auth.json"):
+                (self.dir / name).unlink(missing_ok=True)
 
     def __enter__(self) -> "Treasurers":
         return self

@@ -108,6 +108,25 @@ verify`. Txids are shortened; the run documents link each one to an explorer.
 | `review:reveal_mismatch` | A reveal must re-hash to the reviewer's commitment | Changing the opinion after committing | `tests/test_commit_reveal.py::test_attack_reveal_mismatch` | offline only |
 | `review:reveal_without_commit` | A reveal with no commitment does not count | Skipping the commit phase | `tests/test_commit_reveal.py::test_commit_after_the_window_and_reveal_without_commit` | offline only |
 
+## FROST payout authorization (a fund file's `frost` record)
+
+When a fund file's FROST record covers a campaign, `infra/live.py spend` sends a payout only with a 2-of-3 authorization
+of exactly that payout (`core/frost_auth.py`, [FROST.md](FROST.md)); `--force` does not override it, and `python -m core.audit
+verify --frost` checks every payout of those campaigns the same way. The on-chain spend is still signed by the fund's one
+wallet key: FROST gates the payout in this software, the chain does not enforce it.
+
+| Id | Rule | Attack it stops | Test | Live testnet |
+|---|---|---|---|---|
+| `frost:no_authorization` | No authorization, no payout | One person with the wallet key paying alone | `tests/test_live_run6.py::test_payout_needs_two_of_three_and_refusals_send_nothing` | [LIVE_RUN_6.md](LIVE_RUN_6.md): `spend` of P7 without an authorization, also with `--force`, refused at tip 4764090; nothing sent |
+| `frost:below_threshold` | At least 2 of the 3 named treasurers must sign | One treasurer authorizing a payout alone | `tests/test_frost_auth.py::test_one_signer_is_refused_even_if_it_claims_two` | [LIVE_RUN_6.md](LIVE_RUN_6.md): treasurer 1 alone: the signer refused; what one share signs alone (`FROST:352f9a57…`) refused by `spend`; nothing sent |
+| `frost:bad_signature` | The signature must verify under the group key re-randomized by the published randomizer | A signature from one share, or a changed signature, passed off as the group's | `tests/test_frost_auth.py::test_one_signer_is_refused_even_if_it_claims_two` | [LIVE_RUN_6.md](LIVE_RUN_6.md): treasurer 1 alone: the signer refused; what one share signs alone (`FROST:352f9a57…`) refused by `spend`; nothing sent |
+| `frost:other_spend` | The signed message names network, campaign, proposal, milestone, amount, recipient and the decision digest; all must match the payout | Reusing an authorization for another amount, proposal or recipient | `tests/test_frost_auth.py::test_any_other_spend_is_refused` | [LIVE_RUN_6.md](LIVE_RUN_6.md): P7's authorization `FROST:b46da344…` for 0.0015 refused for 0.0014 and for P8; nothing sent |
+| `frost:other_group` | Signed under the group key the fund file publishes | Treasurers swapped for another key group | `tests/test_frost_auth.py::test_other_group_key_and_reuse_are_refused` | offline only |
+| `frost:reused` | An authorization pays one payout | Paying the same authorization twice | `tests/test_frost_auth.py::test_other_group_key_and_reuse_are_refused` | [LIVE_RUN_6.md](LIVE_RUN_6.md): `FROST:b46da344…` paid payout `1aca7bf3…` (block 4764092) once; a second spend with it refused |
+| `frost:not_approved` | Treasurers sign, and the check passes, only an approved proposal | Paying a rejected or still open proposal | `tests/test_frost_auth.py::test_gate_refuses_a_proposal_that_did_not_pass` | [LIVE_RUN_6.md](LIVE_RUN_6.md): `frost-sign` of P9 (rejected, 1 member for, 3 against) refused |
+| `frost:not_final` | ... and only once the result is final (deadline + 10 blocks) | Paying on a result a reorg can still flip | `tests/test_frost_auth.py::test_gate_refuses_a_proposal_that_did_not_pass` | [LIVE_RUN_6.md](LIVE_RUN_6.md): `frost-sign` of P7 at tip 4764073, after its deadline 4764072, before the result was final, refused |
+| `frost:unpublished` | The audit fails a payout whose receipt names an authorization the fund did not publish | A made-up `FROST:<id>` in a receipt | `tests/test_live_run6.py::test_payout_needs_two_of_three_and_refusals_send_nothing` | offline only |
+
 ## Audit lines (`python -m core.audit verify`)
 
 | Id | Rule | Attack it stops | Test | Live testnet |

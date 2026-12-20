@@ -49,6 +49,7 @@ mimetypes.add_type("application/manifest+json", ".webmanifest")
 ZCG_DATA = Path(__file__).resolve().parent.parent / "docs" / "zcg_replay" / "grants.json"
 _zcg_cache: dict = {}
 CLUB_PAGE = Path(__file__).resolve().parent.parent / "docs" / "club" / "page.json"
+CLUB_LIVE = Path(__file__).resolve().parent.parent / "docs" / "club" / "live.json"  # live run 6 (python -m tools club live)
 
 
 def zcg_page() -> dict | None:
@@ -587,7 +588,16 @@ def create_app(settings: Settings | None = None, *, run_sync_loop: bool = True, 
 
     @app.get("/api/club", dependencies=[limit("report")])
     def club():
-        """The student club's budget round for the page #/club: DEMO DATA from python -m tools club page."""
+        """The student club's budget round for the page #/club: the live testnet round (live run 6, ``"demo": false``,
+        python -m tools club live) when its file is there, otherwise the DEMO DATA of python -m tools club page."""
+        for f in (CLUB_LIVE, CLUB_PAGE):
+            if f.is_file():
+                return json.loads(f.read_text(encoding="utf-8"))
+        raise HTTPException(404, "not_found")
+
+    @app.get("/api/club/demo", dependencies=[limit("report")])
+    def club_demo():
+        """The DEMO DATA budget round (MockChain), kept next to the live round: python -m tools club page."""
         if not CLUB_PAGE.is_file():
             raise HTTPException(404, "not_found")
         return json.loads(CLUB_PAGE.read_text(encoding="utf-8"))

@@ -1,5 +1,6 @@
-"""The page #/club: python -m tools club page (DEMO DATA) served at /api/club and rendered in kk / ru / en,
-escaped, keyboard-usable; one member one vote next to the weighted count, and the budget split under both."""
+"""The page #/club: python -m tools club page (DEMO DATA, /api/club/demo) and the live testnet round of live run 6
+(python -m tools club live, /api/club when present), rendered in kk / ru / en, escaped, keyboard-usable; one member
+one vote next to the weighted count, and the budget split under both."""
 
 from __future__ import annotations
 
@@ -19,6 +20,7 @@ WEB = ROOT / "web"
 NODE = shutil.which("node")
 needs_node = pytest.mark.skipif(NODE is None, reason="node is not installed")
 PAGE = json.loads(club.PAGE.read_text(encoding="utf-8"))
+LIVE = json.loads(club.LIVE_PAGE.read_text(encoding="utf-8")) if club.LIVE_PAGE.is_file() else None
 BAD = '<img src=x onerror="alert(1)">'
 
 
@@ -59,7 +61,10 @@ def test_api_serves_the_page_data():
 
     with TestClient(create_app(Settings(db_path=":memory:", chain="mock", rate_limit=False), run_sync_loop=False)) as c:
         r = c.get("/api/club")
-    assert r.status_code == 200 and r.json() == PAGE
+        demo = c.get("/api/club/demo")
+    # the live testnet round (live run 6) comes first when its file is there; the demo stays at /api/club/demo
+    assert r.status_code == 200 and r.json() == (LIVE if LIVE is not None else PAGE)
+    assert demo.status_code == 200 and demo.json() == PAGE
 
 
 @needs_node
@@ -103,4 +108,35 @@ def test_club_is_in_the_nav_and_the_snapshot(tmp_path):
     from tools import snapshot
 
     data = snapshot.build(tmp_path / "s", "replay")
-    assert json.loads(data["/api/club"]["body"]) == PAGE
+    assert json.loads(data["/api/club"]["body"]) == (LIVE if LIVE is not None else PAGE)
+    assert json.loads(data["/api/club/demo"]["body"]) == PAGE
+
+
+@needs_node
+@pytest.mark.skipif(LIVE is None, reason="docs/club/live.json not written yet")
+def test_club_page_shows_the_live_round_labelled_with_its_txids(tmp_path):
+    page = _render(tmp_path, {"/api/meta": {"network": "testnet"}, "/api/club": LIVE})
+    assert "LIVE DATA, Zcash testnet." in page and "DEMO DATA." not in page
+    assert 'data-cl-src="demo"' in page and "Show the demo data" in page
+    for m in LIVE["members"]:
+        assert m["code"] in page
+    po = LIVE["payouts"][0]
+    assert f"https://testnet.cipherscan.app/tx/{po['txid']}" in page and f"FROST:{po['frost']['auth_id']}" in page
+    assert "signed by 2 of 3 treasurers (1, 2)" in page and "Payouts and their FROST authorization" in page
+    assert all(f"/tx/{b['txid']}" in page for b in LIVE["ballots"])
+    assert page.count('role="region"') == 5
+    assert f"PASS {LIVE['audit']['passed']}/{LIVE['audit']['checks']}" in page and "Funded: P7." in page
+    kk = _render(tmp_path, {"/api/meta": {"network": "testnet"}, "/api/club": LIVE}, "kk")
+    assert "ТІРІ ДЕРЕКТЕР" in kk and "LIVE DATA" not in kk
+
+
+@needs_node
+@pytest.mark.skipif(LIVE is None, reason="docs/club/live.json not written yet")
+def test_live_round_strings_are_escaped_and_bad_links_dropped(tmp_path):
+    evil = copy.deepcopy(LIVE)
+    evil["run"] = BAD
+    evil["explorer"] = 'javascript:alert(1)//{txid}'
+    evil["payouts"][0]["frost"]["auth_id"] = BAD
+    evil["ballots"][0]["txid"] = BAD
+    page = _render(tmp_path, {"/api/meta": {"network": "testnet"}, "/api/club": evil})
+    assert BAD not in page and "javascript:" not in page and "&lt;img" in page
