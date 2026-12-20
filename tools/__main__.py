@@ -15,6 +15,9 @@
   zcg-replay  public Zcash Community Grants data read by our milestone rules (no chain): docs/zcg_replay/REPORT.md; fetch: refresh the data
   bench     sync speed, tally of 10,000 vote memos, page weight
   redteam   adversarial chain rows through sync, tally and audit: "0 of N attacks accepted"
+  vote-attacks  named attacks on donor voting (stuffing, double vote, replay across proposals and rounds, forged blind
+            signature, late ballot, tampered published tally, spend against the vote ...) against the real counting code:
+            CAUGHT per attack with the check that caught it, plus honest cases (docs/VOTE_ATTACKS.md)
   numbers   regenerate every number the README states (--check: report drift, --bench: re-measure)
   docs      every command, path, link and anchor in the docs exists; numbers match
   promises  no overclaims ("fully anonymous", "untraceable", "guaranteed") in docs, page and bot texts
@@ -118,6 +121,8 @@ def main(argv: list[str] | None = None) -> int:
         from .zcg_replay import main as run
     elif cmd == "bench":
         from .bench import main as run
+    elif cmd == "vote-attacks":
+        from .vote_attacks import main as run
     elif cmd == "redteam":
         from .redteam import main as run
     elif cmd == "numbers":

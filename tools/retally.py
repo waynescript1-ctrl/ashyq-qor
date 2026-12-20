@@ -149,6 +149,8 @@ def recount(export: dict[str, Any], fund: dict[str, Any]) -> dict[str, Any]:
         h = r.get("block_height")
         if h is None or h > tip:
             continue  # not mined at the export's tip
+        if set((r.get("pool") or "").lower().split("+")) == {"transparent"}:
+            continue  # a transparent output has no memo on chain: the row carries no dues and no vote
         rows.append((r, read_memo(r.get("memo_raw", ""))))
 
     def dues(campaign: str, upto: int | None = None) -> dict[str, int]:
@@ -344,6 +346,8 @@ def anon_recount(export: dict[str, Any], fund: dict[str, Any]) -> dict[str, Any]
         if (r["txid"], r["direction"]) in seen or r.get("block_height") is None or r["block_height"] > tip:
             continue
         seen.add((r["txid"], r["direction"]))
+        if set((r.get("pool") or "").lower().split("+")) == {"transparent"}:
+            continue  # no memo on a transparent output
         rows.append(r)
     pins: dict[tuple[str, int], str] = {}
     for r in rows:
@@ -376,6 +380,7 @@ def anon_recount(export: dict[str, Any], fund: dict[str, Any]) -> dict[str, Any]
         used: set[str] = set()
         counted: list[tuple[int, str]] = []
         by_block: dict[tuple[int, str], list[tuple[dict, str]]] = {}
+        token_of: dict[str, bytes] = {}
         for r in rows:
             parts = (r.get("memo_raw") or "").strip().split("|")
             if r["direction"] != "in" or len(parts) < 3 or parts[0].upper() != "AQ1" or parts[2].upper() != "AVOTE" \
@@ -407,16 +412,22 @@ def anon_recount(export: dict[str, Any], fund: dict[str, Any]) -> dict[str, Any]
             else:
                 nf = hashlib.sha256(f"AQ1-anon-null|{slug}|R{rid}|P{pid}|".encode() + token).hexdigest()
                 by_block.setdefault((r["block_height"], nf), []).append((r, f[2]))
+                token_of[nf] = token
+        first_block: dict[bytes, int] = {}  # token -> block of its first counted ballot (any proposal)
         for (h, nf), group in sorted(by_block.items()):
             group.sort(key=lambda x: x[0]["txid"])
             if nf in used:
                 for r, _ in group:
                     statuses[r["txid"]] = "double_vote"
+            elif first_block.get(token_of[nf], h) < h:
+                for r, _ in group:
+                    statuses[r["txid"]] = "token_reused"  # the token was public on chain already
             elif len({c for _, c in group}) > 1:
                 for r, _ in group:
                     statuses[r["txid"]] = "conflict"
             else:
                 used.add(nf)
+                first_block.setdefault(token_of[nf], h)
                 statuses[group[0][0]["txid"]] = "counted"
                 counted.append((int(group[0][0]["memo_raw"].split("|")[4][1:]), group[0][1]))
                 for r, _ in group[1:]:

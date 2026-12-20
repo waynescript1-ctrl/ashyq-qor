@@ -116,6 +116,13 @@ def counts(root: Path = ROOT, ids: list[str] | None = None) -> dict[str, tuple[s
     results = redteam.run_all()
     out["redteam_total"] = (str(len(results)), "python -m tools redteam")
     out["redteam_accepted"] = (str(sum(r["accepted"] for r in results)), "python -m tools redteam")
+    from tools import vote_attacks
+
+    va = vote_attacks.run_all()
+    src = "python -m tools vote-attacks"
+    out["vote_attacks_total"] = (str(sum(r["kind"] == "attack" for r in va)), src)
+    out["vote_attacks_caught"] = (str(sum(r["ok"] for r in va if r["kind"] == "attack")), src)
+    out["vote_attacks_honest"] = (str(sum(r["ok"] for r in va if r["kind"] == "honest")), src)
 
     buf = io.StringIO()
     with contextlib.redirect_stdout(buf), contextlib.redirect_stderr(io.StringIO()):

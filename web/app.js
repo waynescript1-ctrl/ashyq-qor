@@ -2602,7 +2602,7 @@ python infra/live.py status</code></pre>
   // ------------------------------------------------------------ #/club/anon: the anonymous mode (blind-signed tokens)
   // Data: /api/club/anon (python -m tools anonvote page -> docs/club/anon.json, from the testnet export of the round;
   // frozen in the static snapshot). No member code is in a ballot; every string is escaped.
-  const CA_ST = ["counted", "double_vote", "conflict", "bad_signature", "too_early", "late", "unknown_round", "wrong_proposal", "malformed"];
+  const CA_ST = ["counted", "double_vote", "conflict", "token_reused", "bad_signature", "too_early", "late", "unknown_round", "wrong_proposal", "malformed"];
   const CA_PST = ["approved", "rejected", "open", "no_votes", "not_anchored", "flagged"];
   function caModes(cur) {
     const b = (m, href) => `<a class="btn ghost" href="${href}" aria-current="${cur === m ? "page" : "false"}">${t(`ca_mode_${m}`)}</a>`;

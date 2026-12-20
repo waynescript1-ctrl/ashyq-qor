@@ -135,7 +135,7 @@ def test_full_round_every_status(world, sk):
     r = av.tally([rnd], props, rows + ballot_rows, tip=210)
     st = [b["status"] for b in sorted(r["ballots"], key=lambda b: b["height"])]
     assert st.count("counted") == 9
-    assert r["rejected"] == {"double_vote": 1, "conflict": 0, "bad_signature": 2, "too_early": 1, "late": 1,
+    assert r["rejected"] == {"double_vote": 1, "conflict": 0, "token_reused": 0, "bad_signature": 2, "too_early": 1, "late": 1,
                              "unknown_round": 1, "wrong_proposal": 1, "malformed": 1}
     [res] = r["rounds"]
     assert res["proposals"][0] | {} == {"id": 10, "yes": 6, "no": 3, "abstain": 0, "status": "approved",
