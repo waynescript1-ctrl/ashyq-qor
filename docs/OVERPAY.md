@@ -241,8 +241,8 @@ checks the export, the record against this file, both pages in kk/ru/en and host
 **Delivered reports are sealed in batches**: `python -m tools seal` puts the delivered report texts, their books and the public books export, with the period's other public outputs, into one Mör seal on Zcash, and `python -m tools seal --verify` checks each file offline ([SEALING.md](SEALING.md)).
 
 **Break-even.** One number, from the formula in [ADOPTER_VALUE.md](ADOPTER_VALUE.md): margin per report =
-0.1 × P − cost in cents, at P US dollars per ZEC. With the worst measured campaign report (0.56 cents) it is
-positive above **$5.60 per ZEC**. Other products cost more per order: the ZCG review (0.8139 cents) breaks even
+0.1 × P − cost in cents, at P US dollars per ZEC. With the worst measured order (0.85 cents, `python -m tools economics`) it is
+positive above **$8.53 per ZEC**. Other products cost more per order: the ZCG review (0.8139 cents) breaks even
 above $8.14. The page also shows the break-even of the recorded orders taken together.
 
 **First mainnet sale, 19 Dec 2026.** The receive-only mainnet service sold a campaign report (RPT, ru;
@@ -284,7 +284,7 @@ testnet TAZ has no price, the rate values it as if it were ZEC.
 
 Measured: one campaign report costs 0.28 to 0.56 US cents of inference (gpt-5-mini, about 2,000 tokens,
 most of them reasoning): at 0.001 ZEC per report the service pays for its own inference at any ZEC price
-above $5.60 (the break-even above). The charge is read from `captured_cents` as a decimal (it used to be truncated to 0);
+above $8.53 (the break-even above, the worst order; 0.50 cents on average per `python -m tools economics`). The charge is read from `captured_cents` as a decimal (it used to be truncated to 0);
 `python -m tools explain --cost --from-overpay` shows the account's own figures next to the local counter.
 
 ## Retry
@@ -358,7 +358,7 @@ confirmation each, then the report delivered within about 15 seconds:
 | G56R5D61RF | baspana-almaty, kk | 616df6ee3ff3932a86700bb6646906c71bf4132a521e93e7022c1df7f4b7d2ed | 0.5622 cents |
 
 Revenue 0.002 TAZ against 0.8942 cents of inference: these two reports alone would cover their AI above $4.47
-per ZEC; the break-even used everywhere is the worst case, $5.60. TAZ has no market value, so "self-funding" here is arithmetic, not earned money.
+per ZEC; the break-even used everywhere is the worst order, $8.53. TAZ has no market value, so "self-funding" here is arithmetic, not earned money.
 
 Hands-off check, same day: `python -m api` with `PAID_REPORTS=1` against watch2, quote through
 `POST /api/paid-reports/quote` (K61H86KKC9, baspana-almaty, en), paid 0.001 TAZ in txid

@@ -87,7 +87,11 @@ def main(argv: list[str] | None = None) -> int:
     print(f"a report pays for its AI while ZEC is above {u['breakeven_usd_per_zec']} USD (worst order)")
     for f, n in be.items():
         print(f"a monthly fixed cost of {f:,.0f} KZT (hypothetical, none is recorded) needs {n} reports a month")
-    print("buyers: one mainnet sale and our own testnet orders so far; no outside demand is assumed")
+    from tools.snapshot import MAINNET_SALES  # the mainnet sales on record (docs/MAINNET.md), oldest first
+
+    n = len(MAINNET_SALES)
+    words = {1: "one mainnet sale", 2: "two mainnet sales"}.get(n, f"{n} mainnet sales")
+    print(f"buyers: {words} and our own testnet orders so far; no outside demand is assumed")
     return 0
 
 

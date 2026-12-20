@@ -96,11 +96,11 @@
   "source": "python -m tools bench (page weight is deterministic)"
  },
  "page_gzip_kb": {
-  "text": "375",
+  "text": "382",
   "source": "python -m tools bench (page weight is deterministic)"
  },
  "page_kb": {
-  "text": "828",
+  "text": "856",
   "source": "python -m tools bench (page weight is deterministic)"
  },
  "page_third_party": {
@@ -120,7 +120,7 @@
   "source": "tools/project_numbers.py browser_test_ids"
  },
  "tests_passed": {
-  "text": "2520",
+  "text": "2521",
   "source": "pytest --collect-only -q, minus tests that need optional extras"
  },
  "tests_skipped": {
@@ -128,11 +128,11 @@
   "source": "tools/project_numbers.py OPTIONAL_TESTS"
  },
  "tests_total": {
-  "text": "2522",
+  "text": "2523",
   "source": "pytest --collect-only -q"
  },
  "txids_onchain": {
-  "text": "174 of 174 found on chain (172 testnet, 2 mainnet)",
+  "text": "177 of 177 found on chain (175 testnet, 2 mainnet)",
   "source": "docs/runs/txids-2026-12-20.json (python -m tools txids --record)"
  }
 }

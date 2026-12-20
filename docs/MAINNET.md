@@ -120,7 +120,7 @@ spending key sits in the server's environment.
 
 The price is 0.001 ZEC (`PRICE_ZAT` = 100,000 zatoshi). One report cost 0.33 to 0.56 US cents of
 inference on testnet ([OVERPAY.md](OVERPAY.md#live-record-19-dec-2026-public-testnet)), so it pays for its
-own AI at any ZEC price above about $5.60 ([ADOPTER_VALUE.md](ADOPTER_VALUE.md)). The Overpay key spends Overpay credits, which you load yourself
+own AI at any ZEC price above about $8.53 ([ADOPTER_VALUE.md](ADOPTER_VALUE.md)). The Overpay key spends Overpay credits, which you load yourself
 (mainnet ZEC, a separate wallet: the service never sends). Set `PAID_REPORTS_DAILY_CAP_CENTS` (50 = 50 US
 cents a UTC day, about 100 reports): above it new quotes are refused and paid reports wait until the next
 UTC day. On mainnet `serve` will not start without a cap.

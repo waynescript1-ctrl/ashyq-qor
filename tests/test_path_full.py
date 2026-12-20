@@ -273,7 +273,7 @@ def test_cli_full_json(capsys, monkeypatch):
 
     code = main(["--full", "--json"])
     doc = json.loads(capsys.readouterr().out)
-    assert code == (1 if doc["fail"] else 0)
+    assert code == (1 if doc["fail"] and not doc["upstream_outage_only"] else 0)
     assert [s["key"] for s in doc["steps"]][:5] == ["link", "donation", "vote", "payout", "seal"]
     assert doc["transactions"] >= 3
 
@@ -286,3 +286,21 @@ def test_an_unsealed_record_is_not_checked_not_pass(copy):
     st = run(path, base)["seal"]
     assert st.status == pf.NOT
     assert any("the sealer wallet was stopped" in e for e in st.evidence)
+
+
+def test_a_recorded_upstream_outage_alone_exits_0_but_any_other_fail_exits_1(copy):
+    base, rec, path = copy
+    steps = list(run(path, base).values())
+    rep = next(s for s in steps if s.key == "report")
+    others = [s for s in steps if s.key != "report"]
+    rep.status, rep.outage = pf.FAIL, True
+    for s in others:
+        s.status = pf.PASS if s.status == pf.FAIL else s.status
+    assert pf.only_outage(steps)
+    assert "recorded upstream outage" in pf.render(steps, "en")
+    rep.outage = False  # a refusal that is not upstream_unavailable, or a charge: a real FAIL
+    assert not pf.only_outage(steps)
+    assert pf.render(steps, "en").splitlines()[-1].startswith("FULL PATH FAIL")
+    rep.outage = True
+    others[0].status = pf.FAIL  # an outage does not cover a failure of another step
+    assert not pf.only_outage(steps)

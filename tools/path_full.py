@@ -51,14 +51,17 @@ TITLES = {
     "en": {"head": "Full path: one testnet donor through five projects, each step checked offline",
            "cols": ("#", "step", "project", "txid", "check"),
            "ok": "FULL PATH PASS", "fail": "FULL PATH FAIL",
+           "outage": "FULL PATH PASS except a recorded upstream outage (Overpay's provider was down; not a fault of this path)",
            "sum": "{p} PASS, {f} FAIL, {n} NOT CHECKED; {t} testnet transactions"},
     "ru": {"head": "Полный путь: один донор тестнета через пять проектов, каждый шаг проверен офлайн",
            "cols": ("#", "шаг", "проект", "txid", "проверка"),
            "ok": "ПОЛНЫЙ ПУТЬ PASS", "fail": "ПОЛНЫЙ ПУТЬ FAIL",
+           "outage": "ПОЛНЫЙ ПУТЬ PASS, кроме записанного сбоя у поставщика (провайдер Overpay не отвечал; путь тут ни при чём)",
            "sum": "{p} PASS, {f} FAIL, {n} НЕ ПРОВЕРЕНО; транзакций тестнета: {t}"},
     "kk": {"head": "Толық жол: тестнеттің бір доноры бес жоба арқылы, әр қадам желісіз тексерілді",
            "cols": ("#", "қадам", "жоба", "txid", "тексеру"),
            "ok": "ТОЛЫҚ ЖОЛ PASS", "fail": "ТОЛЫҚ ЖОЛ FAIL",
+           "outage": "ТОЛЫҚ ЖОЛ PASS, жазылған жеткізуші іркілісінен басқа (Overpay провайдері жауап бермеді; жолдың кінәсі емес)",
            "sum": "{p} PASS, {f} FAIL, {n} ТЕКСЕРІЛМЕДІ; тестнет транзакциялары: {t}"},
 }
 
@@ -71,6 +74,7 @@ class FStep:
     status: str
     txid: str | None = None
     evidence: list[str] = field(default_factory=list)
+    outage: bool = False  # FAIL only because the recorded probe says the upstream provider was unavailable
 
     def check(self, ok: bool, line: str) -> None:
         self.evidence.append(f"{'PASS' if ok else 'FAIL'} {line}")
@@ -392,6 +396,11 @@ def step_report(rec: dict[str, Any], base: Path) -> FStep:
             + f" ({o['status_file']})")
     if s.status == FAIL:
         s.evidence.append("     the donor report did not come back through Overpay; nothing was faked in its place")
+        from core.inference import OVERPAY_FALLBACK_CODES
+        # an upstream outage: every recorded refusal is one the provider gives when it cannot serve, 0 cents charged
+        s.outage = bool(codes) and all(c in OVERPAY_FALLBACK_CODES for c in codes) and not st.get("charged_cents")
+        if s.outage:
+            s.evidence.append("     upstream outage on record (upstream_unavailable, 0 cents charged): not a fault of this path")
     return s
 
 
@@ -436,6 +445,12 @@ def run_full(record: Path = RECORD, *, base: Path = ROOT, kit_dir: Path | None |
     return steps
 
 
+def only_outage(steps: list[FStep]) -> bool:
+    """True when every FAIL is a recorded upstream outage (the Overpay step's provider was down), nothing else."""
+    fails = [s for s in steps if s.status == FAIL]
+    return bool(fails) and all(s.outage for s in fails)
+
+
 def counts(steps: list[FStep]) -> dict[str, int]:
     return {"p": sum(s.status == PASS for s in steps), "f": sum(s.status == FAIL for s in steps),
             "n": sum(s.status == NOT for s in steps), "t": sum(1 for s in steps if s.txid)}
@@ -453,7 +468,8 @@ def render(steps: list[FStep], lang: str = "en", evidence: bool = True) -> str:
             out.append(f"{s.n} {s.key} ({s.project}): {w[s.status]}")
             out += [f"    {e}" for e in s.evidence]
     k = counts(steps)
-    out += ["", f"{t['fail'] if k['f'] else t['ok']}: {t['sum'].format(**k)}"]
+    verdict = t["ok"] if not k["f"] else t["outage"] if only_outage(steps) else t["fail"]
+    out += ["", f"{verdict}: {t['sum'].format(**k)}"]
     return "\n".join(out)
 
 
@@ -512,9 +528,10 @@ def main_full(record: Path, lang: str, as_json: bool, check_log_path: Path | Non
     if as_json:
         from dataclasses import asdict
 
-        print(json.dumps({"ok": not k["f"], "pass": k["p"], "fail": k["f"], "not_checked": k["n"],
+        print(json.dumps({"ok": not k["f"], "upstream_outage_only": only_outage(steps), "pass": k["p"], "fail": k["f"], "not_checked": k["n"],
                           "transactions": k["t"], "record": _rel(Path(record)),
                           "steps": [asdict(s) for s in steps]}, ensure_ascii=False, indent=1))
     else:
         print(render(steps, lang))
-    return 1 if k["f"] else 0
+    # exit 0 when the only failure is a recorded upstream outage; any other FAIL is still exit 1
+    return 1 if k["f"] and not only_outage(steps) else 0

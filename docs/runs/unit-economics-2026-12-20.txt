@@ -6,4 +6,4 @@ margin per report: 310.98 KZT on average, 309.32 KZT at the worst order
 a report pays for its AI while ZEC is above 8.53 USD (worst order)
 a monthly fixed cost of 5,000 KZT (hypothetical, none is recorded) needs 17 reports a month
 a monthly fixed cost of 20,000 KZT (hypothetical, none is recorded) needs 65 reports a month
-buyers: one mainnet sale and our own testnet orders so far; no outside demand is assumed
+buyers: two mainnet sales and our own testnet orders so far; no outside demand is assumed
