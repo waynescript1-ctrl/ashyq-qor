@@ -213,8 +213,8 @@ then "self-funding since <time>" (the order from which revenue has covered the A
 mainnet ZEC came in but no dated price is stored, the ZEC price above which it pays for its AI; and the day of
 the books with the last recorded payment time. No price is guessed: a price is used only from the record's
 `usd_per_zec` (or `INFERENCE_USD_PER_ZEC` on a live server) or from a dated price file (`USD_RATE_FILE` in `tools/paidreport.py`) with the day
-it was read; none is committed, so the committed record says: 0.001 ZEC against 3.4785 cents, it covers its AI
-above $34.78 per ZEC.
+it was read; none is committed, so the committed record says: 0.002 ZEC against 3.4785 cents, it covers its AI
+above $17.39 per ZEC.
 
 ## Public books (`#/books`)
 
