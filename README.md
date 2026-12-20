@@ -2,7 +2,8 @@
 
 # Ashyq Qor
 
-<img src="docs/img/preview.gif" width="800" alt="Short walkthrough of the replay of the 19 Dec 2026 testnet run: the fund page shows raised, spent and left; a donor types their code on the My donation page and finds their own donation, vote and share of the spend; the closed vote with yes and no weighed by donations; a terminal where each payout is signed by 2 of 3 treasurers with FROST (this clip shows the demo data run; the same 2-of-3 check gated a real payout on testnet in run 6); the list of AI reports paid in ZEC and delivered by the service">
+<img src="docs/img/preview.gif" width="800" alt="The front page story: you gave a fund 5,000 ₸; follow it into the books, the vote, a 2-of-3 FROST payout and a recount">
+
 **Ashyq Qor** (Kazakh «Ашық қор», "open fund"): the open fund governed by its donors
 
 <sub>Not to be confused with other projects named Ashyq: this is the fund governance one (donor vote, 2-of-3 FROST-signed spends on testnet, recount by anyone).</sub>
@@ -47,7 +48,7 @@ All of them with severity, status and evidence: [docs/FINDINGS.md](docs/FINDINGS
 
 The site is a static replay of recorded testnet data, marked as a replay: no live wallet behind it. To run the live paid-report service yourself in about two minutes: `python -m tools trylive` (simulated chain, labelled DEMO DATA) or `python -m tools trylive --testnet` (your testnet watch-only wallet); there is no always-on public instance ([TRY_IT.md](docs/TRY_IT.md#run-the-paid-report-service-yourself)).
 
-![Ashyq Qor poster: a public fund on Zcash where donors stay private and anyone can check the money; the five-step path of one donation; first mainnet sale, quarterly audit PASS 14/14 on testnet, 40 Zcash Community Grants read by the same rules; ashyq-qor.pages.dev](docs/ashyq-poster.svg)
+![Ashyq Qor poster: one gold thread woven through five projects, and three numbers to check: txids on chain, mainnet sales, FROST spends](docs/ashyq-poster.svg)
 
 ## Two entries in one repository
 
@@ -146,7 +147,7 @@ link:    zcash:utest1tqc8zc37…?amount=0.001&memo=QVExIFJQVCBhdXlsLW1la3RlcCBlb
 
 ### The path of one donation
 
-![Path of one donation: payment link checked (zip321-kit), paid from a wallet in tenge terms (Unstoppable KZ), recipient name verified (Zingo × ZNS), fund books, votes, audit and paid AI report (Ashyq Qor), documents sealed with a proof (Mör)](docs/path-of-money.svg)
+![The path of one donation as a gold thread: zip321-kit, Unstoppable KZ, Zingo × ZNS, Ashyq Qor, Mör](docs/path-of-money.svg)
 
 **Live, on testnet:** a donation paid by scanning the fund's ZIP-321 link in Unstoppable KZ (tx 37dad241…, block 4763020), checked first in Zingo × ZNS, seen by the fund's viewing key and sealed by Mör (tx 664ba365…, block 4763093): `python -m tools path --live docs/runs/path-live.json` ([docs/PATH_LIVE.md](docs/PATH_LIVE.md)).
 
