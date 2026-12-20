@@ -142,6 +142,14 @@ def counts(root: Path = ROOT, ids: list[str] | None = None) -> dict[str, tuple[s
     out["findings_prs"] = (str(f["upstream_prs"]), src)
     out["findings_funds"] = (str(f["by_severity"]["funds"]), src)
     out["findings_observed"] = (str(f["by_status"]["observed"]), src)
+
+    recs = sorted((root / "docs" / "runs").glob("txids-????-??-??.json"))
+    if recs:
+        t = json.loads(recs[-1].read_text(encoding="utf-8"))
+        net = t.get("by_network") or {}
+        out["txids_onchain"] = (f"{t['found']} of {t['claimed']} found on chain ({net.get('testnet', 0)} testnet, "
+                                f"{net.get('mainnet', 0)} mainnet)",
+                                f"docs/runs/{recs[-1].name} (python -m tools txids --record)")
     return out
 
 

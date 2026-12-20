@@ -130,5 +130,9 @@
  "tests_total": {
   "text": "2501",
   "source": "pytest --collect-only -q"
+ },
+ "txids_onchain": {
+  "text": "173 of 173 found on chain (172 testnet, 1 mainnet)",
+  "source": "docs/runs/txids-2026-12-20.json (python -m tools txids --record)"
  }
 }

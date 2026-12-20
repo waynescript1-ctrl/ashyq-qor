@@ -7,7 +7,7 @@
 
 A public fund on Zcash: donors stay private, and anyone can check where the money went.
 
-**One donor, five projects, one command:** `python -m tools path --full` checks a testnet donor's path offline: link allowed by zip321-kit, donation, vote, a payout signed 2 of 3 with FROST, a Mör seal of the payout's spend record (each a txid), then Overpay, Unstoppable KZ and Zingo x ZNS, each PASS, FAIL or NOT CHECKED as it really stands: 5 PASS, 1 FAIL (Overpay's upstream was down), 2 NOT CHECKED ([docs/PATH.md](docs/PATH.md#the-full-path-one-donor-five-projects-20-dec-2026)).
+**One donor, five projects, one command:** `python -m tools path --full` checks a testnet donor's path offline: link allowed by zip321-kit, donation, vote, a payout signed 2 of 3 with FROST, a Mör seal of the payout's spend record (each a txid), then Overpay, Unstoppable KZ and Zingo x ZNS, each PASS, FAIL or NOT CHECKED as it really stands: 5 PASS, 1 FAIL (Overpay's upstream was down), 2 NOT CHECKED with [zip321-kit](https://github.com/waynescript1-ctrl/zip321-kit) and [mor](https://github.com/waynescript1-ctrl/mor) cloned next to this repository; in a lone clone step 1 is NOT CHECKED too, so 4 PASS, 1 FAIL, 3 NOT CHECKED ([the two sibling repositories](#the-two-sibling-repositories), [docs/PATH.md](docs/PATH.md#the-full-path-one-donor-five-projects-20-dec-2026)).
 
 **Accountable privacy:** people stay private; what must be accountable can be proven ([the idea behind this fund and its sister tools](docs/ACCOUNTABLE_PRIVACY.md)).
 
@@ -36,7 +36,7 @@ All of them with severity, status and evidence: [docs/FINDINGS.md](docs/FINDINGS
 
 1. **Open [ashyq-qor.pages.dev/#/path](https://ashyq-qor.pages.dev/#/path).** One real testnet donation, followed through five steps, each with its txid, what it proves and what it does not.
 2. **Open [ashyq-qor.pages.dev/#/books](https://ashyq-qor.pages.dev/#/books).** The public books of the paid AI service: every paid order with its txid and the cents of AI it cost, and the first mainnet sale.
-3. **Run `python -m tools quickstart`** in a fresh clone (`python3` on Ubuntu; offline, no keys). It builds `.venv`, walks donate, vote, spend and recount on a demo chain (PASS or FAIL per number), checks the run-2 evidence, then starts the demo server and prints its URL: open it in a browser, Ctrl+C stops the server ([Quick start](#quick-start)). `python -m tools path` replays steps 1, 4 and 5 of that path offline from committed records; steps 2 and 3 are separate submissions, and step 1 shows SKIP unless [zip321-kit](https://github.com/waynescript1-ctrl/zip321-kit) is cloned next to this repository ([PATH.md](docs/PATH.md)).
+3. **Run `python -m tools quickstart`** in a fresh clone (`python3` on Ubuntu; offline, no keys). It builds `.venv`, walks donate, vote, spend and recount on a demo chain (PASS or FAIL per number), checks the run-2 evidence, then starts the demo server and prints its URL: open it in a browser, Ctrl+C stops the server ([Quick start](#quick-start)). `python -m tools path` replays steps 1, 4 and 5 of that path offline from committed records; steps 2 and 3 are separate submissions, and step 1 shows SKIP unless [zip321-kit](https://github.com/waynescript1-ctrl/zip321-kit) is cloned next to this repository ([PATH.md](docs/PATH.md), [the two sibling repositories](#the-two-sibling-repositories)).
 
 The site is a static replay of recorded testnet data, marked as a replay: no live wallet behind it. To run the live paid-report service yourself in about two minutes: `python -m tools trylive` (simulated chain, labelled DEMO DATA) or `python -m tools trylive --testnet` (your testnet watch-only wallet); there is no always-on public instance ([TRY_IT.md](docs/TRY_IT.md#run-the-paid-report-service-yourself)).
 
@@ -69,6 +69,20 @@ The site is a static replay of recorded testnet data, marked as a replay: no liv
 - **Checked by zip321-kit before paying:** with `--guard` the buyer imports the guard from our [zip321-kit](https://github.com/waynescript1-ctrl/zip321-kit) (not copied). Live on testnet 20.12: the kit said ALLOW on the quoted link, the buyer paid tx `4677ae4c…0b2a` and verified the report 60 s later; with another `--payee` the kit said DENY NOT_ALLOWLISTED and nothing was paid ([docs/runs/buyer-guard-2026-12-20.txt](docs/runs/buyer-guard-2026-12-20.txt)). Over-cap and mainnet-address refusals are caught by our own check first; the kit's refusal of those is covered by tests.
 - **When a model provider is down:** if Overpay answers `upstream_unavailable`, the service orders the same report from the next of 4 more models, each with its own idempotency key, and records every refusal. On 20.12 Overpay refused all 9 test orders on 7 models with `upstream_unavailable`, 0 cents charged ([docs/runs/overpay-upstream-2026-12-20.txt](docs/runs/overpay-upstream-2026-12-20.txt)).
 - **A fund does not need to understand crypto:** [`#/no-crypto`](https://ashyq-qor.pages.dev/#/no-crypto) explains what the fund and the donor do, in kk / ru / en; every ZEC amount on a fund page shows tenge at a dated rate.
+
+> **Overpay outage, 20 Dec 2026.** Every Overpay inference order we placed that day was rejected with `upstream_unavailable`, on every model we tried, from our first recorded order at 01:06 UTC to the last probe at 10:22 UTC; other teams using Overpay reported the same. Meanwhile our service delivers no AI-written report and spends no Overpay credit (0 cents in every order); a paid order gets the fact-checked template text of the same audit instead, with the rejection noted. Probe history: [docs/runs/overpay-outage-2026-12-20.txt](docs/runs/overpay-outage-2026-12-20.txt); probe again with `python -m tools overpay-status` (needs a key, never printed) or read the last probe offline with `python -m tools overpay-status --check`.
+
+**Next to SauronAI** ("agentic commerce on Zcash and Overpay": a shop, product search by a phrase, wallet top-up). We compare with their public post only: we did not find their repository, so we could not run their code.
+
+| | Ashyq Qor (this repository) | SauronAI (from their post) |
+|---|---|---|
+| What is sold | one paid report: a fund's audit in plain words | goods from a shop, found by a phrase |
+| Paid orders handled with no person | 88 testnet orders by the autopilot ([run](docs/runs/autopilot-x10-2026-12-20.txt)) | not stated |
+| Mainnet | one sale, 19 Dec 2026, tx [`5161a2d6…7a2a`](https://cipherscan.app/tx/5161a2d699a5d9675fe9c0009a7040bcb2d60164bd5b2909ca93032aa58e7a2a), delivered in 15 s | not stated |
+| Payment outcomes | 13 outcomes, each with a test (`tests/test_payment_outcomes.py`) | not stated |
+| Spending limit for the AI | daily AI spend cap in cents, required on mainnet | not stated |
+| Wallet top-up | Overpay credits reloaded from earned ZEC up to the signature (`python -m tools autoreload`) | top-up is part of their flow |
+| Where they are stronger | | a shop for an end buyer, with product search; we sell one product to one kind of buyer |
 
 > **What is proven, and what is not.**
 > *Proven:* on public testnet, a fresh fund's books recount from its viewing key (<!--n:live2_status-->AUDIT PASS 8/8 on a fresh fund (19 Dec 2026)<!--/n-->, [LIVE_RUN.md](docs/LIVE_RUN.md)) and a quarterly round passes 14/14; on mainnet, one paid report was sold and delivered by the server on its own.
@@ -170,7 +184,7 @@ Offline: <!--n:tests_passed-->2499<!--/n--> tests pass; the authors' red team tr
 
 Three ways to see it: the static replay of run 2 (online at [ashyq-qor.pages.dev](https://ashyq-qor.pages.dev/), or build it: `python -m tools snapshot --chain replay`, then open `dist/snapshot-live2/index.html`, [PUBLIC_DEMO.md](docs/PUBLIC_DEMO.md#replay-of-the-second-live-run)); the offline demo (`python -m tools quickstart`); or your own wallet with the fund's key `infra/fund2.ufvk.txt` and start block `infra/fund2.birthday.txt` ([INDEPENDENT_VERIFICATION.md](docs/INDEPENDENT_VERIFICATION.md)). A five-minute path: [FOR_REVIEWERS.md](docs/FOR_REVIEWERS.md).
 
-All claimed transactions in one step: `python -m tools txids` finds every txid named in the README and docs and looks each up on CipherScan's public API, with no key and no wallet: **105 of 105 found on chain** on 20 Dec 2026 (104 testnet, 1 mainnet; record [docs/runs/txids-2026-12-20.json](docs/runs/txids-2026-12-20.json), [how](docs/INDEPENDENT_VERIFICATION.md#d-every-claimed-transaction-in-one-step)).
+All claimed transactions in one step: `python -m tools txids` finds every txid named in the README and docs and looks each up on CipherScan's public API, with no key and no wallet: **<!--n:txids_onchain-->173 of 173 found on chain (172 testnet, 1 mainnet)<!--/n-->** on 20 Dec 2026 (record [docs/runs/txids-2026-12-20.json](docs/runs/txids-2026-12-20.json); the command writes its result to the system temp folder, so the working copy stays clean, and `--record` rewrites the dated record, [how](docs/INDEPENDENT_VERIFICATION.md#d-every-claimed-transaction-in-one-step)).
 
 ## 3. Zcash Integration
 
@@ -242,7 +256,7 @@ python -m tools quickstart
 git clone https://github.com/waynescript1-ctrl/ashyq-qor.git ashyq-qor
 cd ashyq-qor
 python -m venv .venv
-.venv\Scripts\Activate.ps1
+.venv\Scripts\Activate.ps1          # if scripts are disabled: Set-ExecutionPolicy -Scope Process Bypass
 python -m tools quickstart
 ```
 
@@ -308,6 +322,7 @@ On testnet the watch-only wallet is created on first start from the public UFVK 
 python -m pytest -q                      # offline, 2 to 4 min (ends with "N passed, M skipped")
 python -m tools check                    # doctor, i18n, a11y, secret scan, independent audit, red team, tests: one PASS/FAIL
 python -m tools verify-all               # every claimed txid on chain, both audits (24/24, 21/21), path, buyer-guard record, separate recounts (club, anonymous rounds): one PASS/FAIL, exit 1 on any FAIL
+python -m tools verify-all --offline     # the same without network (txid format and links, not looked up): VERIFY-ALL PASS 7/7 in about 5 s
 python -m tools retally                  # the club vote of live run 6 counted again by code that shares nothing with the app's tally
 python -m tools retally anon             # the anonymous club round (blind-signed tokens, RFC 9474) counted again by separate code: RETALLY ANON PASS
 python -m tools anonvote demo            # the anonymous mode offline on DEMO DATA: tokens, ballots, five rejected attacks
@@ -320,6 +335,20 @@ python infra/regtest/run_regtest.py      # private regtest chain in Docker, abou
 
 Speed on one laptop core (<!--n:bench_os-->Windows 11<!--/n-->, Python <!--n:bench_python-->3.13<!--/n-->, `python -m tools bench`): syncing <!--n:bench_rows-->20,000<!--/n--> chain rows takes <!--n:bench_sync_s-->0.24<!--/n--> s. The page is <!--n:page_files-->14<!--/n--> files, <!--n:page_kb-->826<!--/n--> KB, with <!--n:page_third_party-->0<!--/n--> third-party requests. Every number in this README is regenerated by `python -m tools numbers`, and a test fails when one drifts. A command per claim: [docs/VERIFY.md](docs/VERIFY.md).
 
+### The two sibling repositories
+
+`python -m tools path` and `path --full` check step 1 (the ZIP 321 link) with [zip321-kit](https://github.com/waynescript1-ctrl/zip321-kit)'s own code and step 5 (the Mör seal) with [mor](https://github.com/waynescript1-ctrl/mor)'s verifier, and only when those repositories are found. Without zip321-kit, step 1 is SKIP (`path`) or NOT CHECKED (`path --full`: 4 PASS, 1 FAIL, 3 NOT CHECKED instead of 5 PASS, 1 FAIL, 2 NOT CHECKED); without mor, step 5 is checked by this repository's own RFC 9162 code and says so ("Mor repository not found"). Put them next to this clone:
+
+```bash
+cd ..
+git clone https://github.com/waynescript1-ctrl/zip321-kit.git zip321-kit
+git clone https://github.com/waynescript1-ctrl/mor.git mor
+cd ashyq-qor
+python -m tools path --full
+```
+
+or point to them with `ZIP321_KIT_DIR=<path>` and `MOR_DIR=<path>`. The search also looks next to every parent folder, so on a machine where the three repositories sit together higher up, a lone clone still finds them.
+
 ## 7. Project Limitations
 
 **Works today:** the donation, vote, Compare, audit and AI report pages in kk / ru / en; six live testnet runs and a live quarterly round; paid AI reports on testnet (one bought by a script buyer over HTTP 402, [docs/runs/buyer-agent-testnet.txt](docs/runs/buyer-agent-testnet.txt)) and one mainnet sale; club voting and a participatory budget live on testnet (run 6, [docs/LIVE_RUN_6.md](docs/LIVE_RUN_6.md)), demo data as a fallback; detect, tally, flag and recount from the viewing key alone. **Not yet:** a hosted live app with a wallet behind it, review by anyone outside the authors, a fund on mainnet, threshold custody on chain (since run 6 FROST gates the payout in our software; the spend is still signed by one wallet key), an automatic mainnet signature for the Overpay reload (order and ZIP 321 link are automatic: `python -m tools autoreload`). The table: [DETAILS.md](docs/DETAILS.md#status-works-today-not-yet).
@@ -328,7 +357,7 @@ Speed on one laptop core (<!--n:bench_os-->Windows 11<!--/n-->, Python <!--n:ben
   - Live testnet runs: run 1, run 2, the path of one donation ([docs/PATH_LIVE.md](docs/PATH_LIVE.md)), run 3 with a reviewer draw and a dispute ([docs/LIVE_RUN_3.md](docs/LIVE_RUN_3.md)), run 4 with sealed donor votes ([docs/LIVE_RUN_4.md](docs/LIVE_RUN_4.md)), run 5 with votes that must not count and a missed quorum ([docs/LIVE_RUN_5.md](docs/LIVE_RUN_5.md)) and run 6 with a club budget and a FROST-gated payout ([docs/LIVE_RUN_6.md](docs/LIVE_RUN_6.md)). Run 1 ([docs/LIVE_RUN_1.md](docs/LIVE_RUN_1.md)): its spend was mined before the vote result was final, which the current rules flag. Run 2 ([docs/LIVE_RUN.md](docs/LIVE_RUN.md)) was made under the finality rule and cross-checked against the same watch-only wallet's own list, not a second wallet.
   - Paid reports on testnet earn TAZ, which has no market value: "self-funding: yes" is computed at an assumed ZEC price. Refunds are out of scope; nothing is sent back.
   - Proposals are published by the fund in `infra/fund.json`. The on-chain anchor blocks approval only with `REQUIRE_ANCHOR=1`. Quorum is opt-in per proposal (`quorum_bps`). `infra/live.py spend` does not take a milestone yet.
-  - A vote is a public mandate, not a multisig. A payout needs 2 of 3 treasurers' FROST signature over exactly that payout, on DEMO DATA (`python -m tools frost demo`, [docs/FROST.md](docs/FROST.md)) and once on testnet ([docs/LIVE_RUN_6.md](docs/LIVE_RUN_6.md)); the on-chain spend is still signed by one wallet key.
+  - A vote is a public mandate, not a multisig. A payout needs 2 of 3 treasurers' FROST signature over exactly that payout, on DEMO DATA (`python -m tools frost demo`, about 50 s, [docs/FROST.md](docs/FROST.md)) and once on testnet ([docs/LIVE_RUN_6.md](docs/LIVE_RUN_6.md)); the on-chain spend is still signed by one wallet key.
   - The check that an address belongs to the key needs the auditor's own zecd.
 - Known issues and trust limits (details in [docs/THREAT_MODEL.md](docs/THREAT_MODEL.md)):
   - **Network upgrades ([docs/NETWORK_UPGRADES.md](docs/NETWORK_UPGRADES.md)).** Testnet is on NU8; zecd 0.11.0-rc1 is a pre-release, and that it works with NU8 and Ironwood is verified only by our own live runs. No fund has run on main net; there, only the receive-only paid-report service has run, with one sale so far ([MAINNET.md](docs/MAINNET.md)).
@@ -377,7 +406,7 @@ reading of the law, each objection with our answer and where to check it: [docs/
 
 ## Where to grow: the project and Zcash
 
-1. **Now:** `python -m tools path --full` (5 PASS, 1 FAIL, 2 NOT CHECKED) and `python -m tools verify-all --offline` check what is claimed.
+1. **Now:** `python -m tools path --full` (5 PASS, 1 FAIL, 2 NOT CHECKED with zip321-kit and mor next to this repository; 4 PASS, 1 FAIL, 3 NOT CHECKED without them, see [the two sibling repositories](#the-two-sibling-repositories)) and `python -m tools verify-all --offline` check what is claimed.
 2. **1 to 3 months:** tenge and seal for funds in Kazakhstan: bank statement, one spend record per payment, one Mör seal per month, a check button per line for donors; a testnet pilot with one fund (none has agreed yet).
 3. **3 to 6 months:** the regulated path: a platform licensed in the AIFC, ZEC only on the side of donors abroad, the fund paid in tenge; only after a written legal opinion.
 4. **6 to 12 months:** for Zcash: ZIP 321 checking, report sealing, FROST payout authorization and the anonymous vote as libraries; a read-only "fund report" view in wallets from a published viewing key; seal memos recognised by wallets; the fund memo draft opened on the forum.

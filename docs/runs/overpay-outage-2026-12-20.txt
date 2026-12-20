@@ -1,0 +1,28 @@
+Overpay AI Inference outage, 20 Dec 2026: every recorded order rejected with upstream_unavailable
+=================================================================================================
+
+Every Overpay inference order we placed on 20 Dec 2026 (UTC) came back with fulfillment_status
+"rejected" and reason_code "upstream_unavailable", on every model of the listing we tried.
+Nothing was charged: each order was authorized and then released, 0 cents captured.
+
+Timeline of recorded orders (UTC; sources in this folder):
+
+  01:06  buyer agent over HTTP 402, one paid testnet report   rejected   buyer-agent-testnet.json
+  01:22  probe 1, 4 models                                    rejected   overpay-upstream-2026-12-20.txt
+  01:23  probe 2, 5 models                                    rejected   overpay-upstream-2026-12-20.txt
+  06:42  python -m tools overpay-status, 5 models             rejected   overpay-status.json (history)
+  07:46  python -m tools overpay-status, 5 models             rejected   full-path/overpay-status.json
+  10:22  python -m tools overpay-status, 5 models             rejected   overpay-status.json
+
+Models in every overpay-status probe: openai/gpt-5-mini, anthropic/claude-haiku-4.5,
+deepseek/deepseek-chat, meta-llama/llama-3.3-70b-instruct, mistralai/mistral-large-2512.
+Probe 10:22 order ids: eabc6c16, d1edff8b, 6e311fea, bac6a9fb, 24c8fddc (all 0 cents).
+
+What our service does meanwhile:
+  - no AI-written report is delivered and no Overpay credit is spent (0 cents in every row above);
+  - a paid order still gets the fact-checked template text of the same audit, with the note
+    "Overpay rejected: upstream_unavailable on N models, 0 cents charged";
+  - every rejection (model, reason code, order id, cents) is kept in the order book.
+
+Check it again: python -m tools overpay-status   (one real probe; needs an Overpay key, never printed)
+                python -m tools overpay-status --check   (no network: what the last probe found)
