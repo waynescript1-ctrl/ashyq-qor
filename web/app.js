@@ -231,9 +231,11 @@
     if (!c || !c.donations) return null;
     const slug = c.campaign.slug;
     const soft = (p) => api(p).catch(() => null);
+    // /api/frost-spend and /api/path exist only in the static snapshot; the live server is not asked for them
+    const frozen = !!(state.meta?.snapshot || state.meta?.replay);
     const [camp, props, frost, path, manifest] = await Promise.all([
-      soft(`/api/campaigns/${encodeURIComponent(slug)}`), soft("/api/proposals"), soft("/api/frost-spend"),
-      soft("/api/path"), soft("/api/report")]);
+      soft(`/api/campaigns/${encodeURIComponent(slug)}`), soft("/api/proposals"), (frozen ? soft("/api/frost-spend") : null),
+      (frozen ? soft("/api/path") : null), soft("/api/report")]);
     const rate = kztRate();
     const gifts = (camp?.in || []).filter((x) => x.kind === "donation" && /^[0-9a-f]{64}$/.test(x.txid || ""));
     if (!gifts.length) return null;
