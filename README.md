@@ -35,7 +35,7 @@ All of them with severity, status and evidence: [docs/FINDINGS.md](docs/FINDINGS
 ## Quickstart (under a minute)
 
 1. **Open [ashyq-qor.pages.dev/#/path](https://ashyq-qor.pages.dev/#/path).** One real testnet donation, followed through five steps, each with its txid, what it proves and what it does not.
-2. **Open [ashyq-qor.pages.dev/#/books](https://ashyq-qor.pages.dev/#/books).** The public books of the paid AI service: every paid order with its txid and the cents of AI it cost, and the first mainnet sale.
+2. **Open [ashyq-qor.pages.dev/#/books](https://ashyq-qor.pages.dev/#/books).** The public books of the paid AI service: every paid order with its txid and the cents of AI it cost, and both mainnet sales.
 3. **Run `python -m tools quickstart`** in a fresh clone (`python3` on Ubuntu; offline, no keys). It builds `.venv`, walks donate, vote, spend and recount on a demo chain (PASS or FAIL per number), checks the run-2 evidence, then starts the demo server and prints its URL: open it in a browser, Ctrl+C stops the server ([Quick start](#quick-start)). `python -m tools path` replays steps 1, 4 and 5 of that path offline from committed records; steps 2 and 3 are separate submissions, and step 1 shows SKIP unless [zip321-kit](https://github.com/waynescript1-ctrl/zip321-kit) is cloned next to this repository ([PATH.md](docs/PATH.md), [the two sibling repositories](#the-two-sibling-repositories)).
 
 The site is a static replay of recorded testnet data, marked as a replay: no live wallet behind it. To run the live paid-report service yourself in about two minutes: `python -m tools trylive` (simulated chain, labelled DEMO DATA) or `python -m tools trylive --testnet` (your testnet watch-only wallet); there is no always-on public instance ([TRY_IT.md](docs/TRY_IT.md#run-the-paid-report-service-yourself)).
@@ -73,6 +73,52 @@ The site is a static replay of recorded testnet data, marked as a replay: no liv
 
 > **Overpay outage, 20 Dec 2026.** Every Overpay inference order we placed that day was rejected with `upstream_unavailable`, on every model we tried, from our first recorded order at 01:06 UTC to the last probe at 10:22 UTC. Meanwhile our service delivers no AI-written report and spends no Overpay credit (0 cents in every order); a paid order gets the fact-checked template text of the same audit instead, with the rejection noted. Probe history: [docs/runs/overpay-outage-2026-12-20.txt](docs/runs/overpay-outage-2026-12-20.txt); probe again with `python -m tools overpay-status` (needs a key, never printed) or read the last probe offline with `python -m tools overpay-status --check`.
 
+### Test the Overpay integration yourself
+
+Never paste a key into a file or an issue: set it in your shell only. No output below prints it.
+
+**(a) Offline, no key, free.** The whole order loop on a simulated chain, and the Overpay client against a stubbed Overpay server (order, poll, idempotency key, next model on `upstream_unavailable`, the fact guard, the spend caps):
+
+```bash
+python -m tools paidreport demo --backend overpay      # no OVERPAY_API_KEY: says so, delivers the template, 0 cents
+python -m pytest -q tests/test_paid_report.py tests/test_overpay_fallback.py tests/test_demo_budget.py
+python -m tools paidreport prompt --lang en            # the exact text a paid report sends to the model
+```
+
+```text
+model: overpay (overpay backend not configured: set OVERPAY_API_KEY); session AI budget 5 US cents, each Overpay call holds at most 5 cents
+  delivered        F7P5FPHNZK  template via overpay, AI cost 0.0 cents
+  duplicate        F7P5FPHNZK b4b099bf182f already delivered; kept, no refund
+27 passed in 7.60s
+```
+
+It proves the flow (payment with the memo, one confirmation, one order per payment, a second payment orders nothing) and the client's protocol; it does not prove Overpay answers today.
+
+**(b) With your own Overpay key and a spend limit.** The same demo orders one real report from Overpay (simulated chain, no ZEC):
+
+```bash
+export OVERPAY_API_KEY=...                                       # yours; PowerShell: $env:OVERPAY_API_KEY="..."
+python -m tools paidreport demo --backend overpay --max-spend-cents 5
+```
+
+`--max-spend-cents` (default 5) is the budget of the session: each Overpay order holds at most that many cents (`OVERPAY_MAX_CENTS` lowered to it), and no further model call is made once the charges reach it, so the session can pass it by one call at most. Expected: `delivered ... model via overpay, AI cost 0.28 to 0.56 cents` (our measured range per report; the 5-cent hold is released), then the reworded report and `books ... AI cost ... cents`. Optional: `OVERPAY_MODEL`, `OVERPAY_MODELS`, `OVERPAY_LISTING_ID`, `OVERPAY_BASE_URL`. One real probe of five models with nothing else: `python -m tools overpay-status` (0 cents when rejected). The long-running service has its own cap per UTC day, required on mainnet: `python -m tools paidreport serve --daily-cap-cents 50` (or `PAID_REPORTS_DAILY_CAP_CENTS`). $5 of Overpay credit covers roughly 900 to 1,800 reports at these prices.
+
+**(c) Pay 0.001 ZEC to our mainnet service.** It runs receive-only on the author's computer; there is no public address to copy and no self-serve quote. Open an issue asking for a mainnet quote: the author runs `python -m tools paidreport quote <campaign> --lang en` (for example `auyl-mektep` or `baspana-almaty`) and sends you a fresh address, the memo `AQ1 RPT <campaign> <lang> <your order code>` with a new 10-character code made for you, and a ZIP 321 link. Pay from any shielded wallet; after one confirmation the service delivers on its own, and the txid joins the public books ([#/books](https://ashyq-qor.pages.dev/#/books)). Never reuse an order code you see anywhere: a code that was already delivered is kept as `duplicate`, with no new report and no refund. What a quote looks like (simulated chain, DEMO address, never pay it):
+
+```bash
+python -m tools paidreport quote auyl-mektep --lang en
+```
+
+```text
+nonce:   BPKQ2M91V4
+amount:  0.001 TAZ
+address: utest1tqc8zc37s3ukc0d802…   (DEMO: not backed by a key)
+memo:    AQ1 RPT auyl-mektep en BPKQ2M91V4
+link:    zcash:utest1tqc8zc37…?amount=0.001&memo=QVExIFJQVCBhdXlsLW1la3RlcCBlbiBCUEtRMk05MVY0
+```
+
+**(d) When Overpay is down.** A paid order still gets its report: on `upstream_unavailable` the next of 5 models is tried, and when all refuse the fact-checked template of the same audit is delivered with the rejection noted, 0 cents charged. That is how the second mainnet sale (20 Dec 2026, tx `1bbac18f…9620`) was delivered. Offline: `python -m tools scenarios overpay-down` (`SCENARIOS PASS 1/1`); the last real probe: `python -m tools overpay-status --check` (`rejected ... upstream_unavailable ... 0 cents` on 5 models); the day's record: [docs/runs/overpay-outage-2026-12-20.txt](docs/runs/overpay-outage-2026-12-20.txt).
+
 **Next to SauronAI** ("agentic commerce on Zcash and Overpay": a shop, product search by a phrase, wallet top-up). We compare with their public post only: we did not find their repository, so we could not run their code.
 
 | | Ashyq Qor (this repository) | SauronAI (from their post) |
@@ -99,7 +145,7 @@ The site is a static replay of recorded testnet data, marked as a replay: no liv
 
 <div align="center">
 
-[![CI](https://github.com/waynescript1-ctrl/ashyq-qor/actions/workflows/ci.yml/badge.svg)](.github/workflows/ci.yml) ![tests: 2515 passed](https://img.shields.io/badge/tests-2515%20passed-2ea44f) ![own red team: 0 of 41 attacks accepted](https://img.shields.io/badge/own%20red%20team-0%20of%2041%20accepted-2ea44f) ![network: Zcash testnet](https://img.shields.io/badge/network-Zcash%20testnet-f4b728) ![Python 3.12+](https://img.shields.io/badge/python-3.12%2B-3776ab) [![license: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+[![CI](https://github.com/waynescript1-ctrl/ashyq-qor/actions/workflows/ci.yml/badge.svg)](.github/workflows/ci.yml) ![tests: 2520 passed](https://img.shields.io/badge/tests-2520%20passed-2ea44f) ![own red team: 0 of 41 attacks accepted](https://img.shields.io/badge/own%20red%20team-0%20of%2041%20accepted-2ea44f) ![network: Zcash testnet](https://img.shields.io/badge/network-Zcash%20testnet-f4b728) ![Python 3.12+](https://img.shields.io/badge/python-3.12%2B-3776ab) [![license: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
 </div>
 
@@ -115,7 +161,7 @@ Compared row by row with six projects of the same week, and where they are stron
 | Usefulness and creativity | Hidden givers, open books and donor voting at once; proposals with conflict-of-interest disclosure, milestones, arguments for and against and what follows either way; a Compare page; Zcash's coinholder tallies cross-checked across 14 vote servers; a service that pays its own AI bill in ZEC | [2. Project Description](#2-project-description), [GOVERNANCE_FIT.md](docs/GOVERNANCE_FIT.md) |
 | Privacy and security | Who sees what, per party; every claim with the test that breaks if it stops being true; the server holds no spending key; pseudonymous mode: each vote visible with its donor code; anonymous club mode (RFC 9474 blind signatures): no code on the ballot, limits listed | [THREAT_MODEL.md](docs/THREAT_MODEL.md#who-sees-what), [claims and tests](docs/THREAT_MODEL.md#claims-and-proofs), [ANON_VOTE.md](docs/ANON_VOTE.md#what-is-not-solved) |
 | Governance rules | Every rule the core enforces, the attack it stops, the test that proves it and the testnet tx where it fired (or "offline only") | [RULES_MAP.md](docs/RULES_MAP.md) |
-| Code and docs | <!--n:tests_passed-->2515<!--/n--> tests, CI on Ubuntu and Windows, every README number generated, a newcomer's timed run | [6. Testing](#6-testing), [REVIEWER_RUN.md](docs/REVIEWER_RUN.md), [FOR_REVIEWERS.md](docs/FOR_REVIEWERS.md) |
+| Code and docs | <!--n:tests_passed-->2520<!--/n--> tests, CI on Ubuntu and Windows, every README number generated, a newcomer's timed run | [6. Testing](#6-testing), [REVIEWER_RUN.md](docs/REVIEWER_RUN.md), [FOR_REVIEWERS.md](docs/FOR_REVIEWERS.md) |
 
 Most of the project was built before the event, which the rules allow; [what was built when](#work-before-the-event-and-during-it).
 
@@ -171,7 +217,7 @@ Real runs on public Zcash testnet and two sales on mainnet, 19 and 20 Dec 2026 (
 - **Audit:** <!--n:live2_status-->AUDIT PASS 8/8 on a fresh fund (19 Dec 2026)<!--/n--> from a throwaway watch-only wallet, with zero flagged spends.
 - **A quarterly round under ZIP 1016-style rules, live:** 11 transactions, quarterly audit PASS 14/14 ([LIVE_ROUND.md](docs/LIVE_ROUND.md); review window shortened to 8 blocks, our own wallets).
 - **Zcash's own grants:** 40 Zcash Community Grants from public data, read by the same milestone rules; the output is questions a reader can check, not findings about any grantee ([zcg_replay/REPORT.md](docs/zcg_replay/REPORT.md)).
-- **Paid reports:** three 0.001 TAZ payments delivered with Overpay inference on testnet, and the first mainnet sale (tx `5161a2d6…7a2a`, block 3,693,463) delivered by the receive-only service in 15 seconds ([OVERPAY.md](docs/OVERPAY.md)).
+- **Paid reports:** three 0.001 TAZ payments delivered with Overpay inference on testnet, and two mainnet sales delivered by the receive-only service on its own: tx `5161a2d6…7a2a` (block 3,693,463) in 15 seconds with model text, and tx `1bbac18f…9620` (block 3,696,446) with the checked template while Overpay was down ([OVERPAY.md](docs/OVERPAY.md)).
 - **Sealed outputs:** the fund seals its quarterly report, books and delivered reports in one Mör batch per period ([SEALING.md](docs/SEALING.md)).
 - **Payouts cite the last seal:** optional campaign rule `payout_needs_period_seal`: after a reporting period ends, every payout must end its memo with `SEAL:<seal txid>:<manifest root>` of that period's Mör seal, mined before the payout; otherwise `paid_without_period_seal` ([SEALING.md](docs/SEALING.md#payouts-cite-the-last-seal)).
 - **Donor wishes, report by default:** fund directors told us donor voting on spending is not for them, so a fund now runs as a report by default (voting is an option it turns on); a donor may add a wish `#med` to the donation memo, and the page shows what donors wished for next to what was spent. Live on testnet: 5 donations and 1 spend, summary recomputed with `python -m tools wishes` ([WISHES.md](docs/WISHES.md)).
@@ -181,7 +227,7 @@ Real runs on public Zcash testnet and two sales on mainnet, 19 and 20 Dec 2026 (
 - **Live run 6, testnet:** a student club of four equal members votes one member one vote on three budget lines and `python -m tools club live` splits the budget from the chain (shown on `#/club`, demo kept); the funded line is paid only with a 2-of-3 FROST authorization of exactly that payout, after refusals with no authorization, one signer and a wrong amount sent nothing; audit PASS 21/21 lists the authorization next to the payout txid. The on-chain spend is still signed by one wallet key ([docs/LIVE_RUN_6.md](docs/LIVE_RUN_6.md)).
 - **Run 1 (17 Dec 2026) found a mistake:** its spend was paid before the result was final and its audit still passed. The rules now flag such a spend ([LIVE_RUN_1.md](docs/LIVE_RUN_1.md)).
 
-Offline: <!--n:tests_passed-->2515<!--/n--> tests pass; the authors' red team tries <!--n:redteam_total-->41<!--/n--> attacks and <!--n:redteam_accepted-->0<!--/n--> are accepted; the recount on the demo chain ends <!--n:audit_mock-->PASS: 40/40 checks<!--/n-->. The red team and the audit script are written by the authors: this is self-review.
+Offline: <!--n:tests_passed-->2520<!--/n--> tests pass; the authors' red team tries <!--n:redteam_total-->41<!--/n--> attacks and <!--n:redteam_accepted-->0<!--/n--> are accepted; the recount on the demo chain ends <!--n:audit_mock-->PASS: 40/40 checks<!--/n-->. The red team and the audit script are written by the authors: this is self-review.
 
 Three ways to see it: the static replay of run 2 (online at [ashyq-qor.pages.dev](https://ashyq-qor.pages.dev/), or build it: `python -m tools snapshot --chain replay`, then open `dist/snapshot-live2/index.html`, [PUBLIC_DEMO.md](docs/PUBLIC_DEMO.md#replay-of-the-second-live-run)); the offline demo (`python -m tools quickstart`); or your own wallet with the fund's key `infra/fund2.ufvk.txt` and start block `infra/fund2.birthday.txt` ([INDEPENDENT_VERIFICATION.md](docs/INDEPENDENT_VERIFICATION.md)). A five-minute path: [FOR_REVIEWERS.md](docs/FOR_REVIEWERS.md).
 
@@ -343,9 +389,9 @@ python -m tools pipeline                 # all of that plus coverage, bench, his
 python infra/regtest/run_regtest.py      # private regtest chain in Docker, about 3 min
 ```
 
-- Expected results: <!--n:tests_passed-->2515<!--/n--> passed, <!--n:tests_skipped-->2<!--/n--> skipped (an optional QR decode test that needs `pyzbar`, and the packaging test that installs into a fresh venv from the network, opt-in with `ASHYQ_PACKAGING_VENV=1`) when the browser extra is installed (`pip install playwright` and `python -m playwright install chromium`). A plain install from `requirements-dev.txt` also skips the <!--n:tests_browser-->14<!--/n--> browser tests, one more without `ffmpeg`, the Docker compose test without a working Docker CLI and seven tests that need [zip321-kit](https://github.com/waynescript1-ctrl/zip321-kit) and [mor](https://github.com/waynescript1-ctrl/mor) cloned next to this repository, so it shows that many fewer passed (the skip count is lower than the sum: a skipped browser module is one line). A newcomer's measured run on Windows and Ubuntu: [docs/REVIEWER_RUN.md](docs/REVIEWER_RUN.md). The regtest run ends with `REGTEST E2E OK`. On the demo chain `python -m core.audit verify --mock` ends with <!--n:audit_mock-->PASS: 40/40 checks<!--/n-->. Every privacy and security claim has a test that breaks if it stops being true: `tests/test_security_claims.py`, listed in [THREAT_MODEL.md](docs/THREAT_MODEL.md#claims-and-proofs).
+- Expected results: <!--n:tests_passed-->2520<!--/n--> passed, <!--n:tests_skipped-->2<!--/n--> skipped (an optional QR decode test that needs `pyzbar`, and the packaging test that installs into a fresh venv from the network, opt-in with `ASHYQ_PACKAGING_VENV=1`) when the browser extra is installed (`pip install playwright` and `python -m playwright install chromium`). A plain install from `requirements-dev.txt` also skips the <!--n:tests_browser-->14<!--/n--> browser tests, one more without `ffmpeg`, the Docker compose test without a working Docker CLI and seven tests that need [zip321-kit](https://github.com/waynescript1-ctrl/zip321-kit) and [mor](https://github.com/waynescript1-ctrl/mor) cloned next to this repository, so it shows that many fewer passed (the skip count is lower than the sum: a skipped browser module is one line). A newcomer's measured run on Windows and Ubuntu: [docs/REVIEWER_RUN.md](docs/REVIEWER_RUN.md). The regtest run ends with `REGTEST E2E OK`. On the demo chain `python -m core.audit verify --mock` ends with <!--n:audit_mock-->PASS: 40/40 checks<!--/n-->. Every privacy and security claim has a test that breaks if it stops being true: `tests/test_security_claims.py`, listed in [THREAT_MODEL.md](docs/THREAT_MODEL.md#claims-and-proofs).
 
-Speed on one laptop core (<!--n:bench_os-->Windows 11<!--/n-->, Python <!--n:bench_python-->3.13<!--/n-->, `python -m tools bench`): syncing <!--n:bench_rows-->20,000<!--/n--> chain rows takes <!--n:bench_sync_s-->0.24<!--/n--> s. The page is <!--n:page_files-->14<!--/n--> files, <!--n:page_kb-->826<!--/n--> KB, with <!--n:page_third_party-->0<!--/n--> third-party requests. Every number in this README is regenerated by `python -m tools numbers`, and a test fails when one drifts. A command per claim: [docs/VERIFY.md](docs/VERIFY.md).
+Speed on one laptop core (<!--n:bench_os-->Windows 11<!--/n-->, Python <!--n:bench_python-->3.13<!--/n-->, `python -m tools bench`): syncing <!--n:bench_rows-->20,000<!--/n--> chain rows takes <!--n:bench_sync_s-->0.24<!--/n--> s. The page is <!--n:page_files-->14<!--/n--> files, <!--n:page_kb-->828<!--/n--> KB, with <!--n:page_third_party-->0<!--/n--> third-party requests. Every number in this README is regenerated by `python -m tools numbers`, and a test fails when one drifts. A command per claim: [docs/VERIFY.md](docs/VERIFY.md).
 
 ### The two sibling repositories
 
@@ -363,7 +409,7 @@ or point to them with `ZIP321_KIT_DIR=<path>` and `MOR_DIR=<path>`. The search a
 
 ## 7. Project Limitations
 
-**Works today:** the donation, vote, Compare, audit and AI report pages in kk / ru / en; six live testnet runs and a live quarterly round; paid AI reports on testnet (one bought by a script buyer over HTTP 402, [docs/runs/buyer-agent-testnet.txt](docs/runs/buyer-agent-testnet.txt)) and one mainnet sale; club voting and a participatory budget live on testnet (run 6, [docs/LIVE_RUN_6.md](docs/LIVE_RUN_6.md)), demo data as a fallback; detect, tally, flag and recount from the viewing key alone. **Not yet:** a hosted live app with a wallet behind it, review by anyone outside the authors, a fund on mainnet, threshold custody of the fund on chain (FROST gates the fund's payouts in our software and the fund wallet signs with one key; a separate 2-of-3 testnet account has two FROST-signed spends), an automatic mainnet signature for the Overpay reload (order and ZIP 321 link are automatic: `python -m tools autoreload`). The table: [DETAILS.md](docs/DETAILS.md#status-works-today-not-yet).
+**Works today:** the donation, vote, Compare, audit and AI report pages in kk / ru / en; six live testnet runs and a live quarterly round; paid AI reports on testnet (one bought by a script buyer over HTTP 402, [docs/runs/buyer-agent-testnet.txt](docs/runs/buyer-agent-testnet.txt)) and two mainnet sales; club voting and a participatory budget live on testnet (run 6, [docs/LIVE_RUN_6.md](docs/LIVE_RUN_6.md)), demo data as a fallback; detect, tally, flag and recount from the viewing key alone. **Not yet:** a hosted live app with a wallet behind it, review by anyone outside the authors, a fund on mainnet, threshold custody of the fund on chain (FROST gates the fund's payouts in our software and the fund wallet signs with one key; a separate 2-of-3 testnet account has two FROST-signed spends), an automatic mainnet signature for the Overpay reload (order and ZIP 321 link are automatic: `python -m tools autoreload`). The table: [DETAILS.md](docs/DETAILS.md#status-works-today-not-yet).
 
 - Incomplete features:
   - Live testnet runs: run 1, run 2, the path of one donation ([docs/PATH_LIVE.md](docs/PATH_LIVE.md)), run 3 with a reviewer draw and a dispute ([docs/LIVE_RUN_3.md](docs/LIVE_RUN_3.md)), run 4 with sealed donor votes ([docs/LIVE_RUN_4.md](docs/LIVE_RUN_4.md)), run 5 with votes that must not count and a missed quorum ([docs/LIVE_RUN_5.md](docs/LIVE_RUN_5.md)) and run 6 with a club budget and a FROST-gated payout ([docs/LIVE_RUN_6.md](docs/LIVE_RUN_6.md)). Run 1 ([docs/LIVE_RUN_1.md](docs/LIVE_RUN_1.md)): its spend was mined before the vote result was final, which the current rules flag. Run 2 ([docs/LIVE_RUN.md](docs/LIVE_RUN.md)) was made under the finality rule and cross-checked against the same watch-only wallet's own list, not a second wallet.

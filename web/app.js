@@ -2794,12 +2794,16 @@ python infra/live.py status</code></pre>
         return;
       }
     }
-    const d = state.path, steps = Array.isArray(d.steps) ? d.steps : [], sale = d.first_sale;
-    const saleHtml = sale && typeof sale === "object" ? `
+    const d = state.path, steps = Array.isArray(d.steps) ? d.steps : [];
+    // every mainnet sale from the public books (tools/snapshot.py MAINNET_SALES); an older snapshot has only first_sale
+    const sales = (Array.isArray(d.mainnet_sales) ? d.mainnet_sales : [d.first_sale]).filter((x) => x && typeof x === "object");
+    const saleItem = (sale, i) => `
+        <p>${t(i < 2 ? `pt_sale_${i + 1}` : "pt_sale_n", { s: nOr(sale.delivered_s), c: bkCents(sale.ai_cost_cents) })}</p>
+        <p class="pt-refs">${bkTx(sale.txid, "main", d)} ${isNum(sale.block) ? `<span class="pt-chip">${t("pt_block", { b: esc(String(sale.block)) })}</span>` : ""}</p>`;
+    const saleHtml = sales.length ? `
       <section class="panel pt-sale" aria-labelledby="pt-sale-h">
         <h2 id="pt-sale-h">${t("pt_sale_h")}</h2>
-        <p>${t("pt_sale", { s: nOr(sale.delivered_s), c: bkCents(sale.ai_cost_cents) })}</p>
-        <p class="pt-refs">${bkTx(sale.txid, "main", d)} ${isNum(sale.block) ? `<span class="pt-chip">${t("pt_block", { b: esc(String(sale.block)) })}</span>` : ""}</p>
+        <p>${tn("pt_sale_lead", sales.length)}</p>${sales.map(saleItem).join("")}
         <p class="hint">${t("pt_sale_note")} <a href="#/books">${t("bk_link")}</a></p>
       </section>` : "";
     const repo = ptRepo(d);

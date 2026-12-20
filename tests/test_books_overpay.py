@@ -88,8 +88,9 @@ def test_every_order_shows_held_charged_released_and_margin(tmp_path):
     assert '<td class="num">4.668</td><td class="num bk-m">−0.332</td>' in page
     # the mainnet sale: no ZEC price on record, so the margin is the price above which it covers its AI
     assert '<td class="num">4.5534</td><td class="num bk-m">covers its AI above $4.47 per ZEC</td>' in page
-    # the ZCG review and the repeat order have no kept book: hold and release are "not recorded", twice each
-    assert page.count('<span class="bk-nr">not recorded</span>') == 4
+    # the ZCG review, the repeat order and the second mainnet sale (recorded by hand from the service log) have no
+    # hold on record: hold and release are "not recorded", twice each
+    assert page.count('<span class="bk-nr">not recorded</span>') == 6
     assert "4.1861" not in page  # never 5 − 0.8139: a hold that was not recorded is not assumed
 
 

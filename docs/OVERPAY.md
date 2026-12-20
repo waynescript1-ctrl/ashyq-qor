@@ -213,8 +213,8 @@ then "self-funding since <time>" (the order from which revenue has covered the A
 mainnet ZEC came in but no dated price is stored, the ZEC price above which it pays for its AI; and the day of
 the books with the last recorded payment time. No price is guessed: a price is used only from the record's
 `usd_per_zec` (or `INFERENCE_USD_PER_ZEC` on a live server) or from a dated price file (`USD_RATE_FILE` in `tools/paidreport.py`) with the day
-it was read; none is committed, so the committed record says: 0.001 ZEC against 3.4785 cents, it covers its AI
-above $34.78 per ZEC.
+it was read; none is committed, so the committed record says: 0.002 ZEC against 3.4785 cents, it covers its AI
+above $17.39 per ZEC.
 
 ## Public books (`#/books`)
 
@@ -250,6 +250,12 @@ it describes the testnet fund baspana-almaty, as the report says in its first li
 5161a2d699a5d9675fe9c0009a7040bcb2d60164bd5b2909ca93032aa58e7a2a (block 3693463, 14:19 UTC), delivered
 15 s later with model text from Overpay (openai/gpt-5-mini), AI cost 0.4466 cents. At that cost it covers its
 AI above $4.47 per ZEC. One sale is not demand; the buyer is not named here.
+
+**Second mainnet sale, 20 Dec 2026.** Another campaign report (RPT, kk, testnet fund baspana-almaty): 0.001 ZEC
+in txid 1bbac18f95c936e0869995f0db4c66aac55b49c9471c527e8c60e5ee1ccf9620 (block 3696446, 11:00 UTC by block
+time). Overpay answered `upstream_unavailable` all that day, so the service delivered the checked template
+report on its own, AI cost 0 cents ([runs/overpay-outage-2026-12-20.txt](runs/overpay-outage-2026-12-20.txt)).
+Both sales are in the public books (#/books).
 
 ## Live run (needs the wallets running)
 

@@ -24,6 +24,7 @@ NODE = shutil.which("node")
 needs_node = pytest.mark.skipif(NODE is None, reason="node is not installed")
 EVIL = "<img src=x onerror=alert(1)><svg onload=alert(1)> onmouseover='alert(1)' onmouseover=\"alert(1)\""
 SALE = "5161a2d699a5d9675fe9c0009a7040bcb2d60164bd5b2909ca93032aa58e7a2a"
+SALE2 = "1bbac18f95c936e0869995f0db4c66aac55b49c9471c527e8c60e5ee1ccf9620"
 
 
 @lru_cache(maxsize=1)
@@ -81,6 +82,22 @@ def test_first_sale_comes_from_the_books():
     assert S.path_page({"orders": []})["first_sale"] is None
 
 
+def test_both_mainnet_sales_come_from_the_books():
+    sales = page_data()["mainnet_sales"]
+    assert [x["txid"] for x in sales] == [SALE, SALE2]
+    second = sales[1]
+    assert second["block"] == 3696446 and second["network"] == "main" and second["received_zat"] == 100_000
+    assert second["ai_cost_cents"] == 0 and second["source"] == "template" and second["status"] == "delivered"
+    assert second["paid_at"].startswith("2026-12-20") and second["delivered_s"] is None
+    # a sale the books do not record is not shown; nothing else of the book (codes, campaigns) is copied
+    only_first = {"orders": [o for o in load_public()["orders"] if SALE2 not in o["txids"]]}
+    assert [x["txid"] for x in S.mainnet_sales(only_first)] == [SALE]
+    assert S.mainnet_sales({"orders": [{"network": "test", "txids": [SALE2]}, "junk"]}) == []
+    keys = {k for x in sales for k in x}
+    assert keys == {"txid", "block", "delivered_s", "network", "received_zat", "ai_cost_cents", "paid_at", "source",
+                    "status"}
+
+
 def test_evidence_line_parsing():
     tx = "ab" * 32
     line = S._evidence_line(f"PASS vote {tx[:16]}... block 12 in docs/runs/x.json: ok", [tx, "cd" * 32])
@@ -94,8 +111,10 @@ def test_evidence_line_parsing():
 def test_path_page_in_english(tmp_path):
     page = _render(tmp_path, {"/api/meta": {"network": "testnet"}, "/api/path": page_data()})
     assert "The path of one donation" in page and "One donation to a village school" in page
-    assert "Accountable privacy" in page and "First mainnet sale" in page
+    assert "Accountable privacy" in page and "Mainnet sales" in page and "has sold 2 reports for real ZEC" in page
     assert f'href="https://cipherscan.app/tx/{SALE}"' in page and "block 3693463" in page
+    assert f'href="https://cipherscan.app/tx/{SALE2}"' in page and "block 3696446" in page
+    assert "the second sale: Overpay was down all day" in page and "AI cost 0 US cents" in page
     assert "delivered 15 s after payment" in page and "0.4466" in page and 'href="#/books"' in page
     assert f'href="https://testnet.cipherscan.app/tx/{P.DONATION_TXID}"' in page
     assert f'href="https://testnet.cipherscan.app/tx/{P.SEAL_TXID}"' in page
@@ -114,7 +133,7 @@ def test_path_page_in_english(tmp_path):
 def test_path_page_speaks_kazakh_and_russian(tmp_path, lang, title, sep):
     page = _render(tmp_path, {"/api/meta": {"network": "testnet"}, "/api/path": page_data()}, lang)
     assert title in page and page.count(sep) == 2
-    for english in ("The path of one donation", "First mainnet sale", "What it proves", "Check it yourself",
+    for english in ("The path of one donation", "Mainnet sales", "the second sale", "What it proves", "Check it yourself",
                     "SEPARATE SUBMISSION", "Five steps"):
         assert english not in page, english
 
