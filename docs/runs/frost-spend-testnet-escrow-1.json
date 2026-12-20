@@ -1,0 +1,28 @@
+{
+  "txid": "096d93d6b7dba2a45cf077ad892931561a171653818db664b37c4f26b0fb0f60",
+  "network": "testnet",
+  "signers": [
+    1,
+    2
+  ],
+  "group_key_ak": "ce12613ed75ac56a6d87d0b0d2f61d5d89eaec05128d625c286c40aab645c317",
+  "fee_zat": 2000,
+  "amount_zat": 20000,
+  "to": "utest1k7re536vj3t7vxvgvggmjg9d0n40j7u45cfkuyxd9mtmvj62csymjgwn78ul3qa95gtl0jnkn7gw9qh70rxml5tzm0r8gdpesghtawvf",
+  "spends": [
+    {
+      "pool": "ironwood",
+      "action": 0,
+      "sighash": "600ffbb0264f7cb364b68d815316171a56312989ad77f05ca4a2dbb7d6936d09",
+      "alpha": "15ea234a0f9617b73271f31394e3c034a1bb4dd470ccbe082561e0ac77923a29",
+      "signature": "c49f766fa1cc37109be53f2760f31066caf704340b2deeb60d22833680f341b148fef6491eb1684282179fd99367d90a48427707978a32cb87c906c4b1828d10"
+    }
+  ],
+  "raw_tx_bytes": 9166,
+  "funding_txid": "760d9ec5c5ca067fb0af5682dfa9ab4702f50026f817074b0f2a87b7922af53b",
+  "funding_note": "the 60000 zat note that funded the escrow safe (donor wallet, block 4765938)",
+  "mined_height": 4765942,
+  "change_zat": 38000,
+  "date": "2026-12-20",
+  "escrow": "grant-escrow-1 M1 release: seats 1 (fund) and 2 (grantee)"
+}

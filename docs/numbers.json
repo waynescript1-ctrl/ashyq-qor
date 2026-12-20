@@ -120,7 +120,7 @@
   "source": "tools/project_numbers.py browser_test_ids"
  },
  "tests_passed": {
-  "text": "2521",
+  "text": "2534",
   "source": "pytest --collect-only -q, minus tests that need optional extras"
  },
  "tests_skipped": {
@@ -128,11 +128,11 @@
   "source": "tools/project_numbers.py OPTIONAL_TESTS"
  },
  "tests_total": {
-  "text": "2523",
+  "text": "2536",
   "source": "pytest --collect-only -q"
  },
  "txids_onchain": {
-  "text": "177 of 177 found on chain (175 testnet, 2 mainnet)",
+  "text": "181 of 181 found on chain (179 testnet, 2 mainnet)",
   "source": "docs/runs/txids-2026-12-20.json (python -m tools txids --record)"
  }
 }
