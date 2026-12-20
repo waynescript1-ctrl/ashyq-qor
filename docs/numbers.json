@@ -120,7 +120,7 @@
   "source": "tools/project_numbers.py browser_test_ids"
  },
  "tests_passed": {
-  "text": "2311",
+  "text": "2320",
   "source": "pytest --collect-only -q, minus tests that need optional extras"
  },
  "tests_skipped": {
@@ -128,7 +128,7 @@
   "source": "tools/project_numbers.py OPTIONAL_TESTS"
  },
  "tests_total": {
-  "text": "2313",
+  "text": "2322",
   "source": "pytest --collect-only -q"
  }
 }

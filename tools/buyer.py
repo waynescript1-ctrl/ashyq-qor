@@ -18,6 +18,16 @@ zecd wallet on 127.0.0.1 (never port 18282, the mainnet watch-only wallet); keys
     python -m tools buyer --url http://127.0.0.1:8021 --campaign baspana-almaty --lang ru \\
         --wallet-url http://127.0.0.1:18242/ [--cap-zat 100000] [--timeout 1800] [--json-out FILE]
     python -m tools buyer --url ... --campaign ... --dry-run     # quote and check, pay nothing
+
+A second, independent check (``--guard``, on by default when the kit is found): the ZIP 321 link goes through
+the guard of zip321-kit (https://github.com/waynescript1-ctrl/zip321-kit: ``pip install -e ../zip321-kit``,
+``pip install "ashyq-qor[guard]"``, or a checkout next to this one / ZIP321_KIT_DIR) with the buyer's policy:
+this network, one recipient, the cap per payment and per run, memo safety (seed phrases, keys, hidden text),
+allowed payees (``--payee``, repeatable; without it the quoted address, since the service quotes a fresh
+diversified address each time). DENY means nothing is
+paid; ALLOW means the kit's canonical link must name the same address, amount and memo as the payment.
+``--guard off`` skips it; ``--guard on`` fails when the kit is missing; ``--guard-policy FILE`` uses a full
+kit policy file instead. Without the kit the program runs on its own parser alone and says so.
 """
 
 from __future__ import annotations
@@ -54,6 +64,84 @@ class Failed(Exception):
     """The purchase did not end with a verified report (the reason is the message)."""
 
 
+# --- the optional second guard: zip321-kit ------------------------------------------------------
+
+KIT_HINT = "pip install -e ../zip321-kit (or: pip install \"ashyq-qor[guard]\")"
+Guard = Callable[[str, dict[str, Any], bool], dict[str, Any]]
+
+
+def load_kit():
+    """The zip321-kit guard module, or None: the installed kit, else a checkout of it next to this repository
+    (ZIP321_KIT_DIR or a sibling folder, as core.treasury finds it). Imported, never copied."""
+    try:
+        from zip321 import guard as kit_guard
+        return kit_guard
+    except ImportError:
+        pass
+    from core.treasury import find_zip321_kit
+
+    kit = find_zip321_kit()
+    if kit is None or not (kit / "zip321" / "guard.py").is_file():
+        return None
+    sys.path.insert(0, str(kit))  # this process is a one-shot CLI: the kit stays importable for its life
+    try:
+        from zip321 import guard as kit_guard
+    except ImportError:
+        sys.path.remove(str(kit))
+        return None
+    return kit_guard
+
+
+def zec(zat: int) -> str:
+    """Zatoshis as the exact ZEC string the kit's policy wants ("0.001", not a float)."""
+    whole, frac = divmod(int(zat), 100_000_000)
+    return f"{whole}.{frac:08d}".rstrip("0").rstrip(".")
+
+
+def kit_policy(network: str, cap_zat: int, payees: list[str]) -> dict[str, Any]:
+    """The buyer's policy in the kit's format: its network, its cap per payment and per run, one recipient."""
+    return {"comment": "ashyq-qor buyer (tools/buyer.py): built from --cap-zat and --payee",
+            "network": network,
+            "payees": [{"name": f"seller {i + 1}" if len(payees) > 1 else "seller", "address": a}
+                       for i, a in enumerate(payees)],
+            "limits": {"max_per_payment": zec(cap_zat), "max_per_day": zec(cap_zat), "max_per_request": zec(cap_zat),
+                       "max_recipients": 1},
+            "allowed_pools": ["orchard", "sapling"]}
+
+
+def make_kit_guard(kit, *, network: str, cap_zat: int, payees: list[str] | None = None,
+                   policy_file: str | None = None) -> Guard:
+    """A check that runs the kit's guard on the quoted ZIP 321 link: Refused with the kit's reasons on DENY,
+    the verdict as JSON on ALLOW. ``payees`` empty: the quoted address is the one allowed payee."""
+    def guard(uri: str, payment: dict[str, Any], record: bool) -> dict[str, Any]:
+        try:
+            if policy_file:
+                pol = kit.Policy.load(policy_file)
+            else:
+                pol = kit.Policy.from_dict(kit_policy(network, cap_zat, list(payees or [payment["address"]])))
+        except Exception as e:  # noqa: BLE001 - fail closed: an unusable policy pays nothing
+            raise Refused(f"zip321-kit guard: unusable policy: {e}") from None
+        if pol.network != network:
+            raise Refused(f"zip321-kit guard: the policy is for {pol.network}, this agent pays on {network}")
+        v = kit.Guard(pol).check(uri, record=record)
+        if not v.allowed:
+            raise Refused("zip321-kit guard: DENY\n" + "\n".join("  " + r.line() for r in v.reasons))
+        # ALLOW: the kit's canonical link, read by our parser, must be exactly the payment we are about to send
+        try:
+            canon = parse_uri(v.canonical_uri or "")
+        except Zip321Error as e:
+            raise Refused(f"zip321-kit guard: its canonical link does not parse here: {e}") from None
+        if len(canon) != 1 or (canon[0].address, canon[0].amount_zat, (canon[0].memo or b"").decode("utf-8", "replace")) != (
+                payment["address"], payment["amount_zat"], payment["memo"]):
+            raise Refused("zip321-kit guard: its canonical link names another payment than ours (parser disagreement)")
+        out = v.to_json()
+        out["policy"] = "file " + os.path.basename(policy_file) if policy_file else (
+            "--payee allowlist" if payees else "the quoted address (no --payee)")
+        return out
+
+    return guard
+
+
 def urllib_http(method: str, url: str, headers: dict[str, str], body: bytes | None,
                 timeout: float = 30) -> tuple[int, dict[str, str], bytes]:
     req = urllib.request.Request(url, data=body, method=method, headers=headers)
@@ -76,14 +164,14 @@ class BuyerAgent:
     def __init__(self, base_url: str, *, cap_zat: int, pay: Pay, network: str = "test", http: Http = urllib_http,
                  sleep: Callable[[float], None] = time.sleep, clock: Callable[[], float] = time.monotonic,
                  log: Callable[[str], None] = print, max_quotes: int = 3, min_ttl_s: int = 120,
-                 poll_s: float = 15, timeout_s: float = 1800, dry_run: bool = False):
+                 poll_s: float = 15, timeout_s: float = 1800, dry_run: bool = False, guard: Guard | None = None):
         if cap_zat <= 0:
             raise ValueError("cap_zat must be positive")
         self.base = base_url.rstrip("/") + "/"
         self.cap_zat, self.pay, self.network = int(cap_zat), pay, network
         self.http, self.sleep, self.clock, self.log = http, sleep, clock, log
         self.max_quotes, self.min_ttl_s, self.poll_s, self.timeout_s = max_quotes, min_ttl_s, poll_s, timeout_s
-        self.dry_run = dry_run
+        self.dry_run, self.guard = dry_run, guard
         self.paid_zat = 0  # what this agent has sent (one payment at most)
 
     # --- HTTP ---------------------------------------------------------------------------------
@@ -202,6 +290,11 @@ class BuyerAgent:
                 "guard": "passed: amount <= cap; ZIP 321 address, amount and memo = the quote; memo = the request; "
                          f"shielded {self.network} address; same key, same quote; poll URL, same terms"}
         self.log(f"402: {payment['amount_zat']} zat to {payment['address'][:16]}... memo {payment['memo']!r}; guard passed")
+        if self.guard is not None:
+            v = self.guard(str(q.get("zip321") or ""), payment, not self.dry_run)
+            out["kit_guard"] = v
+            self.log(f"zip321-kit guard: {v['verdict']} (policy: {v.get('policy', 'file')}; "
+                     f"{len(v.get('warnings') or [])} warnings); canonical link = the payment")
         if self.dry_run:
             return out | {"result": "dry_run", "seconds": {"quote": round(self.clock() - t0, 2)}}
         t_pay = self.clock()
@@ -285,13 +378,34 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--poll", type=float, default=15, help="the longest wait between polls")
     ap.add_argument("--json-out", default=None, help="write the run record (no text of keys) to this file")
     ap.add_argument("--dry-run", action="store_true", help="quote and check only, pay nothing")
+    ap.add_argument("--guard", choices=["auto", "on", "off"], default="auto",
+                    help="also check the link with the zip321-kit guard (auto: when it is installed)")
+    ap.add_argument("--payee", action="append", default=[],
+                    help="an address the kit guard allows (repeatable); default: the quoted address")
+    ap.add_argument("--guard-policy", default=None, help="a zip321-kit policy file instead of the built policy")
     a = ap.parse_args(argv)
 
     network = "test"
+    guard: Guard | None = None
+    if a.guard != "off":
+        kit = load_kit()
+        if kit is None:
+            if a.guard == "on" or a.payee or a.guard_policy:
+                print(f"zip321-kit is not installed, nothing paid: {KIT_HINT}", file=sys.stderr)
+                return 2
+            print(f"guard: own checks only (zip321-kit not installed; {KIT_HINT})")
+        else:
+            guard = make_kit_guard(kit, network=network, cap_zat=a.cap_zat, payees=a.payee,
+                                   policy_file=a.guard_policy)
+            where = "installed" if "site-packages" in kit.__file__ else "the checkout next to this repository"
+            print(f"guard: own checks, then zip321-kit {getattr(sys.modules.get('zip321'), '__version__', '?')} "
+                  f"({where})")
+    else:
+        print("guard: own checks only (--guard off)")
     try:
         pay: Pay = (lambda *_: "") if a.dry_run else zecd_payer(a.wallet_url, network)
         agent = BuyerAgent(a.url, cap_zat=a.cap_zat, pay=pay, network=network, poll_s=a.poll,
-                           timeout_s=a.timeout, dry_run=a.dry_run)
+                           timeout_s=a.timeout, dry_run=a.dry_run, guard=guard)
         rec = agent.buy(a.campaign, a.lang, a.proposal)
     except Refused as e:
         print(f"refused, nothing paid: {e}", file=sys.stderr)

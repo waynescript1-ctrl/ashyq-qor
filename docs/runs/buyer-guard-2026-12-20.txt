@@ -1,0 +1,35 @@
+# python -m tools buyer with the zip321-kit guard, 20 Dec 2026 03:14-03:16 UTC, public testnet. LIVE: the third
+# command paid real TAZ (tx below). Service: python -m tools trylive --testnet --port 8021 on the run-1 watch-only
+# wallet (127.0.0.1:18252), template text (no model). Buyer: paying from the donor testnet wallet (127.0.0.1:18242).
+# zip321-kit: imported from the checkout next to this repository (not copied, not installed); its guard ran
+# after the buyer's own checks with the policy built from --cap-zat (0.001 per payment and per run), network test,
+# one recipient, payee = the quoted address unless --payee is given. Each quote is a fresh diversified address
+# of the service, so the first command (--payee = an address that is not the service's) shows a DENY: nothing paid.
+$ python -m tools buyer --url http://127.0.0.1:8021 --campaign baspana-almaty --lang ru --dry-run --payee utest179hywkq2nhwwu5mjkx4gmvuy0sml3hx6uykmn4mzjn2p7tnmqpjdggc9h3k9qjyg29a3h2az9eu6ryf9nhpzkz3dxy3hx8y5jy4wvkfa
+guard: own checks, then zip321-kit 0.1.0 (the checkout next to this repository)
+402: 100000 zat to utest10ysf87y94s... memo 'AQ1 RPT baspana-almaty ru 64AY9BK018'; guard passed
+refused, nothing paid: zip321-kit guard: DENY
+  NOT_ALLOWLISTED  payment 1: the recipient is not on the allowlist (utest10ysf87...fpckgj)
+exit 3
+
+$ python -m tools buyer --url http://127.0.0.1:8021 --campaign baspana-almaty --lang ru --guard off --dry-run
+guard: own checks only (--guard off)
+402: 100000 zat to utest1dp9r9vkdll... memo 'AQ1 RPT baspana-almaty ru WR10MFKRR8'; guard passed
+exit 0
+
+$ python -m tools buyer --url http://127.0.0.1:8021 --campaign baspana-almaty --lang ru --wallet-url http://127.0.0.1:18242/ --json-out docs/runs/buyer-guard-2026-12-20.json
+guard: own checks, then zip321-kit 0.1.0 (the checkout next to this repository)
+402: 100000 zat to utest10ypqs02htl... memo 'AQ1 RPT baspana-almaty ru GEGZXHS1BG'; guard passed
+zip321-kit guard: ALLOW (policy: the quoted address (no --payee); 0 warnings); canonical link = the payment
+paid: txid 4677ae4c0742176cd2d75ac8eea28f8af516d003139a6c215bb0ecb9cfab0b2a
+poll: 402 quoted
+poll: 202 waiting
+poll: 200 delivered
+verified: sha256 173135bc67e6af08... = receipt; paid 100000 zat; seen after 15.0 s, delivered after 60.0 s, total 60.6 s
+https://testnet.cipherscan.app/tx/4677ae4c0742176cd2d75ac8eea28f8af516d003139a6c215bb0ecb9cfab0b2a
+exit 0
+
+# the report is as of height 4764527; spent 0.0011 TAZ (0.001 price + 0.0001 fee). Polls every 15 s.
+# Full record (kit verdict, canonical link, receipt, text): buyer-guard-2026-12-20.json.
+# Not shown live: an over-cap amount and a mainnet address are refused by the buyer's own checks first, so the
+# kit's OVER_PAYMENT_LIMIT and WRONG_NETWORK are covered by tests/test_buyer_guard.py, not by this run.

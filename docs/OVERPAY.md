@@ -177,6 +177,21 @@ receipt 45 s after the payment; txid
 (0 cents charged), so the checked template text was delivered. Record:
 [runs/buyer-agent-testnet.txt](runs/buyer-agent-testnet.txt), [.json](runs/buyer-agent-testnet.json).
 
+**With the zip321-kit guard.** When [zip321-kit](https://github.com/waynescript1-ctrl/zip321-kit) is importable
+(`pip install -e ../zip321-kit`, `pip install "ashyq-qor[guard]"`, or a checkout next to this one), the buyer
+also runs the kit's `guard` on the quoted ZIP 321 link before paying, after its own checks: a second, independent
+parser and the kit's policy (this network, one recipient, `--cap-zat` per payment and per run, seed phrases, keys
+and hidden text in the memo, allowed payees from `--payee`, else the quoted address). DENY: nothing is paid, the
+kit's reasons are printed, exit 3. ALLOW: the kit's canonical link must name the same address, amount and memo as
+the payment. The first line of output says which path ran; `--guard off` skips the kit, `--guard on` refuses to
+run without it, `--guard-policy FILE` takes a full kit policy. Each quote is a fresh diversified address of the
+service, so a fixed `--payee` allowlist fits a seller that quotes one address; for this service the kit pins the
+quoted address and checks the rest. **Live, 20 Dec 2026 (testnet):** ALLOW, then tx
+[4677ae4c…0b2a](https://testnet.cipherscan.app/tx/4677ae4c0742176cd2d75ac8eea28f8af516d003139a6c215bb0ecb9cfab0b2a),
+report verified 60 s after the payment; with another `--payee`, DENY `NOT_ALLOWLISTED`, nothing paid. Record:
+[runs/buyer-guard-2026-12-20.txt](runs/buyer-guard-2026-12-20.txt), [.json](runs/buyer-guard-2026-12-20.json);
+tests: `tests/test_buyer_guard.py` (skipped when the kit is absent, except the fallback test).
+
 ## Same data, reused
 
 A report says the same thing for every buyer as long as its input is the same. Each product's maker computes
