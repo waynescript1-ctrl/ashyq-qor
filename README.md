@@ -84,7 +84,7 @@ The site is a static replay of recorded testnet data, marked as a replay: no liv
 
 <div align="center">
 
-[![CI](https://github.com/waynescript1-ctrl/ashyq-qor/actions/workflows/ci.yml/badge.svg)](.github/workflows/ci.yml) ![tests: 2428 passed](https://img.shields.io/badge/tests-2428%20passed-2ea44f) ![own red team: 0 of 41 attacks accepted](https://img.shields.io/badge/own%20red%20team-0%20of%2041%20accepted-2ea44f) ![network: Zcash testnet](https://img.shields.io/badge/network-Zcash%20testnet-f4b728) ![Python 3.12+](https://img.shields.io/badge/python-3.12%2B-3776ab) [![license: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+[![CI](https://github.com/waynescript1-ctrl/ashyq-qor/actions/workflows/ci.yml/badge.svg)](.github/workflows/ci.yml) ![tests: 2435 passed](https://img.shields.io/badge/tests-2435%20passed-2ea44f) ![own red team: 0 of 41 attacks accepted](https://img.shields.io/badge/own%20red%20team-0%20of%2041%20accepted-2ea44f) ![network: Zcash testnet](https://img.shields.io/badge/network-Zcash%20testnet-f4b728) ![Python 3.12+](https://img.shields.io/badge/python-3.12%2B-3776ab) [![license: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
 </div>
 
@@ -100,7 +100,7 @@ Compared row by row with six projects of the same week, and where they are stron
 | Usefulness and creativity | Hidden givers, open books and donor voting at once; proposals with conflict-of-interest disclosure, milestones, arguments for and against and what follows either way; a Compare page; Zcash's coinholder tallies cross-checked across 14 vote servers; a service that pays its own AI bill in ZEC | [2. Project Description](#2-project-description), [GOVERNANCE_FIT.md](docs/GOVERNANCE_FIT.md) |
 | Privacy and security | Who sees what, per party; every claim with the test that breaks if it stops being true; the server holds no spending key; votes are pseudonymous, not secret | [THREAT_MODEL.md](docs/THREAT_MODEL.md#who-sees-what), [claims and tests](docs/THREAT_MODEL.md#claims-and-proofs) |
 | Governance rules | Every rule the core enforces, the attack it stops, the test that proves it and the testnet tx where it fired (or "offline only") | [RULES_MAP.md](docs/RULES_MAP.md) |
-| Code and docs | <!--n:tests_passed-->2428<!--/n--> tests, CI on Ubuntu and Windows, every README number generated, a newcomer's timed run | [6. Testing](#6-testing), [REVIEWER_RUN.md](docs/REVIEWER_RUN.md), [FOR_REVIEWERS.md](docs/FOR_REVIEWERS.md) |
+| Code and docs | <!--n:tests_passed-->2435<!--/n--> tests, CI on Ubuntu and Windows, every README number generated, a newcomer's timed run | [6. Testing](#6-testing), [REVIEWER_RUN.md](docs/REVIEWER_RUN.md), [FOR_REVIEWERS.md](docs/FOR_REVIEWERS.md) |
 
 Most of the project was built before the event, which the rules allow; [what was built when](#work-before-the-event-and-during-it).
 
@@ -165,7 +165,7 @@ Real runs on public Zcash testnet and one sale on mainnet, 19 Dec 2026 (full lis
 - **Live run 6, testnet:** a student club of four equal members votes one member one vote on three budget lines and `python -m tools club live` splits the budget from the chain (shown on `#/club`, demo kept); the funded line is paid only with a 2-of-3 FROST authorization of exactly that payout, after refusals with no authorization, one signer and a wrong amount sent nothing; audit PASS 21/21 lists the authorization next to the payout txid. The on-chain spend is still signed by one wallet key ([docs/LIVE_RUN_6.md](docs/LIVE_RUN_6.md)).
 - **Run 1 (17 Dec 2026) found a mistake:** its spend was paid before the result was final and its audit still passed. The rules now flag such a spend ([LIVE_RUN_1.md](docs/LIVE_RUN_1.md)).
 
-Offline: <!--n:tests_passed-->2428<!--/n--> tests pass; the authors' red team tries <!--n:redteam_total-->41<!--/n--> attacks and <!--n:redteam_accepted-->0<!--/n--> are accepted; the recount on the demo chain ends <!--n:audit_mock-->PASS: 40/40 checks<!--/n-->. The red team and the audit script are written by the authors: this is self-review.
+Offline: <!--n:tests_passed-->2435<!--/n--> tests pass; the authors' red team tries <!--n:redteam_total-->41<!--/n--> attacks and <!--n:redteam_accepted-->0<!--/n--> are accepted; the recount on the demo chain ends <!--n:audit_mock-->PASS: 40/40 checks<!--/n-->. The red team and the audit script are written by the authors: this is self-review.
 
 Three ways to see it: the static replay of run 2 (online at [ashyq-qor.pages.dev](https://ashyq-qor.pages.dev/), or build it: `python -m tools snapshot --chain replay`, then open `dist/snapshot-live2/index.html`, [PUBLIC_DEMO.md](docs/PUBLIC_DEMO.md#replay-of-the-second-live-run)); the offline demo (`python -m tools quickstart`); or your own wallet with the fund's key `infra/fund2.ufvk.txt` and start block `infra/fund2.birthday.txt` ([INDEPENDENT_VERIFICATION.md](docs/INDEPENDENT_VERIFICATION.md)). A five-minute path: [FOR_REVIEWERS.md](docs/FOR_REVIEWERS.md).
 
@@ -313,7 +313,7 @@ python -m tools pipeline                 # all of that plus coverage, bench, his
 python infra/regtest/run_regtest.py      # private regtest chain in Docker, about 3 min
 ```
 
-- Expected results: <!--n:tests_passed-->2428<!--/n--> passed, <!--n:tests_skipped-->2<!--/n--> skipped (an optional QR decode test that needs `pyzbar`, and the packaging test that installs into a fresh venv from the network, opt-in with `ASHYQ_PACKAGING_VENV=1`) when the browser extra is installed (`pip install playwright` and `python -m playwright install chromium`). A plain install from `requirements-dev.txt` also skips the <!--n:tests_browser-->14<!--/n--> browser tests, one more without `ffmpeg`, the Docker compose test without a working Docker CLI and six tests that need [zip321-kit](https://github.com/waynescript1-ctrl/zip321-kit) and [mor](https://github.com/waynescript1-ctrl/mor) cloned next to this repository, so it shows that many fewer passed (the skip count is lower than the sum: a skipped browser module is one line). A newcomer's measured run on Windows and Ubuntu: [docs/REVIEWER_RUN.md](docs/REVIEWER_RUN.md). The regtest run ends with `REGTEST E2E OK`. On the demo chain `python -m core.audit verify --mock` ends with <!--n:audit_mock-->PASS: 40/40 checks<!--/n-->. Every privacy and security claim has a test that breaks if it stops being true: `tests/test_security_claims.py`, listed in [THREAT_MODEL.md](docs/THREAT_MODEL.md#claims-and-proofs).
+- Expected results: <!--n:tests_passed-->2435<!--/n--> passed, <!--n:tests_skipped-->2<!--/n--> skipped (an optional QR decode test that needs `pyzbar`, and the packaging test that installs into a fresh venv from the network, opt-in with `ASHYQ_PACKAGING_VENV=1`) when the browser extra is installed (`pip install playwright` and `python -m playwright install chromium`). A plain install from `requirements-dev.txt` also skips the <!--n:tests_browser-->14<!--/n--> browser tests, one more without `ffmpeg`, the Docker compose test without a working Docker CLI and seven tests that need [zip321-kit](https://github.com/waynescript1-ctrl/zip321-kit) and [mor](https://github.com/waynescript1-ctrl/mor) cloned next to this repository, so it shows that many fewer passed (the skip count is lower than the sum: a skipped browser module is one line). A newcomer's measured run on Windows and Ubuntu: [docs/REVIEWER_RUN.md](docs/REVIEWER_RUN.md). The regtest run ends with `REGTEST E2E OK`. On the demo chain `python -m core.audit verify --mock` ends with <!--n:audit_mock-->PASS: 40/40 checks<!--/n-->. Every privacy and security claim has a test that breaks if it stops being true: `tests/test_security_claims.py`, listed in [THREAT_MODEL.md](docs/THREAT_MODEL.md#claims-and-proofs).
 
 Speed on one laptop core (<!--n:bench_os-->Windows 11<!--/n-->, Python <!--n:bench_python-->3.13<!--/n-->, `python -m tools bench`): syncing <!--n:bench_rows-->20,000<!--/n--> chain rows takes <!--n:bench_sync_s-->0.24<!--/n--> s. The page is <!--n:page_files-->14<!--/n--> files, <!--n:page_kb-->798<!--/n--> KB, with <!--n:page_third_party-->0<!--/n--> third-party requests. Every number in this README is regenerated by `python -m tools numbers`, and a test fails when one drifts. A command per claim: [docs/VERIFY.md](docs/VERIFY.md).
 
@@ -359,6 +359,27 @@ The code, tests and documentation in this repository were written with an AI cod
 Runtime: FastAPI and Starlette (MIT, BSD-3-Clause), uvicorn (BSD-3-Clause), pydantic (MIT), qrcode and Pillow (BSD, MIT-CMU), aiogram (MIT), aiohttp and multidict (Apache-2.0); tests: pytest and httpx (MIT, BSD-3-Clause). The BIP-39 English word list (`bot/bip39_english.txt`, from bitcoin/bips) is used only to recognise pasted seed phrases. Fonts Golos Text and Literata: SIL OFL 1.1 (`web/fonts/OFL-*.txt`). zecd (zecrocks) and zebra (MIT / Apache-2.0) run as container images, not vendored. Overpay's inference API is a service under its own terms, no code. Full table: [DETAILS.md](docs/DETAILS.md#third-party-code-and-licenses).
 
 Project license: MIT, see [LICENSE](LICENSE).
+
+## What real funds told us
+
+On 20 Dec 2026 we wrote to about 40 working charitable funds and shelters in Kazakhstan, saying plainly that this
+is a learning project on testnet. Four answered; **none wants to accept ZEC**, and most declined. The reasons:
+the law of Kazakhstan on digital assets and the risk to a fund's bank accounts; the fund, not donors, decides
+what money is spent on; they already publish receipts and bank statements. Funds are not named and not quoted.
+
+What we changed: for Kazakhstan the main path is now **tenge in the bank, Zcash only for the seal of the spending
+report** (the seal of a spend record is step 5 of the full path, tx `a3f14616…`, block 4765291); report mode by
+default with voting as a fund's option, and donor wishes instead of votes (in work as a separate change). Our
+reading of the law, each objection with our answer and where to check it: [docs/FEEDBACK.md](docs/FEEDBACK.md).
+
+## Where to grow: the project and Zcash
+
+1. **Now:** `python -m tools path --full` (5 PASS, 1 FAIL, 2 NOT CHECKED) and `python -m tools verify-all --offline` check what is claimed.
+2. **1 to 3 months:** tenge and seal for funds in Kazakhstan: bank statement, one spend record per payment, one Mör seal per month, a check button per line for donors; a testnet pilot with one fund (none has agreed yet).
+3. **3 to 6 months:** the regulated path: a platform licensed in the AIFC, ZEC only on the side of donors abroad, the fund paid in tenge; only after a written legal opinion.
+4. **6 to 12 months:** for Zcash: ZIP 321 checking, report sealing, FROST payout authorization and the anonymous vote as libraries; a read-only "fund report" view in wallets from a published viewing key; seal memos recognised by wallets; the fund memo draft opened on the forum.
+
+Metrics with numbers, and the risks we have not solved (no demand yet, the law, who pays the seal's fee): [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## What's next
 
