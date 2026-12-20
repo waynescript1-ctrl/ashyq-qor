@@ -75,16 +75,26 @@ R1 1e63ffdf531a1f3d2fef9c7240365c47eb907a6dc3e687ce5e09bfe4309384c1 block 476515
 R2 49bd146a4414f063907002a9b89413215bc4f0283bdcfc1d6fa1148db16274f0 block 4765160: no  honest ballot                                        -> counted
 R2 80b487bd1cc47ed3a57de1778bae486b3171a7ad8aa2c87a34b969e3c699ff0f block 4765165: no  honest ballot                                        -> counted
 R2 6d294dd431b4c413c01bc8aa73f8d0b37f8d77102468d6267a8938b7052b7d22 block 4765169: no  honest ballot                                        -> counted
+R2 3daf89b04dc7d9fe8033204d4a5444a8e57cd669bc7ebc594101e1237405b61c block 4765184: yes honest ballot                                        -> counted
+R2 ea14ce0caad24b6eceffd57ee7e810715d8f98b6be3b738ae4790410401231cf block 4765189: no  attack: a counted token again, other choice          -> double_vote
+R2 22d112473536e18b595801e364433697a69c2b337d5a69fa48d64409c91b09a5 block 4765195: no  honest ballot                                        -> counted
+R2 6499abcdc7bc3f530ec298f99919d505a8714cef130d1be27a8033a68ed84671 block 4765203: yes honest ballot                                        -> counted
+R2 54e9ab864a9f70f249f0af79cd1b10c312e72357196d45e90de07be115bfc866 block 4765207: no  honest ballot                                        -> counted
+R2 04467716c149dc178794bbb30245af7b9df7779e11d19b9842c4924eeb8818d5 block 4765211: no  attack: a valid round-1 token presented in round 2   -> bad_signature
+R2 e298e750bbb7fb919d903295c4eed536ae608ed3462152881151fcb033fd010d block 4765245: no  honest ballot                                        -> counted
+R2 9acf47ab8fb3edb420982d8f6e029c27490b66cc54cfae867aeee5e4d274a7b2 block 4765256: yes honest ballot                                        -> counted
+R2 ec0dd0b4b085b18d7f657ce1a5789173599f4f5028128a96a8fce73471c7778e block 4765261: yes honest ballot                                        -> counted
+R2 9586b2a4546c57a5b5842e60ba3d066c6beea9edeb581daf9c0cb03705490999 block 4765309: yes attack: valid token after the deadline               -> late
 
-== export: python -m core.audit export --zecd (the watch-only wallet), tip 4765176, rows sha256 73b351c8016e9f49fe966cb1302af8a9c895d70445dede57ced45d1864b22b69
+== export: python -m core.audit export --zecd (the watch-only wallet), tip 4765310, rows sha256 9b8cdd526d06f94fe4298444e7dd5d5ab158e39a82d557b7d39110038dac9d4d
 
 $ python -m tools anonvote page --check
 docs\club\anon.json: up to date
 
 $ python -m tools retally anon
-Separate recount of the anonymous rounds (block 4765176), recomputed / published:
+Separate recount of the anonymous rounds (block 4765310), recomputed / published:
   PASS  export rows: rows_sha256 recomputed
-  PASS  as of block: 4765176 / 4765176
+  PASS  as of block: 4765310 / 4765310
   PASS  R1 key sha256: 670fae0f496df135
   PASS  R1 issuance log (keys open codes, codes paid dues, before the window, no key shown twice): 10 tokens
   PASS  R1 tokens issued: 10 / 10
@@ -97,11 +107,11 @@ Separate recount of the anonymous rounds (block 4765176), recomputed / published
   PASS  R2 key sha256: 4b95ed0ae6f7af68
   PASS  R2 issuance log (keys open codes, codes paid dues, before the window, no key shown twice): 10 tokens
   PASS  R2 tokens issued: 10 / 10
-  PASS  R2 counted ballots: 3 / 3
-  PASS  P11 yes: 0 / 0
-  PASS  P11 no: 3 / 3
+  PASS  R2 counted ballots: 10 / 10
+  PASS  P11 yes: 4 / 4
+  PASS  P11 no: 6 / 6
   PASS  P11 abstain: 0 / 0
-  PASS  P11 status: open / open
+  PASS  P11 status: rejected / rejected
   PASS  P11 text with key and window pinned: True / True
-  PASS  status of every ballot: 18 / 18 ballots: bad_signature 2, counted 12, double_vote 1, late 1, malformed 1, too_early 1
+  PASS  status of every ballot: 28 / 28 ballots: bad_signature 3, counted 19, double_vote 2, late 2, malformed 1, too_early 1
 RETALLY ANON PASS 21/21

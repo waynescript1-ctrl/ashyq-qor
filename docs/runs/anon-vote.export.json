@@ -1345,9 +1345,152 @@
    "pool": "ironwood",
    "seen_at": "2026-12-20T07:55:22+00:00",
    "txid": "6d294dd431b4c413c01bc8aa73f8d0b37f8d77102468d6267a8938b7052b7d22"
+  },
+  {
+   "amount_zat": 10000,
+   "block_height": 4765184,
+   "direction": "in",
+   "memo_raw": "AQ1|klub-anon|AVOTE|R2|P11|yes|A9FPaDVzylGObZ1_luFgbaZ8Sxo7-oIttwy5yiv-qZ6vzlNLZVFmD4jcuBreqfhLijzn_PywXgbYZGo2R59Xbw|QI91d6V5eO9ur7Pf2aNpaALay20WIGS-PvHDZ0fxW5AVU6H--Z9W7hhp7Qgcs8Ph_BPfmaq4WgxczHB0qPPMPRs2JXaV_qe__Yukg57Pq1q0Q2E5HocRAMtVvbdvgLNpHlCCwP9btqNRCzR5Kv6Sz5u3LZCeE9r8d-PyX4RKZ49kV_pF-QAUHODyjioAQT2vJNL5KZih7TU3EQ_U2X6UVjgmxyy8UZB5MYf0gIw1EXUyyuFOdDQOXm3lsA_En9Ka44OMzH7V0CQ6dLBMHiprh3IZzna528c-sihoLBpsyEY66wOdu6_2ssqpXYNp5pQnwf0h7_LQXCJ6PIdaUqviTA",
+   "pool": "ironwood",
+   "seen_at": "2026-12-20T08:01:24+00:00",
+   "txid": "3daf89b04dc7d9fe8033204d4a5444a8e57cd669bc7ebc594101e1237405b61c"
+  },
+  {
+   "amount_zat": 10000,
+   "block_height": 4765189,
+   "direction": "in",
+   "memo_raw": "AQ1|klub-anon|AVOTE|R2|P11|no|A9FPaDVzylGObZ1_luFgbaZ8Sxo7-oIttwy5yiv-qZ6vzlNLZVFmD4jcuBreqfhLijzn_PywXgbYZGo2R59Xbw|QI91d6V5eO9ur7Pf2aNpaALay20WIGS-PvHDZ0fxW5AVU6H--Z9W7hhp7Qgcs8Ph_BPfmaq4WgxczHB0qPPMPRs2JXaV_qe__Yukg57Pq1q0Q2E5HocRAMtVvbdvgLNpHlCCwP9btqNRCzR5Kv6Sz5u3LZCeE9r8d-PyX4RKZ49kV_pF-QAUHODyjioAQT2vJNL5KZih7TU3EQ_U2X6UVjgmxyy8UZB5MYf0gIw1EXUyyuFOdDQOXm3lsA_En9Ka44OMzH7V0CQ6dLBMHiprh3IZzna528c-sihoLBpsyEY66wOdu6_2ssqpXYNp5pQnwf0h7_LQXCJ6PIdaUqviTA",
+   "pool": "ironwood",
+   "seen_at": "2026-12-20T08:04:08+00:00",
+   "txid": "ea14ce0caad24b6eceffd57ee7e810715d8f98b6be3b738ae4790410401231cf"
+  },
+  {
+   "amount_zat": 10000,
+   "block_height": 4765195,
+   "direction": "in",
+   "memo_raw": "AQ1|klub-anon|AVOTE|R2|P11|no|GjWw_jJ6OMsxDAe_pdUvITQm9DPfRkCu8Np76gxgo_wR4y55zj0tcgSZNJJezS4vx8Q0BY9KzRR0YzX-vCwagw|HMSh_dPo7sYfSnNr1tW5jFFcsJixIg6_PZgUPMjcwk2i_GSeX8z-H-tJaXZCid3kuZEX8JeY6f08jTQXhx7-BBMTU7YggFmtKWnGpPLF-GC6uu_wPIxvC9OY7i7sVlef5Th-6nXJp_lWKmDub2GgVMSuEZBMLDQAJ1oDqQqzi9hCruP-D4gW-zvbt1U9td9ihfIsD6Gw_vSbA9csbUnzt-GE_BeOFhRDSS4kdTV85411p4_sYFRmgbTIuNCN22fZrkYN7GR6k6fi2wDY5S-dltmjiHvaPbh_JAZIP2pnh3HFIAxETrJids238Zz8tJPIO2dTS_XK9xK7T1Ne6Dw-sw",
+   "pool": "ironwood",
+   "seen_at": "2026-12-20T08:05:02+00:00",
+   "txid": "22d112473536e18b595801e364433697a69c2b337d5a69fa48d64409c91b09a5"
+  },
+  {
+   "amount_zat": 10000,
+   "block_height": 4765203,
+   "direction": "in",
+   "memo_raw": "AQ1|klub-anon|AVOTE|R2|P11|yes|RSm1-RXLl937BAzoPRj-kKxP4XYcWY79Ik94vrr5Zu6XKZ5BVqXGru4WN4FUZQq4Em-SgKDxRg3LDSfoUbwIcA|r6AqOOXBgMsJyKbeNa_rEM20i98pTzCUBqIjh-YVSsplp1uNQaoHr90uGoOdigTkbioKxYQpmBzg7jECHtnq7ZYA-o7jVeeJb2-TYw5nr5_USQ78ZPt9tQ5R5qI3-xqQX7CzZBcU3Ui0TFRDD1afA7t5x-4gI8xSMmctXk4-0WHIjMtNVkypm6jxLiCulClbUPPTdGOUrU95VX1jIvihDyac7GGbfdBswZDEPDVwO5JILH4K3pRQIDTjV2Mfw191DBRCFJp785U0UyKj59wcpmJoUKPdHtcXI72qa1Eoc9TP6yA7pG01WWXe85dymBMF3RJwLimPcRfxor-97NyXRw",
+   "pool": "ironwood",
+   "seen_at": "2026-12-20T08:07:51+00:00",
+   "txid": "6499abcdc7bc3f530ec298f99919d505a8714cef130d1be27a8033a68ed84671"
+  },
+  {
+   "amount_zat": 10000,
+   "block_height": 4765207,
+   "direction": "in",
+   "memo_raw": "AQ1|klub-anon|AVOTE|R2|P11|no|m-gaRhOyE3opvBDOIw2Pue7P57tLbxSDGPWP2CU88lqR72Zz51j7_Lex8kaFD-hJhZk4TvidQBfrtaYVh3nqqA|XkvMzBmOfiLx-G-dLgVyHXW0YFDeH9I3BmxPzvpjLim4WStdFdNUTwiXn4LKBD7YdKTEeGuwu_MGM7j7qoRIlIVJUMKKIyx9NwWaJo7Yk2ICSBeICgoepgNoRkA6MDZVeQb_wGCCBCeZJ-if8FyzcxRBwmu9YVGMLvSseulbQW4pEw23M5qaQSyIRE_l8_KQOuZv5lQPxJ9Y8YNNSOjliSC3HvYM4MUNPFe12z_ba7KE1qBPisfh857IEmZTXVo0mVTPcMyfugY_SS2-8eMFltfEBfnjqmAwxY6XmDSU2UqCKaWX4aR_8PcUJ9e9ZNneTFXjKMJFQy54BKdkmWUfMQ",
+   "pool": "ironwood",
+   "seen_at": "2026-12-20T08:10:10+00:00",
+   "txid": "54e9ab864a9f70f249f0af79cd1b10c312e72357196d45e90de07be115bfc866"
+  },
+  {
+   "amount_zat": 10000,
+   "block_height": 4765211,
+   "direction": "in",
+   "memo_raw": "AQ1|klub-anon|AVOTE|R2|P11|no|5tscpwl7JZFgGjzuQH6CanVZL63fQBGUSr9FmxUmIIcEJsFFgCHp2a0nMudMo-U5-2Oc4hk6qPHn6ILHUDBptw|Yl1bq931byTZUuiFYeOihe_30ps7V2p_cHuRxtizTWGTo1Sx4NNovABsXnPv3jn9ZBNVF-t8B7eTWQCAY2dzLP1DWB4lYWjwgxEs01KfvwfI-eAl1x2F9XgN22JJtdZJlUncRmkhKV5Esu3jE0v74P9sSdP9NuLQPtmkE4aUtXdoCgmkAmYebDHyaaf3plJ_trnmli3BMau3zeNPYD7vZaAEWTyuTfUIdhsDgHPWytl9Bafrva_S33m7p3REJivAcUG35yQ879bbEoea62InQto-KqH7GRlwItrnxqtJMp8wc6aer1s5Q9cBkJA9tOHN0248xgPM8VJiaxgPUOmNJg",
+   "pool": "ironwood",
+   "seen_at": "2026-12-20T08:12:36+00:00",
+   "txid": "04467716c149dc178794bbb30245af7b9df7779e11d19b9842c4924eeb8818d5"
+  },
+  {
+   "amount_zat": 10000,
+   "block_height": 4765245,
+   "direction": "in",
+   "memo_raw": "AQ1|klub-anon|AVOTE|R2|P11|no|ZD1ADuCv52Cn4PXfA4LEn35inLhkXWuDHb5XJC9fqAjelDe-eAYeRPa3cKdXZkifvvYgSseX07bXqpM4gENDOA|kIx-hJBf4SirmROJtPwo1vcrPFmN3c6obnDjXQ-7utr342OSECQv0bs6JSG5eI7ab6jYbk7s-GWc8UR0oxj4KQcP2ugly6O21PmjkpKSYszYnSNvgdM_XZ5cIdARnDqoO5vZklK8kFmMIbnTC6WZbrra0CP2ohoYdHSpEVG5-yUTfDkTq8opLqmY0d0uhYvVvh-BDrkKfqWrtUUVHIc85oJXpeksQ-G5xYe9_mfPVT6FEQPuNAGb5WQwti7G9EublHt9Z6fNvDf_t3TCsWegy5rz9g6H9VSg8G0Fhl3DKEJinwR-V1jqmS4x5N6YcmDEMRv4SNshM6Md-Mg-GXp0wA",
+   "pool": "ironwood",
+   "seen_at": "2026-12-20T08:23:17+00:00",
+   "txid": "e298e750bbb7fb919d903295c4eed536ae608ed3462152881151fcb033fd010d"
+  },
+  {
+   "amount_zat": 10000,
+   "block_height": 4765256,
+   "direction": "in",
+   "memo_raw": "AQ1|klub-anon|AVOTE|R2|P11|yes|O4oPkNAMk55tJrcaD6YWGLy3NeWQpaTS8CqQ22u-6ONygi_mg9KS7OykU4s4YPdRLtKg_2KaVhlvOaMRTevRHw|6YkQHEvl8VWqRj3oLTqjqmbsvl6HPErWGqzso_zXAOf6K4BEKmbEVuOSxzd0z28fbtV4B0yJjhQns_78iBnvqSu-mhcZzUzcX8UEkwpU96XmQ7xvHAOrWh2n91tS72-o7fWAm31WRUwhHlwRviKQrVDErrbxgOOnoca14L6YjsGbFqpQDyRKAcheiKrwRb-xQDLpj77WRvKzP1AArqTwca5c0BWL4MWyhiF20bH_oGSZaCI4KWomXNbW3y4vPV3d95pmF4arawXblmdCC04tPh-V33II2AT_I3GJ3IE4AKjH6prp7Nf8PF2ilnIFJp4KRdc2NSKYisOs5x28OaCi8Q",
+   "pool": "ironwood",
+   "seen_at": "2026-12-20T08:26:08+00:00",
+   "txid": "9acf47ab8fb3edb420982d8f6e029c27490b66cc54cfae867aeee5e4d274a7b2"
+  },
+  {
+   "amount_zat": 10000,
+   "block_height": 4765261,
+   "direction": "in",
+   "memo_raw": "AQ1|klub-anon|AVOTE|R2|P11|yes|90Plp1XQaw04uwB9GPYwE2Wj-bizL5tHv3UuX31ZmPYVgy3GDZLcSm7Kk5XHr3m5mY8tjiBq72Fj4YwA7cDqmA|Ii0__6b8X-3FZakmxNbEai-pC9A7Hdeu2ORHJzzieJ0_n9tG6r7Ge5hDvEEzxgALzBt1_8dK8CdIzB-ABJW4cwGeGGIHDZHhV2AYK-dBXcXKruocFatTt7UE-5GulmeuXAmuY9eF5xV-CopvI59H0yGtYwMsT9XDfzHgwjAFrKJ8HfDMyV6uLia_q1UetOHj0QOt83AT9GHbpVWDd-RvsNHnahWJSNWeLLpSv7YAfAs9_Hkgo-FxCczilpz76CqKYooOF1fCQygZ_lz2StUT7fKQsVpz0UdqjvZO6v8cSRdNbHHJK3evIoK559OQC0D0TrQ7UTro8tahL-HpHCOQXw",
+   "pool": "ironwood",
+   "seen_at": "2026-12-20T08:30:33+00:00",
+   "txid": "ec0dd0b4b085b18d7f657ce1a5789173599f4f5028128a96a8fce73471c7778e"
+  },
+  {
+   "amount_zat": 400000,
+   "block_height": 4765297,
+   "direction": "in",
+   "memo_raw": "AQ1|paws-wishes|EED4EQ0J|#med for the cats",
+   "pool": "ironwood",
+   "seen_at": "2026-12-20T08:48:55+00:00",
+   "txid": "880d8c2ecc2d52b4c5def28322ce6de659d365c0b8f698aad19e38fd5913f77e"
+  },
+  {
+   "amount_zat": 300000,
+   "block_height": 4765298,
+   "direction": "in",
+   "memo_raw": "AQ1|paws-wishes|1ETRJT7N|#food",
+   "pool": "ironwood",
+   "seen_at": "2026-12-20T08:50:11+00:00",
+   "txid": "73ed88bab623e44ab6e6267b82f7c3955b9739a5a61328abe2874abe5662d5b0"
+  },
+  {
+   "amount_zat": 200000,
+   "block_height": 4765301,
+   "direction": "in",
+   "memo_raw": "AQ1|paws-wishes|YV480K60|#med spasibo",
+   "pool": "ironwood",
+   "seen_at": "2026-12-20T08:51:42+00:00",
+   "txid": "f1757c10b8c0dcbc7e4efa9e1c8eff6724a6343e7fce68a51410fadd9bc19884"
+  },
+  {
+   "amount_zat": 100000,
+   "block_height": 4765304,
+   "direction": "in",
+   "memo_raw": "AQ1|paws-wishes|K8DSDQCS|no preference",
+   "pool": "ironwood",
+   "seen_at": "2026-12-20T08:52:27+00:00",
+   "txid": "38fd773bce954ceaf350946c86475e62d88135118e9b75a8c224320af5832fe7"
+  },
+  {
+   "amount_zat": 100000,
+   "block_height": 4765306,
+   "direction": "in",
+   "memo_raw": "AQ1|paws-wishes|2XA6CVKB|#med",
+   "pool": "ironwood",
+   "seen_at": "2026-12-20T08:53:27+00:00",
+   "txid": "99129151a10c8b79ce2a0bd2a5980e24f3f914995aa5e57e81db96501f1ea31b"
+  },
+  {
+   "amount_zat": 10000,
+   "block_height": 4765309,
+   "direction": "in",
+   "memo_raw": "AQ1|klub-anon|AVOTE|R2|P11|yes|m-gaRhOyE3opvBDOIw2Pue7P57tLbxSDGPWP2CU88lqR72Zz51j7_Lex8kaFD-hJhZk4TvidQBfrtaYVh3nqqA|XkvMzBmOfiLx-G-dLgVyHXW0YFDeH9I3BmxPzvpjLim4WStdFdNUTwiXn4LKBD7YdKTEeGuwu_MGM7j7qoRIlIVJUMKKIyx9NwWaJo7Yk2ICSBeICgoepgNoRkA6MDZVeQb_wGCCBCeZJ-if8FyzcxRBwmu9YVGMLvSseulbQW4pEw23M5qaQSyIRE_l8_KQOuZv5lQPxJ9Y8YNNSOjliSC3HvYM4MUNPFe12z_ba7KE1qBPisfh857IEmZTXVo0mVTPcMyfugY_SS2-8eMFltfEBfnjqmAwxY6XmDSU2UqCKaWX4aR_8PcUJ9e9ZNneTFXjKMJFQy54BKdkmWUfMQ",
+   "pool": "ironwood",
+   "seen_at": "2026-12-20T08:54:10+00:00",
+   "txid": "9586b2a4546c57a5b5842e60ba3d066c6beea9edeb581daf9c0cb03705490999"
+  },
+  {
+   "amount_zat": 310000,
+   "block_height": null,
+   "direction": "out",
+   "memo_raw": "AQ1|paws-wishes|OUT|#med vet pharmacy: antibiotics, receipt 0412",
+   "seen_at": "2026-12-20T08:54:26+00:00",
+   "txid": "dc279bd6355fd036ec7122a37f0d262fcd52de84710c5d2c28b252154649e19f"
   }
  ],
- "rows_sha256": "73b351c8016e9f49fe966cb1302af8a9c895d70445dede57ced45d1864b22b69",
+ "rows_sha256": "9b8cdd526d06f94fe4298444e7dd5d5ab158e39a82d557b7d39110038dac9d4d",
  "slugs": [
   "auyl-mektep",
   "baspana-almaty",
@@ -1357,5 +1500,5 @@
   "oqu-zaly-r4",
   "sport-zaly-r5"
  ],
- "tip_height": 4765176
+ "tip_height": 4765310
 }

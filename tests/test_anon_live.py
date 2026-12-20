@@ -34,11 +34,11 @@ def test_live_round_numbers():
     for r in PAGE["rounds"]:
         assert r["tokens_issued"] >= r["counted"] and r["flags"] == [] and r["issuance_problems"] == []
         [p] = r["proposals"]
-        assert p["pinned"] is True and p["status"] in ("approved", "rejected", "open")
+        assert p["pinned"] is True and p["status"] in ("approved", "rejected")
         if p["status"] != "open":
             closed += 1
             assert r["counted"] >= 8
-    assert closed >= 1
+    assert closed == 2
     keys = {r["key_id"] for r in PAGE["rounds"]}
     assert len(keys) == 2  # one issuer key per round
     kinds = {k for k, v in PAGE["rejected"].items() if v}

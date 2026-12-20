@@ -6,8 +6,8 @@
  "doc": "docs/ANON_VOTE.md",
  "fund_file": "anon-vote.fund.json",
  "export_file": "anon-vote.export.json",
- "as_of": 4765176,
- "rows_sha256": "73b351c8016e9f49fe966cb1302af8a9c895d70445dede57ced45d1864b22b69",
+ "as_of": 4765310,
+ "rows_sha256": "9b8cdd526d06f94fe4298444e7dd5d5ab158e39a82d557b7d39110038dac9d4d",
  "explorer": "https://testnet.cipherscan.app/tx/{txid}",
  "club": {
   "title_kk": "Студенттік клуб: жасырын дауыс",
@@ -95,15 +95,15 @@
    "tokens_issued": 10,
    "members_issued": 10,
    "issued_sha256": "50285f9236ed0e99657c1bb349988782c5bdb7cad408abab64b4c69a4f83d98c",
-   "counted": 3,
+   "counted": 10,
    "flags": [],
    "proposals": [
     {
      "id": 11,
-     "yes": 0,
-     "no": 3,
+     "yes": 4,
+     "no": 6,
      "abstain": 0,
-     "status": "open",
+     "status": "rejected",
      "deadline_height": 4765305,
      "pinned": true,
      "title_kk": "Клубтың жазғы лагері",
@@ -278,14 +278,104 @@
    "choice": "no",
    "status": "counted",
    "nullifier": "ae32f33a303f5817a3d190f3b721ba4ba44ae80c00d5a058d2c324b30aca695f"
+  },
+  {
+   "txid": "3daf89b04dc7d9fe8033204d4a5444a8e57cd669bc7ebc594101e1237405b61c",
+   "height": 4765184,
+   "round": 2,
+   "proposal": 11,
+   "choice": "yes",
+   "status": "counted",
+   "nullifier": "d09b76a91c14549a991626d3c6b40be778d2bfe2041d7394bafd38830dd8907c"
+  },
+  {
+   "txid": "ea14ce0caad24b6eceffd57ee7e810715d8f98b6be3b738ae4790410401231cf",
+   "height": 4765189,
+   "round": 2,
+   "proposal": 11,
+   "choice": "no",
+   "status": "double_vote",
+   "nullifier": "d09b76a91c14549a991626d3c6b40be778d2bfe2041d7394bafd38830dd8907c"
+  },
+  {
+   "txid": "22d112473536e18b595801e364433697a69c2b337d5a69fa48d64409c91b09a5",
+   "height": 4765195,
+   "round": 2,
+   "proposal": 11,
+   "choice": "no",
+   "status": "counted",
+   "nullifier": "62b3f065edc6e98f31d9f2b13f316bbcd8c56c6e898d62e050fa76b0d4a6c923"
+  },
+  {
+   "txid": "6499abcdc7bc3f530ec298f99919d505a8714cef130d1be27a8033a68ed84671",
+   "height": 4765203,
+   "round": 2,
+   "proposal": 11,
+   "choice": "yes",
+   "status": "counted",
+   "nullifier": "8b04302e779b14508c42babe0b58a80ff0b8716fcd9a48070dfb6af7a9a06100"
+  },
+  {
+   "txid": "54e9ab864a9f70f249f0af79cd1b10c312e72357196d45e90de07be115bfc866",
+   "height": 4765207,
+   "round": 2,
+   "proposal": 11,
+   "choice": "no",
+   "status": "counted",
+   "nullifier": "9e055380e9ce788da2bd7e66b44ddc5634c9a939a333a57fcf4fc02ce2518c9a"
+  },
+  {
+   "txid": "04467716c149dc178794bbb30245af7b9df7779e11d19b9842c4924eeb8818d5",
+   "height": 4765211,
+   "round": 2,
+   "proposal": 11,
+   "choice": "no",
+   "status": "bad_signature",
+   "nullifier": "71b91ad4d4440ec7995803d994fa7d97d8a74f0c852d360470f29c163c3b8924"
+  },
+  {
+   "txid": "e298e750bbb7fb919d903295c4eed536ae608ed3462152881151fcb033fd010d",
+   "height": 4765245,
+   "round": 2,
+   "proposal": 11,
+   "choice": "no",
+   "status": "counted",
+   "nullifier": "063413b7df83c0a0a2bda8416ffe2deadcf662a12e56e3ddbea047b7c358db41"
+  },
+  {
+   "txid": "9acf47ab8fb3edb420982d8f6e029c27490b66cc54cfae867aeee5e4d274a7b2",
+   "height": 4765256,
+   "round": 2,
+   "proposal": 11,
+   "choice": "yes",
+   "status": "counted",
+   "nullifier": "11b32844285973a524f6af5d090ee9b5f928614bfd3f9ee76f705ae0e34c2270"
+  },
+  {
+   "txid": "ec0dd0b4b085b18d7f657ce1a5789173599f4f5028128a96a8fce73471c7778e",
+   "height": 4765261,
+   "round": 2,
+   "proposal": 11,
+   "choice": "yes",
+   "status": "counted",
+   "nullifier": "5fbadb5e49392ae0f321fe428671be5622ad0b223ac8960c33ccecd89140821f"
+  },
+  {
+   "txid": "9586b2a4546c57a5b5842e60ba3d066c6beea9edeb581daf9c0cb03705490999",
+   "height": 4765309,
+   "round": 2,
+   "proposal": 11,
+   "choice": "yes",
+   "status": "late",
+   "nullifier": "9e055380e9ce788da2bd7e66b44ddc5634c9a939a333a57fcf4fc02ce2518c9a"
   }
  ],
  "rejected": {
-  "double_vote": 1,
+  "double_vote": 2,
   "conflict": 0,
-  "bad_signature": 2,
+  "bad_signature": 3,
   "too_early": 1,
-  "late": 1,
+  "late": 2,
   "unknown_round": 0,
   "wrong_proposal": 0,
   "malformed": 1

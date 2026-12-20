@@ -28,12 +28,12 @@ Statuses of a ballot: `counted`, `double_vote` (the token's nullifier already co
 
 ## The live rounds on testnet (20 Dec 2026)
 
-Two rounds on Zcash testnet with the project's own wallets (the fund `fund2`, its watch-only twin that holds only the published viewing key [infra/fund2.ufvk.txt](../infra/fund2.ufvk.txt), and the shared donor wallet), 20 Dec 2026, export at block 4765176. Ten members (ten donor codes, `M1` to `M10`) paid 0.001 TAZ dues each to the campaign `klub-anon`; each got one token per round from that round's own issuer key.
+Two rounds on Zcash testnet with the project's own wallets (the fund `fund2`, its watch-only twin that holds only the published viewing key [infra/fund2.ufvk.txt](../infra/fund2.ufvk.txt), and the shared donor wallet), 20 Dec 2026, export at block 4765310. Ten members (ten donor codes, `M1` to `M10`) paid 0.001 TAZ dues each to the campaign `klub-anon`; each got one token per round from that round's own issuer key.
 
-- **R1**: issuer key sha256 `670fae0f496df135…`, 10 tokens to 10 members, ballots count from block 4765083 to 4765152; 9 counted; P10 'A 3D printer for the club': yes 6, no 3 -> **approved**.
-- **R2**: issuer key sha256 `4b95ed0ae6f7af68…`, 10 tokens to 10 members, ballots count from block 4765156 to 4765305; 3 counted; P11 'The club's summer camp': yes 0, no 3 -> **open**.
+- **R1**: issuer key sha256 `670fae0f496df135…`, 10 tokens to 10 members, ballots counted from block 4765083 to 4765152; 9 counted; P10 'A 3D printer for the club': yes 6, no 3 -> **approved**.
+- **R2**: issuer key sha256 `4b95ed0ae6f7af68…`, 10 tokens to 10 members, ballots counted from block 4765156 to 4765305; 10 counted; P11 'The club's summer camp': yes 4, no 6 -> **rejected**.
 
-In all: **12 counted ballots, 6 rejected attempts** (`double_vote` 1, `bad_signature` 2, `too_early` 1, `late` 1, `malformed` 1), every one a transaction below. The ballots were sent at heights drawn by `send_height` inside each window (round 1's last ones closer together than drawn: the shared donor wallet holds its change for a few blocks after each send). Which ballot is whose is not recorded anywhere in the repository; the members' list and the ballot list share no field.
+In all: **19 counted ballots, 9 rejected attempts** (`double_vote` 2, `bad_signature` 3, `too_early` 1, `late` 2, `malformed` 1), every one a transaction below. The ballots were sent at heights drawn by `send_height` inside each window (round 1's last ones closer together than drawn, because the shared donor wallet holds its change for a few blocks after each send; round 2's at the drawn heights). In round 2 a second ballot with a counted token and a valid round-1 token were refused too (`double_vote`, `bad_signature`: the round id is inside the signed message). Which ballot is whose is not recorded anywhere in the repository; the members' list and the ballot list share no field.
 
 Record of every step, the issuance logs and the two commands' output: [runs/anon-vote-2026-12-20.txt](runs/anon-vote-2026-12-20.txt). Export: [runs/anon-vote.export.json](runs/anon-vote.export.json) (`python -m core.audit export --zecd` from the watch-only wallet); fund file with both rounds and their issuance logs: [runs/anon-vote.fund.json](runs/anon-vote.fund.json); the page's data: [club/anon.json](club/anon.json).
 
@@ -75,6 +75,16 @@ python -m core.audit verify --from-export docs/runs/anon-vote.export.json --requ
 | 28 | R2 | ballot | [`49bd146a4414f063…`](https://testnet.cipherscan.app/tx/49bd146a4414f063907002a9b89413215bc4f0283bdcfc1d6fa1148db16274f0) | 4765160 | no | `counted` |
 | 29 | R2 | ballot | [`80b487bd1cc47ed3…`](https://testnet.cipherscan.app/tx/80b487bd1cc47ed3a57de1778bae486b3171a7ad8aa2c87a34b969e3c699ff0f) | 4765165 | no | `counted` |
 | 30 | R2 | ballot | [`6d294dd431b4c413…`](https://testnet.cipherscan.app/tx/6d294dd431b4c413c01bc8aa73f8d0b37f8d77102468d6267a8938b7052b7d22) | 4765169 | no | `counted` |
+| 31 | R2 | ballot | [`3daf89b04dc7d9fe…`](https://testnet.cipherscan.app/tx/3daf89b04dc7d9fe8033204d4a5444a8e57cd669bc7ebc594101e1237405b61c) | 4765184 | yes | `counted` |
+| 32 | R2 | **attack**: a counted token again, other choice | [`ea14ce0caad24b6e…`](https://testnet.cipherscan.app/tx/ea14ce0caad24b6eceffd57ee7e810715d8f98b6be3b738ae4790410401231cf) | 4765189 | no | `double_vote` |
+| 33 | R2 | ballot | [`22d112473536e18b…`](https://testnet.cipherscan.app/tx/22d112473536e18b595801e364433697a69c2b337d5a69fa48d64409c91b09a5) | 4765195 | no | `counted` |
+| 34 | R2 | ballot | [`6499abcdc7bc3f53…`](https://testnet.cipherscan.app/tx/6499abcdc7bc3f530ec298f99919d505a8714cef130d1be27a8033a68ed84671) | 4765203 | yes | `counted` |
+| 35 | R2 | ballot | [`54e9ab864a9f70f2…`](https://testnet.cipherscan.app/tx/54e9ab864a9f70f249f0af79cd1b10c312e72357196d45e90de07be115bfc866) | 4765207 | no | `counted` |
+| 36 | R2 | **attack**: a valid round-1 token in round 2 | [`04467716c149dc17…`](https://testnet.cipherscan.app/tx/04467716c149dc178794bbb30245af7b9df7779e11d19b9842c4924eeb8818d5) | 4765211 | no | `bad_signature` |
+| 37 | R2 | ballot | [`e298e750bbb7fb91…`](https://testnet.cipherscan.app/tx/e298e750bbb7fb919d903295c4eed536ae608ed3462152881151fcb033fd010d) | 4765245 | no | `counted` |
+| 38 | R2 | ballot | [`9acf47ab8fb3edb4…`](https://testnet.cipherscan.app/tx/9acf47ab8fb3edb420982d8f6e029c27490b66cc54cfae867aeee5e4d274a7b2) | 4765256 | yes | `counted` |
+| 39 | R2 | ballot | [`ec0dd0b4b085b18d…`](https://testnet.cipherscan.app/tx/ec0dd0b4b085b18d7f657ce1a5789173599f4f5028128a96a8fce73471c7778e) | 4765261 | yes | `counted` |
+| 40 | R2 | **attack**: valid token after the deadline | [`9586b2a4546c57a5…`](https://testnet.cipherscan.app/tx/9586b2a4546c57a5b5842e60ba3d066c6beea9edeb581daf9c0cb03705490999) | 4765309 | yes | `late` |
 
 Round 2 was set up while round 1 was still open, under its own key. Its tokens were first issued with each member's key at level 1, which round 1's public log had already shown: anyone could have copied it and asked for a token. Before any round-2 ballot those tokens were thrown away and issued again at level 2; `core.anonvote.issue` now refuses a level a published log has shown (`stale_key`), and both recounts flag a key level used twice.
 
@@ -94,7 +104,7 @@ Where they are stronger, plainly: VoteZ proves membership in zero knowledge with
 | **Recount by anyone** | `python -m core.audit verify` from the viewing key | `python -m tools retally anon` (separate code, no project import), with your own wallet: `--ufvk infra/fund2.ufvk.txt` | browser recount from `snapshot.json`, `ballots.json` | two viewing keys after the close, `cli/audit.mjs` |
 | **Weight** | money given (dues) | one token one vote; N tokens per dues unit if the round allows | balance at a snapshot | one apartment one vote |
 | **Result moves money** | yes: payouts must cite an approved proposal | not yet: the spend audit reads the pseudonymous tally only, so a payout of an anonymously approved proposal would be flagged | no | no |
-| **Live on testnet** | runs 2 to 6 | two rounds, 12 counted ballots, 6 rejected attempts, every txid listed | 3 wallets (Path A) | three polls of 4 counted ballots each (their demo-polls record); poll 3: a second vote and a forged ballot rejected inside the window, poll 2: two rejected as late |
+| **Live on testnet** | runs 2 to 6 | two rounds, 19 counted ballots, 9 rejected attempts, every txid listed | 3 wallets (Path A) | three polls of 4 counted ballots each (their demo-polls record); poll 3: a second vote and a forged ballot rejected inside the window, poll 2: two rejected as late |
 
 ### Attacks and what holds
 
