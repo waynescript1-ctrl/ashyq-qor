@@ -18,9 +18,14 @@ def test_committed_spends_are_signed_by_the_group():
 
 
 def test_two_different_signer_pairs():
-    pairs = {tuple(json.loads(p.read_text(encoding="utf-8"))["signers"]) for p in receipts()}
-    assert all(len(s) == 2 for s in pairs)
-    assert len(pairs) == len(receipts()) >= 2  # each spend by a different pair of treasurers
+    by_group: dict[str, list[tuple]] = {}
+    for p in receipts():
+        r = json.loads(p.read_text(encoding="utf-8"))
+        by_group.setdefault(r["group_key_ak"], []).append(tuple(r["signers"]))
+    for pairs in by_group.values():
+        assert all(len(s) == 2 for s in pairs)
+        assert len(set(pairs)) == len(pairs)  # within one group, each spend by a different pair
+    assert any(len(pairs) >= 2 for pairs in by_group.values())
 
 
 @pytest.mark.parametrize("field", ["alpha", "signature", "sighash"])

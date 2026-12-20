@@ -1,0 +1,68 @@
+{
+  "escrow_id": "grant-escrow-1",
+  "network": "testnet",
+  "date": "2026-12-20",
+  "what": "a grant of two milestones (20000 zat each) held in a 2-of-3 FROST safe of the fund, the grantee and an arbiter seat",
+  "seats": {
+    "1": "fund",
+    "2": "grantee",
+    "3": "arbiter"
+  },
+  "group_key_ak": "ce12613ed75ac56a6d87d0b0d2f61d5d89eaec05128d625c286c40aab645c317",
+  "address": "utest1v62evqkpv67qr55urrf5l23h64cqjt5luupmrtl5vn4ystm8tp4n76j7d34h92n9pxtkg9eg2x3n05hd344wjslsyxxv9q6pjglgczd8",
+  "wallet_birthday": 4765933,
+  "arbiter_pool": [
+    "9BYZHHGV",
+    "R7YB4W3J",
+    "GW11N613"
+  ],
+  "arbiter_pool_source": "the reviewer committee of live run 3 (docs/LIVE_RUN_3.md, made with live.py member)",
+  "funding": {
+    "txid": "760d9ec5c5ca067fb0af5682dfa9ab4702f50026f817074b0f2a87b7922af53b",
+    "mined_height": 4765938,
+    "amount_zat": 60000,
+    "from": "the donor wallet (zecd testnet, standing in for the fund)",
+    "memo": "AQ1|grant-escrow-1|ESCROW|2of3 FROST: seat1 fund, seat2 grantee, seat3 arbiter|release: fund+grantee|dispute: arbiter drawn from 9BYZHHGV,R7YB4W3J,GW11N613 by a future block hash"
+  },
+  "payouts": [
+    {
+      "kind": "release",
+      "milestone": "M1",
+      "amount_zat": 20000,
+      "receipt": "frost-spend-testnet-escrow-1.json",
+      "to": "grantee (a fresh address of the donor wallet stands in for the grantee's wallet)"
+    },
+    {
+      "kind": "dispute",
+      "milestone": "M2",
+      "amount_zat": 20000,
+      "receipt": "frost-spend-testnet-escrow-2.json",
+      "to": "refund to the fund (a fresh address of the donor wallet)",
+      "ruling": "refund M2 to the fund, signed by the drawn arbiter and the fund"
+    }
+  ],
+  "dispute": {
+    "milestone": "M2",
+    "milestone_number": 2,
+    "opened_by": "fund (seat 1)",
+    "opened_txid": "1b4c6447df04c38cf65fc64982787f1bc13a67986d7b966568b9e58ec6045484",
+    "opened_height": 4765942,
+    "tip_when_fixed": 4765938,
+    "memo": "AQ1|grant-escrow-1|DISPUTE|M2|opened by seat1 fund|arbiter: 1 of 9BYZHHGV,R7YB4W3J,GW11N613 by the hash of block draw=4765944",
+    "draw_height": 4765944,
+    "block_hash": "00000cb74bb48b97571870003c2daef1efe6abc3f2b67180e71b48525f22fa7a",
+    "draw_rule": "core.draw.draw_reviewers(block_hash, 'grant-escrow-1', 2, pool, k=1): lowest sha256('ashyq-qor/review-draw/1|<hash>|grant-escrow-1|P2|<code>')",
+    "scores": {
+      "R7YB4W3J": "113e5eaa6d608bd65afc0e6339d2128bd699f75cc7a7066c57ea1f4c73ee03b1",
+      "GW11N613": "6e875d4ca7c55b31ea8d978c816da669d8cdb917437c289598b8bda8b89a89f5",
+      "9BYZHHGV": "e7b2baaa5e5ae1639b63f8cb2babe5b242fa7aef88d5b1cc972531e7b61fdf24"
+    },
+    "arbiter": "R7YB4W3J"
+  },
+  "left_in_safe_zat": 16000,
+  "not_proven": [
+    "all three shares were made by one DKG run on one machine and signed there; the arbiter's seat was not handed to the drawn reviewer's own device",
+    "the memos are encrypted on chain; their text here is what the sender wrote, readable by the safe's and the donor's viewing keys, not by the public",
+    "the 1000 zat note sent with the dispute memo is not counted by the safe's wallet (16000 zat left, not 17000); not investigated"
+  ]
+}

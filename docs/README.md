@@ -44,6 +44,8 @@ Start with the [project README](../README.md). Everything below is reference.
 | [ZIP_DRAFT_PUBLIC_FUND_MEMOS.md](ZIP_DRAFT_PUBLIC_FUND_MEMOS.md) | implement the memo format and tally rules, with test vectors |
 | [ASK.md](ASK.md) | ask about Zcash and the fund offline (kk, ru, en), see how it works and its measured accuracy |
 | [FROST.md](FROST.md) | see how 2 of 3 treasurers authorize each payout with FROST (DEMO DATA), the commands, the tests, Konclave compared, and why the on-chain spend is still one key |
+| [ESCROW.md](ESCROW.md) | see a grant milestone held in a 2-of-3 FROST safe (fund, grantee, arbiter seat) on testnet, the arbiter drawn from a future block hash |
+| [COMPARE_ZBOND.md](COMPARE_ZBOND.md) | compare the grant escrow with ZBOND, where the idea comes from |
 | [USABILITY.md](USABILITY.md) | see the plain-words pass with before and after screenshots |
 | [UX_BACKLOG.md](UX_BACKLOG.md) | see the open usability items from a full walk of the demo |
 | [PERFORMANCE.md](PERFORMANCE.md) | see the page's measured first-load time |

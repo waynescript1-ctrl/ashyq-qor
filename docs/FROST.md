@@ -183,6 +183,10 @@ python -m tools frost spend send --to <utest1...> --zat 20000 --signers 2,3
 | `bc032ad96c4bb87867d7f3716bd449542e48ab819f77ffc5775935929cff679b` | 1 and 3 | 4765727 | the 60 000 zat note funded by `7fb17c50803eefd065b256c36501ad41206aee7e6e7f79d92d388711de51e40b` (donor wallet) | 30 000 zat back to the donor wallet | 2 000 zat |
 | `3766a1d628355facdcc2b5d871a2e0b79ee892d240e2f4d42aab4f2ec7f44bbe` | 2 and 3 | 4765730 | the 28 000 zat change of the first | 20 000 zat to the donor wallet | 2 000 zat |
 
+A second, separate 2-of-3 group holds a grant milestone in escrow (fund, grantee, arbiter seat): two more spends,
+one by fund + grantee and one by an arbiter drawn from a future block hash + the fund, [ESCROW.md](ESCROW.md);
+`spend-check` checks them too.
+
 Receipts with the sighash, `alpha` and signature of each spend: [runs/frost-spend-testnet.json](runs/frost-spend-testnet.json),
 [runs/frost-spend-testnet-2.json](runs/frost-spend-testnet-2.json); the mined transactions' bytes next to them
 (`*.rawtx.hex`). Explorer: `https://testnet.cipherscan.app/tx/<txid>`. Tests: `tests/test_frost_spend.py` (a changed

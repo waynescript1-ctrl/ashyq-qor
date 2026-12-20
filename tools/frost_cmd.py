@@ -4,6 +4,8 @@
 signature (docs/runs/frost-spend-testnet*.json and the mined transactions' bytes), offline, no Rust needed.
 ``spend <args>``: runs tools/frost_spend (Rust): keygen | init | sync | send --to ADDR --zat N --signers 1,3 |
 check --receipt F; builds it first with cargo.
+``escrow check|draw|spend``: a grant milestone held in a 2-of-3 FROST safe of fund, grantee and an arbiter seat,
+the arbiter drawn by a future block hash (docs/ESCROW.md).
 
 ``build``: compile the signer in tools/frost (Rust, the Zcash Foundation's FROST crates, pinned Cargo.lock).
 ``demo``: DEMO DATA. Three treasurers run a DKG into a temporary folder (deleted at the end), the ZIP 1016
@@ -92,6 +94,71 @@ def spend(args: list[str]) -> int:
     return subprocess.run([str(exe), *args]).returncode
 
 
+def escrow(args: list[str]) -> int:
+    """``escrow check [--online]``: the committed escrow records (docs/ESCROW.md), offline; ``--online`` also asks
+    zecd (127.0.0.1:18242, ZECD_RPC_PASSWORD or infra/.env) for the draw block's hash.
+    ``escrow draw --hash H [--id E --milestone N --pool A,B,C]``: the arbiter draw, every score printed.
+    ``escrow spend <args>``: tools/frost_spend with ``--dir infra/secrets/frost_escrow`` (seats 1 fund, 2 grantee,
+    3 arbiter), e.g. ``escrow spend send --to ADDR --zat N --signers 1,2``."""
+    from core import escrow as es
+
+    from .report import safe_stdout
+
+    safe_stdout()
+    ap = argparse.ArgumentParser(prog="python -m tools frost escrow", description=escrow.__doc__.split("\n")[0])
+    ap.add_argument("what", choices=("check", "draw", "spend"))
+    ap.add_argument("--online", action="store_true")
+    ap.add_argument("--hash")
+    ap.add_argument("--id", default="grant-escrow-1")
+    ap.add_argument("--milestone", type=int, default=2)
+    ap.add_argument("--pool", default="9BYZHHGV,R7YB4W3J,GW11N613")
+    if args[:1] == ["spend"]:
+        rest = args[1:]
+        if "--dir" not in rest:
+            rest = rest[:1] + ["--dir", str(Path(__file__).resolve().parent.parent / "infra" / "secrets" / "frost_escrow")] + rest[1:]
+        return spend(rest)
+    a = ap.parse_args(args)
+    if a.what == "draw":
+        if not a.hash:
+            print("--hash: the draw block's hash (getblockhash D)")
+            return 2
+        pool = [c.strip() for c in a.pool.split(",") if c.strip()]
+        for i, (code, score) in enumerate(es.draw_table(a.hash, a.id, a.milestone, pool)):
+            print(f"  {'DRAWN' if i == 0 else '     '}  {code}  sha256(\"ashyq-qor/review-draw/1|<hash>|{a.id}|P{a.milestone}|{code}\") = {score}")
+        print(f"arbiter for {a.id} M{a.milestone}: {es.draw_arbiter(a.hash, a.id, a.milestone, pool)}")
+        return 0
+    good, total, lines = es.check_all()
+    for line in lines:
+        print(line)
+    if a.online:
+        import json
+
+        from core.chain_zecd import ZecdError, ZecdRpc
+        from infra.live import NETS, Failed, resolve_password
+
+        try:
+            rpc = ZecdRpc("http://127.0.0.1:18242/", "zec", resolve_password(NETS["testnet"], "donor"), timeout=30)
+        except Failed as e:
+            print(f"  SKIP  --online: {e}")
+            rpc = None
+        for p in es.records() if rpc else []:
+            d = json.loads(p.read_text(encoding="utf-8")).get("dispute")
+            if not d:
+                continue
+            try:
+                node = str(rpc.call("getblockhash", int(d["draw_height"])))
+            except ZecdError as e:
+                print(f"  SKIP  node not reachable: {e}")
+                continue
+            ok = node == d["block_hash"]
+            good += ok
+            total += 1
+            print(f"  {'PASS' if ok else 'FAIL'}  node's hash of block {d['draw_height']} equals the recorded one: {ok}")
+    print(f"{'PASS' if total and good == total else 'FAIL'} {good}/{total} escrow checks "
+          "(release by fund + grantee, dispute by the drawn arbiter + one party)")
+    return 0 if total and good == total else 1
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="python -m tools frost", description=__doc__.split("\n\n")[0])
     argv = list(sys.argv[1:] if argv is None else argv)
@@ -99,7 +166,9 @@ def main(argv: list[str] | None = None) -> int:
         return spend(argv[1:])
     if argv[:1] == ["spend-check"]:
         return spend_check()
-    ap.add_argument("what", choices=("build", "demo", "spend", "spend-check"))
+    if argv[:1] == ["escrow"]:
+        return escrow(argv[1:])
+    ap.add_argument("what", choices=("build", "demo", "spend", "spend-check", "escrow"))
     ap.add_argument("--lang", choices=("kk", "ru", "en"), default="en")
     a = ap.parse_args(argv)
     from core.frost_auth import Treasurers, build_signer, find_cargo
