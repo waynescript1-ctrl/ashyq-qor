@@ -1,6 +1,8 @@
 <div align="center">
 
 # Ashyq Qor
+
+<img src="docs/img/preview.gif" width="800" alt="Short walkthrough of the replay of the 19 Dec 2026 testnet run: the fund page shows raised, spent and left; a donor types their code on the My donation page and finds their own donation, vote and share of the spend; the closed vote with yes and no weighed by donations; a terminal where each payout is signed by 2 of 3 treasurers with FROST (demo data); the list of AI reports paid in ZEC and delivered by the service">
 **Ашық қор: the open fund**
 
 A public fund on Zcash: donors stay private, and anyone can check where the money went.
