@@ -588,8 +588,9 @@ def _deliver(r: dict[str, Any], make_report: MakeReport, now: Callable[[], str],
               "authorized_cents": cents(charge.get("authorized_cents")) or 0.0,
               "order_id": str(charge.get("order_id") or ""),
               # each model call of this report (a refused answer and its retry are both paid for)
-              "attempts": [{k: a[k] for k in ("guard", "charged_cents", "order_id", "idempotency_key", "reasons")
-                            if k in a}
+              # (with the model that served it and each order the provider rejected on the way)
+              "attempts": [{k: a[k] for k in ("guard", "charged_cents", "order_id", "idempotency_key", "reasons",
+                                              "model", "rejections") if k in a}
                            for a in out.get("attempts") or []],
               "guard_reasons": list(out.get("guard_reasons") or [])})
     if out.get("as_of"):

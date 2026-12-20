@@ -17,6 +17,8 @@ Backends (``INFERENCE_BACKEND`` or ``--backend``):
   ``delivered``), with ``OVERPAY_API_KEY``, ``OVERPAY_LISTING_ID``, ``OVERPAY_MAX_CENTS``
   (default 5). Called against the live service on 2026-12-19 (3 orders, all delivered); the charge
   is read from the order's ``captured_cents``, a fractional number of cents (see :func:`charge_of`).
+  An order rejected with ``rejection.reason_code`` "upstream_unavailable" moves on to the next model of
+  ``OVERPAY_MODELS``, each its own order and idempotency key; every rejection is kept with the result.
 
 What leaves the machine with a remote backend: one fixed instruction, the template's own
 facts listed with their labels, the guard's reasons on a retry, and the public template text
@@ -252,8 +254,29 @@ def _http_backend(env: dict[str, str]) -> Backend:
 OVERPAY_BASE = "https://overpay.com"
 OVERPAY_LISTING = "7d695e95-6c9c-5a26-a685-57fec7f8bfad"  # "AI Inference" in Overpay's docs (docs/services/inference)
 OVERPAY_MODEL = "openai/gpt-5-mini"
+# Tried in this order when Overpay rejects an order with reason_code "upstream_unavailable" (the model's
+# provider could not serve it, nothing was charged): five providers, each a model of the listing
+# (GET /api/v1/listings/{id}, 2026-12-20) whose min_authorization_cents fits the 5-cent cap (2, 5, 2, 1, 2).
+# Aliases such as "~google/gemini-flash-latest" need 6 cents and "anthropic/claude-haiku-latest" is not a
+# listing name without "~". OVERPAY_MODELS (comma-separated) replaces the list; OVERPAY_MODEL puts one first.
+OVERPAY_MODELS = ("openai/gpt-5-mini", "anthropic/claude-haiku-4.5", "deepseek/deepseek-chat",
+                  "meta-llama/llama-3.3-70b-instruct", "mistralai/mistral-large-2512")
+OVERPAY_FALLBACK_CODES = ("upstream_unavailable",)  # a rejection that the next model may not have
 OVERPAY_FAILED = ("failed", "cancelled", "rejected")
 OVERPAY_MAX_CENTS = 5  # authorization_cents per call: the cap one call may hold
+MODEL_RE = re.compile(r"~?[a-z0-9][a-z0-9._-]{0,40}/[a-z0-9][a-z0-9._:-]{0,60}")
+
+
+def overpay_models(env: dict[str, str]) -> list[str]:
+    """The models to try, in order: OVERPAY_MODELS, else OVERPAY_MODEL then the default chain."""
+    raw = env.get("OVERPAY_MODELS", "").strip()
+    first = env.get("OVERPAY_MODEL", "").strip()
+    names = [m.strip() for m in raw.split(",")] if raw else [first, *OVERPAY_MODELS]
+    out: list[str] = []
+    for m in names:
+        if m and MODEL_RE.fullmatch(m) and m not in out:
+            out.append(m)
+    return out or [OVERPAY_MODEL]
 
 
 # --- paid once: the same paid order always maps to the same Overpay idempotency key -------------
@@ -292,10 +315,15 @@ def paid_order(network: str, txid: str, nonce: str) -> Iterator[None]:
         _PAID_ORDER.reset(token)
 
 
-def current_key() -> str | None:
-    """The idempotency key of the call about to be made, None outside :func:`paid_order`."""
+def current_key(model: str | None = None) -> str | None:
+    """The idempotency key of the call about to be made, None outside :func:`paid_order`. Each model of
+    the fallback chain is its own order with its own key ("first@anthropic/claude-haiku-latest"); the
+    first model of the default chain keeps the plain key every earlier order of that model used."""
     ref = _PAID_ORDER.get()
-    return idempotency_key(*ref, _ATTEMPT.get()) if ref else None
+    if not ref:
+        return None
+    kind = _ATTEMPT.get() if model in (None, OVERPAY_MODEL) else f"{_ATTEMPT.get()}@{model}"
+    return idempotency_key(*ref, kind)
 
 
 def _transient(e: BaseException) -> bool:
@@ -306,7 +334,28 @@ def _transient(e: BaseException) -> bool:
 
 
 class ProviderError(Exception):
-    """A provider's own failure code (never its message text, which may echo a request)."""
+    """A provider's own failure code (never its message text, which may echo a request).
+    ``rejections``: each Overpay order rejected on the way (model, reason code, order id, key, cents)."""
+
+    def __init__(self, msg: str, rejections: list[dict[str, Any]] | None = None):
+        super().__init__(msg)
+        self.rejections = list(rejections or [])
+
+
+class _Rejected(Exception):
+    """One Overpay order refused (``rejection`` set, or a failed status): ``row`` is what the book keeps."""
+
+    def __init__(self, row: dict[str, Any], why: str = ""):
+        super().__init__(row.get("reason_code"))
+        self.row, self.why = row, why or f"order rejected: {row.get('reason_code')}"
+
+
+def _reason_code(order: Any) -> str | None:
+    """The order's ``rejection.reason_code`` (letters, digits, underscores only), or None."""
+    rej = order.get("rejection") if isinstance(order, dict) else None
+    if not isinstance(rej, dict) or not rej.get("reason_code"):
+        return None
+    return re.sub(r"[^a-z0-9_]", "", str(rej["reason_code"]).lower())[:40] or "unknown"
 
 
 def charge_of(order: Any, delivery: Any = None) -> float | None:
@@ -327,7 +376,8 @@ def _overpay_backend(env: dict[str, str]) -> Backend:
     base = (env.get("OVERPAY_BASE_URL") or OVERPAY_BASE).strip().rstrip("/")
     if (bad := _check_base(base)):
         return Backend("overpay", None, "OVERPAY_BASE_URL: " + bad)
-    model = (env.get("OVERPAY_MODEL") or OVERPAY_MODEL).strip()
+    models = overpay_models(env)
+    model = models[0]
     listing = (env.get("OVERPAY_LISTING_ID") or OVERPAY_LISTING).strip()
     cap = _int_fields({"c": _num(env.get("OVERPAY_MAX_CENTS", OVERPAY_MAX_CENTS))}, ("c",)).get("c", OVERPAY_MAX_CENTS)
     timeout = _timeout(env)
@@ -338,12 +388,44 @@ def _overpay_backend(env: dict[str, str]) -> Backend:
     opener = urllib.request.build_opener(_NoRedirect)
     api = base + "/api/v1/orders"
 
-    def call(prompt: str) -> tuple[str, dict[str, int] | None]:
+    def call(prompt: str) -> tuple[str, dict[str, Any] | None]:
+        """One reworded text. If Overpay rejects the order with ``upstream_unavailable`` (the provider of
+        that model could not serve it; nothing is charged), the next model of the chain gets its own
+        order and key; the first delivered one is used. Every rejection is returned with the result,
+        or with the ProviderError when every model was rejected."""
+        deadline = time.monotonic() + timeout
+        rejections: list[dict[str, Any]] = []
+        for m in models:
+            if rejections and deadline - time.monotonic() <= 0:
+                break
+            try:
+                text, usage = _one(prompt, m, deadline)
+            except _Rejected as r:
+                rejections.append(r.row)
+                if r.row["reason_code"] not in OVERPAY_FALLBACK_CODES:
+                    raise ProviderError(r.why, rejections) from None
+                log.info("overpay: %s rejected (%s), next model", m, r.row["reason_code"])
+                continue
+            except ProviderError as e:
+                e.rejections = rejections + e.rejections
+                raise
+            except Exception as e:  # noqa: BLE001 - a transport error after rejections keeps them on record
+                if rejections:
+                    raise ProviderError(type(e).__name__ + f" after {len(rejections)} rejected", rejections) from None
+                raise
+            return text, usage | {"model": m, "rejections": rejections}
+        spent = 0.0
+        for r in rejections:
+            spent = add_cents(spent, r.get("charged_cents"))
+        codes = sorted({r["reason_code"] for r in rejections})
+        raise ProviderError(f"Overpay rejected: {', '.join(codes) or 'no model tried'} on {len(rejections)} "
+                            f"models, {spent:g} cents charged", rejections)
+
+    def _one(prompt: str, model: str, deadline: float) -> tuple[str, dict[str, Any]]:
         body: dict[str, Any] = {"listing_id": listing, "pay": "merchant_credits",
                                 "buyer_note": json.dumps({"model": model, "prompt": prompt}),
                                 "authorization_cents": cap}  # the most one call may hold; the unused part is refunded
-        deadline = time.monotonic() + timeout
-        idem = current_key() or str(uuid.uuid4())  # outside a paid order: random, but one per call
+        idem = current_key(model) or str(uuid.uuid4())  # outside a paid order: random, but one per call
         for resend in range(OVERPAY_RESENDS + 1):
             try:
                 order = _json_request(opener, api, key, max(deadline - time.monotonic(), 1.0), body,
@@ -358,8 +440,13 @@ def _overpay_backend(env: dict[str, str]) -> Backend:
         if not re.fullmatch(r"[A-Za-z0-9_-]{1,100}", oid):
             raise ValueError("odd order id")
         while order.get("fulfillment_status") != "delivered" or order.get("delivered_content") is None:
-            if order.get("fulfillment_status") in OVERPAY_FAILED:
-                raise ProviderError("order " + str(order["fulfillment_status"]))
+            code = _reason_code(order)
+            if code or order.get("fulfillment_status") in OVERPAY_FAILED:
+                charged = charge_of(order)
+                status = re.sub(r"[^a-z0-9_]", "", str(order.get("fulfillment_status")))[:40]
+                raise _Rejected({"model": model, "reason_code": code or status, "order_id": oid,
+                                 "idempotency_key": idem, "charged_cents": charged if charged is not None else 0.0},
+                                "" if code else f"order {status}")
             left = deadline - time.monotonic()
             if left <= 0:
                 raise TimeoutError("order not delivered in time")
@@ -371,7 +458,12 @@ def _overpay_backend(env: dict[str, str]) -> Backend:
                     raise
         out = json.loads(order["delivered_content"])
         if out.get("error"):
-            raise ProviderError("delivery error " + re.sub(r"[^a-z0-9_]", "", str(out.get("reason_code") or ""))[:40])
+            code = re.sub(r"[^a-z0-9_]", "", str(out.get("reason_code") or ""))[:40]
+            if code in OVERPAY_FALLBACK_CODES:
+                charged = charge_of(order, out)
+                raise _Rejected({"model": model, "reason_code": code, "order_id": oid, "idempotency_key": idem,
+                                 "charged_cents": charged if charged is not None else 0.0})
+            raise ProviderError("delivery error " + code)
         text = out.get("description")
         if not isinstance(text, str):
             raise ValueError("no text in the delivery")
@@ -387,7 +479,8 @@ def _overpay_backend(env: dict[str, str]) -> Backend:
                               "authorized_cents": authorized if authorized is not None else cap,
                               "order_id": oid, "idempotency_key": idem}
 
-    return Backend("overpay", call, f"Overpay AI Inference ({model}) at {urllib.parse.urlsplit(base).hostname}",
+    which = model if len(models) == 1 else f"{model} first, {len(models) - 1} fallback models"
+    return Backend("overpay", call, f"Overpay AI Inference ({which}) at {urllib.parse.urlsplit(base).hostname}",
                    remote=True)
 
 
@@ -483,6 +576,14 @@ def record(path: Path, backend: str, outcome: str, prompt: str, answer: str,
     m[outcome] = m.get(outcome, 0) + 1
     for k in ("charged_cents", "authorized_cents"):  # what a call was allowed to hold vs what it cost (fractional cents)
         m[k] = add_cents(m.get(k, 0), (usage or {}).get(k, 0))
+    rej = (usage or {}).get("rejections") or []
+    if rej:  # orders the provider refused on the way (another model was tried); their cents, usually 0
+        m["provider_rejected"] = m.get("provider_rejected", 0) + len(rej)
+        for r in rej:
+            m["charged_cents"] = add_cents(m["charged_cents"], r.get("charged_cents"))
+    if (usage or {}).get("model"):
+        by = m.setdefault("models", {})
+        by[usage["model"]] = by.get(usage["model"], 0) + 1
     if usage and (usage.get("prompt_tokens") or usage.get("completion_tokens")):
         m["tokens"] += usage.get("prompt_tokens", 0) + usage.get("completion_tokens", 0)
     else:  # the provider gave no count: about 4 characters per token
@@ -570,8 +671,29 @@ def build_prompt(text: str, lang: str, reasons: list[str] | None = None) -> str:
 
 
 def _charge(usage: dict[str, Any] | None) -> dict[str, Any]:
-    return {k: (usage or {})[k] for k in ("charged_cents", "authorized_cents", "order_id", "idempotency_key")
-            if k in (usage or {})}
+    return {k: (usage or {})[k] for k in ("charged_cents", "authorized_cents", "order_id", "idempotency_key",
+                                          "model") if k in (usage or {})} | _rejections(usage)
+
+
+def _rejections(src: Any) -> dict[str, Any]:
+    """{"rejections": [...]} for the book when a provider refused orders on the way, else {}."""
+    rows = (src.get("rejections") if isinstance(src, dict) else getattr(src, "rejections", None)) or []
+    return {"rejections": [dict(r) for r in rows]} if rows else {}
+
+
+def _served(usage: dict[str, Any] | None) -> str:
+    """", model anthropic/claude-haiku-latest after 1 rejected (upstream_unavailable, 0 cents)" or ""."""
+    u = usage or {}
+    if not u.get("model"):
+        return ""
+    rej = u.get("rejections") or []
+    if not rej:
+        return f", model {u['model']}"
+    spent = 0.0
+    for r in rej:
+        spent = add_cents(spent, r.get("charged_cents"))
+    codes = ", ".join(sorted({str(r.get("reason_code")) for r in rej}))
+    return f", model {u['model']} after {len(rej)} rejected ({codes}, {spent:g} cents)"
 
 
 def rephrase_result(text: str, lang: str, backend: Backend | None = None, *,
@@ -619,8 +741,11 @@ def rephrase_result(text: str, lang: str, backend: Backend | None = None, *,
             kind = (f"HTTP {e.code}" if isinstance(e, urllib.error.HTTPError)
                     else f"ProviderError: {e}" if isinstance(e, ProviderError) else type(e).__name__)
             log.info("inference %s failed: %s", b.name, kind)
-            record(usage_path, b.name, "failed", prompt, "", None)
-            attempts.append({"guard": "failed", "reasons": [kind]} | ({"idempotency_key": key} if key else {}))
+            record(usage_path, b.name, "failed", prompt, "", _rejections(e) or None)
+            attempts.append({"guard": "failed", "reasons": [kind]} | ({"idempotency_key": key} if key else {})
+                            | _rejections(e))
+            if getattr(e, "rejections", None):
+                res["charge"] = _total_charge(attempts)  # the rejected orders, at what they cost (0 so far)
             if not n:
                 return res | {"note": f"model failed ({kind}): template text"}
             note = f"; the retry failed ({kind})"
@@ -635,7 +760,7 @@ def rephrase_result(text: str, lang: str, backend: Backend | None = None, *,
         if ok:
             res["text"], res["source"] = out, "model_retry" if n else "model"
             first = f" on the second try, after the guard refused the first ({'; '.join(reasons)})" if n else ""
-            return res | {"note": f"reworded by {b.why}{first}; every number, txid, donor code and verdict "
+            return res | {"note": f"reworded by {b.why}{_served(usage)}{first}; every number, txid, donor code and verdict "
                                   "checked against the template"}
         reasons = why
         res["guard_reasons"] = res["guard_reasons"] + why
@@ -650,6 +775,8 @@ def _total_charge(attempts: list[dict[str, Any]]) -> dict[str, Any]:
         for k in ("charged_cents", "authorized_cents"):
             if k in a:
                 out[k] = add_cents(out.get(k, 0), a[k])
+        for r in a.get("rejections") or []:  # an order rejected on the way: what it cost (0 when nothing was charged)
+            out["charged_cents"] = add_cents(out.get("charged_cents", 0), r.get("charged_cents"))
         if "order_id" in a:
             out["order_id"] = a["order_id"] if "order_id" not in out else f"{out['order_id']},{a['order_id']}"
     return out

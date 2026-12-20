@@ -380,7 +380,26 @@ def _held_and_calls(r: dict[str, Any]) -> dict[str, Any]:
                             if isinstance(a.get("charged_cents"), (int, float)) else None,
                             "idempotency_key": a.get("idempotency_key")
                             if isinstance(a.get("idempotency_key"), str) and _IDEM.match(a["idempotency_key"]) else None}
+                           | _model_and_rejections(a)
                            for a in calls[:10] if isinstance(a, dict)]
+    return out
+
+
+def _model_and_rejections(a: dict[str, Any]) -> dict[str, Any]:
+    """The model that served a call and the orders its provider rejected before it (model, reason code,
+    cents), only when the book has them and they have the expected shape; never an order id."""
+    MODEL_RE = inf.MODEL_RE
+    out: dict[str, Any] = {}
+    if isinstance(a.get("model"), str) and MODEL_RE.fullmatch(a["model"]):
+        out["model"] = a["model"]
+    rej = a.get("rejections")
+    if isinstance(rej, list) and rej:
+        out["rejections"] = [{"model": r["model"] if isinstance(r.get("model"), str) and MODEL_RE.fullmatch(r["model"])
+                              else None,
+                              "reason_code": r["reason_code"] if isinstance(r.get("reason_code"), str)
+                              and re.fullmatch(r"[a-z0-9_]{1,40}", r["reason_code"]) else "other",
+                              "charged_cents": _pub_cents(r.get("charged_cents"))}
+                             for r in rej[:10] if isinstance(r, dict)]
     return out
 
 
