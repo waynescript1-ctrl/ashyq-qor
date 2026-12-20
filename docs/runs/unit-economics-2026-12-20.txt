@@ -1,0 +1,9 @@
+# python -m tools economics, 2026-12-20 (inputs: docs/runs/paid-report-books.public.json, docs/runs/zec-kzt.rate.json)
+rate 2026-12-20: 1 ZEC = 313,296 KZT = 672.9 USD (465.6 KZT per USD, same reading)
+price per report: 100000 zat = 313.3 KZT = 67.29 US cents
+AI per report (7 orders that called a model, public books): mean 0.4969 cents = 2.31 KZT, worst 0.8533 cents = 3.97 KZT (0.74 % of the price on average)
+margin per report: 310.98 KZT on average, 309.32 KZT at the worst order
+a report pays for its AI while ZEC is above 8.53 USD (worst order)
+a monthly fixed cost of 5,000 KZT (hypothetical, none is recorded) needs 17 reports a month
+a monthly fixed cost of 20,000 KZT (hypothetical, none is recorded) needs 65 reports a month
+buyers: one mainnet sale and our own testnet orders so far; no outside demand is assumed

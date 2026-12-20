@@ -1,107 +1,109 @@
 txid                network  claimed in                                     found  height    conf
-5161a2d6..a58e7a2a  mainnet  README.md:56 (+4)                              yes    3693463   2013
-91132231..125c93ff  testnet  README.md:61 (+4)                              yes    4764203   450
-4677ae4c..cfab0b2a  testnet  README.md:63 (+4)                              yes    4764526   127
-d545601f..0d263bb2  testnet  docs/DETAILS.md:37 (+7)                        yes    4761691   2962
-616df6ee..f4b7d2ed  testnet  docs/DETAILS.md:37 (+7)                        yes    4761694   2959
-49354f1e..5aee3a66  testnet  docs/DETAILS.md:37 (+7)                        yes    4761841   2812
-8ddf71a2..8646a991  testnet  docs/INDEPENDENT_VERIFICATION.md:62 (+9)       yes    4760892   3761
-3b228a1b..def80ce1  testnet  docs/INDEPENDENT_VERIFICATION.md:63 (+9)       yes    4760894   3759
-1c397ef9..076d766d  testnet  docs/INDEPENDENT_VERIFICATION.md:64 (+9)       yes    4760906   3747
-105bdc83..729f615e  testnet  docs/INDEPENDENT_VERIFICATION.md:65 (+9)       yes    4760907   3746
-1056017d..667e0693  testnet  docs/INDEPENDENT_VERIFICATION.md:66 (+9)       yes    4760908   3745
-f9a88a82..142b7c48  testnet  docs/INDEPENDENT_VERIFICATION.md:67 (+9)       yes    4761184   3469
-252ad922..a2805cc4  testnet  docs/LIVE_ROUND.md:37 (+7)                     yes    4762190   2463
-1c5042f1..14ec238e  testnet  docs/LIVE_ROUND.md:38 (+6)                     yes    4762190   2463
-cb7259d4..7c147e4c  testnet  docs/LIVE_ROUND.md:39 (+7)                     yes    4762191   2462
-f64f68f8..4b1e22fe  testnet  docs/LIVE_ROUND.md:40 (+7)                     yes    4762191   2462
-36eba404..16bbe130  testnet  docs/LIVE_ROUND.md:41 (+6)                     yes    4762195   2458
-d39ca6eb..6037339e  testnet  docs/LIVE_ROUND.md:42 (+6)                     yes    4762202   2451
-0c12573f..3cc174dd  testnet  docs/LIVE_ROUND.md:43 (+6)                     yes    4762203   2450
-236f9e0c..17ffc377  testnet  docs/LIVE_ROUND.md:44 (+6)                     yes    4762203   2450
-6725d535..e0407ea0  testnet  docs/LIVE_ROUND.md:45 (+7)                     yes    4762206   2447
-f2c258be..c9e106ca  testnet  docs/LIVE_ROUND.md:47 (+7)                     yes    4762234   2419
-f0d23c28..84d294ea  testnet  docs/LIVE_ROUND.md:48 (+7)                     yes    4762235   2418
-2d1815b9..93fa5ae7  testnet  docs/LIVE_RUN_1.md:13                          yes    4755126   9527
-66576fd9..e7bbe25d  testnet  docs/LIVE_RUN_1.md:14                          yes    4755131   9522
-44d409c6..6cda6b4d  testnet  docs/LIVE_RUN_1.md:15                          yes    4755138   9515
-e518f53b..2e0488e0  testnet  docs/LIVE_RUN_1.md:16                          yes    4755141   9512
-eaab1ae4..ddcda5bd  testnet  docs/LIVE_RUN_1.md:17                          yes    4755146   9507
-93ab1049..eb75d3e0  testnet  docs/LIVE_RUN_1.md:18                          yes    4755292   9361
-53a2a88c..49d2b9a8  testnet  docs/LIVE_RUN_3.md:21 (+4)                     yes    4763099   1554
-7853de8b..17227289  testnet  docs/LIVE_RUN_3.md:22 (+4)                     yes    4763102   1551
-42b6f41a..85d3f32a  testnet  docs/LIVE_RUN_3.md:23 (+5)                     yes    4763107   1546
-3f818539..9703a427  testnet  docs/LIVE_RUN_3.md:24 (+4)                     yes    4763112   1541
-d7f2cf82..d21dfd20  testnet  docs/LIVE_RUN_3.md:25 (+4)                     yes    4763116   1537
-ebea84bf..fad32ffb  testnet  docs/LIVE_RUN_3.md:26 (+4)                     yes    4763120   1533
-739e9a6c..be7b6ef7  testnet  docs/LIVE_RUN_3.md:27 (+4)                     yes    4763124   1529
-9ffee934..98a3445d  testnet  docs/LIVE_RUN_3.md:28 (+4)                     yes    4763129   1524
-83771e36..9829524f  testnet  docs/LIVE_RUN_3.md:29 (+4)                     yes    4763134   1519
-60fe2660..eaf42257  testnet  docs/LIVE_RUN_3.md:30 (+5)                     yes    4763159   1494
-c6b82f79..1352714c  testnet  docs/LIVE_RUN_3.md:31 (+5)                     yes    4763164   1489
-f3fc8270..32f26eb3  testnet  docs/LIVE_RUN_3.md:32 (+2)                     yes    4763167   1486
-ac36c9bd..5d668bd4  testnet  docs/LIVE_RUN_3.md:33 (+4)                     yes    4763171   1482
-149999e3..f618c169  testnet  docs/LIVE_RUN_3.md:34 (+4)                     yes    4763173   1480
-4fdb0dbd..54b6e56e  testnet  docs/LIVE_RUN_4.md:21 (+3)                     yes    4763333   1320
-5f58d661..bea3c615  testnet  docs/LIVE_RUN_4.md:22 (+3)                     yes    4763336   1317
-2751c6ee..c5b9c785  testnet  docs/LIVE_RUN_4.md:23 (+3)                     yes    4763340   1313
-1dc6d748..572d0e89  testnet  docs/LIVE_RUN_4.md:24 (+3)                     yes    4763342   1311
-d277fcea..8e7ca4bf  testnet  docs/LIVE_RUN_4.md:25 (+3)                     yes    4763344   1309
-327bde26..e4f0eca8  testnet  docs/LIVE_RUN_4.md:26 (+3)                     yes    4763347   1306
-975826ac..41425d29  testnet  docs/LIVE_RUN_4.md:27 (+3)                     yes    4763351   1302
-54b7961c..845144e9  testnet  docs/LIVE_RUN_4.md:28 (+3)                     yes    4763386   1267
-4baf391d..8b6190f6  testnet  docs/LIVE_RUN_4.md:29 (+3)                     yes    4763389   1264
-24aaa817..a5e9ff12  testnet  docs/LIVE_RUN_4.md:30 (+3)                     yes    4763393   1260
-9901037c..b34dbe79  testnet  docs/LIVE_RUN_4.md:31 (+4)                     yes    4763412   1241
-a811f10d..21b416f7  testnet  docs/LIVE_RUN_5.md:23 (+2)                     yes    4763587   1066
-1e39a4fe..ff0ffdcd  testnet  docs/LIVE_RUN_5.md:24 (+2)                     yes    4763590   1063
-9e30699a..01478a00  testnet  docs/LIVE_RUN_5.md:25 (+2)                     yes    4763592   1061
-8c2c0281..396b52a8  testnet  docs/LIVE_RUN_5.md:26 (+2)                     yes    4763594   1059
-ca606219..9e44108a  testnet  docs/LIVE_RUN_5.md:27 (+5)                     yes    4763598   1055
-6b0a16a5..e9fa286a  testnet  docs/LIVE_RUN_5.md:28 (+3)                     yes    4763600   1053
-6255ab78..dc373fc3  testnet  docs/LIVE_RUN_5.md:29 (+3)                     yes    4763603   1050
-bdfb6104..c5b79812  testnet  docs/LIVE_RUN_5.md:30 (+3)                     yes    4763607   1046
-d54632f5..5ebc5091  testnet  docs/LIVE_RUN_5.md:31 (+3)                     yes    4763610   1043
-ef482521..f80ae7b3  testnet  docs/LIVE_RUN_5.md:32 (+3)                     yes    4763613   1040
-33b6292b..8b74d259  testnet  docs/LIVE_RUN_5.md:33 (+3)                     yes    4763614   1039
-d0646a4d..1e321a64  testnet  docs/LIVE_RUN_5.md:34 (+3)                     yes    4763616   1037
-0aa6e793..9adf94c2  testnet  docs/LIVE_RUN_5.md:35 (+3)                     yes    4763696   957
-e323882c..e7d83689  testnet  docs/LIVE_RUN_6.md:28 (+2)                     yes    4763995   658
-9e44dca6..8b8c8948  testnet  docs/LIVE_RUN_6.md:29 (+2)                     yes    4763996   657
-991019e5..61202c9e  testnet  docs/LIVE_RUN_6.md:30 (+2)                     yes    4763998   655
-c5218bc3..e768c920  testnet  docs/LIVE_RUN_6.md:31 (+2)                     yes    4764000   653
-a73e5c45..41fc0b74  testnet  docs/LIVE_RUN_6.md:32 (+2)                     yes    4764005   648
-42067692..1395fe66  testnet  docs/LIVE_RUN_6.md:33 (+2)                     yes    4764008   645
-ff9212da..9f34d6e0  testnet  docs/LIVE_RUN_6.md:34 (+2)                     yes    4764010   643
-bf3dd9bc..8c0fc3ff  testnet  docs/LIVE_RUN_6.md:35 (+2)                     yes    4764015   638
-e4055780..21163a66  testnet  docs/LIVE_RUN_6.md:36 (+2)                     yes    4764017   636
-69974a4d..c217c3fe  testnet  docs/LIVE_RUN_6.md:37 (+2)                     yes    4764018   635
-3394b60f..dff9c014  testnet  docs/LIVE_RUN_6.md:38 (+2)                     yes    4764020   633
-c7dead5b..2c9ab2a6  testnet  docs/LIVE_RUN_6.md:39 (+2)                     yes    4764021   632
-6d0e91a2..fd3d34da  testnet  docs/LIVE_RUN_6.md:40 (+2)                     yes    4764022   631
-daf461a0..b7de8bb1  testnet  docs/LIVE_RUN_6.md:41 (+2)                     yes    4764025   628
-66cfe27c..f15bc63e  testnet  docs/LIVE_RUN_6.md:42 (+2)                     yes    4764031   622
-a779c55c..0179ad96  testnet  docs/LIVE_RUN_6.md:43 (+2)                     yes    4764032   621
-f10a3cd0..007ce44b  testnet  docs/LIVE_RUN_6.md:44 (+2)                     yes    4764034   619
-18bf7c47..f3091ca2  testnet  docs/LIVE_RUN_6.md:45 (+2)                     yes    4764037   616
-34f54920..9f9e346e  testnet  docs/LIVE_RUN_6.md:46 (+2)                     yes    4764040   613
-1aca7bf3..a0267518  testnet  docs/LIVE_RUN_6.md:47 (+4)                     yes    4764092   561
-e0618eac..13be94c5  testnet  docs/OVERPAY.md:97 (+6)                        yes    4762511   2142
-4881dd5f..51786c6d  testnet  docs/OVERPAY.md:363 (+6)                       yes    4762011   2642
-5a8b8518..f2cd32a9  testnet  docs/OVERPAY.md:507 (+2)                       yes    4763945   708
-975cd7e7..7562c080  testnet  docs/path/SOURCE.md:7 (+3)                     yes    4762217   2436
-37dad241..96b50019  testnet  docs/PATH_LIVE.md:16 (+7)                      yes    4763020   1633
-664ba365..50a64bc7  testnet  docs/PATH_LIVE.md:19 (+2)                      yes    4763093   1560
-7001c619..b959cde7  testnet  docs/PATH_LIVE.md:23 (+6)                      yes    4763052   1601
-29e605fd..a281f137  testnet  docs/PATH_LIVE.md:24 (+6)                      yes    4763011   1642
-250b124d..3bccc4b8  testnet  docs/runs/live-round.audit.json:147 (+6)       yes    4762020   2633
-9ae84df8..dfa0a053  testnet  docs/runs/live-run-3.export.json:351 (+3)      yes    4763123   1530
-dacf40f5..bf2773b4  testnet  docs/runs/live-run-3.mor/seals.json:8          yes    4762100   2553
-85baacf9..b369f89d  testnet  docs/runs/live-run-3.mor/seals.json:32         yes    4762782   1871
-370056eb..4464b370  testnet  docs/runs/live-run-4.export.json:384 (+2)      yes    4763175   1478
-7e40ad37..a06e979f  testnet  docs/runs/live-run-4.export.json:393 (+2)      yes    4763232   1421
-785b650a..fc26e5ff  testnet  docs/runs/live-run-4.export.json:464 (+2)      yes    4763356   1297
-3bcf4a34..2d6f94a7  testnet  docs/runs/live-run-4.export.json:473 (+2)      yes    4763366   1287
+5161a2d6..a58e7a2a  mainnet  README.md:57 (+4)                              yes    3693463   2313
+91132231..125c93ff  testnet  README.md:64 (+4)                              yes    4764203   732
+d545601f..0d263bb2  testnet  docs/DETAILS.md:37 (+7)                        yes    4761691   3244
+616df6ee..f4b7d2ed  testnet  docs/DETAILS.md:37 (+7)                        yes    4761694   3241
+49354f1e..5aee3a66  testnet  docs/DETAILS.md:37 (+7)                        yes    4761841   3094
+8ddf71a2..8646a991  testnet  docs/INDEPENDENT_VERIFICATION.md:74 (+9)       yes    4760892   4043
+3b228a1b..def80ce1  testnet  docs/INDEPENDENT_VERIFICATION.md:75 (+9)       yes    4760894   4041
+1c397ef9..076d766d  testnet  docs/INDEPENDENT_VERIFICATION.md:76 (+9)       yes    4760906   4029
+105bdc83..729f615e  testnet  docs/INDEPENDENT_VERIFICATION.md:77 (+9)       yes    4760907   4028
+1056017d..667e0693  testnet  docs/INDEPENDENT_VERIFICATION.md:78 (+9)       yes    4760908   4027
+f9a88a82..142b7c48  testnet  docs/INDEPENDENT_VERIFICATION.md:79 (+9)       yes    4761184   3751
+252ad922..a2805cc4  testnet  docs/LIVE_ROUND.md:37 (+7)                     yes    4762190   2745
+1c5042f1..14ec238e  testnet  docs/LIVE_ROUND.md:38 (+6)                     yes    4762190   2745
+cb7259d4..7c147e4c  testnet  docs/LIVE_ROUND.md:39 (+7)                     yes    4762191   2744
+f64f68f8..4b1e22fe  testnet  docs/LIVE_ROUND.md:40 (+7)                     yes    4762191   2744
+36eba404..16bbe130  testnet  docs/LIVE_ROUND.md:41 (+6)                     yes    4762195   2740
+d39ca6eb..6037339e  testnet  docs/LIVE_ROUND.md:42 (+6)                     yes    4762202   2733
+0c12573f..3cc174dd  testnet  docs/LIVE_ROUND.md:43 (+6)                     yes    4762203   2732
+236f9e0c..17ffc377  testnet  docs/LIVE_ROUND.md:44 (+6)                     yes    4762203   2732
+6725d535..e0407ea0  testnet  docs/LIVE_ROUND.md:45 (+7)                     yes    4762206   2729
+f2c258be..c9e106ca  testnet  docs/LIVE_ROUND.md:47 (+7)                     yes    4762234   2701
+f0d23c28..84d294ea  testnet  docs/LIVE_ROUND.md:48 (+7)                     yes    4762235   2700
+2d1815b9..93fa5ae7  testnet  docs/LIVE_RUN_1.md:13                          yes    4755126   9809
+66576fd9..e7bbe25d  testnet  docs/LIVE_RUN_1.md:14                          yes    4755131   9804
+44d409c6..6cda6b4d  testnet  docs/LIVE_RUN_1.md:15                          yes    4755138   9797
+e518f53b..2e0488e0  testnet  docs/LIVE_RUN_1.md:16                          yes    4755141   9794
+eaab1ae4..ddcda5bd  testnet  docs/LIVE_RUN_1.md:17                          yes    4755146   9789
+93ab1049..eb75d3e0  testnet  docs/LIVE_RUN_1.md:18                          yes    4755292   9643
+53a2a88c..49d2b9a8  testnet  docs/LIVE_RUN_3.md:21 (+4)                     yes    4763099   1836
+7853de8b..17227289  testnet  docs/LIVE_RUN_3.md:22 (+4)                     yes    4763102   1833
+42b6f41a..85d3f32a  testnet  docs/LIVE_RUN_3.md:23 (+5)                     yes    4763107   1828
+3f818539..9703a427  testnet  docs/LIVE_RUN_3.md:24 (+4)                     yes    4763112   1823
+d7f2cf82..d21dfd20  testnet  docs/LIVE_RUN_3.md:25 (+4)                     yes    4763116   1819
+ebea84bf..fad32ffb  testnet  docs/LIVE_RUN_3.md:26 (+4)                     yes    4763120   1815
+739e9a6c..be7b6ef7  testnet  docs/LIVE_RUN_3.md:27 (+4)                     yes    4763124   1811
+9ffee934..98a3445d  testnet  docs/LIVE_RUN_3.md:28 (+4)                     yes    4763129   1806
+83771e36..9829524f  testnet  docs/LIVE_RUN_3.md:29 (+4)                     yes    4763134   1801
+60fe2660..eaf42257  testnet  docs/LIVE_RUN_3.md:30 (+5)                     yes    4763159   1776
+c6b82f79..1352714c  testnet  docs/LIVE_RUN_3.md:31 (+5)                     yes    4763164   1771
+f3fc8270..32f26eb3  testnet  docs/LIVE_RUN_3.md:32 (+2)                     yes    4763167   1768
+ac36c9bd..5d668bd4  testnet  docs/LIVE_RUN_3.md:33 (+4)                     yes    4763171   1764
+149999e3..f618c169  testnet  docs/LIVE_RUN_3.md:34 (+4)                     yes    4763173   1762
+4fdb0dbd..54b6e56e  testnet  docs/LIVE_RUN_4.md:21 (+3)                     yes    4763333   1602
+5f58d661..bea3c615  testnet  docs/LIVE_RUN_4.md:22 (+3)                     yes    4763336   1599
+2751c6ee..c5b9c785  testnet  docs/LIVE_RUN_4.md:23 (+3)                     yes    4763340   1595
+1dc6d748..572d0e89  testnet  docs/LIVE_RUN_4.md:24 (+3)                     yes    4763342   1593
+d277fcea..8e7ca4bf  testnet  docs/LIVE_RUN_4.md:25 (+3)                     yes    4763344   1591
+327bde26..e4f0eca8  testnet  docs/LIVE_RUN_4.md:26 (+3)                     yes    4763347   1588
+975826ac..41425d29  testnet  docs/LIVE_RUN_4.md:27 (+3)                     yes    4763351   1584
+54b7961c..845144e9  testnet  docs/LIVE_RUN_4.md:28 (+3)                     yes    4763386   1549
+4baf391d..8b6190f6  testnet  docs/LIVE_RUN_4.md:29 (+3)                     yes    4763389   1546
+24aaa817..a5e9ff12  testnet  docs/LIVE_RUN_4.md:30 (+3)                     yes    4763393   1542
+9901037c..b34dbe79  testnet  docs/LIVE_RUN_4.md:31 (+4)                     yes    4763412   1523
+a811f10d..21b416f7  testnet  docs/LIVE_RUN_5.md:23 (+2)                     yes    4763587   1348
+1e39a4fe..ff0ffdcd  testnet  docs/LIVE_RUN_5.md:24 (+2)                     yes    4763590   1345
+9e30699a..01478a00  testnet  docs/LIVE_RUN_5.md:25 (+2)                     yes    4763592   1343
+8c2c0281..396b52a8  testnet  docs/LIVE_RUN_5.md:26 (+2)                     yes    4763594   1341
+ca606219..9e44108a  testnet  docs/LIVE_RUN_5.md:27 (+5)                     yes    4763598   1337
+6b0a16a5..e9fa286a  testnet  docs/LIVE_RUN_5.md:28 (+3)                     yes    4763600   1335
+6255ab78..dc373fc3  testnet  docs/LIVE_RUN_5.md:29 (+3)                     yes    4763603   1332
+bdfb6104..c5b79812  testnet  docs/LIVE_RUN_5.md:30 (+3)                     yes    4763607   1328
+d54632f5..5ebc5091  testnet  docs/LIVE_RUN_5.md:31 (+3)                     yes    4763610   1325
+ef482521..f80ae7b3  testnet  docs/LIVE_RUN_5.md:32 (+3)                     yes    4763613   1322
+33b6292b..8b74d259  testnet  docs/LIVE_RUN_5.md:33 (+3)                     yes    4763614   1321
+d0646a4d..1e321a64  testnet  docs/LIVE_RUN_5.md:34 (+3)                     yes    4763616   1319
+0aa6e793..9adf94c2  testnet  docs/LIVE_RUN_5.md:35 (+3)                     yes    4763696   1239
+e323882c..e7d83689  testnet  docs/LIVE_RUN_6.md:28 (+2)                     yes    4763995   940
+9e44dca6..8b8c8948  testnet  docs/LIVE_RUN_6.md:29 (+2)                     yes    4763996   939
+991019e5..61202c9e  testnet  docs/LIVE_RUN_6.md:30 (+2)                     yes    4763998   937
+c5218bc3..e768c920  testnet  docs/LIVE_RUN_6.md:31 (+2)                     yes    4764000   935
+a73e5c45..41fc0b74  testnet  docs/LIVE_RUN_6.md:32 (+2)                     yes    4764005   930
+42067692..1395fe66  testnet  docs/LIVE_RUN_6.md:33 (+2)                     yes    4764008   927
+ff9212da..9f34d6e0  testnet  docs/LIVE_RUN_6.md:34 (+2)                     yes    4764010   925
+bf3dd9bc..8c0fc3ff  testnet  docs/LIVE_RUN_6.md:35 (+2)                     yes    4764015   920
+e4055780..21163a66  testnet  docs/LIVE_RUN_6.md:36 (+2)                     yes    4764017   918
+69974a4d..c217c3fe  testnet  docs/LIVE_RUN_6.md:37 (+2)                     yes    4764018   917
+3394b60f..dff9c014  testnet  docs/LIVE_RUN_6.md:38 (+2)                     yes    4764020   915
+c7dead5b..2c9ab2a6  testnet  docs/LIVE_RUN_6.md:39 (+2)                     yes    4764021   914
+6d0e91a2..fd3d34da  testnet  docs/LIVE_RUN_6.md:40 (+2)                     yes    4764022   913
+daf461a0..b7de8bb1  testnet  docs/LIVE_RUN_6.md:41 (+2)                     yes    4764025   910
+66cfe27c..f15bc63e  testnet  docs/LIVE_RUN_6.md:42 (+2)                     yes    4764031   904
+a779c55c..0179ad96  testnet  docs/LIVE_RUN_6.md:43 (+2)                     yes    4764032   903
+f10a3cd0..007ce44b  testnet  docs/LIVE_RUN_6.md:44 (+2)                     yes    4764034   901
+18bf7c47..f3091ca2  testnet  docs/LIVE_RUN_6.md:45 (+2)                     yes    4764037   898
+34f54920..9f9e346e  testnet  docs/LIVE_RUN_6.md:46 (+2)                     yes    4764040   895
+1aca7bf3..a0267518  testnet  docs/LIVE_RUN_6.md:47 (+4)                     yes    4764092   843
+e0618eac..13be94c5  testnet  docs/OVERPAY.md:97 (+6)                        yes    4762511   2424
+4677ae4c..cfab0b2a  testnet  docs/OVERPAY.md:190 (+3)                       yes    4764526   409
+4881dd5f..51786c6d  testnet  docs/OVERPAY.md:363 (+6)                       yes    4762011   2924
+5a8b8518..f2cd32a9  testnet  docs/OVERPAY.md:507 (+2)                       yes    4763945   990
+975cd7e7..7562c080  testnet  docs/path/SOURCE.md:7 (+3)                     yes    4762217   2718
+37dad241..96b50019  testnet  docs/PATH_LIVE.md:16 (+7)                      yes    4763020   1915
+664ba365..50a64bc7  testnet  docs/PATH_LIVE.md:19 (+2)                      yes    4763093   1842
+7001c619..b959cde7  testnet  docs/PATH_LIVE.md:23 (+6)                      yes    4763052   1883
+29e605fd..a281f137  testnet  docs/PATH_LIVE.md:24 (+6)                      yes    4763011   1924
+dadbabc1..da5f24a9  testnet  docs/runs/autopilot-2026-12-20.txt:63          yes    4764897   38
+23b20439..b8675669  testnet  docs/runs/autopilot-2026-12-20.txt:64          yes    4764903   32
+250b124d..3bccc4b8  testnet  docs/runs/live-round.audit.json:147 (+6)       yes    4762020   2915
+9ae84df8..dfa0a053  testnet  docs/runs/live-run-3.export.json:351 (+3)      yes    4763123   1812
+dacf40f5..bf2773b4  testnet  docs/runs/live-run-3.mor/seals.json:8          yes    4762100   2835
+85baacf9..b369f89d  testnet  docs/runs/live-run-3.mor/seals.json:32         yes    4762782   2153
+370056eb..4464b370  testnet  docs/runs/live-run-4.export.json:384 (+2)      yes    4763175   1760
+7e40ad37..a06e979f  testnet  docs/runs/live-run-4.export.json:393 (+2)      yes    4763232   1703
+785b650a..fc26e5ff  testnet  docs/runs/live-run-4.export.json:464 (+2)      yes    4763356   1579
+3bcf4a34..2d6f94a7  testnet  docs/runs/live-run-4.export.json:473 (+2)      yes    4763366   1569
 
-103 of 103 claimed transactions found on chain (testnet 102, mainnet 1)
+105 of 105 claimed transactions found on chain (testnet 104, mainnet 1)
 saved docs/runs/txids-2026-12-20.json

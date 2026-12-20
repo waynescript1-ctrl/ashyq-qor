@@ -1,0 +1,66 @@
+# python -m tools autopilot, 20 Dec 2026, public testnet, unattended. Service wallet: watch2 (fund 2, watch-only,
+# 127.0.0.1:18272); book data/paid_reports.autopilot.test.json (new for this run); model: Overpay (overpay2.key,
+# 5-model fallback chain), the checked template when Overpay rejects every model; credits: Overpay balance read,
+# reload decided in DRY RUN only (no load order, nothing paid to Overpay). Buyer payments during the loop were
+# sent by hand from the donor testnet wallet (127.0.0.1:18242) with `python -m tools paidreport pay`; the
+# autopilot itself only reads, delivers, recounts and writes its status file.
+#
+# First, one cycle (--once) at 05:56 UTC. The book was new, so the four earlier paid testnet orders already in
+# this wallet (paid in the 19-20 Dec runs, delivered then by trylive into its own book) were delivered again
+# into this book: Overpay rejected all 5 models of each (upstream_unavailable, 0 cents), the template went out.
+2026-12-20T05:56:44+00:00 autopilot on testnet: wallet http://127.0.0.1:18272/, book paid_reports.autopilot.test.json, model overpay (Overpay AI Inference (openai/gpt-5-mini first, 4 fallback models) at overpay.com), credits Overpay (read only)
+2026-12-20T05:56:44+00:00 cycle 1 fund     ok   tip 4764895, 2 campaigns, raised 0.10334373 TAZ in 64 donations, spent 0.04235, balance 0.06099373, 88 rows (606 ms)
+2026-12-20T05:57:21+00:00 cycle 1 orders   ok   model overpay: delivered 4, paid 4, unknown_proposal 1; 4YE739S9HN tx d545601f4462: text template, AI 0 cents; Overpay rejected 5 model order(s): upstream_unavailable; G56R5D61RF tx 616df6ee3ff3: text template, AI 0 cents; Overpay rejected 5 model order(s): upstream_unavailable; K61H86KKC9 tx 49354f1e336c: text template, AI 0 cents; Overpay rejected 5 model order(s): upstream_unavailable; 7ZE9C7GQ9F tx e0618eac62ed: text template, AI 0 cents; Overpay rejected 5 model order(s): upstream_unavailable (36804 ms)
+2026-12-20T05:57:21+00:00 cycle 1 recount  ok   4 of 4 checks PASS at height 4764895 (0 ms)
+2026-12-20T05:57:21+00:00 cycle 1 credits  ok   Overpay credits 4993.8459 cents; earned 0.005 TAZ; reload decision (dry run): none - credits 4993.85 cents, not below the threshold 200: nothing to do (381 ms)
+2026-12-20T05:57:21+00:00 cycle 1 status   ok   wrote autopilot.status.json (2 ms)
+# (the --once run printed the txid column empty; fixed before the loop, the txids above are from the book)
+
+# Then the loop: python -m tools autopilot --loop --cycles 8 --every 120 --usd-per-zec 672.9 --log docs/runs/autopilot-2026-12-20.txt
+2026-12-20T05:57:47+00:00 autopilot on testnet: wallet http://127.0.0.1:18272/, book paid_reports.autopilot.test.json, model overpay (Overpay AI Inference (openai/gpt-5-mini first, 4 fallback models) at overpay.com), credits Overpay (read only)
+2026-12-20T05:57:47+00:00 cycle 1 fund     ok   tip 4764895, 2 campaigns, raised 0.10334373 TAZ in 64 donations, spent 0.04235, balance 0.06099373, 88 rows (685 ms)
+2026-12-20T05:57:47+00:00 cycle 1 orders   ok   model overpay: no new payment (50 ms)
+2026-12-20T05:57:47+00:00 cycle 1 recount  ok   4 of 4 checks PASS at height 4764895 (3 ms)
+2026-12-20T05:57:48+00:00 cycle 1 credits  ok   Overpay credits 4993.8459 cents; earned 0.005 TAZ; reload decision (dry run): none - credits 4993.85 cents, not below the threshold 200: nothing to do (370 ms)
+2026-12-20T05:57:48+00:00 cycle 1 status   ok   wrote autopilot.status.json (2 ms)
+2026-12-20T05:59:48+00:00 cycle 2 fund     ok   tip 4764899, 2 campaigns, raised 0.10434373 TAZ in 65 donations, spent 0.04235, balance 0.06199373, 89 rows (43 ms)
+2026-12-20T05:59:57+00:00 cycle 2 orders   ok   model overpay: delivered 1, paid 1; 1R1ME4KGS2 tx dadbabc127c5: text template, AI 0 cents; Overpay rejected 5 model order(s): upstream_unavailable (9596 ms)
+2026-12-20T05:59:57+00:00 cycle 2 recount  ok   4 of 4 checks PASS at height 4764899 (0 ms)
+2026-12-20T05:59:58+00:00 cycle 2 credits  ok   Overpay credits 4993.8459 cents; earned 0.006 TAZ; reload decision (dry run): none - credits 4993.85 cents, not below the threshold 200: nothing to do (352 ms)
+2026-12-20T05:59:58+00:00 cycle 2 status   ok   wrote autopilot.status.json (2 ms)
+2026-12-20T06:01:58+00:00 cycle 3 fund     ok   tip 4764904, 2 campaigns, raised 0.10534373 TAZ in 66 donations, spent 0.04235, balance 0.06299373, 90 rows (22 ms)
+2026-12-20T06:02:08+00:00 cycle 3 orders   ok   model overpay: delivered 1, paid 1; 6CD6SJZTWH tx 23b204392995: text template, AI 0 cents; Overpay rejected 5 model order(s): upstream_unavailable (9993 ms)
+2026-12-20T06:02:08+00:00 cycle 3 recount  ok   4 of 4 checks PASS at height 4764904 (0 ms)
+2026-12-20T06:02:08+00:00 cycle 3 credits  ok   Overpay credits 4993.8459 cents; earned 0.007 TAZ; reload decision (dry run): none - credits 4993.85 cents, not below the threshold 200: nothing to do (364 ms)
+2026-12-20T06:02:08+00:00 cycle 3 status   ok   wrote autopilot.status.json (1 ms)
+2026-12-20T06:04:08+00:00 cycle 4 fund     ok   tip 4764910, 2 campaigns, raised 0.10534373 TAZ in 66 donations, spent 0.04235, balance 0.06299373, 90 rows (71 ms)
+2026-12-20T06:04:08+00:00 cycle 4 orders   ok   model overpay: no new payment (38 ms)
+2026-12-20T06:04:08+00:00 cycle 4 recount  ok   4 of 4 checks PASS at height 4764910 (3 ms)
+2026-12-20T06:04:09+00:00 cycle 4 credits  ok   Overpay credits 4993.8459 cents; earned 0.007 TAZ; reload decision (dry run): none - credits 4993.85 cents, not below the threshold 200: nothing to do (389 ms)
+2026-12-20T06:04:09+00:00 cycle 4 status   ok   wrote autopilot.status.json (1 ms)
+2026-12-20T06:06:09+00:00 cycle 5 fund     ok   tip 4764916, 2 campaigns, raised 0.10534373 TAZ in 66 donations, spent 0.04235, balance 0.06299373, 90 rows (28 ms)
+2026-12-20T06:06:09+00:00 cycle 5 orders   ok   model overpay: no new payment (42 ms)
+2026-12-20T06:06:09+00:00 cycle 5 recount  ok   4 of 4 checks PASS at height 4764916 (3 ms)
+2026-12-20T06:06:09+00:00 cycle 5 credits  ok   Overpay credits 4993.8459 cents; earned 0.007 TAZ; reload decision (dry run): none - credits 4993.85 cents, not below the threshold 200: nothing to do (371 ms)
+2026-12-20T06:06:09+00:00 cycle 5 status   ok   wrote autopilot.status.json (1 ms)
+2026-12-20T06:08:09+00:00 cycle 6 fund     ok   tip 4764920, 2 campaigns, raised 0.10534373 TAZ in 66 donations, spent 0.04235, balance 0.06299373, 90 rows (35 ms)
+2026-12-20T06:08:09+00:00 cycle 6 orders   ok   model overpay: no new payment (38 ms)
+2026-12-20T06:08:09+00:00 cycle 6 recount  ok   4 of 4 checks PASS at height 4764920 (3 ms)
+2026-12-20T06:08:09+00:00 cycle 6 credits  ok   Overpay credits 4993.8459 cents; earned 0.007 TAZ; reload decision (dry run): none - credits 4993.85 cents, not below the threshold 200: nothing to do (374 ms)
+2026-12-20T06:08:09+00:00 cycle 6 status   ok   wrote autopilot.status.json (1 ms)
+2026-12-20T06:10:09+00:00 cycle 7 fund     ok   tip 4764926, 2 campaigns, raised 0.10534373 TAZ in 66 donations, spent 0.04235, balance 0.06299373, 90 rows (51 ms)
+2026-12-20T06:10:09+00:00 cycle 7 orders   ok   model overpay: no new payment (39 ms)
+2026-12-20T06:10:09+00:00 cycle 7 recount  ok   4 of 4 checks PASS at height 4764926 (3 ms)
+2026-12-20T06:10:10+00:00 cycle 7 credits  ok   Overpay credits 4993.8459 cents; earned 0.007 TAZ; reload decision (dry run): none - credits 4993.85 cents, not below the threshold 200: nothing to do (357 ms)
+2026-12-20T06:10:10+00:00 cycle 7 status   ok   wrote autopilot.status.json (1 ms)
+2026-12-20T06:12:10+00:00 cycle 8 fund     ok   tip 4764933, 2 campaigns, raised 0.10534373 TAZ in 66 donations, spent 0.04235, balance 0.06299373, 90 rows (33 ms)
+2026-12-20T06:12:10+00:00 cycle 8 orders   ok   model overpay: no new payment (57 ms)
+2026-12-20T06:12:10+00:00 cycle 8 recount  ok   4 of 4 checks PASS at height 4764933 (3 ms)
+2026-12-20T06:12:10+00:00 cycle 8 credits  ok   Overpay credits 4993.8459 cents; earned 0.007 TAZ; reload decision (dry run): none - credits 4993.85 cents, not below the threshold 200: nothing to do (347 ms)
+2026-12-20T06:12:10+00:00 cycle 8 status   ok   wrote autopilot.status.json (1 ms)
+# Loop ended after 8 cycles (05:57:47 to 06:12:10 UTC), every step ok in every cycle, exit 0. The two orders paid
+# during it (by hand, from the donor testnet wallet, `paidreport quote` + `paidreport pay`):
+#   05:58 UTC  AQ1 RPT baspana-almaty ru 1R1ME4KGS2  https://testnet.cipherscan.app/tx/dadbabc127c5cc3cf545c1ec2a2c36a8dd0123e27cf5a3cc20fa0673da5f24a9  delivered in cycle 2
+#   06:00 UTC  AQ1 RPT auyl-mektep kk 6CD6SJZTWH     https://testnet.cipherscan.app/tx/23b2043929954825aae3b795d09903eb3a2607e2c477c43963415252b8675669  delivered in cycle 3
+# The fund totals rose by 0.001 TAZ with each: the service shares the fund-2 wallet, so a report payment is an
+# incoming row of that wallet and counts in the fund line above; the recount passed in every cycle.

@@ -23,6 +23,9 @@
   buyer     a program that buys a paid report over HTTP 402 and pays it from a testnet wallet: guard (cap, address; zip321-kit guard when found), poll, receipt check
   treasury  Overpay credits from earned ZEC: a reload request (ZIP 321 link) within caps, never more than earned; --confirm TXID
   autoreload  the reload by itself: watch earnings and credits, create the Overpay ZEC load order, ZIP 321 link, pluggable signer (dry run by default; --testnet: fake Overpay)
+  autopilot  unattended on testnet: sync the fund, deliver paid reports (Overpay, fallback), recount, reload decision, status file; --once | --loop
+  economics  one paid report: price vs AI cost in KZT at the dated rate, margin, break-even (public books)
+  resources  each Category IV resource, the question it raises and the test or live run that answers it (--run: run those tests)
   myvote    check my vote: a donor code's donations, votes, and why a vote did not count: myvote CODE --campaign SLUG
   txids     every txid the README and docs claim, looked up on a public explorer (no key): "N of M found on chain" (--offline: format and links)
   crosscheck  audit rows vs a transaction list from your own wallet (zecd JSON or the fork's journal CSV): MATCH/MISMATCH per txid
@@ -126,6 +129,12 @@ def main(argv: list[str] | None = None) -> int:
         from .treasury import main as run
     elif cmd == "autoreload":
         from .autoreload import main as run
+    elif cmd == "autopilot":
+        from .autopilot import main as run
+    elif cmd == "resources":
+        from .resources import main as run
+    elif cmd == "economics":
+        from .economics import main as run
     elif cmd == "export":
         from .export import main as run
     elif cmd == "myvote":

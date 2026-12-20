@@ -515,3 +515,21 @@ threshold an order; enough credits nothing; not enough earnings wait; expiry a n
 order on a second run, same key after a lost ledger); an order asking more than earned left unpaid; paid,
 waiting for the credit, then stop; dry run posts and writes nothing; mainnet refuses an automatic signer;
 port 18282 and remote hosts refused as signers; the key read only from the git-ignored folder infra/secrets.
+
+### The whole service, unattended
+
+`python -m tools autopilot` (`tools/autopilot.py`) runs the service without a person: each cycle syncs the
+testnet fund's watch-only wallet, delivers every fully paid report (Overpay with its model fallback, the
+checked template when every model is refused), recomputes the audit, reads the Overpay credits and decides a
+reload in dry run (no load order, nothing paid), and writes `data/autopilot.status.json`. A step that fails
+is logged by its error type and the next step still runs. Mainnet and port 18282 are refused.
+
+    python -m tools autopilot --once
+    python -m tools autopilot --loop --cycles 8 --every 120 --usd-per-zec 672.9 --log docs/runs/autopilot-2026-12-20.txt
+
+Live on testnet, 20 Dec 2026, 05:57 to 06:12 UTC: 8 cycles. Two buyers paid from our donor wallet during the
+loop (tx `dadbabc1…` and `23b20439…`); the next cycle delivered each one with no one at the service. Overpay
+refused all 5 models (`upstream_unavailable`, 0 cents charged), so the template went out. The audit
+recount passed in every cycle. The Overpay credits read 4993.85 cents, so the reload decision was "nothing
+to do". Log: [runs/autopilot-2026-12-20.txt](runs/autopilot-2026-12-20.txt); tests: `tests/test_autopilot.py`.
+What it does not do: load credits. That needs mainnet ZEC signed by a person, as above.
