@@ -18,7 +18,7 @@ Every "done" below has a command or a file; every target is a number we can miss
 | Club voting, one member one vote; participatory budget | [CLUB_VOTING.md](CLUB_VOTING.md), [LIVE_RUN_6.md](LIVE_RUN_6.md) |
 | Anonymous club vote with blind-signed tokens (RFC 9474), two rounds on testnet | ANON_VOTE.md (merged separately into main) |
 | Sealing a fund's public files, and milestones paid only after a sealed report | [SEALING.md](SEALING.md), [SEALED_MILESTONES.md](SEALED_MILESTONES.md) |
-| A paid AI report, ZEC in, inference out; two mainnet sales | [OVERPAY.md](OVERPAY.md), [MAINNET.md](MAINNET.md) |
+| A paid AI report, ZEC in, inference out; four mainnet sales | [OVERPAY.md](OVERPAY.md), [MAINNET.md](MAINNET.md) |
 | The whole test suite | `python -m pytest -q` (<!--n:tests_passed-->2599<!--/n--> passed at the last count) |
 
 What is not done, plainly: no real fund uses it; the fund runs on testnet; the on-chain spend is signed by one

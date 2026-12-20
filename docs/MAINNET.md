@@ -3,6 +3,8 @@
 **Status.** The code, the checks and the example configuration are ready, and a mainnet watch-only
 wallet has been made and synced for the first sale (19 Dec 2026, birthday height 3,692,861); **the first mainnet
 payment arrived on 19 Dec 2026**: 0.001 ZEC, tx `5161a2d699a5d9675fe9c0009a7040bcb2d60164bd5b2909ca93032aa58e7a2a`, block 3,693,463; the report was delivered 15 s later by the service on its own, AI cost 0.4466 cents ([OVERPAY.md](OVERPAY.md)).
+By the evening of 20 Dec 2026 the service had sold **4 reports on mainnet**, 3 of them written by a model via Overpay
+([Sales 3 and 4](#sales-3-and-4-20-dec-2026-model-via-overpay), [the books](#the-books-after-4-sales)).
 This page is the operator's step list for the first real sale: one buyer pays 0.001 ZEC with a memo and gets
 a campaign's audit in plain words.
 
@@ -137,7 +139,7 @@ UTC day. On mainnet `serve` will not start without a cap.
 
 ## What is not done yet
 
-* No mainnet run: no real ZEC has been received by this code. The first sale is the first test.
+* Four mainnet sales so far; sales 3 and 4 were bought by the project owner. Four sales are not demand.
 * The network start check and the receive-only wrapper run in `python -m tools paidreport serve` and
   `quote`. `python -m api` with `PAID_REPORTS=1` refuses addresses of the other network (fund file and
   quotes) but does not yet ask the wallet for its network or for spending keys, and does not mark its book.
@@ -153,3 +155,38 @@ UTC day. On mainnet `serve` will not start without a cap.
 ## Second sale, 20 Dec 2026
 
 0.001 ZEC, tx `1bbac18f95c936e0869995f0db4c66aac55b49c9471c527e8c60e5ee1ccf9620`, memo `AQ1 RPT baspana-almaty kk <order code>`. Overpay was down all day (`upstream_unavailable`), so the service delivered the checked template report with no AI cost. Log line: `delivered <order code> template via overpay, AI cost 0.0 cents`.
+
+
+## Sales 3 and 4, 20 Dec 2026: model via Overpay
+
+Two more campaign reports (RPT, en, testnet fund `baspana-almaty`), 0.001 ZEC each, memo
+`AQ1 RPT baspana-almaty en <order code>`. Both were **bought by the project owner**. This time Overpay was up,
+so a real model wrote both reports (`delivered <order code> model via overpay`), not the template.
+
+| Sale | txid | Block (CipherScan) | Block time | Delivered | Text | AI cost |
+|---|---|---|---|---|---|---|
+| 3 | `c9ec1c0ed871300e9a76a8de12054dd0f3b5a9bd9549ab945ef72371821de8f4` | 3,697,228 | 16:11:32 UTC | 16:12:25 UTC | model via Overpay | 0.4852 cents |
+| 4 | `7d34a476ca78139e7a3810b643d7a10917b6f43fcea774baf423eccaea2f7682` | 3,697,231 | 16:12:36 UTC | 16:13:20 UTC | model via Overpay | 0.2887 cents |
+
+Both txids are on the public mainnet explorer:
+[c9ec1c0e…](https://cipherscan.app/tx/c9ec1c0ed871300e9a76a8de12054dd0f3b5a9bd9549ab945ef72371821de8f4),
+[7d34a476…](https://cipherscan.app/tx/7d34a476ca78139e7a3810b643d7a10917b6f43fcea774baf423eccaea2f7682)
+(`api.mainnet.cipherscan.app/api/tx/<txid>` gives the heights above). The explorer cannot show the amount or
+the memo of a shielded payment; those come from the service's book and the owner's wallet.
+
+## The books after 4 sales
+
+`python -m tools paidreport books` on the mainnet book, 20 Dec 2026:
+
+    paid AI reports on mainnet: 4 (4 delivered), price 0.001 ZEC
+      <order code> ru delivered received 0.001 ZEC, AI cost 0.4466 cents (model)
+      <order code> kk delivered received 0.001 ZEC, AI cost 0 cents (template)
+      <order code> en delivered received 0.001 ZEC, AI cost 0.4852 cents (model)
+      <order code> en delivered received 0.001 ZEC, AI cost 0.2887 cents (model)
+    revenue: 0.004 ZEC; AI cost: 1.2205 US cents
+
+4 sales, 0.004 ZEC revenue, 1.22 US cents of AI. At 672.9 USD per ZEC (CoinGecko, read 20 Dec 2026 01:25 UTC,
+[runs/zec-kzt.rate.json](runs/zec-kzt.rate.json)) the revenue is about 269 US cents, so it exceeds the AI cost by
+about 220×. The AI cost is the only cost counted here: no hosting, no wallet fees, no labour. Sales 3 and 4
+were bought by the project owner, so they show the service works end to end on mainnet with a real model, not
+that anyone else wants it.

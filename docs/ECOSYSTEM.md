@@ -106,7 +106,7 @@ checked against a plain tree for sizes 1 to 11 in [tests/test_path.py](../tests/
 | Unstoppable KZ | | Kazakh interface, tenge prices, AQ1 memo on Receive ([its repository](https://github.com/waynescript1-ctrl/unstoppable-kazakhstan)) | not run on the recorded donation; the two upstream pull requests are open, not merged |
 | Zingo × ZNS | | name profile and verification before paying ([its repository](https://github.com/waynescript1-ctrl/zingo-zns-profile)) | not run on a device; no fund has a Zcash name yet |
 | Ashyq Qor fund, votes, audit | testnet runs with txids ([LIVE_RUN.md](LIVE_RUN.md), [LIVE_ROUND.md](LIVE_ROUND.md)) | | a mainnet fund; secret ballots; spending signed by several keyholders on chain ([FROST.md](FROST.md)) |
-| Paid reports | delivered on testnet; two mainnet sales delivered ([OVERPAY.md](OVERPAY.md)) | | |
+| Paid reports | delivered on testnet; four mainnet sales delivered ([OVERPAY.md](OVERPAY.md)) | | |
 | Mör | five fund documents sealed in one testnet batch, checked offline here by `python -m tools path` | | a hosted copy of its page; a named-issuer registry |
 | AQ1 as a ZIP | a draft with test vectors ([ZIP_DRAFT_PUBLIC_FUND_MEMOS.md](ZIP_DRAFT_PUBLIC_FUND_MEMOS.md)) | | not submitted |
 
