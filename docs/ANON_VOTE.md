@@ -80,7 +80,9 @@ Round 2 was set up while round 1 was still open, under its own key. Its tokens w
 
 ## Pseudonymous vs anonymous vs VoteZ vs Dauys
 
-VoteZ (EpocliptiX1/Zcash-Vote) and Dauys (Natalidae/dauys-osi) are two other Zcash voting projects of the same weekend. The columns for them come from their READMEs (VoteZ at commit `06af495`, see [COMPARE_VOTEZ.md](COMPARE_VOTEZ.md); Dauys from its README of 20 Dec 2026); we did not run their code.
+VoteZ (EpocliptiX1/Zcash-Vote) and Dauys (Natalidae/dauys-osi) are two other Zcash voting projects of the same weekend. The columns for them come from their READMEs (VoteZ at commit `06af495`, see [COMPARE_VOTEZ.md](COMPARE_VOTEZ.md); Dauys from its README and `docs/demo-polls.md` of 20 Dec 2026); we did not run their code.
+
+Where they are stronger, plainly: VoteZ proves membership in zero knowledge with no issuer at all in Path B and encrypts choices to the end; Dauys keeps ballots sealed in a separate box until the close and publishes a register of handed-in tokens, which catches an issuer that signs extra tokens. Where ours is stronger: the audited signature suite with its official test vectors, a recount by code that shares nothing with the app, more live attempts that were refused, and the result tied to the same fund's money rules (pseudonymous mode; anonymous results are not yet read by the spend audit).
 
 | | Ours, pseudonymous | Ours, anonymous | VoteZ (Path A, Groth16) | Dauys (blind RSA passes) |
 |---|---|---|---|---|
@@ -92,7 +94,7 @@ VoteZ (EpocliptiX1/Zcash-Vote) and Dauys (Natalidae/dauys-osi) are two other Zca
 | **Recount by anyone** | `python -m core.audit verify` from the viewing key | `python -m tools retally anon` (separate code, no project import), with your own wallet: `--ufvk infra/fund2.ufvk.txt` | browser recount from `snapshot.json`, `ballots.json` | two viewing keys after the close, `cli/audit.mjs` |
 | **Weight** | money given (dues) | one token one vote; N tokens per dues unit if the round allows | balance at a snapshot | one apartment one vote |
 | **Result moves money** | yes: payouts must cite an approved proposal | not yet: the spend audit reads the pseudonymous tally only, so a payout of an anonymously approved proposal would be flagged | no | no |
-| **Live on testnet** | runs 2 to 6 | two rounds, 12 counted ballots, 6 rejected attempts, every txid listed | 3 wallets (Path A) | 8 txids, 2 rejected attacks (their demo-polls record) |
+| **Live on testnet** | runs 2 to 6 | two rounds, 12 counted ballots, 6 rejected attempts, every txid listed | 3 wallets (Path A) | three polls of 4 counted ballots each (their `docs/demo-polls.md`); poll 3: a second vote and a forged ballot rejected inside the window, poll 2: two rejected as late |
 
 ### Attacks and what holds
 
