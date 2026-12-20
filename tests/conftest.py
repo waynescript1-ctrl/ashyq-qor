@@ -123,6 +123,10 @@ def _snapshot() -> dict[str, tuple[int, int]]:
     for p in PROTECTED:
         files = [p] if p.is_file() else (sorted(q for q in p.rglob("*") if q.is_file()) if p.is_dir() else [])
         for f in files:
+            # SQLite's -wal/-shm sidecars change when any open connection checkpoints;
+            # the database file itself is still compared.
+            if f.name.endswith(("-wal", "-shm", "-journal")):
+                continue
             st = f.stat()
             out[str(f.relative_to(ROOT))] = (st.st_size, st.st_mtime_ns)
         if p.is_dir() and not files:
