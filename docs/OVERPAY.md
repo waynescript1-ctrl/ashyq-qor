@@ -322,9 +322,9 @@ and the whole first prompt of a sample report (baspana-almaty on the recorded li
 and `core.inference.build_prompt`; nothing is sent to build it (`python -m tools paidreport prompt`).
 No donor code, vote key, address, viewing key, buyer code or donor's memo is in it; the one piece of memo text
 is the receipt note the fund wrote on its own payment out, which the public audit already shows.
-`tests/test_ai_prompt_view.py` scans the built prompt for each of these. The price is in ZEC only: no
-ZEC-to-tenge rate with a date is stored in the repository; the page shows tenge next to ZEC once one is
-committed (`KZT_RATE_FILE` in `tools/paidreport.py`).
+`tests/test_ai_prompt_view.py` scans the built prompt for each of these. The price is in ZEC, with tenge next to
+it at the dated rate in `docs/runs/zec-kzt.rate.json` (`KZT_RATE_FILE` in `tools/paidreport.py`; read 20 Dec 2026
+from CoinGecko), marked approximate with that date.
 
 ## Live record, 19 Dec 2026 (public testnet)
 

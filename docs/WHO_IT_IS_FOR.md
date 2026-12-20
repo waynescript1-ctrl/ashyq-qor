@@ -20,6 +20,28 @@ What the fund adds for them: the books recount from one published viewing key, d
 private, and every payout names the decision it came from. What it does not do: it does not replace their
 legal reporting, and nobody has run it on mainnet as a real fund yet ([MAINNET.md](MAINNET.md)).
 
+## Objections we heard
+
+Two funds we wrote to in December 2026 answered. Both answers are real; the funds are not named.
+
+**"No."** Fair: nobody owes us a reason. Nothing here asks a fund to switch anything off. It keeps every way of
+collecting it has now and can add one Zcash link next to them, or not at all.
+
+**"We don't understand crypto."** A fund does not need to. The page `#/no-crypto` (kk / ru / en) says what each
+side does:
+
+- the fund publishes one link or QR code and reads its own page (what came in, what went out, the balance);
+  reading needs no wallet; receiving and spending need one Zcash wallet app, set up once;
+- the donor opens the link or scans the code in a Zcash wallet and confirms; the memo with the fund's code is
+  filled in by the link, and the donor can check with a donor code that the donation was counted;
+- ZEC becomes tenge through an exchange the fund chooses, outside this service, at that exchange's fee. We
+  never hold the money: it goes from the donor's wallet to the fund's wallet. Tenge on the fund page is shown
+  next to every ZEC amount, marked approximate, at the rate of a stated day (`docs/runs/zec-kzt.rate.json`,
+  1 ZEC ≈ 313 296 ₸ on 20 Dec 2026, CoinGecko).
+
+What we do not claim: that a fund can skip the exchange step, that the rate holds, or that this replaces the
+fund's accounting and legal reports.
+
 ## Start a fund like this
 
 On testnet first; the command writes a folder with the rules and a README, and asks for nothing when
