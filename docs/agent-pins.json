@@ -1,0 +1,7 @@
+{
+ "comment": "The addresses an agent (python -m tools agent-buy, tools/mcp_agent.py) pays the paid report to, published here so the agent can pin them before it ever asks the server. The server quotes the same address when run with PAID_REPORTS_PAY_TO. docs/AGENT_402.md",
+ "pins": {
+  "test": "utest17gqllnfdka805fwy3xfqx03v4dx5c2tv6tnr67xdfcukyghnajkqy9n76xazc7zatw844987sc3fgayah6x5k5845wun2z5n4v94pagu"
+ },
+ "test_wallet": "the testnet service's watch-only wallet (trylive --testnet default, 127.0.0.1:18272): an orchard address it issued"
+}

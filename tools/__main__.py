@@ -22,6 +22,7 @@
   explain   a campaign's audit in 4-6 plain sentences (kk/ru/en): explain <slug> --lang ru [--llm | --backend overpay]; --cost: AI helper cost vs the fund
   paidreport  paid AI report: pay a little ZEC with a memo, get a campaign's audit in plain words (docs/OVERPAY.md): quote, serve, show, books, demo
   buyer     a program that buys a paid report over HTTP 402 and pays it from a testnet wallet: guard (cap, address; zip321-kit guard when found), poll, receipt check
+  agent-buy  an AI agent buys the report by itself: 402 -> pinned address, cap, ledger (never pays twice) -> shielded payment -> report (--sim: offline; MCP: tools/mcp_agent.py)
   treasury  Overpay credits from earned ZEC: a reload request (ZIP 321 link) within caps, never more than earned; --confirm TXID
   autoreload  the reload by itself: watch earnings and credits, create the Overpay ZEC load order, ZIP 321 link, pluggable signer (dry run by default; --testnet: fake Overpay)
   autopilot  unattended on testnet: sync the fund, deliver paid reports (Overpay, fallback), recount, reload decision, status file; --once | --loop
@@ -130,6 +131,8 @@ def main(argv: list[str] | None = None) -> int:
         from .explain import main as run
     elif cmd == "paidreport":
         from .paidreport import main as run
+    elif cmd == "agent-buy":
+        from .agent_buy import main as run
     elif cmd == "buyer":
         from .buyer import main as run
     elif cmd == "frost":

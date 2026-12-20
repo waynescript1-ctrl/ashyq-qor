@@ -87,8 +87,8 @@ def payment_info(nonce: str, *, amount_zat: int, memo: str, address: str | None,
     from core.zip321 import payment_uri
 
     uri = payment_uri(address, amount_zat, memo) if address else None
-    out = {"detail": "payment_required", "nonce": nonce, "amount_zat": amount_zat, "amount_zec": zec_text(amount_zat),
-           "address": address, "memo": memo, "zip321": uri, "uri": uri,
+    out = {"detail": "payment_required", "nonce": nonce, "order_id": nonce, "amount_zat": amount_zat,
+           "amount_zec": zec_text(amount_zat), "address": address, "payTo": address, "memo": memo, "zip321": uri, "uri": uri,
            "expires_at": iso(expires) if expires is not None else None,
            "expires_in_s": max(0, int(expires - now)) if expires is not None else None,
            "poll": f"/api/reports/{nonce}"}
@@ -182,6 +182,14 @@ class PaidReports:
         self.enabled = flag and not public_demo and backend.replay is None
         self.why_off = "" if self.enabled else ("public_demo" if flag else "off")
         self.max_pending = int(_num(env, "PAID_REPORTS_MAX_PENDING", 3))
+        # one published address for every quote instead of a fresh one each time (docs/AGENT_402.md): an agent can
+        # pin it; the watcher matches payments by the memo's order code, so the address only has to be ours
+        self.pay_to = (env.get("PAID_REPORTS_PAY_TO") or "").strip() or None
+        if self.pay_to:
+            from core.address import classify
+
+            if not classify(self.pay_to).supports_memo:  # AddressError on a malformed one: fail at start
+                raise ValueError("PAID_REPORTS_PAY_TO must be a shielded address (the memo carries the order code)")
         self.ttl = _num(env, "PAID_REPORTS_QUOTE_TTL", 3600)
         cap = _num(env, "PAID_REPORTS_DAILY_CAP_CENTS", 50)
         self.cap_cents: float | None = cap if cap > 0 else None
@@ -312,6 +320,8 @@ class PaidReports:
         return out
 
     def _address(self) -> str:
+        if self.pay_to:
+            return self.pay_to
         if self.demo:
             return demo_address("paid-report")  # DEMO DATA: not backed by a key, never pay it
         new = getattr(self.backend.chain, "new_address", None)

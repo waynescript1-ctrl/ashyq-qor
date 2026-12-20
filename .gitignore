@@ -35,3 +35,4 @@ data/paid_reports.json
 
 # FROST signer build output (cargo build in tools/frost)
 tools/frost/target/
+data/agent_ledger*.json

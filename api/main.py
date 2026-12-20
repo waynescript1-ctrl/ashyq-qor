@@ -498,6 +498,17 @@ def create_app(settings: Settings | None = None, *, run_sync_loop: bool = True, 
         """The same as POST /api/reports, for clients that can only GET."""
         return _new_report(campaign, lang, proposal, request, False)
 
+    @app.post("/api/paid-report/order", dependencies=[limit("quote")])
+    def new_paid_report_order(body: ReportQuoteIn, request: Request):
+        """The same 402 as POST /api/reports under the name an agent looks for (docs/AGENT_402.md): order_id,
+        network, payTo, amount_zat, memo (the order code), zip321."""
+        return _new_report(body.campaign, body.lang, body.proposal, request, True)
+
+    @app.get("/api/paid-report/{order_id}", dependencies=[limit("lookup")])
+    def paid_report_order(order_id: str = PathParam(max_length=16)):
+        """The same as GET /api/reports/<nonce>: 402 while unpaid or underpaid, 202 once seen, 200 with the report."""
+        return paid_report(order_id)
+
     @app.get("/api/reports/{nonce}", dependencies=[limit("lookup")])
     def paid_report(nonce: str = PathParam(max_length=16)):
         """A paid AI report by its nonce (core/paid_report.py, docs/OVERPAY.md): 402 with the payment info while
