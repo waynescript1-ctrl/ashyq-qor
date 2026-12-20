@@ -19,6 +19,14 @@ Rules, all in :func:`process`:
 * the same nonce paid again after delivery (or with another campaign or language): recorded as
   revenue, flagged ``duplicate`` / ``conflict``, no second model call;
 * unknown campaign: recorded, no report;
+* overpaid: delivered, the surplus recorded as ``over_zat``;
+* mined after the quote's last block (``paidreport quote --expires-in``, the quotes file next to the book):
+  ``expired``, kept, no report;
+* no memo, or a memo that starts like an order and is not one: recorded once (``no_memo`` / ``bad_memo``);
+* a new book starts after the wallet's tip (``new_book_from``): payments an earlier book served are
+  ``before_book``, never delivered again; the book is saved after each delivery, so a restart mid-pass
+  orders nothing twice;
+* one transaction paying several orders is read output by output (core.chain_zecd.entries_to_payments);
 * refunds are out of scope: an overpayment, a duplicate or a payment for an unknown campaign is
   kept and shown in the books, nothing is sent back automatically.
 
@@ -384,6 +392,32 @@ def save_book(path: Path, book: dict[str, Any]) -> None:
     os.replace(tmp, path)
 
 
+def quotes_path(book: Path) -> Path:
+    """The quotes written next to the book (``<book>.quotes.json``): nonce -> the block a quote expires after.
+    Written by ``paidreport quote --expires-in``, only read by the service, so the two never race on the book."""
+    book = Path(book)
+    return book.with_name(book.stem + ".quotes.json")
+
+
+def load_quotes(book: Path) -> dict[str, dict[str, Any]]:
+    try:
+        d = json.loads(quotes_path(book).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return {k: v for k, v in d.items() if isinstance(v, dict)} if isinstance(d, dict) else {}
+
+
+def add_quote(book: Path, nonce: str, expires_height: int, quoted_height: int) -> None:
+    q = load_quotes(book)
+    q[nonce] = {"expires_height": int(expires_height), "quoted_height": int(quoted_height)}
+    p = quotes_path(book)
+    p.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp = tempfile.mkstemp(dir=p.parent, prefix=".quotes-")
+    with os.fdopen(fd, "w", encoding="utf-8") as fh:
+        json.dump(q, fh, indent=1, sort_keys=True)
+    os.replace(tmp, p)
+
+
 def _now() -> str:
     return datetime.now(timezone.utc).replace(microsecond=0).isoformat()
 
@@ -411,8 +445,8 @@ def _label(r: dict[str, Any]) -> str:
 
 @dataclass
 class Event:
-    kind: str       # waiting | paid | underpaid | held | delivered | duplicate | conflict | unknown_campaign
-    #                 | unknown_proposal | error
+    kind: str       # waiting | paid | overpaid | underpaid | held | delivered | duplicate | conflict
+    #                 | unknown_campaign | unknown_proposal | expired | before_book | no_memo | bad_memo | error
     nonce: str
     txid: str = ""
     detail: str = ""
@@ -425,8 +459,17 @@ def process(book: dict[str, Any], txs: Iterable[LedgerTx], *, campaigns: set[str
             min_conf: int = MIN_CONF, now: Callable[[], str] = _now,
             can_order: Callable[[], bool] | None = None, network: str | None = None,
             proposals: dict[int, str] | None = None, make_brief: MakeBrief | None = None,
-            make_zcg: MakeZcg | None = None) -> list[Event]:
+            make_zcg: MakeZcg | None = None, quotes: dict[str, dict[str, Any]] | None = None,
+            new_book_from: int | None = None, checkpoint: Callable[[], None] | None = None) -> list[Event]:
     """Read incoming report and brief payments into ``book`` and deliver every nonce that is fully paid.
+
+    ``quotes`` (nonce -> {"expires_height": H}, :func:`load_quotes`): a payment mined after block H for an order
+    not yet paid is ``expired``: kept, no report. ``new_book_from`` (e.g. the wallet's tip): a book with nothing in
+    it yet starts after this block (``start_height``), and order payments mined at or before it are
+    ``before_book``: recorded, never delivered again by this book (another book served them). ``checkpoint`` is
+    called after the payments are read and after each delivery (e.g. save the book), so a restart mid-pass
+    never orders a delivered report again. A confirmed payment with no memo (``no_memo``) or with a memo that
+    starts like an order and is not one (``bad_memo``) is recorded once, no report.
 
     ``proposals`` maps proposal id -> campaign slug; a brief for a proposal not in it (or of another
     campaign) is kept as ``unknown_proposal``, no model call. ``make_brief`` builds a brief (without it a
@@ -438,6 +481,10 @@ def process(book: dict[str, Any], txs: Iterable[LedgerTx], *, campaigns: set[str
     ``network`` (optional) marks the book; a book of another network raises NetworkError, nothing read."""
     if network is not None:
         claim_book(book, network)
+    if (new_book_from is not None and "start_height" not in book and not book["payments"]
+            and not book["reports"]):
+        book["start_height"] = int(new_book_from)  # a new book serves only payments mined after this block
+    since = book.get("start_height")
     price = int(book.get("price_zat") or PRICE_ZAT)
     events: list[Event] = []
     waiting: dict[str, Any] = {}
@@ -445,12 +492,27 @@ def process(book: dict[str, Any], txs: Iterable[LedgerTx], *, campaigns: set[str
         if tx.direction != "in" or tx.txid in book["payments"]:
             continue  # spends are not sales; a txid already read is never read again (replay)
         parsed = parse_paid_memo(tx.memo_raw)
+        confirmed = tx.block_height is not None and tx.confirmations >= min_conf
+        if since is not None and tx.block_height is not None and tx.block_height <= int(since):
+            if parsed is not None:  # served (or not) by whatever book existed then: never delivered again here
+                book["payments"][tx.txid] = {"nonce": parsed["nonce"], "status": "before_book",
+                                             "amount_zat": tx.amount_zat, "height": tx.block_height}
+                events.append(Event("before_book", parsed["nonce"], tx.txid,
+                                    f"mined at block {tx.block_height}, this book starts after block {since}"))
+            continue
         if parsed is None:
+            why = _unmatched(tx.memo_raw)
+            if why and confirmed:  # no order to match: kept and shown, nothing ordered, no refund
+                book["payments"][tx.txid] = {"nonce": "", "status": why, "amount_zat": tx.amount_zat,
+                                             "height": tx.block_height, "seen_at": tx.seen_at}
+                events.append(Event(why, "", tx.txid, f"{tx.amount_zat} zat, "
+                                    + ("no memo" if why == "no_memo" else "memo is not a valid order")
+                                    + ": no order to match; kept, no report"))
             continue
         slug, lang, nonce, pid = parsed["campaign"], parsed["lang"], parsed["nonce"], parsed["proposal"]
         brief = ({"kind": "brief", "proposal": pid} if parsed["kind"] == "brief"
                  else {"kind": "zcg"} if parsed["kind"] == "zcg" else {})
-        if tx.block_height is None or tx.confirmations < min_conf:
+        if not confirmed:
             waiting[nonce] = {"campaign": slug, "lang": lang, "amount_zat": tx.amount_zat,
                               "confirmations": max(tx.confirmations, 0), "needs": min_conf} | brief
             events.append(Event("waiting", nonce, tx.txid, f"{max(tx.confirmations, 0)}/{min_conf} confirmations"))
@@ -458,6 +520,8 @@ def process(book: dict[str, Any], txs: Iterable[LedgerTx], *, campaigns: set[str
         pay = {"nonce": nonce, "campaign": slug, "lang": lang, "amount_zat": tx.amount_zat,
                "height": tx.block_height, "seen_at": tx.seen_at} | brief
         r = book["reports"].get(nonce)
+        expires = (quotes or {}).get(nonce, {}).get("expires_height")
+        late = expires is not None and int(tx.block_height) > int(expires)
         if r is None:
             r = book["reports"][nonce] = {"nonce": nonce, "campaign": slug, "lang": lang, "status": "underpaid",
                                           "paid_zat": 0, "extra_zat": 0, "txids": [], "created_at": now()} | brief
@@ -469,6 +533,14 @@ def process(book: dict[str, Any], txs: Iterable[LedgerTx], *, campaigns: set[str
             pay["status"] = "duplicate"  # paid again after delivery: revenue, no second model call
             r["extra_zat"] += tx.amount_zat
             events.append(Event("duplicate", nonce, tx.txid, "already delivered; kept, no refund"))
+        elif r["status"] == "expired" or (late and r["status"] == "underpaid"):
+            pay["status"] = "expired"  # mined after the quote's last block: kept, no report, no refund
+            r["status"] = "expired"
+            r["paid_zat"] += tx.amount_zat
+            r["txids"].append(tx.txid)
+            r["expires_height"] = int(expires) if expires is not None else r.get("expires_height")
+            events.append(Event("expired", nonce, tx.txid, f"mined at block {tx.block_height}, the quote expired "
+                                                           f"after block {r['expires_height']}; kept, no report"))
         else:
             pay["status"] = "counted"
             r["paid_zat"] += tx.amount_zat
@@ -483,11 +555,18 @@ def process(book: dict[str, Any], txs: Iterable[LedgerTx], *, campaigns: set[str
             elif r["paid_zat"] < price:
                 r["status"] = "underpaid"
                 events.append(Event("underpaid", nonce, tx.txid, f"{r['paid_zat']} of {price} zat"))
+            elif r["paid_zat"] > price:
+                r["status"] = "paid"
+                r["over_zat"] = r["paid_zat"] - price  # delivered; the surplus is revenue, shown, no refund
+                events.append(Event("overpaid", nonce, tx.txid, f"{r['paid_zat']} zat, {r['over_zat']} over the "
+                                                                f"price; delivered, the surplus kept, no refund"))
             else:
                 r["status"] = "paid"
                 events.append(Event("paid", nonce, tx.txid, f"{r['paid_zat']} zat"))
         book["payments"][tx.txid] = pay
     book["waiting"] = waiting
+    if checkpoint is not None:
+        checkpoint()  # every payment read is on disk before the first model order of this pass
     for r in book["reports"].values():
         if r["status"] != "paid":
             continue
@@ -497,6 +576,8 @@ def process(book: dict[str, Any], txs: Iterable[LedgerTx], *, campaigns: set[str
         if reused is not None:  # same data delivered before: no model call, so the daily cap does not hold it
             r.pop("held", None)
             events.append(reused)
+            if checkpoint is not None:
+                checkpoint()
             continue
         if can_order is not None and not can_order():
             if r.get("held") != "daily_cap":
@@ -508,7 +589,24 @@ def process(book: dict[str, Any], txs: Iterable[LedgerTx], *, campaigns: set[str
         if snap and r["status"] == "delivered":
             r["snapshot"] = snap
         events.append(ev)
+        if checkpoint is not None:
+            checkpoint()  # a delivery is on disk before the next order: a restart never orders it again
     return events
+
+
+_OUR_MARK_RE = re.compile(r"^AQ1[ \t]+(RPT|BRF|ZCG)\b", re.I)
+
+
+def _unmatched(memo: str | bytes | None) -> str | None:
+    """``no_memo`` (empty memo), ``bad_memo`` (starts like an order, ``AQ1 RPT|BRF|ZCG``, but is not one), else
+    None: a donation, a vote or any other memo of the fund is not the service's business."""
+    try:
+        text = memo_to_text(memo).strip().strip("\x00")
+    except Exception:  # noqa: BLE001
+        return None
+    if not text:
+        return "no_memo"
+    return "bad_memo" if _OUR_MARK_RE.match(text) else None
 
 
 REUSED_NOTE = ("same data, reused: an earlier order of the same product, campaign and language was answered from "
@@ -626,6 +724,10 @@ def public_view(book: dict[str, Any], nonce: str) -> dict[str, Any] | None:
         out["proposal"] = r.get("proposal")
     if r["status"] == "underpaid":
         out["missing_zat"] = max(price - r["paid_zat"], 0)
+    if r.get("over_zat"):
+        out["over_zat"] = r["over_zat"]
+    if r["status"] == "expired" and r.get("expires_height") is not None:
+        out["expires_height"] = r["expires_height"]
     if r.get("confirmations") is not None:
         out["confirmations"] = r["confirmations"]
     if r["status"] == "paid" and r.get("held"):

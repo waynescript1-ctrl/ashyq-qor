@@ -3,6 +3,7 @@
   quote <slug> [--lang ru]          a nonce, the memo, the price and the address to pay (ZIP 321 link)
         [--proposal P1]             ... for a pre-vote brief of one proposal instead (memo AQ1 BRF <slug>:P1 ...)
   quote --zcg [--lang ru]           ... for a plain-language review of the public ZCG grants replay (memo AQ1 ZCG ru ...)
+        [--expires-in BLOCKS]       a payment mined later than BLOCKS blocks after the quote is kept, not served
   serve [--once] [--min-conf N]     watch the service's wallet, order a report for every paid nonce
         [--daily-cap-cents C]       (python -m api with PAID_REPORTS=1 does the same inside the web server)
   show <nonce>                      the report (or its status) as GET /api/reports/<nonce> returns it
@@ -180,9 +181,14 @@ def other_network_note(make, data_net: str, pay_net: str):
 
 
 def serve_once(backend, ai: inf.Backend, path: Path, *, min_conf: int, env: dict[str, str] | None = None,
-               cap_cents: float | None = None, network: str | None = None, pay: Any = None) -> list[pr.Event]:
+               cap_cents: float | None = None, network: str | None = None, pay: Any = None,
+               new_book_from: int | None = None) -> list[pr.Event]:
+    """One pass: read the payments, deliver what is paid. The book is saved after the payments are read and
+    after each delivery (a restart mid-pass orders nothing twice). ``new_book_from``: see core.paid_report.process."""
     backend.sync()
-    txs = (pay or backend.chain).list_transactions()  # payments: the payment wallet if separate, else the fund's
+    src = pay or backend.chain  # payments: the payment wallet if separate, else the fund's
+    # one row per order output when a transaction pays several orders (core.chain_zecd.entries_to_payments)
+    txs = src.list_payments() if hasattr(src, "list_payments") else src.list_transactions()
     campaigns = {c.slug for c in backend.store.list_campaigns()}
     book = pr.load_book(path)
     can = None if cap_cents is None else (lambda: pr.spent_on(book, pr.utc_day()) < cap_cents)
@@ -195,7 +201,8 @@ def serve_once(backend, ai: inf.Backend, path: Path, *, min_conf: int, env: dict
         make_r, make_b = (other_network_note(make_r, data_net, network), other_network_note(make_b, data_net, network))
     events = pr.process(book, txs, campaigns=campaigns, make_report=make_r, min_conf=min_conf,
                         can_order=can, network=network, proposals=proposal_map(backend), make_brief=make_b,
-                        make_zcg=make_z)
+                        make_zcg=make_z, quotes=pr.load_quotes(path), new_book_from=new_book_from,
+                        checkpoint=lambda: pr.save_book(path, book))
     pr.save_book(path, book)
     return events
 
@@ -228,6 +235,33 @@ def service_address(network: str) -> str:
     return demo_address("paid-report")  # DEMO DATA: not backed by a key, never pay it
 
 
+def book_price() -> int:
+    """The price the service's book asks (``price_zat`` of PAID_REPORTS_FILE), else :data:`core.paid_report.PRICE_ZAT`."""
+    return int(pr.load_book(pr.book_path()).get("price_zat") or pr.PRICE_ZAT)
+
+
+def service_tip() -> int:
+    """The block the service's wallet has scanned to (the payment wallet, else CHAIN=zecd, else the MockChain)."""
+    pay = payment_chain()
+    if pay is not None:
+        return int(pay.tip_height())
+    if os.environ.get("CHAIN", "mock").strip().lower() == "zecd":
+        from core.chain_zecd import ZecdChain
+
+        return int(pr.receive_only(ZecdChain.from_env()).tip_height())
+    from core.chain_mock import MockChain
+
+    return int(MockChain().tip_height())
+
+
+def _expires_in(env: dict[str, str] | None = None) -> int | None:
+    try:
+        v = int((env if env is not None else os.environ).get("PAID_REPORT_QUOTE_BLOCKS", ""))
+    except ValueError:
+        return None
+    return v if v > 0 else None
+
+
 def _product(a: argparse.Namespace) -> str | None:
     """None if the arguments name one product (a campaign report, a brief, or --zcg), else why not."""
     if getattr(a, "zcg", False):
@@ -242,11 +276,16 @@ def cmd_quote(a: argparse.Namespace) -> int:
     try:
         network = pr.payment_network()
         address = a.address or service_address(network)
-        q = pr.quote(a.slug or "", a.lang, address, network=network, proposal=a.proposal,
+        q = pr.quote(a.slug or "", a.lang, address, book_price(), network=network, proposal=a.proposal,
                      kind="zcg" if getattr(a, "zcg", False) else None)
     except pr.NetworkError as e:
         print(f"no quote: {e}", file=sys.stderr)
         return 2
+    blocks = getattr(a, "expires_in", None)
+    if blocks:
+        tip = service_tip()
+        pr.add_quote(pr.book_path(), q["nonce"], tip + blocks, tip)
+        print(f"expires: a payment mined after block {tip + blocks} is not served (quoted at block {tip})")
     print(f"network: {pr.network_label(network)}" + (f"\nbrief:   P{a.proposal} of {a.slug}" if a.proposal else "")
           + ("\nproduct: review of the public ZCG grants replay (docs/zcg_replay)" if getattr(a, "zcg", False) else ""))
     print(f"nonce:   {q['nonce']}\namount:  {zec(q['amount_zat'])} {pr.coin_name(network)}\naddress: {q['address']}\n"
@@ -701,7 +740,8 @@ def wait_and_show(nonce: str, timeout: float, interval: float = 10.0, *, sleep=t
         if st != last:
             print(f"status: {st}", flush=True)
             last = st
-        if v is not None and st in ("delivered", "duplicate", "conflict", "unknown_campaign", "unknown_proposal"):
+        if v is not None and st in ("delivered", "duplicate", "conflict", "unknown_campaign", "unknown_proposal",
+                                    "expired"):
             return cmd_show(argparse.Namespace(nonce=nonce))
         if clock() >= end:
             print(f"not delivered within {timeout:g} s; is the watcher running? python -m tools paidreport show {nonce}",
@@ -960,6 +1000,9 @@ def main(argv: list[str] | None = None) -> int:
     q.add_argument("--address", help="pay to this address (default: a fresh one from the service's wallet)")
     q.add_argument("--proposal", type=proposal_id, help="a pre-vote brief of this proposal (P1) instead of the report")
     q.add_argument("--zcg", action="store_true", help="a review of the public ZCG grants replay instead (no slug)")
+    q.add_argument("--expires-in", type=int, default=_expires_in(), metavar="BLOCKS",
+                   help="a payment mined more than BLOCKS blocks after the quote is kept and not served "
+                        "(default PAID_REPORT_QUOTE_BLOCKS, none)")
     s = sub.add_parser("serve", help="watch the wallet and deliver paid reports")
     s.add_argument("--once", action="store_true", help="one pass, then exit")
     s.add_argument("--interval", type=float, default=20.0)

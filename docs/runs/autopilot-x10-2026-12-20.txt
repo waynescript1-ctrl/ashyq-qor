@@ -1,0 +1,251 @@
+# python -m tools autopilot, 20 Dec 2026, public testnet: 92 payments in 15 transactions, every one read and
+# answered by the autopilot with no person at the service. Service wallet: watch2 (fund 2, watch-only,
+# 127.0.0.1:18272), receive-only. Model: Overpay (overpay2.key, 5-model fallback chain); Overpay rejected every
+# model of every order today (upstream_unavailable, 0 cents charged), so each report went out as the checked
+# template text, as the code does when Overpay refuses. Credits: read only, reload decided in DRY RUN.
+# Buyer side (not the autopilot): quotes with `python -m tools paidreport quote`, payments sent from the donor
+# testnet wallet (127.0.0.1:18242) one transaction at a time; the volume part pays 16 orders per transaction
+# (z_sendmany with 16 outputs, each to its own quote address with its own memo). The donor wallet was shared
+# with other work at the same time, so some sends waited 1-6 minutes for a spendable note.
+#
+# Outcomes, all decided by the autopilot (core/paid_report.py process), tests in tests/test_payment_outcomes.py:
+#   1 exact price             delivered                         P1, P10-P12, 80 volume orders
+#   2 underpaid               not delivered, waits              P2
+#   3 topped up               delivered after the top-up        P3 (the same order as P2)
+#   4 overpaid                delivered, surplus recorded       P4
+#   5 paid again              duplicate, no second report       P5
+#   6 unknown campaign        kept, no report                   P6
+#   7 memo is not an order    bad_memo, kept, no report         P7
+#   8 no memo                 no_memo, kept, no report          P8
+#   9 quote expired           expired, kept, no report          P9
+#  10 several in one block    each read on its own              P1+P2+P4 in block 4765039, P7+P8 in 4765064, V1+V2 in 4765077
+#  11 several in one tx       one payment per output            P10-P12 (3 outputs), V1-V5 (16 outputs each)
+#  12 stop and restart        nothing delivered twice           phase 2 below
+#  13 a new book              earlier orders not delivered      "before_book 7" (phase 1), "before_book 17" (phase 3)
+#
+# Outcome 13 is the fix of the bug in docs/runs/autopilot-2026-12-20.txt (a new book delivered 4 orders of 19-20 Dec
+# again): a new book now starts after the wallet's tip (book "start_height"); order payments mined before it are
+# recorded as before_book and never delivered again. The book is also saved after every delivery, so a stop in the
+# middle of a pass does not order a delivered report a second time.
+#
+# Totals: 88 orders (nonces) paid, 86 reports delivered, 2 orders kept without a report (unknown campaign,
+# expired), 2 payments with no order (bad memo, no memo), 1 duplicate payment.
+# Received 1950000 zat (0.0195 TAZ): x10 book 950000 for orders + 200000 with no order (P7, P8); volume book 800000.
+#
+# Phase 1. A new book (paid_reports.autopilot-x10.test.json, price 0.001 TAZ):
+#   python -m tools autopilot --loop --cycles 60 --every 60 --usd-per-zec 672.9
+2026-12-20T06:56:36+00:00 autopilot on testnet: wallet http://127.0.0.1:18272/, book paid_reports.autopilot-x10.test.json, model overpay (Overpay AI Inference (openai/gpt-5-mini first, 4 fallback models) at overpay.com), credits Overpay (read only), new book: it will start after the wallet's tip
+2026-12-20T06:56:37+00:00 cycle 1 fund     ok   tip 4765034, 2 campaigns, raised 0.10584373 TAZ in 67 donations, spent 0.04235, balance 0.06349373, 91 rows (722 ms)
+2026-12-20T06:56:37+00:00 cycle 1 orders   ok   model overpay: before_book 7 (71 ms)
+2026-12-20T06:56:37+00:00 cycle 1 recount  ok   4 of 4 checks PASS at height 4765034 (3 ms)
+2026-12-20T06:56:38+00:00 cycle 1 credits  ok   Overpay credits 4993.8459 cents; earned 0.007 TAZ; reload decision (dry run): none - credits 4993.85 cents, not below the threshold 200: nothing to do (392 ms)
+2026-12-20T06:56:38+00:00 cycle 1 status   ok   wrote autopilot-x10.status.json (1 ms)
+2026-12-20T06:57:38+00:00 cycle 2 fund     ok   tip 4765037, 2 campaigns, raised 0.10584373 TAZ in 67 donations, spent 0.04235, balance 0.06349373, 91 rows (30 ms)
+2026-12-20T06:57:38+00:00 cycle 2 orders   ok   model overpay: no new payment (46 ms)
+2026-12-20T06:57:38+00:00 cycle 2 recount  ok   4 of 4 checks PASS at height 4765037 (3 ms)
+2026-12-20T06:57:38+00:00 cycle 2 credits  ok   Overpay credits 4993.8459 cents; earned 0.007 TAZ; reload decision (dry run): none - credits 4993.85 cents, not below the threshold 200: nothing to do (359 ms)
+2026-12-20T06:57:38+00:00 cycle 2 status   ok   wrote autopilot-x10.status.json (1 ms)
+2026-12-20T06:58:38+00:00 cycle 3 fund     ok   tip 4765039, 2 campaigns, raised 0.10894373 TAZ in 70 donations, spent 0.04235, balance 0.06659373, 94 rows (18 ms)
+2026-12-20T06:58:57+00:00 cycle 3 orders   ok   model overpay: delivered 2, overpaid 1, paid 1, underpaid 1; underpaid 8QWAC64CN0 tx 4cbb50c42e99: 60000 of 100000 zat; overpaid DFYBVNGMGF tx 29afde5b4e76: 150000 zat, 50000 over the price; delivered, the surplus kept, no refund; X93ZB2D926 tx 6b9690dbd153: text template, AI 0 cents; Overpay rejected 5 model order(s): upstream_unavailable; DFYBVNGMGF tx 29afde5b4e76: text template, AI 0 cents; Overpay rejected 5 model order(s): upstream_unavailable (18750 ms)
+2026-12-20T06:58:57+00:00 cycle 3 recount  ok   4 of 4 checks PASS at height 4765039 (0 ms)
+2026-12-20T06:58:57+00:00 cycle 3 credits  ok   Overpay credits 4993.8459 cents; earned 0.0101 TAZ; reload decision (dry run): none - credits 4993.85 cents, not below the threshold 200: nothing to do (331 ms)
+2026-12-20T06:58:57+00:00 cycle 3 status   ok   wrote autopilot-x10.status.json (1 ms)
+2026-12-20T06:59:57+00:00 cycle 4 fund     ok   tip 4765042, 2 campaigns, raised 0.10894373 TAZ in 70 donations, spent 0.04235, balance 0.06659373, 94 rows (29 ms)
+2026-12-20T06:59:57+00:00 cycle 4 orders   ok   model overpay: no new payment (59 ms)
+2026-12-20T06:59:57+00:00 cycle 4 recount  ok   4 of 4 checks PASS at height 4765042 (3 ms)
+2026-12-20T06:59:58+00:00 cycle 4 credits  ok   Overpay credits 4993.8459 cents; earned 0.0101 TAZ; reload decision (dry run): none - credits 4993.85 cents, not below the threshold 200: nothing to do (345 ms)
+2026-12-20T06:59:58+00:00 cycle 4 status   ok   wrote autopilot-x10.status.json (1 ms)
+2026-12-20T07:00:58+00:00 cycle 5 fund     ok   tip 4765042, 2 campaigns, raised 0.10894373 TAZ in 70 donations, spent 0.04235, balance 0.06659373, 95 rows (35 ms)
+2026-12-20T07:00:58+00:00 cycle 5 orders   ok   model overpay: waiting 1 (119 ms)
+2026-12-20T07:00:58+00:00 cycle 5 recount  ok   4 of 4 checks PASS at height 4765042 (5 ms)
+2026-12-20T07:00:58+00:00 cycle 5 credits  ok   Overpay credits 4993.8459 cents; earned 0.0101 TAZ; reload decision (dry run): none - credits 4993.85 cents, not below the threshold 200: nothing to do (377 ms)
+2026-12-20T07:00:58+00:00 cycle 5 status   ok   wrote autopilot-x10.status.json (1 ms)
+2026-12-20T07:01:58+00:00 cycle 6 fund     ok   tip 4765045, 2 campaigns, raised 0.10994373 TAZ in 71 donations, spent 0.04235, balance 0.06759373, 95 rows (16 ms)
+2026-12-20T07:01:58+00:00 cycle 6 orders   ok   model overpay: unknown_campaign 1; unknown_campaign 2CVRABH4M9 tx bbd1172401e8: no-such-fund (48 ms)
+2026-12-20T07:01:58+00:00 cycle 6 recount  ok   4 of 4 checks PASS at height 4765045 (3 ms)
+2026-12-20T07:01:59+00:00 cycle 6 credits  ok   Overpay credits 4993.8459 cents; earned 0.0111 TAZ; reload decision (dry run): none - credits 4993.85 cents, not below the threshold 200: nothing to do (1041 ms)
+2026-12-20T07:01:59+00:00 cycle 6 status   ok   wrote autopilot-x10.status.json (1 ms)
+2026-12-20T07:02:59+00:00 cycle 7 fund     ok   tip 4765048, 2 campaigns, raised 0.10994373 TAZ in 71 donations, spent 0.04235, balance 0.06759373, 96 rows (48 ms)
+2026-12-20T07:02:59+00:00 cycle 7 orders   ok   model overpay: waiting 1 (80 ms)
+2026-12-20T07:02:59+00:00 cycle 7 recount  ok   4 of 4 checks PASS at height 4765048 (3 ms)
+2026-12-20T07:03:00+00:00 cycle 7 credits  ok   Overpay credits 4993.8459 cents; earned 0.0111 TAZ; reload decision (dry run): none - credits 4993.85 cents, not below the threshold 200: nothing to do (372 ms)
+2026-12-20T07:03:00+00:00 cycle 7 status   ok   wrote autopilot-x10.status.json (1 ms)
+2026-12-20T07:04:00+00:00 cycle 8 fund     ok   tip 4765050, 2 campaigns, raised 0.11034373 TAZ in 72 donations, spent 0.04235, balance 0.06799373, 96 rows (48 ms)
+2026-12-20T07:04:10+00:00 cycle 8 orders   ok   model overpay: delivered 1, paid 1; 8QWAC64CN0 tx 4cbb50c42e99: text template, AI 0 cents; Overpay rejected 5 model order(s): upstream_unavailable (9852 ms)
+2026-12-20T07:04:10+00:00 cycle 8 recount  ok   4 of 4 checks PASS at height 4765050 (0 ms)
+2026-12-20T07:04:10+00:00 cycle 8 credits  ok   Overpay credits 4993.8459 cents; earned 0.0115 TAZ; reload decision (dry run): none - credits 4993.85 cents, not below the threshold 200: nothing to do (382 ms)
+2026-12-20T07:04:10+00:00 cycle 8 status   ok   wrote autopilot-x10.status.json (1 ms)
+2026-12-20T07:05:10+00:00 cycle 9 fund     ok   tip 4765051, 2 campaigns, raised 0.11034373 TAZ in 72 donations, spent 0.04235, balance 0.06799373, 97 rows (18 ms)
+2026-12-20T07:05:10+00:00 cycle 9 orders   ok   model overpay: waiting 1 (47 ms)
+2026-12-20T07:05:10+00:00 cycle 9 recount  ok   4 of 4 checks PASS at height 4765051 (3 ms)
+2026-12-20T07:05:10+00:00 cycle 9 credits  ok   Overpay credits 4993.8459 cents; earned 0.0115 TAZ; reload decision (dry run): none - credits 4993.85 cents, not below the threshold 200: nothing to do (355 ms)
+2026-12-20T07:05:10+00:00 cycle 9 status   ok   wrote autopilot-x10.status.json (1 ms)
+2026-12-20T07:06:10+00:00 cycle 10 fund     ok   tip 4765052, 2 campaigns, raised 0.11034373 TAZ in 72 donations, spent 0.04235, balance 0.06799373, 97 rows (52 ms)
+2026-12-20T07:06:11+00:00 cycle 10 orders   ok   model overpay: waiting 1 (61 ms)
+2026-12-20T07:06:11+00:00 cycle 10 recount  ok   4 of 4 checks PASS at height 4765052 (4 ms)
+2026-12-20T07:06:12+00:00 cycle 10 credits  ok   Overpay credits 4993.8459 cents; earned 0.0115 TAZ; reload decision (dry run): none - credits 4993.85 cents, not below the threshold 200: nothing to do (1004 ms)
+2026-12-20T07:06:12+00:00 cycle 10 status   ok   wrote autopilot-x10.status.json (1 ms)
+2026-12-20T07:07:12+00:00 cycle 11 fund     ok   tip 4765055, 2 campaigns, raised 0.11134373 TAZ in 73 donations, spent 0.04235, balance 0.06899373, 97 rows (79 ms)
+2026-12-20T07:07:12+00:00 cycle 11 orders   ok   model overpay: duplicate 1; duplicate X93ZB2D926 tx c52ef411a840: already delivered; kept, no refund (106 ms)
+2026-12-20T07:07:12+00:00 cycle 11 recount  ok   4 of 4 checks PASS at height 4765055 (5 ms)
+2026-12-20T07:07:12+00:00 cycle 11 credits  ok   Overpay credits 4993.8459 cents; earned 0.0125 TAZ; reload decision (dry run): none - credits 4993.85 cents, not below the threshold 200: nothing to do (471 ms)
+2026-12-20T07:07:12+00:00 cycle 11 status   ok   wrote autopilot-x10.status.json (1 ms)
+2026-12-20T07:08:12+00:00 cycle 12 fund     ok   tip 4765056, 2 campaigns, raised 0.11134373 TAZ in 73 donations, spent 0.04235, balance 0.06899373, 98 rows (17 ms)
+2026-12-20T07:08:12+00:00 cycle 12 orders   ok   model overpay: no new payment (46 ms)
+2026-12-20T07:08:12+00:00 cycle 12 recount  ok   4 of 4 checks PASS at height 4765056 (3 ms)
+2026-12-20T07:08:13+00:00 cycle 12 credits  ok   Overpay credits 4993.8459 cents; earned 0.0125 TAZ; reload decision (dry run): none - credits 4993.85 cents, not below the threshold 200: nothing to do (355 ms)
+2026-12-20T07:08:13+00:00 cycle 12 status   ok   wrote autopilot-x10.status.json (1 ms)
+2026-12-20T07:09:13+00:00 cycle 13 fund     ok   tip 4765059, 2 campaigns, raised 0.12134373 TAZ in 74 donations, spent 0.04235, balance 0.07899373, 98 rows (23 ms)
+2026-12-20T07:09:13+00:00 cycle 13 orders   ok   model overpay: no new payment (66 ms)
+2026-12-20T07:09:13+00:00 cycle 13 recount  ok   4 of 4 checks PASS at height 4765059 (4 ms)
+2026-12-20T07:09:13+00:00 cycle 13 credits  ok   Overpay credits 4993.8459 cents; earned 0.0125 TAZ; reload decision (dry run): none - credits 4993.85 cents, not below the threshold 200: nothing to do (385 ms)
+2026-12-20T07:09:13+00:00 cycle 13 status   ok   wrote autopilot-x10.status.json (1 ms)
+2026-12-20T07:10:13+00:00 cycle 14 fund     ok   tip 4765060, 2 campaigns, raised 0.12134373 TAZ in 74 donations, spent 0.04235, balance 0.07899373, 98 rows (92 ms)
+2026-12-20T07:10:13+00:00 cycle 14 orders   ok   model overpay: no new payment (209 ms)
+2026-12-20T07:10:13+00:00 cycle 14 recount  ok   4 of 4 checks PASS at height 4765060 (6 ms)
+2026-12-20T07:10:14+00:00 cycle 14 credits  ok   Overpay credits 4993.8459 cents; earned 0.0125 TAZ; reload decision (dry run): none - credits 4993.85 cents, not below the threshold 200: nothing to do (387 ms)
+2026-12-20T07:10:14+00:00 cycle 14 status   ok   wrote autopilot-x10.status.json (1 ms)
+2026-12-20T07:11:14+00:00 cycle 15 fund     ok   tip 4765061, 2 campaigns, raised 0.12134373 TAZ in 74 donations, spent 0.04235, balance 0.07899373, 102 rows (41 ms)
+2026-12-20T07:11:14+00:00 cycle 15 orders   ok   model overpay: waiting 1 (119 ms)
+2026-12-20T07:11:14+00:00 cycle 15 recount  ok   4 of 4 checks PASS at height 4765061 (6 ms)
+2026-12-20T07:11:14+00:00 cycle 15 credits  ok   Overpay credits 4993.8459 cents; earned 0.0125 TAZ; reload decision (dry run): none - credits 4993.85 cents, not below the threshold 200: nothing to do (443 ms)
+2026-12-20T07:11:14+00:00 cycle 15 status   ok   wrote autopilot-x10.status.json (2 ms)
+2026-12-20T07:12:15+00:00 cycle 16 fund     ok   tip 4765065, 2 campaigns, raised 0.12434373 TAZ in 77 donations, spent 0.04245, balance 0.08189373, 108 rows (89 ms)
+2026-12-20T07:12:15+00:00 cycle 16 orders   ok   model overpay: bad_memo 1, expired 1, no_memo 1; expired HCJ9XWYHPK tx 3bdca86671c1: mined at block 4765063, the quote expired after block 4765038; kept, no report; no_memo - tx faaa306fe2ee: 100000 zat, no memo: no order to match; kept, no report; bad_memo - tx 4a9a14c2e553: 100000 zat, memo is not a valid order: no order to match; kept, no report (94 ms)
+2026-12-20T07:12:15+00:00 cycle 16 recount  ok   4 of 4 checks PASS at height 4765065 (5 ms)
+2026-12-20T07:12:15+00:00 cycle 16 credits  ok   Overpay credits 4993.8459 cents; earned 0.0155 TAZ; reload decision (dry run): none - credits 4993.85 cents, not below the threshold 200: nothing to do (388 ms)
+2026-12-20T07:12:15+00:00 cycle 16 status   ok   wrote autopilot-x10.status.json (2 ms)
+# Stopped by killing the process after cycle 16 (no clean shutdown). While it was down, P10-P12 were paid in one
+# transaction. Phase 2: the same command, the same book.
+2026-12-20T07:13:10+00:00 autopilot on testnet: wallet http://127.0.0.1:18272/, book paid_reports.autopilot-x10.test.json, model overpay (Overpay AI Inference (openai/gpt-5-mini first, 4 fallback models) at overpay.com), credits Overpay (read only), book starts after block 4765034, price 100000 zat
+2026-12-20T07:13:11+00:00 cycle 1 fund     ok   tip 4765068, 2 campaigns, raised 0.12834373 TAZ in 81 donations, spent 0.04245, balance 0.08589373, 112 rows (738 ms)
+2026-12-20T07:13:11+00:00 cycle 1 orders   ok   model overpay: waiting 3 (120 ms)
+2026-12-20T07:13:11+00:00 cycle 1 recount  ok   4 of 4 checks PASS at height 4765068 (4 ms)
+2026-12-20T07:13:11+00:00 cycle 1 credits  ok   Overpay credits 4993.8459 cents; earned 0.0155 TAZ; reload decision (dry run): none - credits 4993.85 cents, not below the threshold 200: nothing to do (359 ms)
+2026-12-20T07:13:11+00:00 cycle 1 status   ok   wrote autopilot-x10.status.json (1 ms)
+2026-12-20T07:14:11+00:00 cycle 2 fund     ok   tip 4765068, 2 campaigns, raised 0.12834373 TAZ in 81 donations, spent 0.04245, balance 0.08589373, 112 rows (40 ms)
+2026-12-20T07:14:11+00:00 cycle 2 orders   ok   model overpay: waiting 3 (51 ms)
+2026-12-20T07:14:11+00:00 cycle 2 recount  ok   4 of 4 checks PASS at height 4765068 (3 ms)
+2026-12-20T07:14:12+00:00 cycle 2 credits  ok   Overpay credits 4993.8459 cents; earned 0.0155 TAZ; reload decision (dry run): none - credits 4993.85 cents, not below the threshold 200: nothing to do (357 ms)
+2026-12-20T07:14:12+00:00 cycle 2 status   ok   wrote autopilot-x10.status.json (1 ms)
+2026-12-20T07:15:12+00:00 cycle 3 fund     ok   tip 4765070, 2 campaigns, raised 0.13644373 TAZ in 88 donations, spent 0.04245, balance 0.09399373, 113 rows (22 ms)
+2026-12-20T07:15:39+00:00 cycle 3 orders   ok   model overpay: delivered 3, paid 3; 7TFPHBSRF7 tx 082301836c38: text template, AI 0 cents; Overpay rejected 5 model order(s): upstream_unavailable; 11VTJPBSXB tx 082301836c38: text template, AI 0 cents; Overpay rejected 5 model order(s): upstream_unavailable; N67YPX6APC tx 082301836c38: text template, AI 0 cents; Overpay rejected 5 model order(s): upstream_unavailable (27645 ms)
+2026-12-20T07:15:39+00:00 cycle 3 recount  ok   4 of 4 checks PASS at height 4765070 (0 ms)
+2026-12-20T07:15:40+00:00 cycle 3 credits  ok   Overpay credits 4993.8459 cents; earned 0.0185 TAZ; reload decision (dry run): none - credits 4993.85 cents, not below the threshold 200: nothing to do (342 ms)
+2026-12-20T07:15:40+00:00 cycle 3 status   ok   wrote autopilot-x10.status.json (1 ms)
+2026-12-20T07:16:40+00:00 cycle 4 fund     ok   tip 4765073, 2 campaigns, raised 0.13644373 TAZ in 88 donations, spent 0.04245, balance 0.09399373, 113 rows (39 ms)
+2026-12-20T07:16:40+00:00 cycle 4 orders   ok   model overpay: no new payment (87 ms)
+2026-12-20T07:16:40+00:00 cycle 4 recount  ok   4 of 4 checks PASS at height 4765073 (4 ms)
+2026-12-20T07:16:41+00:00 cycle 4 credits  ok   Overpay credits 4993.8459 cents; earned 0.0185 TAZ; reload decision (dry run): none - credits 4993.85 cents, not below the threshold 200: nothing to do (1014 ms)
+2026-12-20T07:16:41+00:00 cycle 4 status   ok   wrote autopilot-x10.status.json (2 ms)
+# Cycle 3 delivered P10-P12 and nothing else: none of the 6 reports delivered in phase 1 was ordered again.
+# Stopped after cycle 4 to open the volume book (one book at a time on one wallet).
+#
+# Phase 3. A new book (paid_reports.autopilot-volume.test.json) at 10000 zat (0.0001 TAZ) per order, to pay 80
+# orders with the TAZ the donor wallet had:
+#   python -m tools autopilot --loop --every 60 --price-zat 10000 --usd-per-zec 672.9
+2026-12-20T07:17:11+00:00 autopilot on testnet: wallet http://127.0.0.1:18272/, book paid_reports.autopilot-volume.test.json, model overpay (Overpay AI Inference (openai/gpt-5-mini first, 4 fallback models) at overpay.com), credits Overpay (read only), new book: it will start after the wallet's tip
+2026-12-20T07:17:13+00:00 cycle 1 fund     ok   tip 4765075, 2 campaigns, raised 0.13644373 TAZ in 88 donations, spent 0.04245, balance 0.09399373, 113 rows (1986 ms)
+2026-12-20T07:17:14+00:00 cycle 1 orders   ok   model overpay: before_book 17 (330 ms)
+2026-12-20T07:17:14+00:00 cycle 1 recount  ok   4 of 4 checks PASS at height 4765075 (6 ms)
+2026-12-20T07:17:14+00:00 cycle 1 credits  ok   Overpay credits 4993.8459 cents; earned 0.0165 TAZ; reload decision (dry run): none - credits 4993.85 cents, not below the threshold 200: nothing to do (403 ms)
+2026-12-20T07:17:14+00:00 cycle 1 status   ok   wrote autopilot-volume.status.json (1 ms)
+2026-12-20T07:18:14+00:00 cycle 2 fund     ok   tip 4765076, 2 campaigns, raised 0.13644373 TAZ in 88 donations, spent 0.04245, balance 0.09399373, 115 rows (21 ms)
+2026-12-20T07:18:14+00:00 cycle 2 orders   ok   model overpay: waiting 32 (64 ms)
+2026-12-20T07:18:14+00:00 cycle 2 recount  ok   4 of 4 checks PASS at height 4765076 (3 ms)
+2026-12-20T07:18:14+00:00 cycle 2 credits  ok   Overpay credits 4993.8459 cents; earned 0.0165 TAZ; reload decision (dry run): none - credits 4993.85 cents, not below the threshold 200: nothing to do (402 ms)
+2026-12-20T07:18:14+00:00 cycle 2 status   ok   wrote autopilot-volume.status.json (1 ms)
+2026-12-20T07:19:15+00:00 cycle 3 fund     ok   tip 4765077, 2 campaigns, raised 0.13964373 TAZ in 90 donations, spent 0.04245, balance 0.09719373, 115 rows (107 ms)
+2026-12-20T07:24:03+00:00 cycle 3 orders   ok   model overpay: delivered 32, paid 32; KP8254RWZA tx d32e5dd21dc8: text template, AI 0 cents; Overpay rejected 5 model order(s): upstream_unavailable; 0Q7QJXRAA5 tx d32e5dd21dc8: text template, AI 0 cents; Overpay rejected 5 model order(s): upstream_unavailable; T00A5R0M0Y tx d32e5dd21dc8: text template, AI 0 cents; Overpay rejected 5 model order(s): upstream_unavailable; 88ZCBDXDV8 tx d32e5dd21dc8: text template, AI 0 cents; Overpay rejected 5 model order(s): upstream_unavailable; 8FRF4GWPKD tx d32e5dd21dc8: text template, AI 0 cents; Overpay rejected 5 model order(s): upstream_unavailable; HGK2D3W7ZV tx d32e5dd21dc8: text template, AI 0 cents; Overpay rejected 5 model order(s): upstream_unavailable; XJT9NTGXGF tx d32e5dd21dc8: text template, AI 0 cents; Overpay rejected 5 model order(s): upstream_unavailable; V4ZJA15C8S tx d32e5dd21dc8: text template, AI 0 cents; Overpay rejected 5 model order(s): upstream_unavailable; 7E4TC33VHD tx d32e5dd21dc8: text template, AI 0 cents; Overpay rejected 5 model order(s): upstream_unavailable; PDJ0EATGMX tx d32e5dd21dc8: text template, AI 0 cents; Overpay rejected 5 model order(s): upstream_unavailable; 215JEFDV0W tx d32e5dd21dc8: text template, AI 0 cents; Overpay rejected 5 model order(s): upstream_unavailable; VQBQ486JNM tx d32e5dd21dc8: text template, AI 0 cents; Overpay rejected 5 model order(s): upstream_unavailable; CA9CNG2BAH tx d32e5dd21dc8: text template, AI 0 cents; Overpay rejected 5 model order(s): upstream_unavailable; HTXAX8SM3M tx d32e5dd21dc8: text template, AI 0 cents; Overpay rejected 5 model order(s): upstream_unavailable; 29SVXG1B82 tx d32e5dd21dc8: text template, AI 0 cents; Overpay rejected 5 model order(s): upstream_unavailable; BP8G9TY5BG tx d32e5dd21dc8: text template, AI 0 cents; Overpay rejected 5 model order(s): upstream_unavailable; 8F88A4FTAQ tx 887b2bf5acef: text template, AI 0 cents; Overpay rejected 5 model order(s): upstream_unavailable; VD2RVGSJPP tx 887b2bf5acef: text template, AI 0 cents; Overpay rejected 5 model order(s): upstream_unavailable; 4XKSNM4R6C tx 887b2bf5acef: text template, AI 0 cents; Overpay rejected 5 model order(s): upstream_unavailable; 0H8ENSVQPH tx 887b2bf5acef: text template, AI 0 cents; Overpay rejected 5 model order(s): upstream_unavailable; 8S84H8HFMZ tx 887b2bf5acef: text template, AI 0 cents; Overpay rejected 5 model order(s): upstream_unavailable; P7AM6XNT58 tx 887b2bf5acef: text template, AI 0 cents; Overpay rejected 5 model order(s): upstream_unavailable; 5MSW7WVFT8 tx 887b2bf5acef: text template, AI 0 cents; Overpay rejected 5 model order(s): upstream_unavailable; 3Y6H7ZE6PR tx 887b2bf5acef: text template, AI 0 cents; Overpay rejected 5 model order(s): upstream_unavailable; Q17NRDR6RF tx 887b2bf5acef: text template, AI 0 cents; Overpay rejected 5 model order(s): upstream_unavailable; S4EX6GM3TR tx 887b2bf5acef: text template, AI 0 cents; Overpay rejected 5 model order(s): upstream_unavailable; 1P7WTMMV9A tx 887b2bf5acef: text template, AI 0 cents; Overpay rejected 5 model order(s): upstream_unavailable; X3Z5RZF9AG tx 887b2bf5acef: text template, AI 0 cents; Overpay rejected 5 model order(s): upstream_unavailable; 9T4H2JEFZH tx 887b2bf5acef: text template, AI 0 cents; Overpay rejected 5 model order(s): upstream_unavailable; EY84SBJ5KZ tx 887b2bf5acef: text template, AI 0 cents; Overpay rejected 5 model order(s): upstream_unavailable; 5TQ49ZNMTQ tx 887b2bf5acef: text template, AI 0 cents; Overpay rejected 5 model order(s): upstream_unavailable; VNVHZ92R98 tx 887b2bf5acef: text template, AI 0 cents; Overpay rejected 5 model order(s): upstream_unavailable (288408 ms)
+2026-12-20T07:24:03+00:00 cycle 3 recount  ok   4 of 4 checks PASS at height 4765077 (0 ms)
+2026-12-20T07:24:03+00:00 cycle 3 credits  ok   Overpay credits 4993.8459 cents; earned 0.0197 TAZ; reload decision (dry run): none - credits 4993.85 cents, not below the threshold 200: nothing to do (338 ms)
+2026-12-20T07:24:03+00:00 cycle 3 status   ok   wrote autopilot-volume.status.json (1 ms)
+2026-12-20T07:25:03+00:00 cycle 4 fund     ok   tip 4765098, 2 campaigns, raised 0.14144373 TAZ in 93 donations, spent 0.04245, balance 0.09899373, 119 rows (39 ms)
+2026-12-20T07:27:29+00:00 cycle 4 orders   ok   model overpay: delivered 16, paid 16; CA1H01XF9W tx f9ef8930d7ab: text template, AI 0 cents; Overpay rejected 5 model order(s): upstream_unavailable; 6Z0J3V0F7T tx f9ef8930d7ab: text template, AI 0 cents; Overpay rejected 5 model order(s): upstream_unavailable; ZBMHNEGJHC tx f9ef8930d7ab: text template, AI 0 cents; Overpay rejected 5 model order(s): upstream_unavailable; 4BVYTCJBY0 tx f9ef8930d7ab: text template, AI 0 cents; Overpay rejected 5 model order(s): upstream_unavailable; 0BB9BTBCWB tx f9ef8930d7ab: text template, AI 0 cents; Overpay rejected 5 model order(s): upstream_unavailable; CGPTWWD9W7 tx f9ef8930d7ab: text template, AI 0 cents; Overpay rejected 5 model order(s): upstream_unavailable; V3FHCW06RZ tx f9ef8930d7ab: text template, AI 0 cents; Overpay rejected 5 model order(s): upstream_unavailable; 3ZD5TS3FA2 tx f9ef8930d7ab: text template, AI 0 cents; Overpay rejected 5 model order(s): upstream_unavailable; V1BXYEMESE tx f9ef8930d7ab: text template, AI 0 cents; Overpay rejected 5 model order(s): upstream_unavailable; SGQGWS5YKQ tx f9ef8930d7ab: text template, AI 0 cents; Overpay rejected 5 model order(s): upstream_unavailable; F7ZKF9AT3A tx f9ef8930d7ab: text template, AI 0 cents; Overpay rejected 5 model order(s): upstream_unavailable; ZEQ8JQQD27 tx f9ef8930d7ab: text template, AI 0 cents; Overpay rejected 5 model order(s): upstream_unavailable; 50QPZFTVHV tx f9ef8930d7ab: text template, AI 0 cents; Overpay rejected 5 model order(s): upstream_unavailable; RSJC8N2CW4 tx f9ef8930d7ab: text template, AI 0 cents; Overpay rejected 5 model order(s): upstream_unavailable; JJG12PZ9VN tx f9ef8930d7ab: text template, AI 0 cents; Overpay rejected 5 model order(s): upstream_unavailable; GKMKS88JVX tx f9ef8930d7ab: text template, AI 0 cents; Overpay rejected 5 model order(s): upstream_unavailable (145520 ms)
+2026-12-20T07:27:29+00:00 cycle 4 recount  ok   4 of 4 checks PASS at height 4765098 (0 ms)
+2026-12-20T07:27:29+00:00 cycle 4 credits  ok   Overpay credits 4993.8459 cents; earned 0.0213 TAZ; reload decision (dry run): none - credits 4993.85 cents, not below the threshold 200: nothing to do (366 ms)
+2026-12-20T07:27:29+00:00 cycle 4 status   ok   wrote autopilot-volume.status.json (1 ms)
+2026-12-20T07:28:29+00:00 cycle 5 fund     ok   tip 4765106, 2 campaigns, raised 0.14314373 TAZ in 95 donations, spent 0.04245, balance 0.10069373, 120 rows (51 ms)
+2026-12-20T07:30:56+00:00 cycle 5 orders   ok   model overpay: delivered 16, paid 16; EFCAC06D0K tx 04c03dae4462: text template, AI 0 cents; Overpay rejected 5 model order(s): upstream_unavailable; AAY0C3MXMR tx 04c03dae4462: text template, AI 0 cents; Overpay rejected 5 model order(s): upstream_unavailable; GHGTA7YGCT tx 04c03dae4462: text template, AI 0 cents; Overpay rejected 5 model order(s): upstream_unavailable; 1T7M393QAZ tx 04c03dae4462: text template, AI 0 cents; Overpay rejected 5 model order(s): upstream_unavailable; D37T7RF62S tx 04c03dae4462: text template, AI 0 cents; Overpay rejected 5 model order(s): upstream_unavailable; N05DBJ3QNP tx 04c03dae4462: text template, AI 0 cents; Overpay rejected 5 model order(s): upstream_unavailable; AS2K1ZKVSM tx 04c03dae4462: text template, AI 0 cents; Overpay rejected 5 model order(s): upstream_unavailable; PSM5CJ61P6 tx 04c03dae4462: text template, AI 0 cents; Overpay rejected 5 model order(s): upstream_unavailable; G8W44HDQPE tx 04c03dae4462: text template, AI 0 cents; Overpay rejected 5 model order(s): upstream_unavailable; 46VFVYR171 tx 04c03dae4462: text template, AI 0 cents; Overpay rejected 5 model order(s): upstream_unavailable; QWW7F6Z4P4 tx 04c03dae4462: text template, AI 0 cents; Overpay rejected 5 model order(s): upstream_unavailable; TA1YMFH58E tx 04c03dae4462: text template, AI 0 cents; Overpay rejected 5 model order(s): upstream_unavailable; FQZP8V9GMP tx 04c03dae4462: text template, AI 0 cents; Overpay rejected 5 model order(s): upstream_unavailable; GEH1E8R0C2 tx 04c03dae4462: text template, AI 0 cents; Overpay rejected 5 model order(s): upstream_unavailable; EBAFY9ENFP tx 04c03dae4462: text template, AI 0 cents; Overpay rejected 5 model order(s): upstream_unavailable; 9YCZW031HW tx 04c03dae4462: text template, AI 0 cents; Overpay rejected 5 model order(s): upstream_unavailable (146410 ms)
+2026-12-20T07:30:56+00:00 cycle 5 recount  ok   4 of 4 checks PASS at height 4765106 (0 ms)
+2026-12-20T07:30:56+00:00 cycle 5 credits  ok   Overpay credits 4993.8459 cents; earned 0.0229 TAZ; reload decision (dry run): none - credits 4993.85 cents, not below the threshold 200: nothing to do (348 ms)
+2026-12-20T07:30:56+00:00 cycle 5 status   ok   wrote autopilot-volume.status.json (1 ms)
+2026-12-20T07:31:56+00:00 cycle 6 fund     ok   tip 4765119, 2 campaigns, raised 0.14324373 TAZ in 96 donations, spent 0.04245, balance 0.10079373, 122 rows (29 ms)
+2026-12-20T07:31:56+00:00 cycle 6 orders   ok   model overpay: no new payment (63 ms)
+2026-12-20T07:31:56+00:00 cycle 6 recount  ok   4 of 4 checks PASS at height 4765119 (4 ms)
+2026-12-20T07:31:56+00:00 cycle 6 credits  ok   Overpay credits 4993.8459 cents; earned 0.0229 TAZ; reload decision (dry run): none - credits 4993.85 cents, not below the threshold 200: nothing to do (363 ms)
+2026-12-20T07:31:56+00:00 cycle 6 status   ok   wrote autopilot-volume.status.json (1 ms)
+2026-12-20T07:32:57+00:00 cycle 7 fund     ok   tip 4765120, 2 campaigns, raised 0.14334373 TAZ in 97 donations, spent 0.04245, balance 0.10089373, 122 rows (33 ms)
+2026-12-20T07:32:57+00:00 cycle 7 orders   ok   model overpay: no new payment (65 ms)
+2026-12-20T07:32:57+00:00 cycle 7 recount  ok   4 of 4 checks PASS at height 4765120 (3 ms)
+2026-12-20T07:32:57+00:00 cycle 7 credits  ok   Overpay credits 4993.8459 cents; earned 0.0229 TAZ; reload decision (dry run): none - credits 4993.85 cents, not below the threshold 200: nothing to do (362 ms)
+2026-12-20T07:32:57+00:00 cycle 7 status   ok   wrote autopilot-volume.status.json (1 ms)
+2026-12-20T07:33:57+00:00 cycle 8 fund     ok   tip 4765121, 2 campaigns, raised 0.14334373 TAZ in 97 donations, spent 0.04245, balance 0.10089373, 123 rows (37 ms)
+2026-12-20T07:33:57+00:00 cycle 8 orders   ok   model overpay: no new payment (70 ms)
+2026-12-20T07:33:57+00:00 cycle 8 recount  ok   4 of 4 checks PASS at height 4765121 (4 ms)
+2026-12-20T07:33:58+00:00 cycle 8 credits  ok   Overpay credits 4993.8459 cents; earned 0.0229 TAZ; reload decision (dry run): none - credits 4993.85 cents, not below the threshold 200: nothing to do (1043 ms)
+2026-12-20T07:33:58+00:00 cycle 8 status   ok   wrote autopilot-volume.status.json (1 ms)
+2026-12-20T07:34:58+00:00 cycle 9 fund     ok   tip 4765122, 2 campaigns, raised 0.14334373 TAZ in 97 donations, spent 0.0438, balance 0.09954373, 123 rows (22 ms)
+2026-12-20T07:34:58+00:00 cycle 9 orders   ok   model overpay: no new payment (69 ms)
+2026-12-20T07:34:58+00:00 cycle 9 recount  ok   4 of 4 checks PASS at height 4765122 (4 ms)
+2026-12-20T07:34:59+00:00 cycle 9 credits  ok   Overpay credits 4993.8459 cents; earned 0.0229 TAZ; reload decision (dry run): none - credits 4993.85 cents, not below the threshold 200: nothing to do (362 ms)
+2026-12-20T07:34:59+00:00 cycle 9 status   ok   wrote autopilot-volume.status.json (1 ms)
+2026-12-20T07:35:59+00:00 cycle 10 fund     ok   tip 4765125, 2 campaigns, raised 0.14334373 TAZ in 97 donations, spent 0.0438, balance 0.09954373, 124 rows (38 ms)
+2026-12-20T07:35:59+00:00 cycle 10 orders   ok   model overpay: waiting 16 (67 ms)
+2026-12-20T07:35:59+00:00 cycle 10 recount  ok   4 of 4 checks PASS at height 4765125 (3 ms)
+2026-12-20T07:36:00+00:00 cycle 10 credits  ok   Overpay credits 4993.8459 cents; earned 0.0229 TAZ; reload decision (dry run): none - credits 4993.85 cents, not below the threshold 200: nothing to do (1006 ms)
+2026-12-20T07:36:00+00:00 cycle 10 status   ok   wrote autopilot-volume.status.json (1 ms)
+2026-12-20T07:37:00+00:00 cycle 11 fund     ok   tip 4765127, 2 campaigns, raised 0.14494373 TAZ in 98 donations, spent 0.0438, balance 0.10114373, 124 rows (53 ms)
+2026-12-20T07:39:25+00:00 cycle 11 orders   ok   model overpay: delivered 16, paid 16; PRFMMSRVKC tx 25d57a427a70: text template, AI 0 cents; Overpay rejected 5 model order(s): upstream_unavailable; WTASTAPWCA tx 25d57a427a70: text template, AI 0 cents; Overpay rejected 5 model order(s): upstream_unavailable; S5XH2XH66K tx 25d57a427a70: text template, AI 0 cents; Overpay rejected 5 model order(s): upstream_unavailable; 7Q9EVCYTC6 tx 25d57a427a70: text template, AI 0 cents; Overpay rejected 5 model order(s): upstream_unavailable; 0ADEJPTZXV tx 25d57a427a70: text template, AI 0 cents; Overpay rejected 5 model order(s): upstream_unavailable; ZA13Q3W65V tx 25d57a427a70: text template, AI 0 cents; Overpay rejected 5 model order(s): upstream_unavailable; MT36Q0CD1K tx 25d57a427a70: text template, AI 0 cents; Overpay rejected 5 model order(s): upstream_unavailable; 26FP2X5DSC tx 25d57a427a70: text template, AI 0 cents; Overpay rejected 5 model order(s): upstream_unavailable; RVDV13C72V tx 25d57a427a70: text template, AI 0 cents; Overpay rejected 5 model order(s): upstream_unavailable; A5Q3155N77 tx 25d57a427a70: text template, AI 0 cents; Overpay rejected 5 model order(s): upstream_unavailable; AXMJ4NBHBP tx 25d57a427a70: text template, AI 0 cents; Overpay rejected 5 model order(s): upstream_unavailable; T6BAMEW7ED tx 25d57a427a70: text template, AI 0 cents; Overpay rejected 5 model order(s): upstream_unavailable; WN4J6A370H tx 25d57a427a70: text template, AI 0 cents; Overpay rejected 5 model order(s): upstream_unavailable; GZTDRNKYKP tx 25d57a427a70: text template, AI 0 cents; Overpay rejected 5 model order(s): upstream_unavailable; CBBKCG5V6J tx 25d57a427a70: text template, AI 0 cents; Overpay rejected 5 model order(s): upstream_unavailable; MGX7EH25EH tx 25d57a427a70: text template, AI 0 cents; Overpay rejected 5 model order(s): upstream_unavailable (144926 ms)
+2026-12-20T07:39:25+00:00 cycle 11 recount  ok   4 of 4 checks PASS at height 4765127 (0 ms)
+2026-12-20T07:39:25+00:00 cycle 11 credits  ok   Overpay credits 4993.8459 cents; earned 0.0245 TAZ; reload decision (dry run): none - credits 4993.85 cents, not below the threshold 200: nothing to do (376 ms)
+2026-12-20T07:39:25+00:00 cycle 11 status   ok   wrote autopilot-volume.status.json (1 ms)
+2026-12-20T07:40:25+00:00 cycle 12 fund     ok   tip 4765133, 2 campaigns, raised 0.14554373 TAZ in 100 donations, spent 0.0438, balance 0.10174373, 127 rows (25 ms)
+2026-12-20T07:40:25+00:00 cycle 12 orders   ok   model overpay: no new payment (82 ms)
+2026-12-20T07:40:25+00:00 cycle 12 recount  ok   4 of 4 checks PASS at height 4765133 (3 ms)
+2026-12-20T07:40:26+00:00 cycle 12 credits  ok   Overpay credits 4993.8459 cents; earned 0.0245 TAZ; reload decision (dry run): none - credits 4993.85 cents, not below the threshold 200: nothing to do (381 ms)
+2026-12-20T07:40:26+00:00 cycle 12 status   ok   wrote autopilot-volume.status.json (1 ms)
+# Stopped after cycle 12; every step ok in every cycle of all three phases, the recount 4 of 4 PASS throughout.
+#
+# Every payment (time sent, label, amount, memo, block, what the autopilot did, the transaction):
+#   06:57:43 UTC  P1   100000 zat  [AQ1 RPT auyl-mektep ru X93ZB2D926]  block 4765039  exact price -> delivered
+#        https://testnet.cipherscan.app/tx/6b9690dbd15348f385e3bd39dd77e24c93e5c63707df33d4b855e45e0a29ee92
+#   06:57:47 UTC  P2    60000 zat  [AQ1 RPT baspana-almaty kk 8QWAC64CN0]  block 4765039  underpaid 60000 of 100000 zat -> not delivered, waits (underpaid)
+#        https://testnet.cipherscan.app/tx/4cbb50c42e996c25e29b9df5b0408015fa7c3c8f481d736debfa34a2630953d7
+#   06:57:52 UTC  P4   150000 zat  [AQ1 RPT auyl-mektep en DFYBVNGMGF]  block 4765039  overpaid 150000 zat -> delivered, 50000 zat over recorded (over_zat), no refund
+#        https://testnet.cipherscan.app/tx/29afde5b4e76fde86d4bcef956419dd2a0f55e4784340a5b537bdfd084cdd8ed
+#   07:00:54 UTC  P6   100000 zat  [AQ1 RPT no-such-fund en 2CVRABH4M9]  block 4765043  memo names a campaign that does not exist -> unknown_campaign, kept, no report
+#        https://testnet.cipherscan.app/tx/bbd1172401e8a195314e4322a13bbd1213a5d87adf20bd53ecce2e8b01c0073c
+#   07:02:36 UTC  P3    40000 zat  [AQ1 RPT baspana-almaty kk 8QWAC64CN0]  block 4765049  top-up 40000 zat, same memo -> paid in full, delivered
+#        https://testnet.cipherscan.app/tx/6e05021cbab538e24bbd986f7e580a5d9e9887af2a37b0f481ecc1c09f1000c9
+#   07:04:55 UTC  P5   100000 zat  [AQ1 RPT auyl-mektep ru X93ZB2D926]  block 4765053  same order paid again after delivery -> duplicate, kept, no second report
+#        https://testnet.cipherscan.app/tx/c52ef411a840832468158c0014984fffacb5a0271537328d2238a6c0853f9143
+#   07:11:01 UTC  P9   100000 zat  [AQ1 RPT auyl-mektep ru HCJ9XWYHPK]  block 4765063  quote expired after block 4765038, mined at 4765063 -> expired, kept, no report
+#        https://testnet.cipherscan.app/tx/3bdca86671c13ddee7d0bf85352fb4c325fde7ab388113aa0a221a641ebcb7cc
+#   07:11:02 UTC  P7   100000 zat  [AQ1 RPT auyl-mektep kk SWJ3PMR4D]  block 4765064  memo looks like an order but the nonce is 9 characters -> bad_memo, kept, no report
+#        https://testnet.cipherscan.app/tx/4a9a14c2e553883b311d8401656e01db3596e687f0bebfa214a4c58c8a554089
+#   07:11:03 UTC  P8   100000 zat  [no memo]  block 4765064  no memo -> no_memo, kept, no report
+#        https://testnet.cipherscan.app/tx/faaa306fe2ee42cb2b50f3a867055f8b156685316989770492acba9dee0c3c83
+#   07:13:06 UTC  P10  100000 zat  [AQ1 RPT auyl-mektep kk N67YPX6APC]  block 4765069  one transaction, 3 orders, paid while the autopilot was stopped -> delivered once after the restart (output i2)
+#        https://testnet.cipherscan.app/tx/082301836c38f0295e190ab6f7ffe167cc77f6650ca9dea46510d236ad99542f
+#   07:13:06 UTC  P11  100000 zat  [AQ1 RPT auyl-mektep ru 7TFPHBSRF7]  block 4765069  one transaction, 3 orders, paid while the autopilot was stopped -> delivered once after the restart (output i0)
+#        https://testnet.cipherscan.app/tx/082301836c38f0295e190ab6f7ffe167cc77f6650ca9dea46510d236ad99542f
+#   07:13:06 UTC  P12  100000 zat  [AQ1 RPT auyl-mektep en 11VTJPBSXB]  block 4765069  one transaction, 3 orders, paid while the autopilot was stopped -> delivered once after the restart (output i1)
+#        https://testnet.cipherscan.app/tx/082301836c38f0295e190ab6f7ffe167cc77f6650ca9dea46510d236ad99542f
+#
+# The volume orders, 16 per transaction:
+#   07:17:42 UTC  V1  16 orders x 10000 zat in one transaction, block 4765077: 16 of 16 delivered (text template; Overpay rejected every model: upstream_unavailable)
+#        https://testnet.cipherscan.app/tx/d32e5dd21dc83583ff9fc2c7cb675eb09f72c3bcc614e68ad471eaac52ed161a
+#        nonces: 215JEFDV0W HGK2D3W7ZV 88ZCBDXDV8 T00A5R0M0Y XJT9NTGXGF 7E4TC33VHD CA9CNG2BAH 0Q7QJXRAA5 PDJ0EATGMX BP8G9TY5BG 8FRF4GWPKD HTXAX8SM3M 29SVXG1B82 VQBQ486JNM KP8254RWZA V4ZJA15C8S
+#   07:17:46 UTC  V2  16 orders x 10000 zat in one transaction, block 4765077: 16 of 16 delivered (text template; Overpay rejected every model: upstream_unavailable)
+#        https://testnet.cipherscan.app/tx/887b2bf5acefe63586021b5cc9203d02d3d303d58ad8be71f8dcd1f0ae9edff4
+#        nonces: 0H8ENSVQPH Q17NRDR6RF 1P7WTMMV9A 5TQ49ZNMTQ 8S84H8HFMZ X3Z5RZF9AG P7AM6XNT58 VD2RVGSJPP EY84SBJ5KZ 8F88A4FTAQ 9T4H2JEFZH 4XKSNM4R6C 3Y6H7ZE6PR VNVHZ92R98 S4EX6GM3TR 5MSW7WVFT8
+#   07:20:29 UTC  V3  16 orders x 10000 zat in one transaction, block 4765083: 16 of 16 delivered (text template; Overpay rejected every model: upstream_unavailable)
+#        https://testnet.cipherscan.app/tx/f9ef8930d7ab63e5be453a0f7a2051e1efc10ee3daee0d15992fbf7ce03c70c0
+#        nonces: F7ZKF9AT3A 4BVYTCJBY0 JJG12PZ9VN CA1H01XF9W 6Z0J3V0F7T ZBMHNEGJHC 3ZD5TS3FA2 GKMKS88JVX ZEQ8JQQD27 RSJC8N2CW4 V3FHCW06RZ V1BXYEMESE 50QPZFTVHV 0BB9BTBCWB SGQGWS5YKQ CGPTWWD9W7
+#   07:27:13 UTC  V4  16 orders x 10000 zat in one transaction, block 4765106: 16 of 16 delivered (text template; Overpay rejected every model: upstream_unavailable)
+#        https://testnet.cipherscan.app/tx/04c03dae4462a0ac6d1edc57a22dc91c994986376468746c1874989dae72733a
+#        nonces: D37T7RF62S QWW7F6Z4P4 N05DBJ3QNP 1T7M393QAZ 9YCZW031HW G8W44HDQPE GHGTA7YGCT 46VFVYR171 FQZP8V9GMP TA1YMFH58E AS2K1ZKVSM PSM5CJ61P6 AAY0C3MXMR EFCAC06D0K GEH1E8R0C2 EBAFY9ENFP
+#   07:35:16 UTC  V5  16 orders x 10000 zat in one transaction, block 4765126: 16 of 16 delivered (text template; Overpay rejected every model: upstream_unavailable)
+#        https://testnet.cipherscan.app/tx/25d57a427a7043c8f26a58c19e76ced1c80bcaa51e2a5a057691d130ce93fb8b
+#        nonces: WTASTAPWCA GZTDRNKYKP WN4J6A370H T6BAMEW7ED 26FP2X5DSC ZA13Q3W65V AXMJ4NBHBP 7Q9EVCYTC6 MGX7EH25EH MT36Q0CD1K RVDV13C72V CBBKCG5V6J PRFMMSRVKC S5XH2XH66K A5Q3155N77 0ADEJPTZXV
