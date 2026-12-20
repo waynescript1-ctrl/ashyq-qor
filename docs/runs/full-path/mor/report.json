@@ -1,0 +1,16 @@
+{
+  "format": "mor-grant-report/1",
+  "grant_id": "ashyq-qor/bir-jol",
+  "milestone": "P41",
+  "currency": "ZEC",
+  "approved": {
+    "P41": "0.0008"
+  },
+  "reported_total": "0.0003",
+  "note": "Testnet. Proposal P41 of campaign bir-jol approved 0.0008 TAZ; one spend of 0.0003 TAZ was paid (c7ba0744..., FROST 2 of 3) and its record sealed by Mor's sealer wallet.",
+  "spends": [
+    {
+      "record": "spends/payout-P41.txt.spend.json"
+    }
+  ]
+}

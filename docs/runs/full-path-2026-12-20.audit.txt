@@ -115,3 +115,24 @@ memo:  MOR1|<commitment>|S
 (dry run: nothing sent)
 Not sealed: Mör's sealer wallet (morseal, RPC 18292) received SIGTERM at 07:39:59 UTC from another process
 (its log) and was not running; this run did not restart a wallet another run had stopped.
+
+== 7. Mör: the seal (08:42-08:55 UTC, the same day; Mör's transcript: full-path/mor/seal-run-2026-12-20.txt)
+Mör's sealer wallet (morseal) was started again for this step and stopped afterwards. It sealed the same bytes
+the fund prepared above (cmp: identical, 491 bytes).
+$ python -m mor grant-spend examples/ashyq-qor-full-path/payout-P41.txt --grant ashyq-qor/bir-jol --milestone P41 --line P41 --amount 0.0003 --currency ZEC --date 2026-12-20 --description "P41 payout, FROST 2 of 3" --paid-txid c7ba0744048d684483cb2d23066e6fa74bab0b5a326dccda74560d51f5397f4d --paid-zat 30000 --chain zecd --rpc http://127.0.0.1:18292/
+commitment: e9b3c84705545748fa3b853c4066634a9b7b312530a2cc4b864d3f812feab46e  (salted)
+memo:  MOR1|e9b3c84705545748fa3b853c4066634a9b7b312530a2cc4b864d3f812feab46e|S
+txid:  a3f146160f7f26bdddcce2b97b91dddb087b49d298d50e42f796e15a9b3f66fb  (chain: zecd, network: test)
+-> mined in block 4765291 (08:44:19 UTC)
+$ python -m mor verify ... --receipt ...mor.json --ufvk-file proof/sealer.ufvk.txt --chain zecd
+SEALED  commitment e9b3c847..., existed no later than block 4765291, file byte-for-byte unchanged
+$ python -m mor check-explorer
+ 20  a3f14616…66fb    4765291     19  PASS   proof/seals-all.testnet.json   block 000015c1ba35... lists it; final
+
+Copied here: the receipt with its salt (full-path/mor/spends/payout-P41.txt.spend.json.mor.json), the seal of
+this record from the sealer's exported seal list (full-path/mor/spend-seals.testnet.json), a one-spend grant
+report (full-path/mor/report.json) and Mör's transcript.
+$ python -m tools path --full
+FULL PATH FAIL: 5 PASS, 1 FAIL, 2 NOT CHECKED; 4 testnet transactions
+$ python -m tools path --full --check-log docs/runs/full-path-2026-12-20.txt
+LOG PASS: 8 steps of docs/runs/full-path-2026-12-20.txt against a fresh run of docs/runs/full-path-2026-12-20.json

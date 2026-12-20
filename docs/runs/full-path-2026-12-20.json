@@ -35,13 +35,16 @@
   },
   "seal": {
    "project": "Mor",
-   "txid": null,
-   "block": null,
+   "txid": "a3f146160f7f26bdddcce2b97b91dddb087b49d298d50e42f796e15a9b3f66fb",
+   "block": 4765291,
    "dir": "docs/runs/full-path/mor",
    "report": "report.json",
    "record": "spends/payout-P41.txt.spend.json",
    "seals": "spend-seals.testnet.json",
-   "why": "Mor's sealer wallet (morseal, RPC 18292) was stopped at 07:39 UTC by another process and was not restarted by this run; the spend record is prepared (mor grant-spend --dry-run), not sealed"
+   "memo": "MOR1|e9b3c84705545748fa3b853c4066634a9b7b312530a2cc4b864d3f812feab46e|S",
+   "explorer_log": "seal-run-2026-12-20.txt",
+   "sealed_at": "2026-12-20T08:44:19+00:00",
+   "note": "sealed by Mor's sealer wallet (morseal, viewing key fingerprint cd34007cf666d89c) after the full path was recorded; the sealed bytes are the record prepared here with mor grant-spend --dry-run"
   },
   "report": {
    "project": "Overpay",
