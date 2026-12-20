@@ -1,4 +1,10 @@
 """python -m tools retally [--export F] [--fund-file F] [--published F] [--json]
+python -m tools retally anon [--export F | --ufvk KEY_OR_FILE [--birthday H]] [--json]
+
+``anon``: the club's anonymous round (docs/ANON_VOTE.md) counted again from its export and fund file, compared
+with docs/club/anon.json: RSASSA-PSS (SHA-384, MGF1, 48-byte salt) written here again from RFC 8017, the token
+message, nullifiers, the window, the issuance log against the dues on chain, the pinned text. With ``--ufvk``
+the rows come from your own throwaway watch-only wallet (python -m core.audit export --ufvk, needs Docker).
 
 A second, separate count of the club vote of live run 6 (docs/LIVE_RUN_6.md), compared with what the
 page publishes (docs/club/live.json).
@@ -283,7 +289,255 @@ def run(export: Path = EXPORT, fund: Path = FUND, published: Path = PUBLISHED) -
             "lines": [{"check": n, "ok": ok, "mine / published": d} for n, ok, d in lines]}
 
 
+# --- the anonymous round (docs/ANON_VOTE.md), from the RFC texts, not from core.anonvote / core.blindsig -----
+
+ANON_EXPORT = ROOT / "docs" / "runs" / "anon-vote.export.json"
+ANON_FUND = ROOT / "docs" / "runs" / "anon-vote.fund.json"
+ANON_PUBLISHED = ROOT / "docs" / "club" / "anon.json"
+SHA384_LEN = 48
+
+
+def b64url(s: str) -> bytes | None:
+    import base64
+    if not re.fullmatch(r"[A-Za-z0-9_-]+", s or ""):
+        return None
+    try:
+        return base64.urlsafe_b64decode(s + "=" * (-len(s) % 4))
+    except ValueError:
+        return None
+
+
+def pss_verify(n: int, e: int, msg: bytes, sig: bytes) -> bool:
+    """RSASSA-PSS-VERIFY (RFC 8017 8.1.2, 9.1.2): SHA-384, MGF1-SHA-384, 48-byte salt (RFC 9474's PSS variants)."""
+    k = (n.bit_length() + 7) // 8
+    if len(sig) != k or int.from_bytes(sig, "big") >= n:
+        return False
+    em_bits = n.bit_length() - 1
+    em_len = (em_bits + 7) // 8
+    em = pow(int.from_bytes(sig, "big"), e, n).to_bytes(em_len, "big")
+    if em[-1] != 0xBC or em_len < SHA384_LEN + SHA384_LEN + 2:
+        return False
+    db_len = em_len - SHA384_LEN - 1
+    masked, h = em[:db_len], em[db_len:-1]
+    zero_bits = 8 * em_len - em_bits
+    if masked[0] >> (8 - zero_bits) if zero_bits else 0:
+        return False
+    mask, c = b"", 0
+    while len(mask) < db_len:
+        mask += hashlib.sha384(h + c.to_bytes(4, "big")).digest()
+        c += 1
+    db = bytearray(a ^ b for a, b in zip(masked, mask))
+    db[0] &= 0xFF >> zero_bits
+    ps = db_len - SHA384_LEN - 1
+    if any(db[:ps]) or db[ps] != 1:
+        return False
+    salt = bytes(db[-SHA384_LEN:])
+    return hashlib.sha384(b"\0" * 8 + hashlib.sha384(msg).digest() + salt).digest() == h
+
+
+def anon_recount(export: dict[str, Any], fund: dict[str, Any]) -> dict[str, Any]:
+    tip = int(export["tip_height"])
+    props = {int(p["id"]): p for p in export["proposals"]}
+    seen: set[tuple[str, str]] = set()
+    rows = []
+    for r in sorted(export["rows"], key=lambda r: (r.get("block_height") or 1 << 62, r["txid"])):
+        if (r["txid"], r["direction"]) in seen or r.get("block_height") is None or r["block_height"] > tip:
+            continue
+        seen.add((r["txid"], r["direction"]))
+        rows.append(r)
+    pins: dict[tuple[str, int], str] = {}
+    for r in rows:
+        m = read_memo(r.get("memo_raw", "")) if r["direction"] == "out" else None
+        if m and m["kind"] == "pin" and (m["slug"], m["pid"]) not in pins and \
+                r["block_height"] <= int(props.get(m["pid"], {}).get("deadline_height", -1)):
+            pins[(m["slug"], m["pid"])] = m["digest"]
+    out_rounds, statuses = [], {}
+    known = {f"R{int(r['id'])}" for r in fund.get("anon_rounds", [])}
+    shown: dict[tuple[str, int], int] = {}  # (code, key level) -> times a log showed it, all rounds
+    for r in fund.get("anon_rounds", []):
+        for x in r.get("issued", []):
+            shown[(x["code"], int(x["level"]))] = shown.get((x["code"], int(x["level"])), 0) + 1
+    for rd in fund.get("anon_rounds", []):
+        slug, rid, vf = rd["campaign_slug"], int(rd["id"]), int(rd["votes_from"])
+        n, e = int(rd["key"]["n"], 16), int(rd["key"]["e"])
+        nb = n.to_bytes((n.bit_length() + 7) // 8, "big")
+        eb = e.to_bytes((e.bit_length() + 7) // 8, "big")
+        key_id = hashlib.sha256(len(nb).to_bytes(4, "big") + nb + len(eb).to_bytes(4, "big") + eb).hexdigest()
+        tokens = sum(int(x.get("tokens", 1)) for x in rd.get("issued", []))
+        # each issuance: the key opens the code (vote-key definition), the code paid dues before votes_from
+        dues: dict[str, int] = {}
+        for r in rows:
+            m = read_memo(r.get("memo_raw", "")) if r["direction"] == "in" else None
+            if m and m["kind"] == "dues" and m["slug"] == slug and r["block_height"] <= vf:
+                dues[m["code"]] = dues.get(m["code"], 0) + int(r["amount_zat"])
+        log_ok = all(key_ok(x["key"], int(x["level"]), x["code"]) and dues.get(x["code"], 0) >= int(rd.get("unit_zat", 100000))
+                     and int(x.get("height", vf)) < vf and shown[(x["code"], int(x["level"]))] == 1
+                     for x in rd.get("issued", []))
+        used: set[str] = set()
+        counted: list[tuple[int, str]] = []
+        by_block: dict[tuple[int, str], list[tuple[dict, str]]] = {}
+        for r in rows:
+            parts = (r.get("memo_raw") or "").strip().split("|")
+            if r["direction"] != "in" or len(parts) < 3 or parts[0].upper() != "AQ1" or parts[2].upper() != "AVOTE" \
+                    or parts[1].lower() != slug:
+                continue
+            f = parts[3:]
+            if f and f[0] in known and f[0] != f"R{rid}":
+                continue  # another round's ballot: judged in that round's pass
+            if f and f[0] not in known and rd is not fund["anon_rounds"][0]:
+                continue  # judged once, in the first pass
+            tp = b64url(f[3]) if len(f) == 5 else None
+            sig = b64url(f[4]) if len(f) == 5 else None
+            if len(f) != 5 or f[0] != f"R{rid}" or f[2] not in ("yes", "no", "abstain") or not re.fullmatch(r"P[0-9]+", f[1]) \
+                    or tp is None or sig is None or len(tp) != 64 or len(sig) != len(nb):
+                statuses[r["txid"]] = "malformed" if not (len(f) == 5 and re.fullmatch(r"R[0-9]+", f[0]) and f[0] != f"R{rid}") \
+                    else "unknown_round"
+                continue
+            pid = int(f[1][1:])
+            if pid not in [int(x) for x in rd["proposals"]] or pid not in props:
+                statuses[r["txid"]] = "wrong_proposal"
+                continue
+            prefix, token = tp[:32], tp[32:]
+            if not pss_verify(n, e, prefix + f"AQ1-anon-token|{slug}|R{rid}|".encode() + token, sig):
+                statuses[r["txid"]] = "bad_signature"
+            elif r["block_height"] <= vf:
+                statuses[r["txid"]] = "too_early"
+            elif r["block_height"] > int(props[pid]["deadline_height"]):
+                statuses[r["txid"]] = "late"
+            else:
+                nf = hashlib.sha256(f"AQ1-anon-null|{slug}|R{rid}|P{pid}|".encode() + token).hexdigest()
+                by_block.setdefault((r["block_height"], nf), []).append((r, f[2]))
+        for (h, nf), group in sorted(by_block.items()):
+            group.sort(key=lambda x: x[0]["txid"])
+            if nf in used:
+                for r, _ in group:
+                    statuses[r["txid"]] = "double_vote"
+            elif len({c for _, c in group}) > 1:
+                for r, _ in group:
+                    statuses[r["txid"]] = "conflict"
+            else:
+                used.add(nf)
+                statuses[group[0][0]["txid"]] = "counted"
+                counted.append((int(group[0][0]["memo_raw"].split("|")[4][1:]), group[0][1]))
+                for r, _ in group[1:]:
+                    statuses[r["txid"]] = "double_vote"
+        out_props = []
+        for pid in [int(x) for x in rd["proposals"]]:
+            p = props[pid]
+            c = {k: sum(1 for q, ch in counted if q == pid and ch == k) for k in ("yes", "no", "abstain")}
+            if tip < int(p["deadline_height"]):
+                st = "open"
+            elif not sum(c.values()):
+                st = "no_votes"
+            else:
+                st = "approved" if c["yes"] > c["no"] else "rejected"
+            pinned = pins.get((slug, pid)) == text_digest(p) and key_id in str(p.get("disclosure_en", "")) \
+                and f"from height {vf + 1}" in str(p.get("disclosure_en", ""))
+            if st == "approved" and not pinned:
+                st = "not_anchored"
+            if c["yes"] + c["no"] + c["abstain"] > tokens and st == "approved":
+                st = "flagged"
+            out_props.append({"id": pid, **c, "status": st, "pinned": pinned})
+        out_rounds.append({"round": rid, "slug": slug, "key_id": key_id, "key_id_ok": key_id == rd.get("key_id"),
+                           "tokens_issued": tokens, "issuance_log_ok": log_ok, "counted": len(counted),
+                           "proposals": out_props})
+    return {"as_of": tip, "rows_sha256_ok": rows_digest(export["rows"]) == export.get("rows_sha256"),
+            "rounds": out_rounds, "statuses": statuses}
+
+
+def anon_compare(mine: dict[str, Any], pub: dict[str, Any]) -> list[tuple[str, bool, str]]:
+    lines: list[tuple[str, bool, str]] = [
+        ("export rows", mine["rows_sha256_ok"], "rows_sha256 recomputed" if mine["rows_sha256_ok"]
+         else "rows_sha256 does not match the rows"),
+        ("as of block", mine["as_of"] == pub.get("as_of"), f"{mine['as_of']} / {pub.get('as_of')}"),
+    ]
+    pubr = {int(r["round"]): r for r in pub.get("rounds", [])}
+    for r in mine["rounds"]:
+        q = pubr.get(r["round"], {})
+        lines += [(f"R{r['round']} key sha256", r["key_id_ok"] and r["key_id"] == q.get("key_id"), r["key_id"][:16]),
+                  (f"R{r['round']} issuance log (keys open codes, codes paid dues, before the window, no key shown twice)",
+                   r["issuance_log_ok"] and not q.get("issuance_problems"), f"{r['tokens_issued']} tokens"),
+                  (f"R{r['round']} tokens issued", r["tokens_issued"] == q.get("tokens_issued"),
+                   f"{r['tokens_issued']} / {q.get('tokens_issued')}"),
+                  (f"R{r['round']} counted ballots", r["counted"] == q.get("counted"), f"{r['counted']} / {q.get('counted')}")]
+        pp = {int(p["id"]): p for p in q.get("proposals", [])}
+        for p in r["proposals"]:
+            o = pp.get(p["id"], {})
+            for k in ("yes", "no", "abstain", "status"):
+                lines.append((f"P{p['id']} {k}", p[k] == o.get(k), f"{p[k]} / {o.get(k)}"))
+            lines.append((f"P{p['id']} text with key and window pinned", p["pinned"] and bool(o.get("pinned")),
+                          f"{p['pinned']} / {o.get('pinned')}"))
+    pubs = {b["txid"]: b["status"] for b in pub.get("ballots", [])}
+    same = sorted(mine["statuses"]) == sorted(pubs) and all(mine["statuses"][t] == pubs[t] for t in pubs)
+    kinds: dict[str, int] = {}
+    for s in mine["statuses"].values():
+        kinds[s] = kinds.get(s, 0) + 1
+    lines.append(("status of every ballot", same, f"{len(mine['statuses'])} / {len(pubs)} ballots: "
+                  + ", ".join(f"{k} {v}" for k, v in sorted(kinds.items()))))
+    return lines
+
+
+def anon_run(export: Path = ANON_EXPORT, fund: Path = ANON_FUND, published: Path = ANON_PUBLISHED) -> dict[str, Any]:
+    load = lambda f: json.loads(Path(f).read_text(encoding="utf-8"))  # noqa: E731
+    mine = anon_recount(load(export), load(fund))
+    lines = anon_compare(mine, load(published))
+    k = sum(1 for _, ok, _ in lines if ok)
+    return {"ok": k == len(lines), "passed": k, "checks": len(lines), "recount": mine,
+            "lines": [{"check": n, "ok": ok, "mine / published": d} for n, ok, d in lines]}
+
+
+def anon_main(argv: list[str]) -> int:
+    ap = argparse.ArgumentParser(prog="python -m tools retally anon",
+                                 description="the anonymous round counted again, compared with docs/club/anon.json")
+    ap.add_argument("--export", type=Path, default=ANON_EXPORT)
+    ap.add_argument("--fund-file", type=Path, default=ANON_FUND)
+    ap.add_argument("--published", type=Path, default=ANON_PUBLISHED)
+    ap.add_argument("--ufvk", help="read the chain yourself: a throwaway watch-only wallet from this viewing key "
+                                   "(or a file holding it), via python -m core.audit export --ufvk")
+    ap.add_argument("--birthday", type=int, help="birthday height of the viewing key (with --ufvk)")
+    ap.add_argument("--json", action="store_true")
+    a = ap.parse_args(argv)
+    export = a.export
+    if a.ufvk:
+        import subprocess
+        import tempfile
+        export = Path(tempfile.mkdtemp()) / "anon-vote.mine.json"
+        bday = Path(a.ufvk).with_name(Path(a.ufvk).name.replace(".ufvk.txt", ".birthday.txt"))
+        if not a.birthday and bday != Path(a.ufvk) and bday.is_file():  # infra/fund2.ufvk.txt -> fund2.birthday.txt
+            a.birthday = int(bday.read_text(encoding="ascii").strip())
+        cmd = [sys.executable, "-m", "core.audit", "export", "--ufvk", a.ufvk, "--fund", str(a.fund_file),
+               "--out", str(export)] + (["--birthday", str(a.birthday)] if a.birthday else [])
+        print("reading the chain with your own watch-only wallet:", " ".join(cmd[1:]), flush=True)
+        if subprocess.call(cmd, cwd=ROOT):
+            print("RETALLY FAIL: the export from the viewing key did not finish")
+            return 1
+    try:
+        load = lambda f: json.loads(Path(f).read_text(encoding="utf-8"))  # noqa: E731
+        mine = anon_recount(load(export), load(a.fund_file))
+        pub = load(a.published)
+    except (OSError, ValueError, KeyError) as e:
+        print(f"RETALLY FAIL: cannot read the inputs ({type(e).__name__}: {e})")
+        return 1
+    if a.ufvk:  # a newer tip than the published file: compare the count only, not the height
+        pub = dict(pub, as_of=mine["as_of"])
+    lines = anon_compare(mine, pub)
+    k = sum(1 for _, ok, _ in lines if ok)
+    if a.json:
+        print(json.dumps({"ok": k == len(lines), "passed": k, "checks": len(lines), "recount": mine,
+                          "lines": [{"check": n, "ok": ok, "mine / published": d} for n, ok, d in lines]}, indent=1))
+    else:
+        print(f"Separate recount of the anonymous rounds (block {mine['as_of']}), recomputed / published:")
+        for n_, ok, d in lines:
+            print(f"  {'PASS' if ok else 'FAIL'}  {n_}: {d}")
+        print(f"RETALLY ANON {'PASS' if k == len(lines) else 'FAIL'} {k}/{len(lines)}")
+    sys.stdout.flush()
+    return 0 if k == len(lines) else 1
+
+
 def main(argv: list[str] | None = None) -> int:
+    argv = sys.argv[1:] if argv is None else argv
+    if argv and argv[0] == "anon":
+        return anon_main(argv[1:])
     ap = argparse.ArgumentParser(prog="python -m tools retally", description=__doc__.split("\n\n")[1])
     ap.add_argument("--export", type=Path, default=EXPORT)
     ap.add_argument("--fund-file", type=Path, default=FUND)

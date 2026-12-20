@@ -50,6 +50,7 @@ ZCG_DATA = Path(__file__).resolve().parent.parent / "docs" / "zcg_replay" / "gra
 _zcg_cache: dict = {}
 CLUB_PAGE = Path(__file__).resolve().parent.parent / "docs" / "club" / "page.json"
 CLUB_LIVE = Path(__file__).resolve().parent.parent / "docs" / "club" / "live.json"  # live run 6 (python -m tools club live)
+CLUB_ANON = Path(__file__).resolve().parent.parent / "docs" / "club" / "anon.json"  # anonymous round (python -m tools anonvote page)
 OVERPAY_STATUS = Path(__file__).resolve().parent.parent / "docs" / "runs" / "overpay-status.json"  # tools/overpay_status.py
 
 
@@ -625,6 +626,13 @@ def create_app(settings: Settings | None = None, *, run_sync_loop: bool = True, 
         if not CLUB_PAGE.is_file():
             raise HTTPException(404, "not_found")
         return json.loads(CLUB_PAGE.read_text(encoding="utf-8"))
+
+    @app.get("/api/club/anon", dependencies=[limit("report")])
+    def club_anon():
+        """The anonymous club round (blind-signed tokens, docs/ANON_VOTE.md) for #/club/anon: python -m tools anonvote page."""
+        if not CLUB_ANON.is_file():
+            raise HTTPException(404, "not_found")
+        return json.loads(CLUB_ANON.read_text(encoding="utf-8"))
 
     def _qr(data: str) -> Response:
         if not data.startswith("zcash:"):

@@ -2292,6 +2292,7 @@ python infra/live.py status</code></pre>
     const a = d.audit || {};
     main.innerHTML = `
       <h1 class="camp-title">${t("cl_title")}</h1>
+      ${caModes("pseudo")}
       ${label}
       <p class="audit-lead">${t("cl_lead", { c: esc(title(d.club || {})) })}</p>
       <section class="cmp-sec" aria-labelledby="cl-mem-h">
@@ -2349,6 +2350,74 @@ python infra/live.py status</code></pre>
     clAlloc();
     main.querySelectorAll("[data-cl-src]").forEach((b) => b.addEventListener("click", () => { state.clubSrc = b.dataset.clSrc; renderClub(); }));
     main.querySelectorAll("[data-cl-view]").forEach((b) => b.addEventListener("click", () => { state.clubView = b.dataset.clView; clAlloc(); }));
+  }
+
+
+  // ------------------------------------------------------------ #/club/anon: the anonymous mode (blind-signed tokens)
+  // Data: /api/club/anon (python -m tools anonvote page -> docs/club/anon.json, from the testnet export of the round;
+  // frozen in the static snapshot). No member code is in a ballot; every string is escaped.
+  const CA_ST = ["counted", "double_vote", "conflict", "bad_signature", "too_early", "late", "unknown_round", "wrong_proposal", "malformed"];
+  const CA_PST = ["approved", "rejected", "open", "no_votes", "not_anchored", "flagged"];
+  function caModes(cur) {
+    const b = (m, href) => `<a class="btn ghost" href="${href}" aria-current="${cur === m ? "page" : "false"}">${t(`ca_mode_${m}`)}</a>`;
+    return `<div class="cl-views" role="group" aria-label="${t("ca_mode_label")}">${b("pseudo", "#/club")}${b("anon", "#/club/anon")}</div>
+      <p class="hint">${t(cur === "anon" ? "ca_mode_note_anon" : "ca_mode_note_pseudo")}</p>`;
+  }
+
+  async function renderClubAnon() {
+    setTitle(t("ca_title"));
+    if (!state.clubAnon) {
+      main.innerHTML = `<p class="loading">…</p>`;
+      try { state.clubAnon = await api("/api/club/anon"); } catch (e) {
+        if (e.status !== 404) return renderError();
+        main.innerHTML = `<div class="void"><h1>${t("ca_title")}</h1>${caModes("anon")}<p>${t("ca_missing")}</p></div>`;
+        return;
+      }
+    }
+    const d = state.clubAnon, rounds = d.rounds || [];
+    const props = rounds.map((r) => (r.proposals || []).map((p) => `<tr><td>R${esc(r.round)}</td><th scope="row">P${esc(p.id)} ${esc(title(p))}</th>
+      <td class="num">${nOr(p.yes)}</td><td class="num">${nOr(p.no)}</td><td class="num">${nOr(p.abstain)}</td>
+      <td><b>${CA_PST.includes(p.status) ? t(`ca_p_${p.status}`) : esc(p.status)}</b>${p.pinned ? ` <span class="hint">${t("ca_pinned")}</span>` : ""}</td></tr>`).join("")).join("");
+    const roundsText = rounds.map((r) => `<p><b>R${esc(r.round)}</b>: ${t("ca_round", { v: esc(d.variant || ""), b: nOr(d.key_bits), k: esc(String(r.key_id || "").slice(0, 16)), m: nOr(r.members_issued), n: nOr(r.tokens_issued), h: nOr((r.votes_from || 0) + 1) })}
+      ${t("ca_counted", { c: nOr(r.counted), n: nOr(r.tokens_issued) })}</p>`).join("");
+    const ballots = (d.ballots || []).slice().sort((a, b) => (a.height - b.height) || String(a.txid).localeCompare(String(b.txid))).map((b) => `<tr>
+      <td>${b.round != null ? `R${esc(b.round)}` : "-"}</td><td class="num">${nOr(b.height)}</td><td>${b.choice ? choiceWord(b.choice) : "-"}</td>
+      <td><span class="cl-res cl-res-${b.status === "counted" ? "funded" : "not_approved"}">${CA_ST.includes(b.status) ? t(`ca_s_${b.status}`) : esc(b.status)}</span></td>
+      <td>${b.nullifier ? `<code>${esc(String(b.nullifier).slice(0, 12))}…</code>` : "-"}</td><td>${clTx(d, b.txid)}</td></tr>`).join("");
+    const rej = Object.entries(d.rejected || {}).filter(([, v]) => v > 0).map(([k, v]) => `${CA_ST.includes(k) ? t(`ca_s_${k}`) : esc(k)}: ${nOr(v)}`).join(", ");
+    main.innerHTML = `
+      <h1 class="camp-title">${t("ca_title")}</h1>
+      ${caModes("anon")}
+      <p class="cl-live" role="note"><strong>${t("cl_live_label")}</strong> ${t("ca_live", { h: nOr(d.as_of) })}</p>
+      <p class="audit-lead">${t("ca_lead")}</p>
+      <section class="cmp-sec" aria-labelledby="ca-round-h">
+        <h2 id="ca-round-h">${t("ca_round_h")}</h2>
+        ${roundsText}
+        <p class="hint">${t("ca_issue_note")}</p>
+      </section>
+      <section class="cmp-sec" aria-labelledby="ca-res-h">
+        <h2 id="ca-res-h">${t("ca_result_h")}</h2>
+        <div class="cmp-wrap" role="region" aria-labelledby="ca-res-h" tabindex="0">
+          <table class="cl-table"><caption class="sr-only">${t("ca_result_h")}</caption>
+            <thead><tr><th scope="col">${t("ca_c_round")}</th><th scope="col">${t("cl_c_prop")}</th><th scope="col" class="num">${t("yes")}</th><th scope="col" class="num">${t("no")}</th><th scope="col" class="num">${t("abstain")}</th><th scope="col">${t("cl_c_result")}</th></tr></thead>
+            <tbody>${props}</tbody></table>
+        </div>
+        <p>${rej ? t("ca_rejected", { r: rej }) : ""}</p>
+      </section>
+      <section class="cmp-sec" aria-labelledby="ca-bal-h">
+        <h2 id="ca-bal-h">${t("ca_ballots_h")}</h2>
+        <p class="hint">${t("ca_ballots_note")}</p>
+        <div class="cmp-wrap" role="region" aria-labelledby="ca-bal-h" tabindex="0">
+          <table class="cl-table"><caption class="sr-only">${t("ca_ballots_h")}</caption>
+            <thead><tr><th scope="col">${t("ca_c_round")}</th><th scope="col" class="num">${t("ca_c_height")}</th><th scope="col">${t("cl_c_choice")}</th><th scope="col">${t("cl_c_status")}</th><th scope="col">${t("ca_c_null")}</th><th scope="col">${t("cl_c_tx")}</th></tr></thead>
+            <tbody>${ballots}</tbody></table>
+        </div>
+      </section>
+      <section class="cmp-sec" aria-labelledby="ca-lim-h">
+        <h2 id="ca-lim-h">${t("ca_limits_h")}</h2>
+        <p>${t("ca_limits")}</p>
+      </section>
+      <p class="hint">${t("ca_repro")}</p>`;
   }
 
   // ------------------------------------------------------------ #/books: the paid AI service's own accounts
@@ -2907,6 +2976,7 @@ python infra/live.py status</code></pre>
     if (location.hash === "#/path") { stopPoll(); return renderPath(); }
     if (location.hash === "#/books") { stopPoll(); return renderBooks(); }
     if (location.hash === "#/zcg") { stopPoll(); return renderZcg(); }
+    if (location.hash === "#/club/anon") { stopPoll(); return renderClubAnon(); }
     if (location.hash === "#/club") { stopPoll(); return renderClub(); }
     if (location.hash === "#/ai") { stopPoll(); return renderAi(); }
     if (location.hash === "#/audit") { stopPoll(); return renderAudit().then(autoReceipt); }

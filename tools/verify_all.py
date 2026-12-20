@@ -8,6 +8,7 @@
   buyer-guard  the recorded zip321-kit guard run (docs/runs/buyer-guard-2026-12-20.txt and .json): the DENY
                paid nothing, the ALLOW paid one txid, the report's sha256 equals the receipt, within the cap
   retally      a separate recount of the club vote of live run 6 against the published tally (python -m tools retally)
+  retally-anon the anonymous rounds (blind-signed tokens) counted again by the same separate code (python -m tools retally anon)
 
 Each check prints its own line; the last line is "VERIFY-ALL PASS n/n" or "VERIFY-ALL FAIL k/n: names".
 Exit 0 when every check passes, 1 when any fails (a check that cannot run, e.g. the explorer is not
@@ -137,9 +138,18 @@ def check_retally() -> Result:
                   f"separate recount of the club vote = published: {r['passed']}/{r['checks']}")
 
 
+def check_retally_anon() -> Result:
+    from .retally import anon_run
+
+    r = anon_run()
+    return Result(bool(r["ok"]), r["passed"], r["checks"],
+                  f"separate recount of the anonymous rounds = published: {r['passed']}/{r['checks']}")
+
+
 def checks(offline: bool = False) -> list[tuple[str, Callable[[], Result]]]:
     return [("txids", lambda: check_txids(offline)), ("audit-ccf", check_audit_ccf), ("audit-run6", check_audit_run6),
-            ("path", check_path), ("buyer-guard", check_buyer_guard), ("retally", check_retally)]
+            ("path", check_path), ("buyer-guard", check_buyer_guard), ("retally", check_retally),
+            ("retally-anon", check_retally_anon)]
 
 
 def run_all(items: list[tuple[str, Callable[[], Result]]], out=print) -> tuple[bool, list[tuple[str, Result]]]:

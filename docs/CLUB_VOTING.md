@@ -18,6 +18,10 @@ Both run on a fresh MockChain (no real coins, no network) and print every step i
 | 3. Collect votes | One vote per member, one changes their mind (the last vote counts, the first becomes `replaced`) | The page shows a ZIP-321 QR for a 0.0001 ZEC vote payment |
 | 4. Tally | Read while open, then after the deadline; the spend waits until deadline + 10 blocks, then pays M1 and M2 with milestone memos | Proposal card on the campaign page; `#/c/<slug>/compare`; `python -m core.governance proposals.json` |
 
+## Two modes: pseudonymous and anonymous
+
+Everything above is the pseudonymous mode: a vote memo names the member's donor code. The club can also vote anonymously: each member with dues gets one token blind-signed by the issuer (RSABSSA, RFC 9474) and votes with the token alone, so nobody, the issuer included, can link a ballot to a member. It ran live on testnet on 20 Dec 2026 and is recounted by separate code (`python -m tools retally anon`). The page `#/club` switches between the two modes; how it works, the live round and an honest comparison with VoteZ and Dauys: [ANON_VOTE.md](ANON_VOTE.md).
+
 ## Participatory budgeting
 
 `club budget` publishes three proposals for one budget (70 % of the dues raised). Members vote on each. The rule is `allocate()` in `tools/club.py`:

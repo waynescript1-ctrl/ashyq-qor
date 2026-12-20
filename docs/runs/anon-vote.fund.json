@@ -1,0 +1,436 @@
+{
+ "_comment": "Fund file of the anonymous club vote of 20 Dec 2026 (docs/ANON_VOTE.md): a copy of docs/runs/live-run-6.fund.json (same fund2 wallet and viewing key) with one new campaign, klub-anon, whose members pay dues, get a blind-signed voting token (RSABSSA, RFC 9474) and vote with it anonymously. The key 'anon_rounds' holds the rounds: each one's proposal, its issuer's public key, its issuance log and heights. No keys: the issuer's private key and the donors' key-chain seeds stay in the gitignored infra/secrets.",
+ "campaigns": [
+  {
+   "slug": "baspana-almaty",
+   "title_kk": "Алматыдағы жануарлар баспанасына азық",
+   "title_ru": "Корм для приюта животных в Алматы",
+   "title_en": "Food for an animal shelter in Almaty",
+   "address": "auto",
+   "goal_zat": 500000000
+  },
+  {
+   "slug": "auyl-mektep",
+   "title_kk": "Ауыл мектебіне кітаптар",
+   "title_ru": "Книги для сельской школы",
+   "title_en": "Books for a village school",
+   "address": "auto",
+   "goal_zat": 300000000
+  },
+  {
+   "slug": "kitaphana-r3",
+   "title_kk": "Аудандық кітапханаға кітаптар (3-сынақ)",
+   "title_ru": "Книги для районной библиотеки (прогон 3)",
+   "title_en": "Books for a district library (run 3)",
+   "address": "auto",
+   "goal_zat": 1000000
+  },
+  {
+   "slug": "oqu-zaly-r4",
+   "title_kk": "Ауыл кітапханасының оқу залы (4-сынақ)",
+   "title_ru": "Читальный зал сельской библиотеки (прогон 4)",
+   "title_en": "Reading room of a village library (run 4)",
+   "address": "auto",
+   "goal_zat": 1000000
+  },
+  {
+   "slug": "sport-zaly-r5",
+   "title_kk": "Ауыл мектебінің спорт залы (5-сынақ)",
+   "title_ru": "Спортзал сельской школы (прогон 5)",
+   "title_en": "Sports hall of a village school (run 5)",
+   "address": "auto",
+   "goal_zat": 1000000
+  },
+  {
+   "slug": "klub-r6",
+   "title_kk": "Студенттік робототехника клубы (6-сынақ)",
+   "title_ru": "Студенческий клуб робототехники (прогон 6)",
+   "title_en": "Student robotics club (run 6)",
+   "address": "auto",
+   "goal_zat": 1000000
+  },
+  {
+   "slug": "klub-anon",
+   "title_kk": "Студенттік клуб: жасырын дауыс",
+   "title_ru": "Студенческий клуб: анонимное голосование",
+   "title_en": "Student club: anonymous vote",
+   "address": "auto",
+   "goal_zat": 1000000
+  }
+ ],
+ "proposals": [
+  {
+   "id": 6,
+   "campaign_slug": "sport-zaly-r5",
+   "title_kk": "Спорт залына волейбол торы мен 4 доп",
+   "title_ru": "Волейбольная сетка и 4 мяча для спортзала",
+   "title_en": "A volleyball net and 4 balls for the sports hall",
+   "amount_zat": 300000,
+   "recipient": "«Спорт» дүкені",
+   "quorum_bps": 8000,
+   "deadline_height": 4763692,
+   "created_at": "2026-12-19T20:46:05+00:00"
+  },
+  {
+   "id": 7,
+   "campaign_slug": "klub-r6",
+   "title_kk": "Робот жинағы",
+   "title_ru": "Набор для робота",
+   "title_en": "Robot kit",
+   "amount_zat": 200000,
+   "recipient": "«Робот» дүкені",
+   "deadline_height": 4764072,
+   "created_at": "2026-12-19T23:44:19+00:00"
+  },
+  {
+   "id": 8,
+   "campaign_slug": "klub-r6",
+   "title_kk": "Хакатонға жол ақысы",
+   "title_ru": "Поездка на хакатон",
+   "title_en": "Trip to a hackathon",
+   "amount_zat": 150000,
+   "recipient": "«Жол» турагенттігі",
+   "deadline_height": 4764075,
+   "created_at": "2026-12-19T23:45:37+00:00"
+  },
+  {
+   "id": 9,
+   "campaign_slug": "klub-r6",
+   "title_kk": "Клуб футболкалары",
+   "title_ru": "Футболки клуба",
+   "title_en": "Club T-shirts",
+   "amount_zat": 100000,
+   "recipient": "«Тігін» ательесі",
+   "deadline_height": 4764078,
+   "created_at": "2026-12-19T23:46:23+00:00"
+  },
+  {
+   "id": 10,
+   "campaign_slug": "klub-anon",
+   "title_kk": "Клубқа 3D-принтер",
+   "title_ru": "3D-принтер для клуба",
+   "title_en": "A 3D printer for the club",
+   "amount_zat": 200000,
+   "recipient": "«Принт» дүкені",
+   "disclosure_en": "Anonymous vote, round R1: tokens blind-signed by RSABSSA key sha256 670fae0f496df135e5d6888546a50926177cb1eaa264b20ded3230d5150f2e70; ballots count from height 4765083 to the deadline.",
+   "disclosure_ru": "Анонимное голосование R1: жетоны подписаны вслепую ключом RSABSSA sha256 670fae0f496df135e5d6888546a50926177cb1eaa264b20ded3230d5150f2e70; бюллетени считаются с высоты 4765083 до дедлайна.",
+   "disclosure_kk": "Жасырын дауыс R1: жетондарға RSABSSA кілтімен (sha256 670fae0f496df135e5d6888546a50926177cb1eaa264b20ded3230d5150f2e70) соқыр қол қойылған; бюллетеньдер 4765083 биіктігінен дедлайнға дейін саналады.",
+   "deadline_height": 4765152,
+   "created_at": "2026-12-20T07:10:49+00:00"
+  },
+  {
+   "id": 11,
+   "campaign_slug": "klub-anon",
+   "title_kk": "Клубтың жазғы лагері",
+   "title_ru": "Летний лагерь клуба",
+   "title_en": "The club's summer camp",
+   "amount_zat": 150000,
+   "recipient": "«Жайлау» лагері",
+   "disclosure_en": "Anonymous vote, round R2: tokens blind-signed by RSABSSA key sha256 4b95ed0ae6f7af68b8fdae5b653ae245e099056ddc4a145b85ab74f590d4c1d2; ballots count from height 4765156 to the deadline.",
+   "disclosure_ru": "Анонимное голосование R2: жетоны подписаны вслепую ключом RSABSSA sha256 4b95ed0ae6f7af68b8fdae5b653ae245e099056ddc4a145b85ab74f590d4c1d2; бюллетени считаются с высоты 4765156 до дедлайна.",
+   "disclosure_kk": "Жасырын дауыс R2: жетондарға RSABSSA кілтімен (sha256 4b95ed0ae6f7af68b8fdae5b653ae245e099056ddc4a145b85ab74f590d4c1d2) соқыр қол қойылған; бюллетеньдер 4765156 биіктігінен дедлайнға дейін саналады.",
+   "deadline_height": 4765305,
+   "created_at": "2026-12-20T07:42:19+00:00"
+  }
+ ],
+ "drafts": [
+  {
+   "id": 7,
+   "campaign_slug": "klub-r6",
+   "title_kk": "Робот жинағы",
+   "title_ru": "Набор для робота",
+   "title_en": "Robot kit",
+   "amount_zat": 200000,
+   "recipient": "«Робот» дүкені"
+  },
+  {
+   "id": 8,
+   "campaign_slug": "klub-r6",
+   "title_kk": "Хакатонға жол ақысы",
+   "title_ru": "Поездка на хакатон",
+   "title_en": "Trip to a hackathon",
+   "amount_zat": 150000,
+   "recipient": "«Жол» турагенттігі"
+  },
+  {
+   "id": 9,
+   "campaign_slug": "klub-r6",
+   "title_kk": "Клуб футболкалары",
+   "title_ru": "Футболки клуба",
+   "title_en": "Club T-shirts",
+   "amount_zat": 100000,
+   "recipient": "«Тігін» ательесі"
+  },
+  {
+   "id": 10,
+   "campaign_slug": "klub-anon",
+   "title_kk": "Клубқа 3D-принтер",
+   "title_ru": "3D-принтер для клуба",
+   "title_en": "A 3D printer for the club",
+   "amount_zat": 200000,
+   "recipient": "«Принт» дүкені",
+   "deadline_blocks": 92,
+   "disclosure_en": "Anonymous vote, round R1: tokens blind-signed by RSABSSA key sha256 670fae0f496df135e5d6888546a50926177cb1eaa264b20ded3230d5150f2e70; ballots count from height 4765083 to the deadline.",
+   "disclosure_ru": "Анонимное голосование R1: жетоны подписаны вслепую ключом RSABSSA sha256 670fae0f496df135e5d6888546a50926177cb1eaa264b20ded3230d5150f2e70; бюллетени считаются с высоты 4765083 до дедлайна.",
+   "disclosure_kk": "Жасырын дауыс R1: жетондарға RSABSSA кілтімен (sha256 670fae0f496df135e5d6888546a50926177cb1eaa264b20ded3230d5150f2e70) соқыр қол қойылған; бюллетеньдер 4765083 биіктігінен дедлайнға дейін саналады."
+  },
+  {
+   "id": 11,
+   "campaign_slug": "klub-anon",
+   "title_kk": "Клубтың жазғы лагері",
+   "title_ru": "Летний лагерь клуба",
+   "title_en": "The club's summer camp",
+   "amount_zat": 150000,
+   "recipient": "«Жайлау» лагері",
+   "deadline_blocks": 170,
+   "disclosure_en": "Anonymous vote, round R2: tokens blind-signed by RSABSSA key sha256 4b95ed0ae6f7af68b8fdae5b653ae245e099056ddc4a145b85ab74f590d4c1d2; ballots count from height 4765156 to the deadline.",
+   "disclosure_ru": "Анонимное голосование R2: жетоны подписаны вслепую ключом RSABSSA sha256 4b95ed0ae6f7af68b8fdae5b653ae245e099056ddc4a145b85ab74f590d4c1d2; бюллетени считаются с высоты 4765156 до дедлайна.",
+   "disclosure_kk": "Жасырын дауыс R2: жетондарға RSABSSA кілтімен (sha256 4b95ed0ae6f7af68b8fdae5b653ae245e099056ddc4a145b85ab74f590d4c1d2) соқыр қол қойылған; бюллетеньдер 4765156 биіктігінен дедлайнға дейін саналады."
+  }
+ ],
+ "club": {
+  "slug": "klub-r6",
+  "budget_bps": 7500,
+  "members": {
+   "TKZQ5YYG": "A",
+   "M72ZQCFN": "B",
+   "8H6ZKVNB": "C",
+   "JFCWQ5GZ": "D"
+  }
+ },
+ "frost": {
+  "group": {
+   "format": "ashyq-frost-group/1",
+   "ciphersuite": "FROST(Pallas, BLAKE2b-512)",
+   "keygen": "dkg",
+   "threshold": 2,
+   "n": 3,
+   "group_vk": "1fe63e36452a8329f560973265082be6c66c0102164dd8aa2ed281755acdfe2a",
+   "verifying_shares": {
+    "1": "aa9e01d0c6219c231d38fc9ea6ec2630ad43bbc62b8043a1549e75e584a4fc00",
+    "2": "2c7aae5f5f549f2e1418d6942869bc2d8594c00ef9817b1d68b12c167e990b2b",
+    "3": "6ca511d339a952cb9b565da8fa2aa5e66855966de8d3b4b45acd120068ca82ae"
+   }
+  },
+  "campaigns": [
+   "klub-r6"
+  ],
+  "authorizations": [
+   {
+    "ciphersuite": "FROST(Pallas, BLAKE2b-512)",
+    "format": "ashyq-frost-auth/1",
+    "group_vk": "1fe63e36452a8329f560973265082be6c66c0102164dd8aa2ed281755acdfe2a",
+    "message_hex": "61736879712d716f72207061796f757420617574686f72697a6174696f6e2076310a6e6574776f726b3a20746573746e65740a66756e643a206b6c75622d72360a70726f706f73616c3a2050370a6d696c6573746f6e653a202d0a616d6f756e745f7a61743a203135303030300a726563697069656e743a20c2abd0a0d0bed0b1d0bed182c2bb20d0b4d2afd0bad0b5d0bdd1960a6465636973696f6e3a20643437656536323465363066396536663130396538303332346437363662343965653661336136313437656630663735323666326436666531376534666139650a",
+    "n": 3,
+    "randomized_vk": "1059a56b1cc2e148f3e84317069526f6f967796585a4f39ebbfcdfd28cd51c83",
+    "randomizer": "f2edf93f01f456578220503d72dba7422492a9c96c65f79f4052e2db8bfe0210",
+    "rerandomized": true,
+    "signature": "6fd188b34d93bd58b2dbd001cdcaefbf44e13e878beaa144e72baa34cf721134a81d196e3b00b7fa9019193f0d737f26d0bbee853f85263ff7b856ea4069ed2f",
+    "signed_by": "frost",
+    "signers": [
+     1,
+     2
+    ],
+    "threshold": 2
+   }
+  ]
+ },
+ "anon_rounds": [
+  {
+   "id": 1,
+   "campaign_slug": "klub-anon",
+   "proposals": [
+    10
+   ],
+   "key": {
+    "variant": "RSABSSA-SHA384-PSS-Randomized",
+    "n": "a6c619f60cfced808fed39a1695e167cf71032396376a0320ef227af4fb439b5ff206a0c75538e64cef7f7e67e0b3a7fef466223a2e6208aaf9d28775b7f29c049c94395c063c5a27c714c6d462a64d05345630c816c3ff5ec87cf1af2df0cdd2f6e52eddae958f094dae5c52ec611bd9d81bd73834ba3089a950aa2fa908b96be63c29ef282d453af54a3c5e51a5e15305b4a47a77e36342c47ffb7f300bdede70bff9b1bd287d7d751464192f34a51c07177a657809c987a5bb84dbd177ed5e873fd967f1d7df005b83fdc913248a86b77b9a451b7cc71de6c995c9815b1fbdbc6aa5ff36204d1a250023c676cea5ed1ce1127d49e9b14311676d8b1297d51",
+    "e": 65537
+   },
+   "key_id": "670fae0f496df135e5d6888546a50926177cb1eaa264b20ded3230d5150f2e70",
+   "votes_from": 4765082,
+   "unit_zat": 100000,
+   "max_tokens": 1,
+   "issued": [
+    {
+     "code": "6W9FPP1S",
+     "level": 1,
+     "key": "9G5Z2HXXD4W6JR10",
+     "blinded_sha256": "dd2e32700a93c72eceaf9890444b8d3da7fcc7f469b65e61fd5fae1341a34d49",
+     "tokens": 1,
+     "height": 4765063
+    },
+    {
+     "code": "R4BSM57D",
+     "level": 1,
+     "key": "S36R0N4GJ7WFM1TY",
+     "blinded_sha256": "ea70d085bc1b5010d8ac5a8dff89ec95403616a9086ffa8d24bc84f45b31d641",
+     "tokens": 1,
+     "height": 4765068
+    },
+    {
+     "code": "XAWXZF0N",
+     "level": 1,
+     "key": "9KHHTZQ1YKDSN024",
+     "blinded_sha256": "951c2c4d4df30876743d82f11aec3d5e2e6d968f2d1f836ca7b485215ce0220a",
+     "tokens": 1,
+     "height": 4765068
+    },
+    {
+     "code": "D48KQM4Z",
+     "level": 1,
+     "key": "G12770AWB3ZCKN3W",
+     "blinded_sha256": "3f2cae9398f711279c002471ab2fec8e30a7cf5a6b8ff1b57d65a83e1f078e7e",
+     "tokens": 1,
+     "height": 4765068
+    },
+    {
+     "code": "AH7SY68A",
+     "level": 1,
+     "key": "70K7MCFVY5VR2EAG",
+     "blinded_sha256": "03d394bcfe9b527f51cbe0f6da6c9a337c9b2cbf45a6495bdc8384423f55f509",
+     "tokens": 1,
+     "height": 4765068
+    },
+    {
+     "code": "M55CSJV5",
+     "level": 1,
+     "key": "AEVS6PEW613MH00K",
+     "blinded_sha256": "09de65b1daa2bd2c53a02698a10c59d0da86b3b3e522ea958f7a259f7a3e3fc0",
+     "tokens": 1,
+     "height": 4765069
+    },
+    {
+     "code": "TA638XV7",
+     "level": 1,
+     "key": "XJ70TG2MR2SAP5QR",
+     "blinded_sha256": "d2a24cd3d055fba7ab6cdfaf5ec2a099510d08ee0e84e463ffb7afdb53960925",
+     "tokens": 1,
+     "height": 4765069
+    },
+    {
+     "code": "DTTWWFPH",
+     "level": 1,
+     "key": "4W0X53TR9HKKQ4HW",
+     "blinded_sha256": "e8ac10de728334f7e0256bdb7c6b48c2f467a252a9db51b225d31c5335c1140d",
+     "tokens": 1,
+     "height": 4765069
+    },
+    {
+     "code": "YN1VZ3C9",
+     "level": 1,
+     "key": "DEDT6H69EPD95AHZ",
+     "blinded_sha256": "78b8a03882ec372aea378d925b2026cfcbe2100098277a1cdc346ef5d123782e",
+     "tokens": 1,
+     "height": 4765069
+    },
+    {
+     "code": "M498G4NT",
+     "level": 1,
+     "key": "T64GW16H5W4WC3TP",
+     "blinded_sha256": "ec6cc7e7c89c6b5f040f603218de87dfe3df1b63560679671030988bf1bbb97d",
+     "tokens": 1,
+     "height": 4765069
+    }
+   ]
+  },
+  {
+   "id": 2,
+   "campaign_slug": "klub-anon",
+   "proposals": [
+    11
+   ],
+   "key": {
+    "variant": "RSABSSA-SHA384-PSS-Randomized",
+    "n": "f298706d317fda324bd3803fdc9c2e3d0218061cf668ae3481f2b293ca6617e3687fb4d95cdf350cd180544792871c39d51e76254c837f1e18ce6503427e64cac987269a9314931f412f1a54df9c71bb14b257976ffb6146fbb123893f13e95c0b4c3ffd3288fb3439a3b28a44cb357122250f185683c61cf8618c9464bbbfc2185c3a613cafc3ef3b3ca87354780a8e55e23d8c29fc00ba4b83b3712a26d6b896a3bed62bce9e62916121d804208b982e3441ba404578c653d5e3337fe40dad0d6c091ba7c3723d2e3b65f192086b21798500d3cc4bb345ee5a2184f2f9310be41c2b08fc5d1b4b62c080c8c03fb05ffb13547bc3aebf9b11f57d5c7408ecbf",
+    "e": 65537
+   },
+   "key_id": "4b95ed0ae6f7af68b8fdae5b653ae245e099056ddc4a145b85ab74f590d4c1d2",
+   "votes_from": 4765155,
+   "unit_zat": 100000,
+   "max_tokens": 1,
+   "issued": [
+    {
+     "code": "R4BSM57D",
+     "level": 2,
+     "key": "EMENWKX05SG7NV3R",
+     "blinded_sha256": "8b19dbb14de5b35b4c500d5130cd39202267dfd9a247bee52a9e02e30385f992",
+     "tokens": 1,
+     "height": 4765140
+    },
+    {
+     "code": "XAWXZF0N",
+     "level": 2,
+     "key": "24KGH1BGFKWJBN2M",
+     "blinded_sha256": "808eec905d7ae9bd8ccce5af57a06e9ac67794b468e3d37580429bf85a9847b5",
+     "tokens": 1,
+     "height": 4765140
+    },
+    {
+     "code": "D48KQM4Z",
+     "level": 2,
+     "key": "98H1HMTRW1NNS8MJ",
+     "blinded_sha256": "9bc4cfa334535a64a4cf0261f4360ae92fb819ae97f932874a0f9c070fcd3854",
+     "tokens": 1,
+     "height": 4765140
+    },
+    {
+     "code": "AH7SY68A",
+     "level": 2,
+     "key": "PS1Q3RRVQT4TVWGV",
+     "blinded_sha256": "c69f662ea9fa725d1e6582f2b1d371ebb733eec5d98657c849673b6ad477f13a",
+     "tokens": 1,
+     "height": 4765140
+    },
+    {
+     "code": "M55CSJV5",
+     "level": 2,
+     "key": "PQC0NJPYW9F3A555",
+     "blinded_sha256": "f2132aec8f8b26b760ae1654b9885d3035afa3b5ef38df6e1776384743590eb3",
+     "tokens": 1,
+     "height": 4765140
+    },
+    {
+     "code": "TA638XV7",
+     "level": 2,
+     "key": "PX088SA1VN90TQGP",
+     "blinded_sha256": "81b5f7fa9efe7c0f83ceba63e31fc6fada9d6eb87bb3cba255b064ef42cb7096",
+     "tokens": 1,
+     "height": 4765140
+    },
+    {
+     "code": "6W9FPP1S",
+     "level": 2,
+     "key": "G56XY30Y9G9P6TQJ",
+     "blinded_sha256": "be99ff2a0b6319c2b686dfe0e8871269f6d885f27fff78fa40b8978660d00602",
+     "tokens": 1,
+     "height": 4765140
+    },
+    {
+     "code": "DTTWWFPH",
+     "level": 2,
+     "key": "T9X0C0CXN486R7WR",
+     "blinded_sha256": "eee92dc3b7c686c3db579e62d738702f152999cb0258c7e844228f56437a05ff",
+     "tokens": 1,
+     "height": 4765140
+    },
+    {
+     "code": "YN1VZ3C9",
+     "level": 2,
+     "key": "M9YCPRN1B7V8XM4P",
+     "blinded_sha256": "2076da256023660fb22808229fe599ee6c91278f5a173a94fdade76ff358a121",
+     "tokens": 1,
+     "height": 4765140
+    },
+    {
+     "code": "M498G4NT",
+     "level": 2,
+     "key": "K47AS9926JB4323C",
+     "blinded_sha256": "e6ce552338e05e844e1242101ceb979f79d1bb69fa091aa180b47064ab0c2d36",
+     "tokens": 1,
+     "height": 4765140
+    }
+   ]
+  }
+ ]
+}

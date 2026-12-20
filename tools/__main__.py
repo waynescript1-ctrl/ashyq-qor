@@ -7,6 +7,7 @@
   verify    independent audit: recompute totals and tally from chain rows, compare with the app
   newfund   set up your own open fund (charity, club, grant round): a config folder, no keys, no network (docs/ADOPT.md)
   club      student club voting on DEMO DATA: club demo|budget|ccf [--members N] [--lang kk|ru|en] (docs/CLUB_VOTING.md)
+  anonvote  the club's anonymous mode (blind-signed tokens, RFC 9474): anonvote page [--check] | demo (docs/ANON_VOTE.md)
   frost     2-of-3 FROST authorization of payouts: frost build | frost demo [--lang kk|ru|en] (docs/FROST.md)
   quarterly  quarterly transparency report (incoming, decisions, payouts, flags) as md + csv: quarterly --from H --to H
   seal      the fund seals its public outputs with Mör (one batch per period, docs/seals/); --verify: offline check
@@ -38,7 +39,8 @@
   demo-capture  headless screen clips of the web beats of the video (mock chain, dark and light): dist/capture/<theme>/<beat>.webm + manifest.json; --check, --reset, --fast
   video-assets  subtitles en/kk/ru (docs/video), edge-tts voice check (--voices), ffmpeg draft of the videos (--assemble main|unstoppable|all)
   verify-all  the project's checks in one command: claimed txids on chain, club ccf audit, live run 6 audit, path, the buyer-guard record, the separate recount; one PASS/FAIL with numbers (--offline: txids without network)
-  retally   the club vote of live run 6 counted again by separate code (no shared tally module) and compared with docs/club/live.json
+  retally   the club vote of live run 6 counted again by separate code (no shared tally module) and compared with docs/club/live.json;
+            retally anon: the anonymous round (blind-signed tokens) the same way, vs docs/club/anon.json
   overpay-status  one real Overpay inference probe (key from infra/secrets/overpay.key, never shown): docs/runs/overpay-status.json and the #/ai page
   check     everything a reviewer runs offline: doctor, i18n, a11y, secrets, verify, tests
   path      one donation through the five tools from committed testnet records, offline: PASS/FAIL/SKIP per step (--json, --lang kk|ru|en, --live docs/runs/path-live.json; docs/PATH.md, docs/PATH_LIVE.md)
@@ -100,6 +102,8 @@ def main(argv: list[str] | None = None) -> int:
         from .newfund import main as run
     elif cmd == "club":
         from .club import main as run
+    elif cmd == "anonvote":
+        from .anonvote import main as run
     elif cmd == "quarterly":
         from .quarterly import main as run
     elif cmd == "seal":
