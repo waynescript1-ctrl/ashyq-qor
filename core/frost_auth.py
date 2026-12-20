@@ -25,8 +25,9 @@ The signature check here is pure Python (Pallas arithmetic, BLAKE2b-512 with the
 the other.
 
 What this is not: the transaction itself is still signed by the fund's one wallet key. FROST authorizes
-the payout in this governance layer; the on-chain spend is not FROST-signed (docs/FROST.md, "What is not
-on chain").
+the payout in this governance layer; the fund wallet's on-chain spend is not FROST-signed. Spends signed on chain
+by 2 of 3 with FROST, from a separate testnet account, are tools/frost_spend and core/frost_spend.py
+(docs/FROST.md, "On-chain spend").
 """
 
 from __future__ import annotations

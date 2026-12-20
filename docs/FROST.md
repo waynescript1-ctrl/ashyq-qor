@@ -7,9 +7,13 @@ One signer, a different amount or recipient, an authorization for another propos
 authorization a second time, or a proposal that was vetoed: refused. The audit lists the authorization
 of every payout.
 
-**What is not on chain:** FROST authorizes the payout in our governance layer; the on-chain spend is
-still signed by one wallet key. We have no testnet transaction whose Orchard spend is signed by the FROST
-group key, so we do not claim one. What that step needs is [below](#what-is-not-on-chain-and-what-the-full-step-needs).
+**On chain, since 20 Dec 2026 (testnet):** two testnet transactions whose spend authorization signature IS a
+2-of-3 FROST RedPallas signature of three treasurers: no key that could sign alone exists for that address.
+`bc032ad9…679b` (treasurers 1 and 3, block 4765727) and `3766a1d6…4bbe` (treasurers 2 and 3, block 4765730);
+`python -m tools frost spend-check` checks both offline ([below](#on-chain-spend-2-of-3-frost-signs-the-transaction)).
+**What is still one key:** the fund wallet of the live runs (zecd) holds a whole spending key; its payouts, run 6
+included, are gated by FROST in our software, not by the chain. The FROST address is a separate testnet account,
+funded with 0.0006 TAZ for this proof; the fund has not moved its balance there.
 
 The demo below runs on DEMO DATA (MockChain), with keys made fresh in a temporary folder and deleted at the end.
 On Zcash testnet the same check gated a real payout in [live run 6](LIVE_RUN_6.md): `infra/live.py spend` refused
@@ -142,36 +146,62 @@ vault signs an Orchard transaction with FROST. Its README reports a 2-of-3 FROST
 | What is signed | the transaction (sighash), so the chain enforces t of n | an authorization message naming the payout; the chain does not enforce it |
 | What a signer checks | the payment matches what members approved | the payout matches the anchored proposal, its final tally, the milestone and the amount |
 | Viewing key | held by the coordinator service today; the grant moves it to a member's computer | public by design (the fund publishes its UFVK), so there is nothing to hide from the coordinator |
-| On chain | mainnet FROST-signed spend | none: one wallet key signs the transaction |
+| On chain | mainnet FROST-signed spend | two testnet spends from a separate 2-of-3 account; the fund wallet of the live runs still signs with one key |
 
 We follow: t of n with DKG, the signer checks before it signs, the coordinator is not trusted for the tally,
 one transaction per approved payout with a memo that names it. We differ on purpose: the decision comes from
 a donor vote, and the authorization is a public record tied to that vote, so the audit can show it for every
 payout. We do not do: device sessions, a relay, payroll, recovery.
 
-## What is not on chain, and what the full step needs
+## On-chain spend: 2 of 3 FROST signs the transaction
 
-Today the fund's wallet (zecd on testnet) holds the whole spending key. FROST here makes the payout need two
-treasurers in our software and leaves a public, checkable record; a fund operator who bypasses the software can
-still spend, and the audit then shows a payout with no valid authorization.
+`tools/frost_spend` (Rust: `orchard 0.17` with `unstable-frost`, `pczt 0.11`, `zcash_client_backend 0.26`,
+`zcash_client_sqlite 0.24`, `reddsa 0.5.2` FROST RedPallas, `frost-rerandomized 3.0`):
 
-For the chain itself to require 2 of 3, the Orchard spend authorizing key must be the FROST group key, and
-every spend must be signed with FROST. The Zcash Foundation's path ([frost.zfnd.org, Zcash](https://frost.zfnd.org/zcash.html),
-[demo with zcash-devtool](https://frost.zfnd.org/zcash/devtool-demo.html)):
+1. `keygen`: DKG 2 of 3 (`part1` to `part3`). The group verifying key is the Orchard spend validating key `ak`
+   (negated to even y, as Orchard needs). `nk` and `rivk` come from a viewing seed: view access, not spend access.
+   The UFVK and the address are built from `(ak, nk, rivk)`; the matching `ask` is never formed anywhere.
+2. `init`, `sync`: a zcash_client_sqlite wallet holding only that viewing key, synced over lightwalletd
+   (`testnet.zec.rocks`).
+3. `send --to ADDR --zat N --signers 1,3`: proposal, PCZT, Halo 2 proof; for each real spend the PCZT gives the
+   sighash and the randomizer `alpha` already bound into the action's `rk` and its proof; the chosen treasurers run
+   FROST round 1 and round 2 with that `alpha`, the coordinator aggregates, checks the signature under
+   `rk = ak + [alpha]G` with Orchard's verifier, puts it into the PCZT; the transaction is extracted (proof and
+   signatures checked again) and broadcast through lightwalletd.
+4. `check --receipt F [--raw F]`: fetches the mined transaction (or reads its saved bytes), checks it hashes to the
+   txid, and that each spend's on-chain `rk` equals `ak + [alpha]G` and its on-chain signature is the FROST one.
 
-1. `frost-client trusted-dealer` or `frost-client dkg ... -C redpallas`: shares and the group `ak`.
-2. `zcash-sign generate`: a UFVK and an Orchard address from the group `ak` plus the non-secret key parts. A new account: the fund moves its balance there once.
-3. `zcash-devtool pczt create`, then `pczt prove`: the transaction and its proofs, without any signing key.
-4. `zcash-sign sign`: prints the sighash and the randomizer; `frost-client coordinator` and `participant` (through a `frostd` server) sign it; the signature goes back into the PCZT.
-5. `zcash-devtool pczt combine` and `send`.
+```
+python -m tools frost spend-check                       # offline, Python only: both spends PASS
+python -m tools frost spend check --receipt docs/runs/frost-spend-testnet.json --raw docs/runs/frost-spend-testnet.rawtx.hex
+python -m tools frost spend keygen | init | sync        # keys in infra/secrets/frost_spend (gitignored)
+python -m tools frost spend send --to <utest1...> --zat 20000 --signers 2,3
+```
 
-Why we did not do it tonight: the ZF demo pins `orchard` from a fork with `unstable-frost`, `pczt 0.8.0-rc.1`,
-`zcash_primitives 0.29`, `frost-core 2.2` and `reddsa` from git; the `zcash-devtool` we built on 2026-12-19
-([devtool/README.md](devtool/README.md)) uses `orchard 0.17` and `zcash_primitives 0.32`, and testnet is on NU8, where
-all our transactions are V6 with an Ironwood bundle. Making those versions agree, funding a new FROST account
-and running `frostd` is more than one evening, and the testnet wallets were in use by another run. Until a
-testnet txid shows a FROST-signed spend, the claim stays: **FROST authorizes the payout in our governance
-layer; the on-chain spend is still signed by one wallet key.**
+| txid (testnet, Ironwood pool, V6) | signers | block | spent | to | fee |
+|---|---|---|---|---|---|
+| `bc032ad96c4bb87867d7f3716bd449542e48ab819f77ffc5775935929cff679b` | 1 and 3 | 4765727 | the 60 000 zat note funded by `7fb17c50803eefd065b256c36501ad41206aee7e6e7f79d92d388711de51e40b` (donor wallet) | 30 000 zat back to the donor wallet | 2 000 zat |
+| `3766a1d628355facdcc2b5d871a2e0b79ee892d240e2f4d42aab4f2ec7f44bbe` | 2 and 3 | 4765730 | the 28 000 zat change of the first | 20 000 zat to the donor wallet | 2 000 zat |
+
+Receipts with the sighash, `alpha` and signature of each spend: [runs/frost-spend-testnet.json](runs/frost-spend-testnet.json),
+[runs/frost-spend-testnet-2.json](runs/frost-spend-testnet-2.json); the mined transactions' bytes next to them
+(`*.rawtx.hex`). Explorer: `https://testnet.cipherscan.app/tx/<txid>`. Tests: `tests/test_frost_spend.py` (a changed
+alpha, signature or sighash, another group key, or a signature that is not in the transaction fails), and the Rust
+unit tests in `tools/frost_spend` (any pair signs, one treasurer cannot, the group key is the FVK's `ak`).
+
+What this proves and what it does not:
+
+- Proven: the chain accepted spends whose only authorization is a signature under the FROST group key; the
+  address has no single spending key; two different pairs of treasurers spent from it.
+- Publishing `alpha` links each spend to the group key on purpose (the fund is public by design). A private fund
+  would not publish the receipts.
+- Not done: the three DKG parties ran in one process on one machine, so for this proof one computer held all
+  three shares. With real treasurers each runs its part on its own device and round-2 packages travel encrypted.
+  The fund wallet of the live runs still holds a whole key; moving the fund to the FROST account, and running the
+  payout checks of `core/frost_auth.py` against the sighash instead of our authorization text, are the next step.
+- An independent implementation of the same flow on the same crates exists in another project
+  (github.com/mmoldabe-dev/QOR, `zcash-svc/spike-frost`, no licence published); we read it for the approach and
+  wrote ours separately.
 
 What the signer here would keep in that design: the same checks before signing (approved, final, this
 recipient, this amount, not more than approved in total), run by each treasurer from their own watch-only
@@ -179,7 +209,7 @@ wallet; only the message changes from our authorization text to the transaction'
 
 ## Failure cases
 
-| Case | Effect here | Effect with on-chain FROST |
+| Case | Effect in the fund wallet (FROST in our software) | Effect on the FROST account (FROST on chain) |
 |---|---|---|
 | One treasurer unreachable or loses their share | the other two still authorize | the same; refresh the shares before a second loss |
 | Two treasurers lose their shares | no new authorization; the wallet key can still pay, and the audit flags it | the money is stuck |
