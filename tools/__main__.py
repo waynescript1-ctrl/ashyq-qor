@@ -20,6 +20,7 @@
   ask       offline Zcash and fund helper (no language model): ask "question" [--lang kk|ru|en], ask --eval
   explain   a campaign's audit in 4-6 plain sentences (kk/ru/en): explain <slug> --lang ru [--llm | --backend overpay]; --cost: AI helper cost vs the fund
   paidreport  paid AI report: pay a little ZEC with a memo, get a campaign's audit in plain words (docs/OVERPAY.md): quote, serve, show, books, demo
+  buyer     a program that buys a paid report over HTTP 402 and pays it from a testnet wallet: guard (cap, address), poll, receipt check
   treasury  Overpay credits from earned ZEC: a reload request (ZIP 321 link) within caps, never more than earned; --confirm TXID
   autoreload  the reload by itself: watch earnings and credits, create the Overpay ZEC load order, ZIP 321 link, pluggable signer (dry run by default; --testnet: fake Overpay)
   myvote    check my vote: a donor code's donations, votes, and why a vote did not count: myvote CODE --campaign SLUG
@@ -116,6 +117,8 @@ def main(argv: list[str] | None = None) -> int:
         from .explain import main as run
     elif cmd == "paidreport":
         from .paidreport import main as run
+    elif cmd == "buyer":
+        from .buyer import main as run
     elif cmd == "frost":
         from .frost_cmd import main as run
     elif cmd == "treasury":

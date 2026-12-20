@@ -27,6 +27,7 @@ address, no link, ``payable: false``.
 """
 from __future__ import annotations
 
+import hashlib
 import logging
 import os
 import re
@@ -94,6 +95,20 @@ def payment_info(nonce: str, *, amount_zat: int, memo: str, address: str | None,
     return out | (extra or {})
 
 
+def text_sha256(text: str | None) -> str:
+    return hashlib.sha256((text or "").encode("utf-8")).hexdigest()
+
+
+def receipt(view: dict[str, Any]) -> dict[str, Any]:
+    """What a delivered report was sold as: the order (nonce, product, what was paid) and the sha256 of the
+    report text, so a buyer program can check the text it got and keep the receipt. No txid, no address."""
+    out = {k: view.get(k) for k in ("nonce", "kind", "campaign", "lang", "paid_zat", "price_zat", "as_of_height",
+                                    "delivered_at")}
+    if view.get("kind") == "brief":
+        out["proposal"] = view.get("proposal")
+    return out | {"text_sha256": text_sha256(view.get("text"))}
+
+
 def _quote_what(q: dict[str, Any]) -> tuple:
     return (q.get("kind") or "report", q["campaign"], q["lang"], q.get("proposal"))
 
@@ -126,7 +141,9 @@ def report_resource(book: dict[str, Any], nonce: str, quote: dict[str, Any] | No
                      "reason": "the nonce was paid for another product than it was quoted for"}, {}
     st = v["status"]
     if st == "delivered":
-        return 200, v | ({"conflicting_payments": conflicts} if conflicts else {}), {}
+        rc = receipt(v)
+        return 200, v | {"receipt": rc} | ({"conflicting_payments": conflicts} if conflicts else {}), {
+            "X-Report-SHA256": rc["text_sha256"]}
     if conflicts or st in ("unknown_campaign", "unknown_proposal"):
         return 409, v | {"detail": "conflict", "conflicting_payments": conflicts}, {}
     if st == "underpaid":
