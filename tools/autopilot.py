@@ -99,6 +99,11 @@ def _zec(zat: int) -> str:
     return f"{zat / 1e8:.8f}".rstrip("0").rstrip(".")
 
 
+# events listed one by one in the orders line (paid, waiting and before_book are counted only)
+OUTCOME_KINDS = ("overpaid", "underpaid", "duplicate", "conflict", "unknown_campaign", "unknown_proposal", "expired",
+                 "no_memo", "bad_memo", "held", "error")
+
+
 def order_summary(events: list[Any], book: dict[str, Any]) -> str:
     """One line: how many payments and deliveries this pass, and for each delivery where its text came from
     (model and charge, or the template with the Overpay rejections that led to it)."""
@@ -110,6 +115,8 @@ def order_summary(events: list[Any], book: dict[str, Any]) -> str:
     parts = [", ".join(f"{k} {v}" for k, v in sorted(kinds.items()))]
     reports = book.get("reports") or {}
     for e in events:
+        if e.kind in OUTCOME_KINDS:  # what happened to a payment that got no report, or got one and more
+            parts.append(f"{e.kind} {e.nonce or '-'} tx {e.txid[:12]}: {e.detail}")
         if e.kind != "delivered":
             continue
         r = reports.get(e.nonce) or {}
@@ -120,6 +127,15 @@ def order_summary(events: list[Any], book: dict[str, Any]) -> str:
         parts.append(f"{e.nonce} tx {tx}: text {r.get('source', '?')}, AI {r.get('charged_cents') or 0} cents"
                      + rej_line)
     return "; ".join(parts)
+
+
+def book_line(book: dict[str, Any]) -> str:
+    """How the book starts: after a block (it never delivers what an earlier book served), new, or an older book."""
+    if book.get("start_height") is not None:
+        return f", book starts after block {book['start_height']}, price {book.get('price_zat')} zat"
+    if not book.get("payments") and not book.get("reports"):
+        return ", new book: it will start after the wallet's tip"
+    return ""
 
 
 class Live:
@@ -143,6 +159,8 @@ class Live:
         self.network = pr.payment_network()
         if self.network == "main":
             raise SystemExit("refused: the autopilot runs on testnet only")
+        if a.price_zat and not self.book_path.exists():  # a new book only: a book keeps the price it was opened at
+            pr.save_book(self.book_path, pr.empty_book(int(a.price_zat)))
         P.start_guard(self.backend, self.network, self.book_path)
         self.last: dict[str, Any] = {}
 
@@ -158,8 +176,9 @@ class Live:
 
     def orders(self) -> tuple[str, str]:
         cap = self.P.daily_cap(self.a.daily_cap_cents)
+        start = self.a.since_height if self.a.since_height is not None else self.backend.store.get_tip()
         events = self.P.serve_once(self.backend, self.ai, self.book_path, min_conf=self.a.min_conf, cap_cents=cap,
-                                   network=self.network)
+                                   network=self.network, new_book_from=start)
         book = self.pr.load_book(self.book_path)
         bad = [e for e in events if e.kind == "error"]
         return ("fail" if bad else "ok"), f"model {self.ai.name}: " + order_summary(events, book)
@@ -220,6 +239,12 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--min-conf", type=int, default=1)
     p.add_argument("--daily-cap-cents", type=float, default=50.0)
     p.add_argument("--usd-per-zec", type=float, help="ZEC price for the reload decision (default: none, it then says so)")
+    p.add_argument("--since-height", type=int,
+                   help="a NEW book serves payments mined after this block (default: the wallet's tip at the first "
+                        "cycle, so a new book never delivers again what an earlier book served); an existing book "
+                        "keeps the block it started from")
+    p.add_argument("--price-zat", type=int,
+                   help="the price of a NEW book in zatoshi (default 100000, 0.001); an existing book keeps its price")
     p.add_argument("--status", default=str(ROOT / "data" / "autopilot.status.json"))
     p.add_argument("--log", help="also append every line to this file")
     a = p.parse_args(argv)
@@ -246,7 +271,7 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     log(f"{now_utc()} autopilot on {live.pr.network_label(live.network)}: wallet {os.environ['ZECD_URL']}, "
         f"book {Path(os.environ['PAID_REPORTS_FILE']).name}, model {live.ai.name} ({live.ai.why}), "
-        f"credits {'Overpay (read only)' if live.credits else 'not read'}")
+        f"credits {'Overpay (read only)' if live.credits else 'not read'}" + book_line(live.pr.load_book(live.book_path)))
     status_path = Path(a.status)
     res = loop(lambda h: live.steps(status_path, h), cycles=1 if a.once else a.cycles, every=a.every, log=log)
     if logf:

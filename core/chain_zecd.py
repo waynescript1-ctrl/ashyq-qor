@@ -176,6 +176,33 @@ def entries_to_ledger(entries: Iterable[dict[str, Any]]) -> list[LedgerTx]:
     return out
 
 
+def entries_to_payments(entries: Iterable[dict[str, Any]]) -> list[LedgerTx]:
+    """:func:`entries_to_ledger`, except that an incoming transaction with two or more memo-carrying outputs
+    becomes one row per output, its txid written ``<txid>#<pool letter><outindex>`` (one buyer's wallet may pay
+    several orders in one transaction, each output to its own quote address with its own memo). The fund's
+    audit keeps :func:`entries_to_ledger` (one row per transaction); this view is for the paid-report service."""
+    entries = list(entries)
+    by_tx: dict[str, list[dict[str, Any]]] = {}
+    for e in entries:
+        if e.get("txid"):
+            by_tx.setdefault(e["txid"], []).append(e)
+    out: list[LedgerTx] = []
+    for row in entries_to_ledger(entries):
+        es = by_tx.get(row.txid, [])
+        recvs = [e for e in es if e.get("category") == "receive"]
+        with_memo = [e for e in recvs if _memo_text(e)]
+        if row.direction != "in" or len(with_memo) < 2 or any(e.get("category") == "send" for e in es):
+            out.append(row)
+            continue
+        for e in recvs:
+            pool = str(e.get("pool") or "")
+            out.append(LedgerTx(txid=f"{row.txid}#{pool[:1]}{e.get('outindex', '')}", campaign_slug=None,
+                                direction="in", amount_zat=_zat(e, "amountZat", "amount"), memo_raw=_memo_text(e),
+                                donor_code=None, note="", block_height=row.block_height,
+                                confirmations=row.confirmations, seen_at=row.seen_at, pool=pool))
+    return out
+
+
 @dataclass
 class ZecdChain:
     """ChainAdapter over a zecd wallet (normally the watch-only one)."""
@@ -204,6 +231,14 @@ class ZecdChain:
 
     def list_transactions(self, since_height: int | None = None) -> list[LedgerTx]:
         """Transactions mined at height >= since_height, plus unmined ones."""
+        return entries_to_ledger(self._entries(since_height))
+
+    def list_payments(self, since_height: int | None = None) -> list[LedgerTx]:
+        """As :meth:`list_transactions`, one row per memo output of a transaction that pays several orders
+        (:func:`entries_to_payments`): what the paid-report service reads."""
+        return entries_to_payments(self._entries(since_height))
+
+    def _entries(self, since_height: int | None = None) -> list[dict[str, Any]]:
         entries: list[dict[str, Any]] = []
         skip = 0
         while True:
@@ -215,7 +250,7 @@ class ZecdChain:
             if len(page) < PAGE:
                 break
             skip += PAGE
-        return entries_to_ledger(entries)
+        return entries
 
     # --- extras used by infra/smoke.py and operators -------------------------
 
