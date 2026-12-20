@@ -158,7 +158,7 @@ def test_no_route_besides_the_two_writes_mutates_and_other_methods_stay_closed()
         assert {p for p in paths if p.startswith("/api/")} == {
             "/api/campaigns/{slug}/request", "/api/lookup", "/api/proposals/{pid}/vote", "/api/voting", "/api/receipt", "/api/qr.svg",
             "/api/campaigns/{slug}/delegate",  # a delegation link: a write route like a vote link (sandbox only)
-            "/api/reports"}  # HTTP 402: here it answers the labelled sample and writes nothing
+            "/api/reports", "/api/paid-report/order"}  # HTTP 402: here both answer the labelled sample and write nothing
         r = c.post("/api/reports", json={"campaign": "auyl-mektep", "lang": "en"})
         assert r.status_code == 402 and r.json()["sample"] is True and r.json()["address"] is None
 

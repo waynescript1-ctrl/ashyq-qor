@@ -9,7 +9,8 @@ An AI agent (a script, Claude, any MCP client) can buy the paid report with no p
 
 The service side is the paid report of [OVERPAY.md](OVERPAY.md): the same quote, the same memo
 (`AQ1 RPT <campaign> <lang> <order code>`), the same watch-only watcher (`core/paid_report.py`). Nothing here is
-a second payment system.
+a second payment system: the 402 checks, the payment and the receipt check are `python -m tools buyer`
+(`tools/buyer.py`); this adds the MCP layer and the pinned address and ledger the buyer lacked.
 
 ## The challenge
 
