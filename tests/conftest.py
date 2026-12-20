@@ -4,15 +4,18 @@
 - Environment variables a test changes without monkeypatch are put back, and the test fails.
 - The in-memory rate limiter (api.ratelimit) sees a frozen clock, so "the 241st request is refused"
   does not depend on how fast the machine is (a loaded full run used to refill a token or two).
-- After each test, data/, infra/secrets/ and infra/.env must look exactly as before it.
+- After each test, data/, infra/secrets/ and infra/.env must hold the same bytes as before it (a live
+  service rewriting a file unchanged is not a change).
 """
 
 from __future__ import annotations
 
+import hashlib
 import ipaddress
 import os
 import socket
 import sys
+import time
 import types
 from pathlib import Path
 
@@ -118,19 +121,42 @@ def _frozen_rate_limit_clock(request, monkeypatch):
     monkeypatch.setattr(rl, "time", types.SimpleNamespace(monotonic=lambda: 1_000_000.0))
 
 
-def _snapshot() -> dict[str, tuple[int, int]]:
-    out: dict[str, tuple[int, int]] = {}
-    for p in PROTECTED:
+_DIGESTS: dict[tuple[str, int, int], str] = {}  # (path, size, mtime_ns) -> sha256: a file is read once per change
+_ATOMIC_TMP = (".paid-", ".quotes-")  # core.paid_report's half-written temp files, renamed over the book
+
+
+def _digest(f: Path, st: os.stat_result) -> str:
+    key = (str(f), st.st_size, st.st_mtime_ns)
+    if key not in _DIGESTS:
+        for attempt in range(20):
+            try:
+                _DIGESTS[key] = hashlib.sha256(f.read_bytes()).hexdigest()
+                break
+            except PermissionError:  # Windows: the service is renaming its new book over this one right now
+                if attempt == 19:
+                    raise
+                time.sleep(0.05)
+    return _DIGESTS[key]
+
+
+def _snapshot(protected=PROTECTED, root: Path = ROOT) -> dict[str, tuple[int, str]]:
+    """Size and content of every protected file. Content, not mtime: a running ``paidreport serve`` rewrites
+    its unchanged book every 20 s, and a test that happened to run then failed as if it had written it."""
+    out: dict[str, tuple[int, str]] = {}
+    for p in protected:
         files = [p] if p.is_file() else (sorted(q for q in p.rglob("*") if q.is_file()) if p.is_dir() else [])
         for f in files:
             # SQLite's -wal/-shm sidecars change when any open connection checkpoints;
             # the database file itself is still compared.
-            if f.name.endswith(("-wal", "-shm", "-journal")):
+            if f.name.endswith(("-wal", "-shm", "-journal")) or f.name.startswith(_ATOMIC_TMP):
                 continue
-            st = f.stat()
-            out[str(f.relative_to(ROOT))] = (st.st_size, st.st_mtime_ns)
+            try:
+                st = f.stat()
+                out[str(f.relative_to(root))] = (st.st_size, _digest(f, st))
+            except FileNotFoundError:  # a temp file renamed away between the listing and the read
+                continue
         if p.is_dir() and not files:
-            out[str(p.relative_to(ROOT)) + "/"] = (0, 0)
+            out[str(p.relative_to(root)) + "/"] = (0, "")
     return out
 
 
