@@ -27,6 +27,7 @@ Start with the [project README](../README.md). Everything below is reference.
 | [PUBLIC_DEMO.md](PUBLIC_DEMO.md) | share a read-only demo, use the per-visitor sandbox, or open the static replay of run 2 |
 | [VERIFY_IN_BROWSER.md](VERIFY_IN_BROWSER.md) | check an auditor pack in the browser, offline |
 | [VERIFY.md](VERIFY.md) | check each claim yourself: command per claim, audit commands, benchmark |
+| [SCENARIOS.md](SCENARIOS.md) | twenty questions a sceptic asks, each with a command and its tests: `python -m tools scenarios` |
 | [INDEPENDENT_VERIFICATION.md](INDEPENDENT_VERIFICATION.md) | check the fund without trusting our code: three paths and what each proves |
 | [CLUB_VOTING.md](CLUB_VOTING.md) | run a student club vote on demo data (proposal, eligibility, votes, tally, budget round) and open the Compare page |
 | [GOVERNANCE_FIT.md](GOVERNANCE_FIT.md) | see how governance ideas (disclosure, milestones, membership voting, budgeting, FROST) map onto the code, and what votes do and do not hide |

@@ -17,7 +17,7 @@ The long parts of the [README](../README.md), kept here so the README stays shor
 | Results are not binding | Partly: a spend against the result is public evidence, and the live round's script refused the vetoed proposal's spend; the network itself does not block it | [LIVE_ROUND.md](LIVE_ROUND.md) |
 | Large holders dominate | Partly: weight is money, named as such; the optional `weight_cap_zat` caps what one donor code can give, but one person can hold many codes | [GOVERNANCE_FIT.md](GOVERNANCE_FIT.md) |
 | Committee votes need more than yes | Solved as optional campaign rules: votes for / against / abstain, declared conflicts of interest (flagged or excluded), one-level revocable delegation (`DELEG` memos); the default count is unchanged. Not yet wired into the API, bot or page buttons | [GOVERNANCE_FIT.md](GOVERNANCE_FIT.md) |
-| Ballot secrecy vs. verifiability | Not solved: votes are pseudonymous, not secret | [THREAT_MODEL.md](THREAT_MODEL.md) |
+| Ballot secrecy vs. verifiability | Partly: in the default mode votes are pseudonymous (each visible with its donor code); the club's anonymous mode (RSA blind signatures, RFC 9474, live on testnet with a separate recount) puts no code on the ballot, but the running count is public, there is no receipt-freeness, and the issuer can sign unlogged tokens up to the members who did not vote | [THREAT_MODEL.md](THREAT_MODEL.md), [ANON_VOTE.md](ANON_VOTE.md#what-is-not-solved) |
 
 ## The proof in full
 

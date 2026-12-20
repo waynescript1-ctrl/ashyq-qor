@@ -501,10 +501,14 @@ class Backend:
     def proposals(self, slug: str | None = None) -> list[dict]:
         if slug is not None and not SLUG_RE.match(slug):
             return []
-        return self._tallies(slug)
+        # a report-only campaign has no voting: its proposals are hidden here as on its page
+        tallies = self._tallies(slug)
+        voting = {s for s in {t["proposal"]["campaign_slug"] for t in tallies} if self.mode(s) == "vote"}
+        return [t for t in tallies if t["proposal"]["campaign_slug"] in voting]
 
     def proposal(self, pid: int) -> dict | None:
-        return self._all_tallies().get(pid)
+        t = self._all_tallies().get(pid)
+        return t if t is not None and self.mode(t["proposal"]["campaign_slug"]) == "vote" else None
 
     def voting(self, code: str) -> dict:
         view = self._gov_view()
