@@ -57,6 +57,7 @@ The site is a static replay of recorded testnet data, marked as a replay: no liv
 **Overpay challenge: ZEC in, inference out.** Pay 0.001 ZEC with the memo `AQ1 RPT <campaign> <lang> <nonce>`; the service sees the payment through a watch-only wallet, orders the plain-words report from Overpay's inference API and delivers it.
 
 - **First mainnet sale, 19 Dec 2026:** tx [`5161a2d6…7a2a`](https://cipherscan.app/tx/5161a2d699a5d9675fe9c0009a7040bcb2d60164bd5b2909ca93032aa58e7a2a), block 3,693,463; the receive-only service delivered the report 15 seconds later on its own, for 0.4466 cents of AI.
+- **Second mainnet sale, 20 Dec 2026, during the Overpay outage:** tx [`1bbac18f…9620`](https://cipherscan.app/tx/1bbac18f95c936e0869995f0db4c66aac55b49c9471c527e8c60e5ee1ccf9620), 0.001 ZEC with the order code in the memo; the receive-only service saw it, waited for one confirmation and delivered the checked template report on its own (AI cost 0.0 cents, because Overpay answered `upstream_unavailable`). A paid order is never left without a report.
 - **Every number checked:** a fact guard keeps the model's wording only if it keeps every number, txid and verdict of the audit; otherwise the template text goes out ([OVERPAY.md](docs/OVERPAY.md)).
 - **Public books:** [#/books](https://ashyq-qor.pages.dev/#/books) compares ZEC in with cents of AI out, per order and per day; a report pays for its AI above about $5.60 per ZEC, the worst measured campaign report ([ADOPTER_VALUE.md](docs/ADOPTER_VALUE.md)).
 - **Runs itself, up to the signature:** `python -m tools autoreload` reloads Overpay credits from earned ZEC (order + ZIP 321 link automatic; a person signs on mainnet); a fund's monthly cost in tenge and an onboarding checklist: [ADOPTER_VALUE.md](docs/ADOPTER_VALUE.md#a-fund-in-kazakhstan-monthly-cost-in-tenge).
@@ -78,7 +79,7 @@ The site is a static replay of recorded testnet data, marked as a replay: no liv
 |---|---|---|
 | What is sold | one paid report: a fund's audit in plain words | goods from a shop, found by a phrase |
 | Paid orders handled with no person | 88 testnet orders by the autopilot ([run](docs/runs/autopilot-x10-2026-12-20.txt)) | not stated |
-| Mainnet | one sale, 19 Dec 2026, tx [`5161a2d6…7a2a`](https://cipherscan.app/tx/5161a2d699a5d9675fe9c0009a7040bcb2d60164bd5b2909ca93032aa58e7a2a), delivered in 15 s | not stated |
+| Mainnet | two sales: 19 Dec 2026, tx [`5161a2d6…7a2a`](https://cipherscan.app/tx/5161a2d699a5d9675fe9c0009a7040bcb2d60164bd5b2909ca93032aa58e7a2a), delivered in 15 s; 20 Dec 2026, tx [`1bbac18f…9620`](https://cipherscan.app/tx/1bbac18f95c936e0869995f0db4c66aac55b49c9471c527e8c60e5ee1ccf9620), template report during the Overpay outage | not stated |
 | Payment outcomes | 13 outcomes, each with a test (`tests/test_payment_outcomes.py`) | not stated |
 | Spending limit for the AI | daily AI spend cap in cents, required on mainnet | not stated |
 | Wallet top-up | Overpay credits reloaded from earned ZEC up to the signature (`python -m tools autoreload`) | top-up is part of their flow |
@@ -86,7 +87,7 @@ The site is a static replay of recorded testnet data, marked as a replay: no liv
 
 > **What is proven, and what is not.**
 > *Proven:* on public testnet, a fresh fund's books recount from its viewing key (<!--n:live2_status-->AUDIT PASS 8/8 on a fresh fund (19 Dec 2026)<!--/n-->, [LIVE_RUN.md](docs/LIVE_RUN.md)) and a quarterly round passes 14/14; on mainnet, one paid report was sold and delivered by the server on its own.
-> *Not proven:* testnet coins have no market value, so testnet "self-funding" is arithmetic; mainnet so far is one sale, and the reload of Overpay credits from earned ZEC runs by itself up to the signature: on mainnet a person still signs it, because the service's wallet is receive-only. In the default (pseudonymous) mode a vote is public with its donor code; the club's anonymous mode (blind signatures, RFC 9474) hides who cast a ballot, but the running count stays public, the issuer can sign unlogged tokens up to the members who did not vote, and its live rounds used one test wallet ([ANON_VOTE.md](docs/ANON_VOTE.md#what-is-not-solved)). No real fund has adopted this yet: every live donor and vote came from our own wallets. Steps 2 and 3 of the path (Unstoppable KZ, Zingo × ZNS) are separate submissions, not claimed here.
+> *Not proven:* testnet coins have no market value, so testnet "self-funding" is arithmetic; mainnet so far is two sales, and the reload of Overpay credits from earned ZEC runs by itself up to the signature: on mainnet a person still signs it, because the service's wallet is receive-only. In the default (pseudonymous) mode a vote is public with its donor code; the club's anonymous mode (blind signatures, RFC 9474) hides who cast a ballot, but the running count stays public, the issuer can sign unlogged tokens up to the members who did not vote, and its live rounds used one test wallet ([ANON_VOTE.md](docs/ANON_VOTE.md#what-is-not-solved)). No real fund has adopted this yet: every live donor and vote came from our own wallets. Steps 2 and 3 of the path (Unstoppable KZ, Zingo × ZNS) are separate submissions, not claimed here.
 
 **Five tools, one path:** [ashyq-qor.pages.dev/#/ecosystem](https://ashyq-qor.pages.dev/#/ecosystem) shows zip321-kit, Unstoppable KZ, Zingo × ZNS, Ashyq Qor and Mör in path order, with what each proves and which are separate submissions; every shared memo and file format with its spec and test vectors: [ECOSYSTEM.md](docs/ECOSYSTEM.md).
 
@@ -165,7 +166,7 @@ The giver is never named (a donor code, not a person), yet the books are open an
 
 ### The proof
 
-Real runs on public Zcash testnet and one sale on mainnet, 19 Dec 2026 (full list with every txid: [DETAILS.md](docs/DETAILS.md#the-proof-in-full)):
+Real runs on public Zcash testnet and two sales on mainnet, 19 and 20 Dec 2026 (full list with every txid: [DETAILS.md](docs/DETAILS.md#the-proof-in-full)):
 
 - **Audit:** <!--n:live2_status-->AUDIT PASS 8/8 on a fresh fund (19 Dec 2026)<!--/n--> from a throwaway watch-only wallet, with zero flagged spends.
 - **A quarterly round under ZIP 1016-style rules, live:** 11 transactions, quarterly audit PASS 14/14 ([LIVE_ROUND.md](docs/LIVE_ROUND.md); review window shortened to 8 blocks, our own wallets).
@@ -184,7 +185,7 @@ Offline: <!--n:tests_passed-->2506<!--/n--> tests pass; the authors' red team tr
 
 Three ways to see it: the static replay of run 2 (online at [ashyq-qor.pages.dev](https://ashyq-qor.pages.dev/), or build it: `python -m tools snapshot --chain replay`, then open `dist/snapshot-live2/index.html`, [PUBLIC_DEMO.md](docs/PUBLIC_DEMO.md#replay-of-the-second-live-run)); the offline demo (`python -m tools quickstart`); or your own wallet with the fund's key `infra/fund2.ufvk.txt` and start block `infra/fund2.birthday.txt` ([INDEPENDENT_VERIFICATION.md](docs/INDEPENDENT_VERIFICATION.md)). A five-minute path: [FOR_REVIEWERS.md](docs/FOR_REVIEWERS.md).
 
-All claimed transactions in one step: `python -m tools txids` finds every txid named in the README and docs and looks each up on CipherScan's public API, with no key and no wallet: **<!--n:txids_onchain-->173 of 173 found on chain (172 testnet, 1 mainnet)<!--/n-->** on 20 Dec 2026 (record [docs/runs/txids-2026-12-20.json](docs/runs/txids-2026-12-20.json); the command writes its result to the system temp folder, so the working copy stays clean, and `--record` rewrites the dated record, [how](docs/INDEPENDENT_VERIFICATION.md#d-every-claimed-transaction-in-one-step)).
+All claimed transactions in one step: `python -m tools txids` finds every txid named in the README and docs and looks each up on CipherScan's public API, with no key and no wallet: **<!--n:txids_onchain-->174 of 174 found on chain (172 testnet, 2 mainnet)<!--/n-->** on 20 Dec 2026 (record [docs/runs/txids-2026-12-20.json](docs/runs/txids-2026-12-20.json); the command writes its result to the system temp folder, so the working copy stays clean, and `--record` rewrites the dated record, [how](docs/INDEPENDENT_VERIFICATION.md#d-every-claimed-transaction-in-one-step)).
 
 ## 3. Zcash Integration
 
@@ -372,7 +373,7 @@ or point to them with `ZIP321_KIT_DIR=<path>` and `MOR_DIR=<path>`. The search a
   - The check that an address belongs to the key needs the auditor's own zecd.
 - Known issues and trust limits (details in [docs/THREAT_MODEL.md](docs/THREAT_MODEL.md)):
   - **Network upgrades ([docs/NETWORK_UPGRADES.md](docs/NETWORK_UPGRADES.md)).** Testnet is on NU8; zecd 0.11.0-rc1 is a pre-release, and that it works with NU8 and Ironwood is verified only by our own live runs. No fund has run on main net; there, only the receive-only paid-report service has run, with one sale so far ([MAINNET.md](docs/MAINNET.md)).
-  - **The fund runs on testnet; only the receive-only paid-report service ran on mainnet (one sale). No third-party audit.** Internal review: [docs/SECURITY_REVIEW.md](docs/SECURITY_REVIEW.md). Reporting: [SECURITY.md](SECURITY.md). Spend receipts are self-reported.
+  - **The fund runs on testnet; only the receive-only paid-report service ran on mainnet (two sales). No third-party audit.** Internal review: [docs/SECURITY_REVIEW.md](docs/SECURITY_REVIEW.md). Reporting: [SECURITY.md](SECURITY.md). Spend receipts are self-reported.
   - **Votes are pseudonymous by default** (`secret_ballot` hides choices only until the deadline), cost 0.0001 ZEC plus the fee, and a donor can prove their vote to a buyer. The club's **anonymous mode** ([docs/ANON_VOTE.md](docs/ANON_VOTE.md)) hides which member cast a ballot, the issuer included (RSA blind signatures, RFC 9474, live on testnet with a separate recount); it does not hide the running count, and the issuer can sign unlogged tokens up to the number of members who did not vote. Vote keys are bearer secrets: losing one loses the vote, not the donation.
   - **Linkability.** A donor who reuses a code or writes identifying text links their own donations. With few donors, timing alone can identify someone.
   - **The fact guard compares sets of numbers**: a model answer that swaps two numbers already in the text passes; the template and the audit are published with every report.

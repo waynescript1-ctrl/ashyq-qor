@@ -148,3 +148,8 @@ UTC day. On mainnet `serve` will not start without a cap.
   campaign's report says that nothing was raised yet. The first sale therefore uses two chains (above): the
   report describes the public testnet fund, the payment is real mainnet ZEC, and the report says so.
 * No refunds: an overpayment or a duplicate payment is kept and shown in the books, nothing is sent back.
+
+
+## Second sale, 20 Dec 2026
+
+0.001 ZEC, tx `1bbac18f95c936e0869995f0db4c66aac55b49c9471c527e8c60e5ee1ccf9620`, memo `AQ1 RPT baspana-almaty kk 2D23CR22Q0`. Overpay was down all day (`upstream_unavailable`), so the service delivered the checked template report with no AI cost. Log line: `delivered 2D23CR22Q0 template via overpay, AI cost 0.0 cents`.
