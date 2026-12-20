@@ -1,5 +1,5 @@
 {
- "checked_at": "2026-12-20T08:56:07+00:00",
+ "checked_at": "2026-12-20T09:19:21+00:00",
  "source": {
   "testnet": "https://api.testnet.cipherscan.app/api/tx/<txid>",
   "mainnet": "https://api.mainnet.cipherscan.app/api/tx/<txid>"
@@ -19,9 +19,9 @@
    "network": "mainnet",
    "found": true,
    "height": 3693463,
-   "confirmations": 2700,
+   "confirmations": 2748,
    "claimed_in": [
-    "README.md:57",
+    "README.md:59",
     "docs/ADOPTER_VALUE.md:30",
     "docs/MAINNET.md:5",
     "docs/SUBMISSION.md:22",
@@ -33,9 +33,9 @@
    "network": "testnet",
    "found": true,
    "height": 4764203,
-   "confirmations": 1109,
+   "confirmations": 1175,
    "claimed_in": [
-    "README.md:64",
+    "README.md:68",
     "docs/OVERPAY.md:175",
     "docs/runs/buyer-agent-testnet.json:51",
     "docs/runs/buyer-agent-testnet.txt:6",
@@ -47,10 +47,11 @@
    "network": "testnet",
    "found": true,
    "height": 4765058,
-   "confirmations": 254,
+   "confirmations": 320,
    "claimed_in": [
     "docs/ANON_VOTE.md:48",
-    "docs/runs/anon-vote.export.json:965"
+    "docs/runs/anon-vote.export.json:965",
+    "docs/runs/full-path.export.json:949"
    ]
   },
   {
@@ -58,10 +59,11 @@
    "network": "testnet",
    "found": true,
    "height": 4765063,
-   "confirmations": 249,
+   "confirmations": 315,
    "claimed_in": [
     "docs/ANON_VOTE.md:49",
-    "docs/runs/anon-vote.export.json:982"
+    "docs/runs/anon-vote.export.json:982",
+    "docs/runs/full-path.export.json:966"
    ]
   },
   {
@@ -69,10 +71,11 @@
    "network": "testnet",
    "found": true,
    "height": 4765068,
-   "confirmations": 244,
+   "confirmations": 310,
    "claimed_in": [
     "docs/ANON_VOTE.md:50",
-    "docs/runs/anon-vote.export.json:1009"
+    "docs/runs/anon-vote.export.json:1009",
+    "docs/runs/full-path.export.json:993"
    ]
   },
   {
@@ -80,10 +83,11 @@
    "network": "testnet",
    "found": true,
    "height": 4765068,
-   "confirmations": 244,
+   "confirmations": 310,
    "claimed_in": [
     "docs/ANON_VOTE.md:51",
-    "docs/runs/anon-vote.export.json:1018"
+    "docs/runs/anon-vote.export.json:1018",
+    "docs/runs/full-path.export.json:1002"
    ]
   },
   {
@@ -91,10 +95,11 @@
    "network": "testnet",
    "found": true,
    "height": 4765068,
-   "confirmations": 244,
+   "confirmations": 310,
    "claimed_in": [
     "docs/ANON_VOTE.md:52",
-    "docs/runs/anon-vote.export.json:1027"
+    "docs/runs/anon-vote.export.json:1027",
+    "docs/runs/full-path.export.json:1011"
    ]
   },
   {
@@ -102,10 +107,11 @@
    "network": "testnet",
    "found": true,
    "height": 4765068,
-   "confirmations": 244,
+   "confirmations": 310,
    "claimed_in": [
     "docs/ANON_VOTE.md:53",
-    "docs/runs/anon-vote.export.json:1036"
+    "docs/runs/anon-vote.export.json:1036",
+    "docs/runs/full-path.export.json:1020"
    ]
   },
   {
@@ -113,10 +119,11 @@
    "network": "testnet",
    "found": true,
    "height": 4765069,
-   "confirmations": 243,
+   "confirmations": 309,
    "claimed_in": [
     "docs/ANON_VOTE.md:54",
-    "docs/runs/anon-vote.export.json:1054"
+    "docs/runs/anon-vote.export.json:1054",
+    "docs/runs/full-path.export.json:1038"
    ]
   },
   {
@@ -124,10 +131,11 @@
    "network": "testnet",
    "found": true,
    "height": 4765069,
-   "confirmations": 243,
+   "confirmations": 309,
    "claimed_in": [
     "docs/ANON_VOTE.md:55",
-    "docs/runs/anon-vote.export.json:1063"
+    "docs/runs/anon-vote.export.json:1063",
+    "docs/runs/full-path.export.json:1047"
    ]
   },
   {
@@ -135,10 +143,11 @@
    "network": "testnet",
    "found": true,
    "height": 4765069,
-   "confirmations": 243,
+   "confirmations": 309,
    "claimed_in": [
     "docs/ANON_VOTE.md:56",
-    "docs/runs/anon-vote.export.json:1072"
+    "docs/runs/anon-vote.export.json:1072",
+    "docs/runs/full-path.export.json:1056"
    ]
   },
   {
@@ -146,10 +155,11 @@
    "network": "testnet",
    "found": true,
    "height": 4765069,
-   "confirmations": 243,
+   "confirmations": 309,
    "claimed_in": [
     "docs/ANON_VOTE.md:57",
-    "docs/runs/anon-vote.export.json:1081"
+    "docs/runs/anon-vote.export.json:1081",
+    "docs/runs/full-path.export.json:1065"
    ]
   },
   {
@@ -157,10 +167,11 @@
    "network": "testnet",
    "found": true,
    "height": 4765069,
-   "confirmations": 243,
+   "confirmations": 309,
    "claimed_in": [
     "docs/ANON_VOTE.md:58",
-    "docs/runs/anon-vote.export.json:1090"
+    "docs/runs/anon-vote.export.json:1090",
+    "docs/runs/full-path.export.json:1074"
    ]
   },
   {
@@ -168,10 +179,11 @@
    "network": "testnet",
    "found": true,
    "height": 4765070,
-   "confirmations": 242,
+   "confirmations": 308,
    "claimed_in": [
     "docs/ANON_VOTE.md:59",
-    "docs/runs/anon-vote.export.json:1099"
+    "docs/runs/anon-vote.export.json:1099",
+    "docs/runs/full-path.export.json:1083"
    ]
   },
   {
@@ -179,10 +191,11 @@
    "network": "testnet",
    "found": true,
    "height": 4765088,
-   "confirmations": 224,
+   "confirmations": 290,
    "claimed_in": [
     "docs/ANON_VOTE.md:60",
-    "docs/runs/anon-vote.export.json:1135"
+    "docs/runs/anon-vote.export.json:1135",
+    "docs/runs/full-path.export.json:1119"
    ]
   },
   {
@@ -190,10 +203,11 @@
    "network": "testnet",
    "found": true,
    "height": 4765092,
-   "confirmations": 220,
+   "confirmations": 286,
    "claimed_in": [
     "docs/ANON_VOTE.md:61",
-    "docs/runs/anon-vote.export.json:1144"
+    "docs/runs/anon-vote.export.json:1144",
+    "docs/runs/full-path.export.json:1128"
    ]
   },
   {
@@ -201,10 +215,11 @@
    "network": "testnet",
    "found": true,
    "height": 4765100,
-   "confirmations": 212,
+   "confirmations": 278,
    "claimed_in": [
     "docs/ANON_VOTE.md:62",
-    "docs/runs/anon-vote.export.json:1153"
+    "docs/runs/anon-vote.export.json:1153",
+    "docs/runs/full-path.export.json:1137"
    ]
   },
   {
@@ -212,10 +227,11 @@
    "network": "testnet",
    "found": true,
    "height": 4765115,
-   "confirmations": 197,
+   "confirmations": 263,
    "claimed_in": [
     "docs/ANON_VOTE.md:63",
-    "docs/runs/anon-vote.export.json:1171"
+    "docs/runs/anon-vote.export.json:1171",
+    "docs/runs/full-path.export.json:1155"
    ]
   },
   {
@@ -223,10 +239,11 @@
    "network": "testnet",
    "found": true,
    "height": 4765120,
-   "confirmations": 192,
+   "confirmations": 258,
    "claimed_in": [
     "docs/ANON_VOTE.md:64",
-    "docs/runs/anon-vote.export.json:1180"
+    "docs/runs/anon-vote.export.json:1180",
+    "docs/runs/full-path.export.json:1164"
    ]
   },
   {
@@ -234,10 +251,11 @@
    "network": "testnet",
    "found": true,
    "height": 4765132,
-   "confirmations": 180,
+   "confirmations": 246,
    "claimed_in": [
     "docs/ANON_VOTE.md:65",
-    "docs/runs/anon-vote.export.json:1206"
+    "docs/runs/anon-vote.export.json:1206",
+    "docs/runs/full-path.export.json:1190"
    ]
   },
   {
@@ -245,10 +263,11 @@
    "network": "testnet",
    "found": true,
    "height": 4765136,
-   "confirmations": 176,
+   "confirmations": 242,
    "claimed_in": [
     "docs/ANON_VOTE.md:66",
-    "docs/runs/anon-vote.export.json:1241"
+    "docs/runs/anon-vote.export.json:1241",
+    "docs/runs/full-path.export.json:1225"
    ]
   },
   {
@@ -256,10 +275,11 @@
    "network": "testnet",
    "found": true,
    "height": 4765137,
-   "confirmations": 175,
+   "confirmations": 241,
    "claimed_in": [
     "docs/ANON_VOTE.md:67",
-    "docs/runs/anon-vote.export.json:1249"
+    "docs/runs/anon-vote.export.json:1249",
+    "docs/runs/full-path.export.json:1233"
    ]
   },
   {
@@ -267,10 +287,11 @@
    "network": "testnet",
    "found": true,
    "height": 4765138,
-   "confirmations": 174,
+   "confirmations": 240,
    "claimed_in": [
     "docs/ANON_VOTE.md:68",
-    "docs/runs/anon-vote.export.json:1258"
+    "docs/runs/anon-vote.export.json:1258",
+    "docs/runs/full-path.export.json:1242"
    ]
   },
   {
@@ -278,10 +299,11 @@
    "network": "testnet",
    "found": true,
    "height": 4765143,
-   "confirmations": 169,
+   "confirmations": 235,
    "claimed_in": [
     "docs/ANON_VOTE.md:69",
-    "docs/runs/anon-vote.export.json:1267"
+    "docs/runs/anon-vote.export.json:1267",
+    "docs/runs/full-path.export.json:1251"
    ]
   },
   {
@@ -289,10 +311,11 @@
    "network": "testnet",
    "found": true,
    "height": 4765146,
-   "confirmations": 166,
+   "confirmations": 232,
    "claimed_in": [
     "docs/ANON_VOTE.md:70",
-    "docs/runs/anon-vote.export.json:1276"
+    "docs/runs/anon-vote.export.json:1276",
+    "docs/runs/full-path.export.json:1260"
    ]
   },
   {
@@ -300,10 +323,11 @@
    "network": "testnet",
    "found": true,
    "height": 4765148,
-   "confirmations": 164,
+   "confirmations": 230,
    "claimed_in": [
     "docs/ANON_VOTE.md:71",
-    "docs/runs/anon-vote.export.json:1285"
+    "docs/runs/anon-vote.export.json:1285",
+    "docs/runs/full-path.export.json:1269"
    ]
   },
   {
@@ -311,10 +335,11 @@
    "network": "testnet",
    "found": true,
    "height": 4765150,
-   "confirmations": 162,
+   "confirmations": 228,
    "claimed_in": [
     "docs/ANON_VOTE.md:72",
-    "docs/runs/anon-vote.export.json:1294"
+    "docs/runs/anon-vote.export.json:1294",
+    "docs/runs/full-path.export.json:1278"
    ]
   },
   {
@@ -322,10 +347,11 @@
    "network": "testnet",
    "found": true,
    "height": 4765153,
-   "confirmations": 159,
+   "confirmations": 225,
    "claimed_in": [
     "docs/ANON_VOTE.md:73",
-    "docs/runs/anon-vote.export.json:1303"
+    "docs/runs/anon-vote.export.json:1303",
+    "docs/runs/full-path.export.json:1287"
    ]
   },
   {
@@ -333,10 +359,11 @@
    "network": "testnet",
    "found": true,
    "height": 4765154,
-   "confirmations": 158,
+   "confirmations": 224,
    "claimed_in": [
     "docs/ANON_VOTE.md:74",
-    "docs/runs/anon-vote.export.json:1312"
+    "docs/runs/anon-vote.export.json:1312",
+    "docs/runs/full-path.export.json:1296"
    ]
   },
   {
@@ -344,10 +371,11 @@
    "network": "testnet",
    "found": true,
    "height": 4765160,
-   "confirmations": 152,
+   "confirmations": 218,
    "claimed_in": [
     "docs/ANON_VOTE.md:75",
-    "docs/runs/anon-vote.export.json:1329"
+    "docs/runs/anon-vote.export.json:1329",
+    "docs/runs/full-path.export.json:1313"
    ]
   },
   {
@@ -355,7 +383,7 @@
    "network": "testnet",
    "found": true,
    "height": 4765165,
-   "confirmations": 147,
+   "confirmations": 213,
    "claimed_in": [
     "docs/ANON_VOTE.md:76",
     "docs/runs/anon-vote.export.json:1338"
@@ -366,7 +394,7 @@
    "network": "testnet",
    "found": true,
    "height": 4765169,
-   "confirmations": 143,
+   "confirmations": 209,
    "claimed_in": [
     "docs/ANON_VOTE.md:77",
     "docs/runs/anon-vote.export.json:1347"
@@ -377,7 +405,7 @@
    "network": "testnet",
    "found": true,
    "height": 4765184,
-   "confirmations": 128,
+   "confirmations": 194,
    "claimed_in": [
     "docs/ANON_VOTE.md:78",
     "docs/runs/anon-vote.export.json:1356"
@@ -388,7 +416,7 @@
    "network": "testnet",
    "found": true,
    "height": 4765189,
-   "confirmations": 123,
+   "confirmations": 189,
    "claimed_in": [
     "docs/ANON_VOTE.md:79",
     "docs/runs/anon-vote.export.json:1365"
@@ -399,7 +427,7 @@
    "network": "testnet",
    "found": true,
    "height": 4765195,
-   "confirmations": 117,
+   "confirmations": 183,
    "claimed_in": [
     "docs/ANON_VOTE.md:80",
     "docs/runs/anon-vote.export.json:1374"
@@ -410,7 +438,7 @@
    "network": "testnet",
    "found": true,
    "height": 4765203,
-   "confirmations": 109,
+   "confirmations": 175,
    "claimed_in": [
     "docs/ANON_VOTE.md:81",
     "docs/runs/anon-vote.export.json:1383"
@@ -421,7 +449,7 @@
    "network": "testnet",
    "found": true,
    "height": 4765207,
-   "confirmations": 105,
+   "confirmations": 171,
    "claimed_in": [
     "docs/ANON_VOTE.md:82",
     "docs/runs/anon-vote.export.json:1392"
@@ -432,7 +460,7 @@
    "network": "testnet",
    "found": true,
    "height": 4765211,
-   "confirmations": 101,
+   "confirmations": 167,
    "claimed_in": [
     "docs/ANON_VOTE.md:83",
     "docs/runs/anon-vote.export.json:1401"
@@ -443,7 +471,7 @@
    "network": "testnet",
    "found": true,
    "height": 4765245,
-   "confirmations": 67,
+   "confirmations": 133,
    "claimed_in": [
     "docs/ANON_VOTE.md:84",
     "docs/runs/anon-vote.export.json:1410"
@@ -454,7 +482,7 @@
    "network": "testnet",
    "found": true,
    "height": 4765256,
-   "confirmations": 56,
+   "confirmations": 122,
    "claimed_in": [
     "docs/ANON_VOTE.md:85",
     "docs/runs/anon-vote.export.json:1419"
@@ -465,7 +493,7 @@
    "network": "testnet",
    "found": true,
    "height": 4765261,
-   "confirmations": 51,
+   "confirmations": 117,
    "claimed_in": [
     "docs/ANON_VOTE.md:86",
     "docs/runs/anon-vote.export.json:1428"
@@ -476,7 +504,7 @@
    "network": "testnet",
    "found": true,
    "height": 4765309,
-   "confirmations": 3,
+   "confirmations": 69,
    "claimed_in": [
     "docs/ANON_VOTE.md:87",
     "docs/runs/anon-vote.export.json:1482"
@@ -487,10 +515,11 @@
    "network": "testnet",
    "found": true,
    "height": 4761691,
-   "confirmations": 3621,
+   "confirmations": 3687,
    "claimed_in": [
     "docs/DETAILS.md:37",
     "docs/runs/anon-vote.export.json:162",
+    "docs/runs/full-path.export.json:146",
     "docs/runs/live-round.audit.json:112",
     "docs/runs/live-run-3.export.json:124",
     "docs/runs/live-run-4.export.json:87",
@@ -505,10 +534,11 @@
    "network": "testnet",
    "found": true,
    "height": 4761694,
-   "confirmations": 3618,
+   "confirmations": 3684,
    "claimed_in": [
     "docs/DETAILS.md:37",
     "docs/runs/anon-vote.export.json:171",
+    "docs/runs/full-path.export.json:155",
     "docs/runs/live-round.audit.json:121",
     "docs/runs/live-run-3.export.json:133",
     "docs/runs/live-run-4.export.json:96",
@@ -523,10 +553,11 @@
    "network": "testnet",
    "found": true,
    "height": 4761841,
-   "confirmations": 3471,
+   "confirmations": 3537,
    "claimed_in": [
     "docs/DETAILS.md:37",
     "docs/runs/anon-vote.export.json:180",
+    "docs/runs/full-path.export.json:164",
     "docs/runs/live-round.audit.json:130",
     "docs/runs/live-run-3.export.json:142",
     "docs/runs/live-run-4.export.json:105",
@@ -541,11 +572,12 @@
    "network": "testnet",
    "found": true,
    "height": 4760892,
-   "confirmations": 4420,
+   "confirmations": 4486,
    "claimed_in": [
     "docs/INDEPENDENT_VERIFICATION.md:74",
     "docs/LIVE_RUN.md:9",
     "docs/runs/anon-vote.export.json:110",
+    "docs/runs/full-path.export.json:94",
     "docs/runs/live-round.audit.json:60",
     "docs/runs/live-run-2.audit.json:26",
     "docs/runs/live-run-2.wallet-export.json:25",
@@ -561,11 +593,12 @@
    "network": "testnet",
    "found": true,
    "height": 4760894,
-   "confirmations": 4418,
+   "confirmations": 4484,
    "claimed_in": [
     "docs/INDEPENDENT_VERIFICATION.md:75",
     "docs/LIVE_RUN.md:10",
     "docs/runs/anon-vote.export.json:119",
+    "docs/runs/full-path.export.json:103",
     "docs/runs/live-round.audit.json:69",
     "docs/runs/live-run-2.audit.json:35",
     "docs/runs/live-run-2.wallet-export.json:48",
@@ -581,11 +614,12 @@
    "network": "testnet",
    "found": true,
    "height": 4760906,
-   "confirmations": 4406,
+   "confirmations": 4472,
    "claimed_in": [
     "docs/INDEPENDENT_VERIFICATION.md:76",
     "docs/LIVE_RUN.md:11",
     "docs/runs/anon-vote.export.json:127",
+    "docs/runs/full-path.export.json:111",
     "docs/runs/live-round.audit.json:77",
     "docs/runs/live-run-2.audit.json:43",
     "docs/runs/live-run-2.wallet-export.json:72",
@@ -601,11 +635,12 @@
    "network": "testnet",
    "found": true,
    "height": 4760907,
-   "confirmations": 4405,
+   "confirmations": 4471,
    "claimed_in": [
     "docs/INDEPENDENT_VERIFICATION.md:77",
     "docs/LIVE_RUN.md:12",
     "docs/runs/anon-vote.export.json:136",
+    "docs/runs/full-path.export.json:120",
     "docs/runs/live-round.audit.json:86",
     "docs/runs/live-run-2.audit.json:52",
     "docs/runs/live-run-2.wallet-export.json:118",
@@ -621,11 +656,12 @@
    "network": "testnet",
    "found": true,
    "height": 4760908,
-   "confirmations": 4404,
+   "confirmations": 4470,
    "claimed_in": [
     "docs/INDEPENDENT_VERIFICATION.md:78",
     "docs/LIVE_RUN.md:13",
     "docs/runs/anon-vote.export.json:145",
+    "docs/runs/full-path.export.json:129",
     "docs/runs/live-round.audit.json:95",
     "docs/runs/live-run-2.audit.json:61",
     "docs/runs/live-run-2.wallet-export.json:141",
@@ -641,11 +677,12 @@
    "network": "testnet",
    "found": true,
    "height": 4761184,
-   "confirmations": 4128,
+   "confirmations": 4194,
    "claimed_in": [
     "docs/INDEPENDENT_VERIFICATION.md:79",
     "docs/LIVE_RUN.md:14",
     "docs/runs/anon-vote.export.json:153",
+    "docs/runs/full-path.export.json:137",
     "docs/runs/live-round.audit.json:103",
     "docs/runs/live-run-2.audit.json:69",
     "docs/runs/live-run-2.wallet-export.json:165",
@@ -661,11 +698,12 @@
    "network": "testnet",
    "found": true,
    "height": 4762190,
-   "confirmations": 3122,
+   "confirmations": 3188,
    "claimed_in": [
     "docs/LIVE_ROUND.md:37",
-    "docs/PATH.md:13",
+    "docs/PATH.md:14",
     "docs/runs/anon-vote.export.json:215",
+    "docs/runs/full-path.export.json:199",
     "docs/runs/live-round.audit.json:165",
     "docs/runs/live-run-3.export.json:177",
     "docs/runs/live-run-4.export.json:140",
@@ -679,10 +717,11 @@
    "network": "testnet",
    "found": true,
    "height": 4762190,
-   "confirmations": 3122,
+   "confirmations": 3188,
    "claimed_in": [
     "docs/LIVE_ROUND.md:38",
     "docs/runs/anon-vote.export.json:206",
+    "docs/runs/full-path.export.json:190",
     "docs/runs/live-round.audit.json:156",
     "docs/runs/live-run-3.export.json:168",
     "docs/runs/live-run-4.export.json:131",
@@ -696,10 +735,11 @@
    "network": "testnet",
    "found": true,
    "height": 4762191,
-   "confirmations": 3121,
+   "confirmations": 3187,
    "claimed_in": [
     "docs/LIVE_ROUND.md:39",
     "docs/runs/anon-vote.export.json:223",
+    "docs/runs/full-path.export.json:207",
     "docs/runs/live-round/quarterly-4762185-4762252.csv:6",
     "docs/runs/live-round.audit.json:173",
     "docs/runs/live-run-3.export.json:185",
@@ -714,10 +754,11 @@
    "network": "testnet",
    "found": true,
    "height": 4762191,
-   "confirmations": 3121,
+   "confirmations": 3187,
    "claimed_in": [
     "docs/LIVE_ROUND.md:40",
     "docs/runs/anon-vote.export.json:231",
+    "docs/runs/full-path.export.json:215",
     "docs/runs/live-round/quarterly-4762185-4762252.csv:7",
     "docs/runs/live-round.audit.json:181",
     "docs/runs/live-run-3.export.json:193",
@@ -732,10 +773,11 @@
    "network": "testnet",
    "found": true,
    "height": 4762195,
-   "confirmations": 3117,
+   "confirmations": 3183,
    "claimed_in": [
     "docs/LIVE_ROUND.md:41",
     "docs/runs/anon-vote.export.json:240",
+    "docs/runs/full-path.export.json:224",
     "docs/runs/live-round.audit.json:190",
     "docs/runs/live-run-3.export.json:202",
     "docs/runs/live-run-4.export.json:165",
@@ -749,10 +791,11 @@
    "network": "testnet",
    "found": true,
    "height": 4762202,
-   "confirmations": 3110,
+   "confirmations": 3176,
    "claimed_in": [
     "docs/LIVE_ROUND.md:42",
     "docs/runs/anon-vote.export.json:249",
+    "docs/runs/full-path.export.json:233",
     "docs/runs/live-round.audit.json:199",
     "docs/runs/live-run-3.export.json:211",
     "docs/runs/live-run-4.export.json:174",
@@ -766,10 +809,11 @@
    "network": "testnet",
    "found": true,
    "height": 4762203,
-   "confirmations": 3109,
+   "confirmations": 3175,
    "claimed_in": [
     "docs/LIVE_ROUND.md:43",
     "docs/runs/anon-vote.export.json:258",
+    "docs/runs/full-path.export.json:242",
     "docs/runs/live-round.audit.json:208",
     "docs/runs/live-run-3.export.json:220",
     "docs/runs/live-run-4.export.json:183",
@@ -783,10 +827,11 @@
    "network": "testnet",
    "found": true,
    "height": 4762203,
-   "confirmations": 3109,
+   "confirmations": 3175,
    "claimed_in": [
     "docs/LIVE_ROUND.md:44",
     "docs/runs/anon-vote.export.json:267",
+    "docs/runs/full-path.export.json:251",
     "docs/runs/live-round.audit.json:217",
     "docs/runs/live-run-3.export.json:229",
     "docs/runs/live-run-4.export.json:192",
@@ -800,10 +845,11 @@
    "network": "testnet",
    "found": true,
    "height": 4762206,
-   "confirmations": 3106,
+   "confirmations": 3172,
    "claimed_in": [
     "docs/LIVE_ROUND.md:45",
     "docs/runs/anon-vote.export.json:275",
+    "docs/runs/full-path.export.json:259",
     "docs/runs/live-round/quarterly-4762185-4762252.csv:8",
     "docs/runs/live-round.audit.json:225",
     "docs/runs/live-run-3.export.json:237",
@@ -818,10 +864,11 @@
    "network": "testnet",
    "found": true,
    "height": 4762234,
-   "confirmations": 3078,
+   "confirmations": 3144,
    "claimed_in": [
     "docs/LIVE_ROUND.md:47",
     "docs/runs/anon-vote.export.json:283",
+    "docs/runs/full-path.export.json:267",
     "docs/runs/live-round/quarterly-4762185-4762252.csv:9",
     "docs/runs/live-round.audit.json:233",
     "docs/runs/live-run-3.export.json:245",
@@ -836,10 +883,11 @@
    "network": "testnet",
    "found": true,
    "height": 4762235,
-   "confirmations": 3077,
+   "confirmations": 3143,
    "claimed_in": [
     "docs/LIVE_ROUND.md:48",
     "docs/runs/anon-vote.export.json:291",
+    "docs/runs/full-path.export.json:275",
     "docs/runs/live-round/quarterly-4762185-4762252.csv:10",
     "docs/runs/live-round.audit.json:241",
     "docs/runs/live-run-3.export.json:253",
@@ -854,7 +902,7 @@
    "network": "testnet",
    "found": true,
    "height": 4755126,
-   "confirmations": 10186,
+   "confirmations": 10252,
    "claimed_in": [
     "docs/LIVE_RUN_1.md:13"
    ]
@@ -864,7 +912,7 @@
    "network": "testnet",
    "found": true,
    "height": 4755131,
-   "confirmations": 10181,
+   "confirmations": 10247,
    "claimed_in": [
     "docs/LIVE_RUN_1.md:14"
    ]
@@ -874,7 +922,7 @@
    "network": "testnet",
    "found": true,
    "height": 4755138,
-   "confirmations": 10174,
+   "confirmations": 10240,
    "claimed_in": [
     "docs/LIVE_RUN_1.md:15"
    ]
@@ -884,7 +932,7 @@
    "network": "testnet",
    "found": true,
    "height": 4755141,
-   "confirmations": 10171,
+   "confirmations": 10237,
    "claimed_in": [
     "docs/LIVE_RUN_1.md:16"
    ]
@@ -894,7 +942,7 @@
    "network": "testnet",
    "found": true,
    "height": 4755146,
-   "confirmations": 10166,
+   "confirmations": 10232,
    "claimed_in": [
     "docs/LIVE_RUN_1.md:17"
    ]
@@ -904,7 +952,7 @@
    "network": "testnet",
    "found": true,
    "height": 4755292,
-   "confirmations": 10020,
+   "confirmations": 10086,
    "claimed_in": [
     "docs/LIVE_RUN_1.md:18"
    ]
@@ -914,10 +962,11 @@
    "network": "testnet",
    "found": true,
    "height": 4763099,
-   "confirmations": 2213,
+   "confirmations": 2279,
    "claimed_in": [
     "docs/LIVE_RUN_3.md:21",
     "docs/runs/anon-vote.export.json:336",
+    "docs/runs/full-path.export.json:320",
     "docs/runs/live-run-3.export.json:298",
     "docs/runs/live-run-4.export.json:261",
     "docs/runs/live-run-5.export.json:256",
@@ -929,10 +978,11 @@
    "network": "testnet",
    "found": true,
    "height": 4763102,
-   "confirmations": 2210,
+   "confirmations": 2276,
    "claimed_in": [
     "docs/LIVE_RUN_3.md:22",
     "docs/runs/anon-vote.export.json:345",
+    "docs/runs/full-path.export.json:329",
     "docs/runs/live-run-3.export.json:307",
     "docs/runs/live-run-4.export.json:270",
     "docs/runs/live-run-5.export.json:265",
@@ -944,11 +994,12 @@
    "network": "testnet",
    "found": true,
    "height": 4763107,
-   "confirmations": 2205,
+   "confirmations": 2271,
    "claimed_in": [
     "docs/LIVE_RUN_3.md:23",
     "docs/runs/live-run-3.mor/reasoning/P4-M1-dispute-reasoning.md:5",
     "docs/runs/anon-vote.export.json:353",
+    "docs/runs/full-path.export.json:337",
     "docs/runs/live-run-3.export.json:315",
     "docs/runs/live-run-4.export.json:278",
     "docs/runs/live-run-5.export.json:273",
@@ -960,10 +1011,11 @@
    "network": "testnet",
    "found": true,
    "height": 4763112,
-   "confirmations": 2200,
+   "confirmations": 2266,
    "claimed_in": [
     "docs/LIVE_RUN_3.md:24",
     "docs/runs/anon-vote.export.json:362",
+    "docs/runs/full-path.export.json:346",
     "docs/runs/live-run-3.export.json:324",
     "docs/runs/live-run-4.export.json:287",
     "docs/runs/live-run-5.export.json:282",
@@ -975,10 +1027,11 @@
    "network": "testnet",
    "found": true,
    "height": 4763116,
-   "confirmations": 2196,
+   "confirmations": 2262,
    "claimed_in": [
     "docs/LIVE_RUN_3.md:25",
     "docs/runs/anon-vote.export.json:371",
+    "docs/runs/full-path.export.json:355",
     "docs/runs/live-run-3.export.json:333",
     "docs/runs/live-run-4.export.json:296",
     "docs/runs/live-run-5.export.json:291",
@@ -990,10 +1043,11 @@
    "network": "testnet",
    "found": true,
    "height": 4763120,
-   "confirmations": 2192,
+   "confirmations": 2258,
    "claimed_in": [
     "docs/LIVE_RUN_3.md:26",
     "docs/runs/anon-vote.export.json:380",
+    "docs/runs/full-path.export.json:364",
     "docs/runs/live-run-3.export.json:342",
     "docs/runs/live-run-4.export.json:305",
     "docs/runs/live-run-5.export.json:300",
@@ -1005,10 +1059,11 @@
    "network": "testnet",
    "found": true,
    "height": 4763124,
-   "confirmations": 2188,
+   "confirmations": 2254,
    "claimed_in": [
     "docs/LIVE_RUN_3.md:27",
     "docs/runs/anon-vote.export.json:398",
+    "docs/runs/full-path.export.json:382",
     "docs/runs/live-run-3.export.json:360",
     "docs/runs/live-run-4.export.json:323",
     "docs/runs/live-run-5.export.json:318",
@@ -1020,10 +1075,11 @@
    "network": "testnet",
    "found": true,
    "height": 4763129,
-   "confirmations": 2183,
+   "confirmations": 2249,
    "claimed_in": [
     "docs/LIVE_RUN_3.md:28",
     "docs/runs/anon-vote.export.json:407",
+    "docs/runs/full-path.export.json:391",
     "docs/runs/live-run-3.export.json:369",
     "docs/runs/live-run-4.export.json:332",
     "docs/runs/live-run-5.export.json:327",
@@ -1035,10 +1091,11 @@
    "network": "testnet",
    "found": true,
    "height": 4763134,
-   "confirmations": 2178,
+   "confirmations": 2244,
    "claimed_in": [
     "docs/LIVE_RUN_3.md:29",
     "docs/runs/anon-vote.export.json:416",
+    "docs/runs/full-path.export.json:400",
     "docs/runs/live-run-3.export.json:378",
     "docs/runs/live-run-4.export.json:341",
     "docs/runs/live-run-5.export.json:336",
@@ -1050,11 +1107,12 @@
    "network": "testnet",
    "found": true,
    "height": 4763159,
-   "confirmations": 2153,
+   "confirmations": 2219,
    "claimed_in": [
     "docs/LIVE_RUN_3.md:30",
     "docs/runs/live-run-3.mor/reasoning/P4-M1-dispute-reasoning.md:6",
     "docs/runs/anon-vote.export.json:424",
+    "docs/runs/full-path.export.json:408",
     "docs/runs/live-run-3.export.json:386",
     "docs/runs/live-run-4.export.json:349",
     "docs/runs/live-run-5.export.json:344",
@@ -1066,11 +1124,12 @@
    "network": "testnet",
    "found": true,
    "height": 4763164,
-   "confirmations": 2148,
+   "confirmations": 2214,
    "claimed_in": [
     "docs/LIVE_RUN_3.md:31",
     "docs/runs/live-run-3.mor/reasoning/P4-M1-dispute-reasoning.md:7",
     "docs/runs/anon-vote.export.json:433",
+    "docs/runs/full-path.export.json:417",
     "docs/runs/live-run-3.export.json:395",
     "docs/runs/live-run-4.export.json:358",
     "docs/runs/live-run-5.export.json:353",
@@ -1082,7 +1141,7 @@
    "network": "testnet",
    "found": true,
    "height": 4763167,
-   "confirmations": 2145,
+   "confirmations": 2211,
    "claimed_in": [
     "docs/LIVE_RUN_3.md:32",
     "docs/runs/live-run-3.mor/proofs/P4-M1-dispute-reasoning.md.mor-proof.json:11",
@@ -1094,10 +1153,11 @@
    "network": "testnet",
    "found": true,
    "height": 4763171,
-   "confirmations": 2141,
+   "confirmations": 2207,
    "claimed_in": [
     "docs/LIVE_RUN_3.md:33",
     "docs/runs/anon-vote.export.json:442",
+    "docs/runs/full-path.export.json:426",
     "docs/runs/live-run-3.export.json:404",
     "docs/runs/live-run-4.export.json:367",
     "docs/runs/live-run-5.export.json:362",
@@ -1109,10 +1169,11 @@
    "network": "testnet",
    "found": true,
    "height": 4763173,
-   "confirmations": 2139,
+   "confirmations": 2205,
    "claimed_in": [
     "docs/LIVE_RUN_3.md:34",
     "docs/runs/anon-vote.export.json:450",
+    "docs/runs/full-path.export.json:434",
     "docs/runs/live-run-3.export.json:412",
     "docs/runs/live-run-4.export.json:375",
     "docs/runs/live-run-5.export.json:370",
@@ -1124,10 +1185,11 @@
    "network": "testnet",
    "found": true,
    "height": 4763333,
-   "confirmations": 1979,
+   "confirmations": 2045,
    "claimed_in": [
     "docs/LIVE_RUN_4.md:21",
     "docs/runs/anon-vote.export.json:477",
+    "docs/runs/full-path.export.json:461",
     "docs/runs/live-run-4.export.json:402",
     "docs/runs/live-run-5.export.json:397",
     "docs/runs/live-run-6.export.json:445"
@@ -1138,10 +1200,11 @@
    "network": "testnet",
    "found": true,
    "height": 4763336,
-   "confirmations": 1976,
+   "confirmations": 2042,
    "claimed_in": [
     "docs/LIVE_RUN_4.md:22",
     "docs/runs/anon-vote.export.json:486",
+    "docs/runs/full-path.export.json:470",
     "docs/runs/live-run-4.export.json:411",
     "docs/runs/live-run-5.export.json:406",
     "docs/runs/live-run-6.export.json:454"
@@ -1152,10 +1215,11 @@
    "network": "testnet",
    "found": true,
    "height": 4763340,
-   "confirmations": 1972,
+   "confirmations": 2038,
    "claimed_in": [
     "docs/LIVE_RUN_4.md:23",
     "docs/runs/anon-vote.export.json:495",
+    "docs/runs/full-path.export.json:479",
     "docs/runs/live-run-4.export.json:420",
     "docs/runs/live-run-5.export.json:415",
     "docs/runs/live-run-6.export.json:463"
@@ -1166,10 +1230,11 @@
    "network": "testnet",
    "found": true,
    "height": 4763342,
-   "confirmations": 1970,
+   "confirmations": 2036,
    "claimed_in": [
     "docs/LIVE_RUN_4.md:24",
     "docs/runs/anon-vote.export.json:503",
+    "docs/runs/full-path.export.json:487",
     "docs/runs/live-run-4.export.json:428",
     "docs/runs/live-run-5.export.json:423",
     "docs/runs/live-run-6.export.json:471"
@@ -1180,10 +1245,11 @@
    "network": "testnet",
    "found": true,
    "height": 4763344,
-   "confirmations": 1968,
+   "confirmations": 2034,
    "claimed_in": [
     "docs/LIVE_RUN_4.md:25",
     "docs/runs/anon-vote.export.json:512",
+    "docs/runs/full-path.export.json:496",
     "docs/runs/live-run-4.export.json:437",
     "docs/runs/live-run-5.export.json:432",
     "docs/runs/live-run-6.export.json:480"
@@ -1194,10 +1260,11 @@
    "network": "testnet",
    "found": true,
    "height": 4763347,
-   "confirmations": 1965,
+   "confirmations": 2031,
    "claimed_in": [
     "docs/LIVE_RUN_4.md:26",
     "docs/runs/anon-vote.export.json:521",
+    "docs/runs/full-path.export.json:505",
     "docs/runs/live-run-4.export.json:446",
     "docs/runs/live-run-5.export.json:441",
     "docs/runs/live-run-6.export.json:489"
@@ -1208,10 +1275,11 @@
    "network": "testnet",
    "found": true,
    "height": 4763351,
-   "confirmations": 1961,
+   "confirmations": 2027,
    "claimed_in": [
     "docs/LIVE_RUN_4.md:27",
     "docs/runs/anon-vote.export.json:530",
+    "docs/runs/full-path.export.json:514",
     "docs/runs/live-run-4.export.json:455",
     "docs/runs/live-run-5.export.json:450",
     "docs/runs/live-run-6.export.json:498"
@@ -1222,10 +1290,11 @@
    "network": "testnet",
    "found": true,
    "height": 4763386,
-   "confirmations": 1926,
+   "confirmations": 1992,
    "claimed_in": [
     "docs/LIVE_RUN_4.md:28",
     "docs/runs/anon-vote.export.json:557",
+    "docs/runs/full-path.export.json:541",
     "docs/runs/live-run-4.export.json:482",
     "docs/runs/live-run-5.export.json:477",
     "docs/runs/live-run-6.export.json:525"
@@ -1236,10 +1305,11 @@
    "network": "testnet",
    "found": true,
    "height": 4763389,
-   "confirmations": 1923,
+   "confirmations": 1989,
    "claimed_in": [
     "docs/LIVE_RUN_4.md:29",
     "docs/runs/anon-vote.export.json:566",
+    "docs/runs/full-path.export.json:550",
     "docs/runs/live-run-4.export.json:491",
     "docs/runs/live-run-5.export.json:486",
     "docs/runs/live-run-6.export.json:534"
@@ -1250,10 +1320,11 @@
    "network": "testnet",
    "found": true,
    "height": 4763393,
-   "confirmations": 1919,
+   "confirmations": 1985,
    "claimed_in": [
     "docs/LIVE_RUN_4.md:30",
     "docs/runs/anon-vote.export.json:575",
+    "docs/runs/full-path.export.json:559",
     "docs/runs/live-run-4.export.json:500",
     "docs/runs/live-run-5.export.json:495",
     "docs/runs/live-run-6.export.json:543"
@@ -1264,10 +1335,11 @@
    "network": "testnet",
    "found": true,
    "height": 4763412,
-   "confirmations": 1900,
+   "confirmations": 1966,
    "claimed_in": [
     "docs/LIVE_RUN_4.md:31",
     "docs/runs/anon-vote.export.json:583",
+    "docs/runs/full-path.export.json:567",
     "docs/runs/live-run-4.audit.txt:54",
     "docs/runs/live-run-4.export.json:508",
     "docs/runs/live-run-5.export.json:503",
@@ -1279,10 +1351,11 @@
    "network": "testnet",
    "found": true,
    "height": 4763587,
-   "confirmations": 1725,
+   "confirmations": 1791,
    "claimed_in": [
     "docs/LIVE_RUN_5.md:23",
     "docs/runs/anon-vote.export.json:592",
+    "docs/runs/full-path.export.json:576",
     "docs/runs/live-run-5.export.json:512",
     "docs/runs/live-run-6.export.json:560"
    ]
@@ -1292,10 +1365,11 @@
    "network": "testnet",
    "found": true,
    "height": 4763590,
-   "confirmations": 1722,
+   "confirmations": 1788,
    "claimed_in": [
     "docs/LIVE_RUN_5.md:24",
     "docs/runs/anon-vote.export.json:601",
+    "docs/runs/full-path.export.json:585",
     "docs/runs/live-run-5.export.json:521",
     "docs/runs/live-run-6.export.json:569"
    ]
@@ -1305,10 +1379,11 @@
    "network": "testnet",
    "found": true,
    "height": 4763592,
-   "confirmations": 1720,
+   "confirmations": 1786,
    "claimed_in": [
     "docs/LIVE_RUN_5.md:25",
     "docs/runs/anon-vote.export.json:610",
+    "docs/runs/full-path.export.json:594",
     "docs/runs/live-run-5.export.json:530",
     "docs/runs/live-run-6.export.json:578"
    ]
@@ -1318,10 +1393,11 @@
    "network": "testnet",
    "found": true,
    "height": 4763594,
-   "confirmations": 1718,
+   "confirmations": 1784,
    "claimed_in": [
     "docs/LIVE_RUN_5.md:26",
     "docs/runs/anon-vote.export.json:618",
+    "docs/runs/full-path.export.json:602",
     "docs/runs/live-run-5.export.json:538",
     "docs/runs/live-run-6.export.json:586"
    ]
@@ -1331,10 +1407,11 @@
    "network": "testnet",
    "found": true,
    "height": 4763598,
-   "confirmations": 1714,
+   "confirmations": 1780,
    "claimed_in": [
     "docs/LIVE_RUN_5.md:27",
     "docs/runs/anon-vote.export.json:627",
+    "docs/runs/full-path.export.json:611",
     "docs/runs/live-run-5.audit.txt:8",
     "docs/runs/live-run-5.audit.txt:21",
     "docs/runs/live-run-5.audit.txt:24",
@@ -1347,10 +1424,11 @@
    "network": "testnet",
    "found": true,
    "height": 4763600,
-   "confirmations": 1712,
+   "confirmations": 1778,
    "claimed_in": [
     "docs/LIVE_RUN_5.md:28",
     "docs/runs/anon-vote.export.json:636",
+    "docs/runs/full-path.export.json:620",
     "docs/runs/live-run-5.audit.txt:13",
     "docs/runs/live-run-5.export.json:556",
     "docs/runs/live-run-6.export.json:604"
@@ -1361,10 +1439,11 @@
    "network": "testnet",
    "found": true,
    "height": 4763603,
-   "confirmations": 1709,
+   "confirmations": 1775,
    "claimed_in": [
     "docs/LIVE_RUN_5.md:29",
     "docs/runs/anon-vote.export.json:645",
+    "docs/runs/full-path.export.json:629",
     "docs/runs/live-run-5.audit.txt:18",
     "docs/runs/live-run-5.export.json:565",
     "docs/runs/live-run-6.export.json:613"
@@ -1375,10 +1454,11 @@
    "network": "testnet",
    "found": true,
    "height": 4763607,
-   "confirmations": 1705,
+   "confirmations": 1771,
    "claimed_in": [
     "docs/LIVE_RUN_5.md:30",
     "docs/runs/anon-vote.export.json:654",
+    "docs/runs/full-path.export.json:638",
     "docs/runs/live-run-5.audit.txt:26",
     "docs/runs/live-run-5.export.json:574",
     "docs/runs/live-run-6.export.json:622"
@@ -1389,10 +1469,11 @@
    "network": "testnet",
    "found": true,
    "height": 4763610,
-   "confirmations": 1702,
+   "confirmations": 1768,
    "claimed_in": [
     "docs/LIVE_RUN_5.md:31",
     "docs/runs/anon-vote.export.json:663",
+    "docs/runs/full-path.export.json:647",
     "docs/runs/live-run-5.audit.txt:35",
     "docs/runs/live-run-5.export.json:583",
     "docs/runs/live-run-6.export.json:631"
@@ -1403,10 +1484,11 @@
    "network": "testnet",
    "found": true,
    "height": 4763613,
-   "confirmations": 1699,
+   "confirmations": 1765,
    "claimed_in": [
     "docs/LIVE_RUN_5.md:32",
     "docs/runs/anon-vote.export.json:672",
+    "docs/runs/full-path.export.json:656",
     "docs/runs/live-run-5.audit.txt:44",
     "docs/runs/live-run-5.export.json:592",
     "docs/runs/live-run-6.export.json:640"
@@ -1417,10 +1499,11 @@
    "network": "testnet",
    "found": true,
    "height": 4763614,
-   "confirmations": 1698,
+   "confirmations": 1764,
    "claimed_in": [
     "docs/LIVE_RUN_5.md:33",
     "docs/runs/anon-vote.export.json:681",
+    "docs/runs/full-path.export.json:665",
     "docs/runs/live-run-5.audit.txt:53",
     "docs/runs/live-run-5.export.json:601",
     "docs/runs/live-run-6.export.json:649"
@@ -1431,10 +1514,11 @@
    "network": "testnet",
    "found": true,
    "height": 4763616,
-   "confirmations": 1696,
+   "confirmations": 1762,
    "claimed_in": [
     "docs/LIVE_RUN_5.md:34",
     "docs/runs/anon-vote.export.json:690",
+    "docs/runs/full-path.export.json:674",
     "docs/runs/live-run-5.audit.txt:62",
     "docs/runs/live-run-5.export.json:610",
     "docs/runs/live-run-6.export.json:658"
@@ -1445,10 +1529,11 @@
    "network": "testnet",
    "found": true,
    "height": 4763696,
-   "confirmations": 1616,
+   "confirmations": 1682,
    "claimed_in": [
     "docs/LIVE_RUN_5.md:35",
     "docs/runs/anon-vote.export.json:699",
+    "docs/runs/full-path.export.json:683",
     "docs/runs/live-run-5.audit.txt:100",
     "docs/runs/live-run-5.export.json:619",
     "docs/runs/live-run-6.export.json:667"
@@ -1459,10 +1544,11 @@
    "network": "testnet",
    "found": true,
    "height": 4763995,
-   "confirmations": 1317,
+   "confirmations": 1383,
    "claimed_in": [
     "docs/LIVE_RUN_6.md:28",
     "docs/runs/anon-vote.export.json:708",
+    "docs/runs/full-path.export.json:692",
     "docs/runs/live-run-6.audit.txt:5",
     "docs/runs/live-run-6.export.json:676"
    ]
@@ -1472,10 +1558,11 @@
    "network": "testnet",
    "found": true,
    "height": 4763996,
-   "confirmations": 1316,
+   "confirmations": 1382,
    "claimed_in": [
     "docs/LIVE_RUN_6.md:29",
     "docs/runs/anon-vote.export.json:717",
+    "docs/runs/full-path.export.json:701",
     "docs/runs/live-run-6.audit.txt:8",
     "docs/runs/live-run-6.export.json:685"
    ]
@@ -1485,10 +1572,11 @@
    "network": "testnet",
    "found": true,
    "height": 4763998,
-   "confirmations": 1314,
+   "confirmations": 1380,
    "claimed_in": [
     "docs/LIVE_RUN_6.md:30",
     "docs/runs/anon-vote.export.json:726",
+    "docs/runs/full-path.export.json:710",
     "docs/runs/live-run-6.audit.txt:11",
     "docs/runs/live-run-6.export.json:694"
    ]
@@ -1498,10 +1586,11 @@
    "network": "testnet",
    "found": true,
    "height": 4764000,
-   "confirmations": 1312,
+   "confirmations": 1378,
    "claimed_in": [
     "docs/LIVE_RUN_6.md:31",
     "docs/runs/anon-vote.export.json:735",
+    "docs/runs/full-path.export.json:719",
     "docs/runs/live-run-6.audit.txt:14",
     "docs/runs/live-run-6.export.json:703"
    ]
@@ -1511,10 +1600,11 @@
    "network": "testnet",
    "found": true,
    "height": 4764005,
-   "confirmations": 1307,
+   "confirmations": 1373,
    "claimed_in": [
     "docs/LIVE_RUN_6.md:32",
     "docs/runs/anon-vote.export.json:743",
+    "docs/runs/full-path.export.json:727",
     "docs/runs/live-run-6.audit.txt:22",
     "docs/runs/live-run-6.export.json:711"
    ]
@@ -1524,10 +1614,11 @@
    "network": "testnet",
    "found": true,
    "height": 4764008,
-   "confirmations": 1304,
+   "confirmations": 1370,
    "claimed_in": [
     "docs/LIVE_RUN_6.md:33",
     "docs/runs/anon-vote.export.json:751",
+    "docs/runs/full-path.export.json:735",
     "docs/runs/live-run-6.audit.txt:28",
     "docs/runs/live-run-6.export.json:719"
    ]
@@ -1537,10 +1628,11 @@
    "network": "testnet",
    "found": true,
    "height": 4764010,
-   "confirmations": 1302,
+   "confirmations": 1368,
    "claimed_in": [
     "docs/LIVE_RUN_6.md:34",
     "docs/runs/anon-vote.export.json:759",
+    "docs/runs/full-path.export.json:743",
     "docs/runs/live-run-6.audit.txt:34",
     "docs/runs/live-run-6.export.json:727"
    ]
@@ -1550,10 +1642,11 @@
    "network": "testnet",
    "found": true,
    "height": 4764015,
-   "confirmations": 1297,
+   "confirmations": 1363,
    "claimed_in": [
     "docs/LIVE_RUN_6.md:35",
     "docs/runs/anon-vote.export.json:768",
+    "docs/runs/full-path.export.json:752",
     "docs/runs/live-run-6.audit.txt:39",
     "docs/runs/live-run-6.export.json:736"
    ]
@@ -1563,10 +1656,11 @@
    "network": "testnet",
    "found": true,
    "height": 4764017,
-   "confirmations": 1295,
+   "confirmations": 1361,
    "claimed_in": [
     "docs/LIVE_RUN_6.md:36",
     "docs/runs/anon-vote.export.json:777",
+    "docs/runs/full-path.export.json:761",
     "docs/runs/live-run-6.audit.txt:42",
     "docs/runs/live-run-6.export.json:745"
    ]
@@ -1576,10 +1670,11 @@
    "network": "testnet",
    "found": true,
    "height": 4764018,
-   "confirmations": 1294,
+   "confirmations": 1360,
    "claimed_in": [
     "docs/LIVE_RUN_6.md:37",
     "docs/runs/anon-vote.export.json:786",
+    "docs/runs/full-path.export.json:770",
     "docs/runs/live-run-6.audit.txt:45",
     "docs/runs/live-run-6.export.json:754"
    ]
@@ -1589,10 +1684,11 @@
    "network": "testnet",
    "found": true,
    "height": 4764020,
-   "confirmations": 1292,
+   "confirmations": 1358,
    "claimed_in": [
     "docs/LIVE_RUN_6.md:38",
     "docs/runs/anon-vote.export.json:795",
+    "docs/runs/full-path.export.json:779",
     "docs/runs/live-run-6.audit.txt:48",
     "docs/runs/live-run-6.export.json:763"
    ]
@@ -1602,10 +1698,11 @@
    "network": "testnet",
    "found": true,
    "height": 4764021,
-   "confirmations": 1291,
+   "confirmations": 1357,
    "claimed_in": [
     "docs/LIVE_RUN_6.md:39",
     "docs/runs/anon-vote.export.json:804",
+    "docs/runs/full-path.export.json:788",
     "docs/runs/live-run-6.audit.txt:51",
     "docs/runs/live-run-6.export.json:772"
    ]
@@ -1615,10 +1712,11 @@
    "network": "testnet",
    "found": true,
    "height": 4764022,
-   "confirmations": 1290,
+   "confirmations": 1356,
    "claimed_in": [
     "docs/LIVE_RUN_6.md:40",
     "docs/runs/anon-vote.export.json:813",
+    "docs/runs/full-path.export.json:797",
     "docs/runs/live-run-6.audit.txt:54",
     "docs/runs/live-run-6.export.json:781"
    ]
@@ -1628,10 +1726,11 @@
    "network": "testnet",
    "found": true,
    "height": 4764025,
-   "confirmations": 1287,
+   "confirmations": 1353,
    "claimed_in": [
     "docs/LIVE_RUN_6.md:41",
     "docs/runs/anon-vote.export.json:822",
+    "docs/runs/full-path.export.json:806",
     "docs/runs/live-run-6.audit.txt:57",
     "docs/runs/live-run-6.export.json:790"
    ]
@@ -1641,10 +1740,11 @@
    "network": "testnet",
    "found": true,
    "height": 4764031,
-   "confirmations": 1281,
+   "confirmations": 1347,
    "claimed_in": [
     "docs/LIVE_RUN_6.md:42",
     "docs/runs/anon-vote.export.json:831",
+    "docs/runs/full-path.export.json:815",
     "docs/runs/live-run-6.audit.txt:60",
     "docs/runs/live-run-6.export.json:799"
    ]
@@ -1654,10 +1754,11 @@
    "network": "testnet",
    "found": true,
    "height": 4764032,
-   "confirmations": 1280,
+   "confirmations": 1346,
    "claimed_in": [
     "docs/LIVE_RUN_6.md:43",
     "docs/runs/anon-vote.export.json:840",
+    "docs/runs/full-path.export.json:824",
     "docs/runs/live-run-6.audit.txt:63",
     "docs/runs/live-run-6.export.json:808"
    ]
@@ -1667,10 +1768,11 @@
    "network": "testnet",
    "found": true,
    "height": 4764034,
-   "confirmations": 1278,
+   "confirmations": 1344,
    "claimed_in": [
     "docs/LIVE_RUN_6.md:44",
     "docs/runs/anon-vote.export.json:849",
+    "docs/runs/full-path.export.json:833",
     "docs/runs/live-run-6.audit.txt:66",
     "docs/runs/live-run-6.export.json:817"
    ]
@@ -1680,10 +1782,11 @@
    "network": "testnet",
    "found": true,
    "height": 4764037,
-   "confirmations": 1275,
+   "confirmations": 1341,
    "claimed_in": [
     "docs/LIVE_RUN_6.md:45",
     "docs/runs/anon-vote.export.json:858",
+    "docs/runs/full-path.export.json:842",
     "docs/runs/live-run-6.audit.txt:69",
     "docs/runs/live-run-6.export.json:826"
    ]
@@ -1693,10 +1796,11 @@
    "network": "testnet",
    "found": true,
    "height": 4764040,
-   "confirmations": 1272,
+   "confirmations": 1338,
    "claimed_in": [
     "docs/LIVE_RUN_6.md:46",
     "docs/runs/anon-vote.export.json:867",
+    "docs/runs/full-path.export.json:851",
     "docs/runs/live-run-6.audit.txt:72",
     "docs/runs/live-run-6.export.json:835"
    ]
@@ -1706,11 +1810,12 @@
    "network": "testnet",
    "found": true,
    "height": 4764092,
-   "confirmations": 1220,
+   "confirmations": 1286,
    "claimed_in": [
     "docs/LIVE_RUN_6.md:47",
     "docs/LIVE_RUN_6.md:145",
     "docs/runs/anon-vote.export.json:875",
+    "docs/runs/full-path.export.json:859",
     "docs/runs/live-run-6.audit.txt:189",
     "docs/runs/live-run-6.audit.txt:240",
     "docs/runs/live-run-6.export.json:843"
@@ -1721,10 +1826,11 @@
    "network": "testnet",
    "found": true,
    "height": 4762511,
-   "confirmations": 2801,
+   "confirmations": 2867,
    "claimed_in": [
     "docs/OVERPAY.md:97",
     "docs/runs/anon-vote.export.json:300",
+    "docs/runs/full-path.export.json:284",
     "docs/runs/live-run-3.export.json:262",
     "docs/runs/live-run-4.export.json:225",
     "docs/runs/live-run-5.export.json:220",
@@ -1738,7 +1844,7 @@
    "network": "testnet",
    "found": true,
    "height": 4764526,
-   "confirmations": 786,
+   "confirmations": 852,
    "claimed_in": [
     "docs/OVERPAY.md:190",
     "docs/runs/buyer-guard-2026-12-20.json:60",
@@ -1751,10 +1857,11 @@
    "network": "testnet",
    "found": true,
    "height": 4762011,
-   "confirmations": 3301,
+   "confirmations": 3367,
    "claimed_in": [
     "docs/OVERPAY.md:363",
     "docs/runs/anon-vote.export.json:188",
+    "docs/runs/full-path.export.json:172",
     "docs/runs/live-round.audit.json:138",
     "docs/runs/live-run-3.export.json:150",
     "docs/runs/live-run-4.export.json:113",
@@ -1768,7 +1875,7 @@
    "network": "testnet",
    "found": true,
    "height": 4763945,
-   "confirmations": 1367,
+   "confirmations": 1433,
    "claimed_in": [
     "docs/OVERPAY.md:507",
     "docs/runs/autoreload-testnet.json:27",
@@ -1780,12 +1887,83 @@
    "network": "testnet",
    "found": true,
    "height": 4762217,
-   "confirmations": 3095,
+   "confirmations": 3161,
    "claimed_in": [
     "docs/path/SOURCE.md:7",
-    "docs/PATH.md:24",
+    "docs/PATH.md:77",
     "docs/SEALED_MILESTONES.md:24",
     "docs/runs/live-run-3.mor/seals.json:20"
+   ]
+  },
+  {
+   "txid": "0bc3cfdcfbf19ff1c8f231c36b010aa3a69a21c71e839ab46499da1da4cedd5b",
+   "network": "testnet",
+   "found": true,
+   "height": 4765133,
+   "confirmations": 245,
+   "claimed_in": [
+    "docs/PATH.md:44",
+    "docs/runs/anon-vote.export.json:1215",
+    "docs/runs/full-path-2026-12-20.audit.txt:46",
+    "docs/runs/full-path-2026-12-20.json:20",
+    "docs/runs/full-path.export.json:1199"
+   ]
+  },
+  {
+   "txid": "9a9bc898e9cce3d12840e3845acfbc8e0ee791871f84c985ae2e09f3aa07db16",
+   "network": "testnet",
+   "found": true,
+   "height": 4765134,
+   "confirmations": 244,
+   "claimed_in": [
+    "docs/PATH.md:45",
+    "docs/runs/anon-vote.export.json:1223",
+    "docs/runs/full-path-2026-12-20.audit.txt:61",
+    "docs/runs/full-path-2026-12-20.json:28",
+    "docs/runs/full-path.export.json:1207"
+   ]
+  },
+  {
+   "txid": "c35d1f5d840188f95ef79061888cddf733e0ca2201b6d1844b61735e814e715f",
+   "network": "testnet",
+   "found": true,
+   "height": 4765136,
+   "confirmations": 242,
+   "claimed_in": [
+    "docs/PATH.md:45",
+    "docs/runs/anon-vote.export.json:1232",
+    "docs/runs/full-path-2026-12-20.audit.txt:67",
+    "docs/runs/full-path-2026-12-20.json:29",
+    "docs/runs/full-path.export.json:1216"
+   ]
+  },
+  {
+   "txid": "c7ba0744048d684483cb2d23066e6fa74bab0b5a326dccda74560d51f5397f4d",
+   "network": "testnet",
+   "found": true,
+   "height": 4765159,
+   "confirmations": 219,
+   "claimed_in": [
+    "docs/PATH.md:46",
+    "docs/runs/anon-vote.export.json:1320",
+    "docs/runs/full-path/mor/spends/payout-P41.txt.spend.json:13",
+    "docs/runs/full-path-2026-12-20.audit.txt:92",
+    "docs/runs/full-path-2026-12-20.audit.txt:111",
+    "docs/runs/full-path-2026-12-20.json:33",
+    "docs/runs/full-path.export.json:1304"
+   ]
+  },
+  {
+   "txid": "9ec10beb981a506ff5b77c713359d8da71c41c1b585840ffe9fb9535838aca7e",
+   "network": "testnet",
+   "found": true,
+   "height": 4765122,
+   "confirmations": 256,
+   "claimed_in": [
+    "docs/PATH.md:54",
+    "docs/runs/anon-vote.export.json:1188",
+    "docs/runs/full-path-2026-12-20.audit.txt:34",
+    "docs/runs/full-path.export.json:1172"
    ]
   },
   {
@@ -1793,10 +1971,11 @@
    "network": "testnet",
    "found": true,
    "height": 4763020,
-   "confirmations": 2292,
+   "confirmations": 2358,
    "claimed_in": [
     "docs/PATH_LIVE.md:16",
     "docs/runs/anon-vote.export.json:318",
+    "docs/runs/full-path.export.json:302",
     "docs/runs/live-run-3.export.json:280",
     "docs/runs/live-run-4.export.json:243",
     "docs/runs/live-run-5.export.json:238",
@@ -1811,7 +1990,7 @@
    "network": "testnet",
    "found": true,
    "height": 4763093,
-   "confirmations": 2219,
+   "confirmations": 2285,
    "claimed_in": [
     "docs/PATH_LIVE.md:19",
     "docs/runs/live-run-3.mor/seals.json:44",
@@ -1823,10 +2002,11 @@
    "network": "testnet",
    "found": true,
    "height": 4763052,
-   "confirmations": 2260,
+   "confirmations": 2326,
    "claimed_in": [
     "docs/PATH_LIVE.md:23",
     "docs/runs/anon-vote.export.json:327",
+    "docs/runs/full-path.export.json:311",
     "docs/runs/live-run-3.export.json:289",
     "docs/runs/live-run-4.export.json:252",
     "docs/runs/live-run-5.export.json:247",
@@ -1840,10 +2020,11 @@
    "network": "testnet",
    "found": true,
    "height": 4763011,
-   "confirmations": 2301,
+   "confirmations": 2367,
    "claimed_in": [
     "docs/PATH_LIVE.md:24",
     "docs/runs/anon-vote.export.json:309",
+    "docs/runs/full-path.export.json:293",
     "docs/runs/live-run-3.export.json:271",
     "docs/runs/live-run-4.export.json:234",
     "docs/runs/live-run-5.export.json:229",
@@ -1857,9 +2038,10 @@
    "network": "testnet",
    "found": true,
    "height": 4762020,
-   "confirmations": 3292,
+   "confirmations": 3358,
    "claimed_in": [
     "docs/runs/anon-vote.export.json:197",
+    "docs/runs/full-path.export.json:181",
     "docs/runs/live-round.audit.json:147",
     "docs/runs/live-run-3.export.json:159",
     "docs/runs/live-run-4.export.json:122",
@@ -1874,9 +2056,10 @@
    "network": "testnet",
    "found": true,
    "height": 4763123,
-   "confirmations": 2189,
+   "confirmations": 2255,
    "claimed_in": [
     "docs/runs/anon-vote.export.json:389",
+    "docs/runs/full-path.export.json:373",
     "docs/runs/live-run-3.export.json:351",
     "docs/runs/live-run-4.export.json:314",
     "docs/runs/live-run-5.export.json:309",
@@ -1888,9 +2071,10 @@
    "network": "testnet",
    "found": true,
    "height": 4763175,
-   "confirmations": 2137,
+   "confirmations": 2203,
    "claimed_in": [
     "docs/runs/anon-vote.export.json:459",
+    "docs/runs/full-path.export.json:443",
     "docs/runs/live-run-4.export.json:384",
     "docs/runs/live-run-5.export.json:379",
     "docs/runs/live-run-6.export.json:427"
@@ -1901,9 +2085,10 @@
    "network": "testnet",
    "found": true,
    "height": 4763232,
-   "confirmations": 2080,
+   "confirmations": 2146,
    "claimed_in": [
     "docs/runs/anon-vote.export.json:468",
+    "docs/runs/full-path.export.json:452",
     "docs/runs/live-run-4.export.json:393",
     "docs/runs/live-run-5.export.json:388",
     "docs/runs/live-run-6.export.json:436"
@@ -1914,9 +2099,10 @@
    "network": "testnet",
    "found": true,
    "height": 4763356,
-   "confirmations": 1956,
+   "confirmations": 2022,
    "claimed_in": [
     "docs/runs/anon-vote.export.json:539",
+    "docs/runs/full-path.export.json:523",
     "docs/runs/live-run-4.export.json:464",
     "docs/runs/live-run-5.export.json:459",
     "docs/runs/live-run-6.export.json:507"
@@ -1927,9 +2113,10 @@
    "network": "testnet",
    "found": true,
    "height": 4763366,
-   "confirmations": 1946,
+   "confirmations": 2012,
    "claimed_in": [
     "docs/runs/anon-vote.export.json:548",
+    "docs/runs/full-path.export.json:532",
     "docs/runs/live-run-4.export.json:473",
     "docs/runs/live-run-5.export.json:468",
     "docs/runs/live-run-6.export.json:516"
@@ -1940,10 +2127,11 @@
    "network": "testnet",
    "found": true,
    "height": 4764897,
-   "confirmations": 415,
+   "confirmations": 481,
    "claimed_in": [
     "docs/runs/anon-vote.export.json:884",
-    "docs/runs/autopilot-2026-12-20.txt:63"
+    "docs/runs/autopilot-2026-12-20.txt:63",
+    "docs/runs/full-path.export.json:868"
    ]
   },
   {
@@ -1951,10 +2139,11 @@
    "network": "testnet",
    "found": true,
    "height": 4764903,
-   "confirmations": 409,
+   "confirmations": 475,
    "claimed_in": [
     "docs/runs/anon-vote.export.json:893",
-    "docs/runs/autopilot-2026-12-20.txt:64"
+    "docs/runs/autopilot-2026-12-20.txt:64",
+    "docs/runs/full-path.export.json:877"
    ]
   },
   {
@@ -1962,9 +2151,10 @@
    "network": "testnet",
    "found": true,
    "height": 4765021,
-   "confirmations": 291,
+   "confirmations": 357,
    "claimed_in": [
-    "docs/runs/anon-vote.export.json:902"
+    "docs/runs/anon-vote.export.json:902",
+    "docs/runs/full-path.export.json:886"
    ]
   },
   {
@@ -1972,9 +2162,11 @@
    "network": "testnet",
    "found": true,
    "height": 4765039,
-   "confirmations": 273,
+   "confirmations": 339,
    "claimed_in": [
-    "docs/runs/anon-vote.export.json:911"
+    "docs/runs/anon-vote.export.json:911",
+    "docs/runs/autopilot-x10-2026-12-20.txt:216",
+    "docs/runs/full-path.export.json:895"
    ]
   },
   {
@@ -1982,9 +2174,11 @@
    "network": "testnet",
    "found": true,
    "height": 4765039,
-   "confirmations": 273,
+   "confirmations": 339,
    "claimed_in": [
-    "docs/runs/anon-vote.export.json:920"
+    "docs/runs/anon-vote.export.json:920",
+    "docs/runs/autopilot-x10-2026-12-20.txt:214",
+    "docs/runs/full-path.export.json:904"
    ]
   },
   {
@@ -1992,9 +2186,11 @@
    "network": "testnet",
    "found": true,
    "height": 4765039,
-   "confirmations": 273,
+   "confirmations": 339,
    "claimed_in": [
-    "docs/runs/anon-vote.export.json:929"
+    "docs/runs/anon-vote.export.json:929",
+    "docs/runs/autopilot-x10-2026-12-20.txt:212",
+    "docs/runs/full-path.export.json:913"
    ]
   },
   {
@@ -2002,9 +2198,11 @@
    "network": "testnet",
    "found": true,
    "height": 4765043,
-   "confirmations": 269,
+   "confirmations": 335,
    "claimed_in": [
-    "docs/runs/anon-vote.export.json:938"
+    "docs/runs/anon-vote.export.json:938",
+    "docs/runs/autopilot-x10-2026-12-20.txt:218",
+    "docs/runs/full-path.export.json:922"
    ]
   },
   {
@@ -2012,9 +2210,11 @@
    "network": "testnet",
    "found": true,
    "height": 4765049,
-   "confirmations": 263,
+   "confirmations": 329,
    "claimed_in": [
-    "docs/runs/anon-vote.export.json:947"
+    "docs/runs/anon-vote.export.json:947",
+    "docs/runs/autopilot-x10-2026-12-20.txt:220",
+    "docs/runs/full-path.export.json:931"
    ]
   },
   {
@@ -2022,9 +2222,11 @@
    "network": "testnet",
    "found": true,
    "height": 4765053,
-   "confirmations": 259,
+   "confirmations": 325,
    "claimed_in": [
-    "docs/runs/anon-vote.export.json:956"
+    "docs/runs/anon-vote.export.json:956",
+    "docs/runs/autopilot-x10-2026-12-20.txt:222",
+    "docs/runs/full-path.export.json:940"
    ]
   },
   {
@@ -2032,9 +2234,11 @@
    "network": "testnet",
    "found": true,
    "height": 4765063,
-   "confirmations": 249,
+   "confirmations": 315,
    "claimed_in": [
-    "docs/runs/anon-vote.export.json:974"
+    "docs/runs/anon-vote.export.json:974",
+    "docs/runs/autopilot-x10-2026-12-20.txt:224",
+    "docs/runs/full-path.export.json:958"
    ]
   },
   {
@@ -2042,9 +2246,11 @@
    "network": "testnet",
    "found": true,
    "height": 4765064,
-   "confirmations": 248,
+   "confirmations": 314,
    "claimed_in": [
-    "docs/runs/anon-vote.export.json:991"
+    "docs/runs/anon-vote.export.json:991",
+    "docs/runs/autopilot-x10-2026-12-20.txt:226",
+    "docs/runs/full-path.export.json:975"
    ]
   },
   {
@@ -2052,9 +2258,11 @@
    "network": "testnet",
    "found": true,
    "height": 4765064,
-   "confirmations": 248,
+   "confirmations": 314,
    "claimed_in": [
-    "docs/runs/anon-vote.export.json:1000"
+    "docs/runs/anon-vote.export.json:1000",
+    "docs/runs/autopilot-x10-2026-12-20.txt:228",
+    "docs/runs/full-path.export.json:984"
    ]
   },
   {
@@ -2062,9 +2270,13 @@
    "network": "testnet",
    "found": true,
    "height": 4765069,
-   "confirmations": 243,
+   "confirmations": 309,
    "claimed_in": [
-    "docs/runs/anon-vote.export.json:1045"
+    "docs/runs/anon-vote.export.json:1045",
+    "docs/runs/autopilot-x10-2026-12-20.txt:230",
+    "docs/runs/autopilot-x10-2026-12-20.txt:232",
+    "docs/runs/autopilot-x10-2026-12-20.txt:234",
+    "docs/runs/full-path.export.json:1029"
    ]
   },
   {
@@ -2072,9 +2284,11 @@
    "network": "testnet",
    "found": true,
    "height": 4765077,
-   "confirmations": 235,
+   "confirmations": 301,
    "claimed_in": [
-    "docs/runs/anon-vote.export.json:1108"
+    "docs/runs/anon-vote.export.json:1108",
+    "docs/runs/autopilot-x10-2026-12-20.txt:241",
+    "docs/runs/full-path.export.json:1092"
    ]
   },
   {
@@ -2082,9 +2296,11 @@
    "network": "testnet",
    "found": true,
    "height": 4765077,
-   "confirmations": 235,
+   "confirmations": 301,
    "claimed_in": [
-    "docs/runs/anon-vote.export.json:1117"
+    "docs/runs/anon-vote.export.json:1117",
+    "docs/runs/autopilot-x10-2026-12-20.txt:238",
+    "docs/runs/full-path.export.json:1101"
    ]
   },
   {
@@ -2092,9 +2308,11 @@
    "network": "testnet",
    "found": true,
    "height": 4765083,
-   "confirmations": 229,
+   "confirmations": 295,
    "claimed_in": [
-    "docs/runs/anon-vote.export.json:1126"
+    "docs/runs/anon-vote.export.json:1126",
+    "docs/runs/autopilot-x10-2026-12-20.txt:244",
+    "docs/runs/full-path.export.json:1110"
    ]
   },
   {
@@ -2102,19 +2320,11 @@
    "network": "testnet",
    "found": true,
    "height": 4765106,
-   "confirmations": 206,
+   "confirmations": 272,
    "claimed_in": [
-    "docs/runs/anon-vote.export.json:1162"
-   ]
-  },
-  {
-   "txid": "9ec10beb981a506ff5b77c713359d8da71c41c1b585840ffe9fb9535838aca7e",
-   "network": "testnet",
-   "found": true,
-   "height": 4765122,
-   "confirmations": 190,
-   "claimed_in": [
-    "docs/runs/anon-vote.export.json:1188"
+    "docs/runs/anon-vote.export.json:1162",
+    "docs/runs/autopilot-x10-2026-12-20.txt:247",
+    "docs/runs/full-path.export.json:1146"
    ]
   },
   {
@@ -2122,49 +2332,11 @@
    "network": "testnet",
    "found": true,
    "height": 4765126,
-   "confirmations": 186,
+   "confirmations": 252,
    "claimed_in": [
-    "docs/runs/anon-vote.export.json:1197"
-   ]
-  },
-  {
-   "txid": "0bc3cfdcfbf19ff1c8f231c36b010aa3a69a21c71e839ab46499da1da4cedd5b",
-   "network": "testnet",
-   "found": true,
-   "height": 4765133,
-   "confirmations": 179,
-   "claimed_in": [
-    "docs/runs/anon-vote.export.json:1215"
-   ]
-  },
-  {
-   "txid": "9a9bc898e9cce3d12840e3845acfbc8e0ee791871f84c985ae2e09f3aa07db16",
-   "network": "testnet",
-   "found": true,
-   "height": 4765134,
-   "confirmations": 178,
-   "claimed_in": [
-    "docs/runs/anon-vote.export.json:1223"
-   ]
-  },
-  {
-   "txid": "c35d1f5d840188f95ef79061888cddf733e0ca2201b6d1844b61735e814e715f",
-   "network": "testnet",
-   "found": true,
-   "height": 4765136,
-   "confirmations": 176,
-   "claimed_in": [
-    "docs/runs/anon-vote.export.json:1232"
-   ]
-  },
-  {
-   "txid": "c7ba0744048d684483cb2d23066e6fa74bab0b5a326dccda74560d51f5397f4d",
-   "network": "testnet",
-   "found": true,
-   "height": 4765159,
-   "confirmations": 153,
-   "claimed_in": [
-    "docs/runs/anon-vote.export.json:1320"
+    "docs/runs/anon-vote.export.json:1197",
+    "docs/runs/autopilot-x10-2026-12-20.txt:250",
+    "docs/runs/full-path.export.json:1181"
    ]
   },
   {
@@ -2172,9 +2344,12 @@
    "network": "testnet",
    "found": true,
    "height": 4765297,
-   "confirmations": 15,
+   "confirmations": 81,
    "claimed_in": [
-    "docs/runs/anon-vote.export.json:1437"
+    "docs/runs/anon-vote.export.json:1437",
+    "docs/runs/donor-wishes-2026-12-20.json:41",
+    "docs/runs/donor-wishes-2026-12-20.txt:4",
+    "docs/runs/donor-wishes-2026-12-20.txt:21"
    ]
   },
   {
@@ -2182,9 +2357,12 @@
    "network": "testnet",
    "found": true,
    "height": 4765298,
-   "confirmations": 14,
+   "confirmations": 80,
    "claimed_in": [
-    "docs/runs/anon-vote.export.json:1446"
+    "docs/runs/anon-vote.export.json:1446",
+    "docs/runs/donor-wishes-2026-12-20.json:50",
+    "docs/runs/donor-wishes-2026-12-20.txt:5",
+    "docs/runs/donor-wishes-2026-12-20.txt:22"
    ]
   },
   {
@@ -2192,9 +2370,12 @@
    "network": "testnet",
    "found": true,
    "height": 4765301,
-   "confirmations": 11,
+   "confirmations": 77,
    "claimed_in": [
-    "docs/runs/anon-vote.export.json:1455"
+    "docs/runs/anon-vote.export.json:1455",
+    "docs/runs/donor-wishes-2026-12-20.json:59",
+    "docs/runs/donor-wishes-2026-12-20.txt:6",
+    "docs/runs/donor-wishes-2026-12-20.txt:23"
    ]
   },
   {
@@ -2202,9 +2383,12 @@
    "network": "testnet",
    "found": true,
    "height": 4765304,
-   "confirmations": 8,
+   "confirmations": 74,
    "claimed_in": [
-    "docs/runs/anon-vote.export.json:1464"
+    "docs/runs/anon-vote.export.json:1464",
+    "docs/runs/donor-wishes-2026-12-20.json:68",
+    "docs/runs/donor-wishes-2026-12-20.txt:7",
+    "docs/runs/donor-wishes-2026-12-20.txt:24"
    ]
   },
   {
@@ -2212,9 +2396,12 @@
    "network": "testnet",
    "found": true,
    "height": 4765306,
-   "confirmations": 6,
+   "confirmations": 72,
    "claimed_in": [
-    "docs/runs/anon-vote.export.json:1473"
+    "docs/runs/anon-vote.export.json:1473",
+    "docs/runs/donor-wishes-2026-12-20.json:77",
+    "docs/runs/donor-wishes-2026-12-20.txt:8",
+    "docs/runs/donor-wishes-2026-12-20.txt:25"
    ]
   },
   {
@@ -2222,9 +2409,12 @@
    "network": "testnet",
    "found": true,
    "height": 4765311,
-   "confirmations": 1,
+   "confirmations": 67,
    "claimed_in": [
-    "docs/runs/anon-vote.export.json:1490"
+    "docs/runs/anon-vote.export.json:1490",
+    "docs/runs/donor-wishes-2026-12-20.json:86",
+    "docs/runs/donor-wishes-2026-12-20.txt:9",
+    "docs/runs/donor-wishes-2026-12-20.txt:26"
    ]
   },
   {
@@ -2232,7 +2422,7 @@
    "network": "testnet",
    "found": true,
    "height": 4762100,
-   "confirmations": 3212,
+   "confirmations": 3278,
    "claimed_in": [
     "docs/runs/live-run-3.mor/seals.json:8"
    ]
@@ -2242,7 +2432,7 @@
    "network": "testnet",
    "found": true,
    "height": 4762782,
-   "confirmations": 2530,
+   "confirmations": 2596,
    "claimed_in": [
     "docs/runs/live-run-3.mor/seals.json:32"
    ]

@@ -22,6 +22,7 @@ from core.crowd import crowd_estimate
 from core import explorer as explorer_mod
 from core import health as health_mod
 from core import votekey
+from core import wishes as wishes_mod
 from core.chain_mock import MockChain, seed_demo
 from core.governance import (VOTE_AMOUNT_ZAT, VoteError, VoteRule, build_vote, check_arguments, check_disclosure,
                              check_milestones, check_recipient_codes, key_levels, load_proposal, tally_all, weights)
@@ -189,6 +190,9 @@ class Backend:
         # conflicted), both from the fund file; none by default, and then every answer is exactly as before
         self.vote_rules: dict[str, VoteRule] = {}
         self.declared: dict[int, dict[str, list[str]]] = {}
+        # report or vote per campaign, and the categories donors may name in a wish (core/wishes.py)
+        self.modes: dict[str, str] = {}
+        self.categories: dict[str, list[wishes_mod.Category]] = {}
         self._fund_pending: str | None = settings.fund_file or None
         self._fund_mtime: float | None = None
         self._load_pending_fund()
@@ -235,12 +239,21 @@ class Backend:
             raise ValueError("fund file must be a JSON object")
         camps, props = [], []
         rules: dict[str, VoteRule] = {}
+        modes: dict[str, str] = {}
+        cats: dict[str, list[wishes_mod.Category]] = {}
+        proposed = {str(p.get("campaign_slug")) for p in doc.get("proposals", []) if isinstance(p, dict)}
         declared: dict[int, dict[str, list[str]]] = {}
         for c in doc.get("campaigns", []):
             slug = _slug(c.get("slug"))
             rule = audit_mod.vote_rule_from_dict(c.get("vote_rule"), f"fund file: campaign {slug}: vote_rule")
             if rule is not None:
                 rules[slug] = rule
+            try:
+                cats[slug] = wishes_mod.check_categories(c.get("categories"))
+                if slug in proposed or c.get("mode") is not None:
+                    modes[slug] = wishes_mod.check_mode(c.get("mode"), has_proposals=slug in proposed)
+            except ValueError as e:
+                raise ValueError(f"fund file: campaign {slug}: {e}") from None
             addr = c.get("address", "auto")
             if addr == "auto":
                 old = self.store.get_campaign(slug)
@@ -282,6 +295,8 @@ class Backend:
         for pr in props:
             self.store.upsert_proposal(pr)
         file_slugs = {c.slug for c in camps}
+        self.modes = {s: m for s, m in self.modes.items() if s not in file_slugs} | modes
+        self.categories = {s: v for s, v in self.categories.items() if s not in file_slugs} | cats
         self.set_rules({s: r for s, r in self.vote_rules.items() if s not in file_slugs} | rules,
                        {i: d for i, d in self.declared.items() if i not in {pr.id for pr in props}} | declared)
 
@@ -299,6 +314,20 @@ class Backend:
         if not self.declared:
             return out
         return [load_proposal(p.to_dict() | self.declared[p.id]) if p.id in self.declared else p for p in out]
+
+    def mode(self, slug: str) -> str:
+        """``report`` (the default: what came in and what went out, no voting) or ``vote`` (core/wishes.py).
+        Set by the campaign's ``mode`` in the fund file; without it, a campaign the fund publishes proposals for
+        votes, any other one only reports."""
+        m = self.modes.get(slug)
+        if m:
+            return m
+        return "vote" if self.store.list_proposals(slug) else wishes_mod.DEFAULT_MODE
+
+    def wishes(self, slug: str) -> dict:
+        """Donor wishes next to actual spending, per category, from confirmed chain rows (core/wishes.py)."""
+        cats = self.categories.get(slug, [])
+        return self._cached(f"wishes:{slug}", lambda: wishes_mod.summarize(self.store.list_ledger(slug), slug, cats))
 
     def _rules(self) -> dict[str, VoteRule] | None:
         return self.vote_rules or None
@@ -422,7 +451,11 @@ class Backend:
             "viewing_key_birthday": self.birthday,
             "tip_height": self.store.get_tip(),
             "crowd": crowd_estimate(self.store.list_ledger(slug, "in")),
+            "mode": self.mode(slug),
+            "wishes": self.wishes(slug),
         }
+        if out["mode"] == "report":  # report only: no voting on this campaign, so no proposals to show
+            out["proposals"] = []
         if slug in self.vote_rules:  # only for a campaign with a rule: other answers keep their keys
             out["vote_rule"] = self.vote_rules[slug].to_dict()
         return out
@@ -433,7 +466,7 @@ class Backend:
             t = self.store.totals(c.slug)
             ins = [x for x in self.store.list_ledger(c.slug, "in") if x.confirmed]
             outs = [x for x in self.store.list_ledger(c.slug, "out") if x.confirmed and x.kind != "anchor"]
-            tallies = self._tallies(c.slug)
+            tallies = self._tallies(c.slug) if self.mode(c.slug) == "vote" else []
             out.append({
                 "campaign": c.to_dict(),
                 "raised_zat": t["raised_zat"],
@@ -447,6 +480,7 @@ class Backend:
                 "out_amounts": [x.amount_zat for x in reversed(outs)],
                 "proposals": len(tallies),
                 "proposals_open": sum(1 for x in tallies if x["status"] == "open"),
+                "mode": self.mode(c.slug),
             })
         return out
 
@@ -577,10 +611,16 @@ class Backend:
 
     # ------------------------------------------------------------ writes
     def payment_request(self, slug: str, amount_zat: int, note: str = "", donor_code: str | None = None,
-                        lang: str = "kk") -> dict | None:
+                        lang: str = "kk", wish: str | None = None) -> dict | None:
+        """``wish``: one of the campaign's category codes; it goes in front of the note as ``#<code>``
+        (core/wishes.py). The fund reads it as a wish, not an order."""
         c = self.store.get_campaign(slug) if SLUG_RE.match(slug or "") else None
         if c is None:
             return None
+        if wish is not None:
+            if wish not in {x.code for x in self.categories.get(slug, [])}:
+                raise BackendError(422, "unknown_category")
+            note = wishes_mod.with_wish(wish, note)
         try:
             req = create_payment_request(c, amount_zat, text=note, lang=lang, store=self.store,
                                          donor_code=donor_code, network=self.network)
@@ -598,6 +638,8 @@ class Backend:
         p = self.store.get_proposal(pid)
         if p is None:
             return None
+        if self.mode(p.campaign_slug) == "report":
+            raise BackendError(409, "voting_off")  # the fund runs this campaign as a report, without voting
         c = self.store.get_campaign(p.campaign_slug)
         ledger = self.store.list_ledger()
         tip = self.store.get_tip() or 0
@@ -632,6 +674,8 @@ class Backend:
         c = self.store.get_campaign(slug) if SLUG_RE.match(slug or "") else None
         if c is None:
             return None
+        if self.mode(slug) == "report":
+            raise BackendError(409, "voting_off")
         rule = self.vote_rules.get(slug)
         if not (rule and rule.delegation):
             raise BackendError(409, "delegation_off")

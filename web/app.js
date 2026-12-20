@@ -502,6 +502,7 @@
         <div class="loom-scale"><span>0</span><span>${t("goal")}: ${zec(c.goal_zat)} ZEC${kz(c.goal_zat)}</span></div>
         <figcaption>${t("band_caption")}${kztNote() ? ` <span class="kzt-note">${kztNote()} <a href="#/no-crypto">${t("nav_nc")}</a></span>` : ""}</figcaption>
       </figure>
+      ${wishesHtml(d)}
       <section class="gov" id="gov" aria-labelledby="gov-h"></section>
       <div class="cols">
         <aside class="side">
@@ -517,7 +518,7 @@
               <p class="msg" id="find-msg" role="status"></p>
             </form>
           </section>
-          <section class="panel find myvote" aria-labelledby="mv-h">
+          <section class="panel find myvote" aria-labelledby="mv-h"${d.mode === "report" ? " hidden" : ""}>
             <h2 id="mv-h">${t("mv_title")}</h2>
             <form id="mv-form" class="find-row" autocomplete="off">
               <label for="mv-code" class="hint">${t("mv_hint")}</label>
@@ -536,9 +537,39 @@
       </div>
       ${verifyBlock(d.viewing_key, d.viewing_key_birthday, d.viewing_key_sha256)}`;
     drawStrip();
+    applyWidths(document.getElementById("wishes"));
     renderGov();
     renderDonate();
     bindCampaign();
+  }
+
+  // Donor wishes next to actual spending, per category (core/wishes.py). The fund decides; a wish is not an order.
+  function wishesHtml(d) {
+    const w = d.wishes;
+    const cats = (w && w.categories) || [];
+    if (!cats.length) return d.mode === "report" ? `<p class="mode-note" role="note">${t("mode_report")}</p>` : "";
+    const pct = (bps) => `${num(bps / 100, 1)}%`;
+    const row = (name, zat, bps, extra) => `
+      <li><span class="w-name">${name}</span><span class="w-bar"><i data-w="${Math.min(100, bps / 100)}"></i></span>
+        <span class="w-val">${zec(zat)} ZEC · ${pct(bps)}${extra || ""}</span></li>`;
+    const rest = (zat) => (w.raised_zat ? Math.round(zat * 10000 / w.raised_zat) : 0);
+    const restOut = (zat) => (w.spent_zat ? Math.round(zat * 10000 / w.spent_zat) : 0);
+    const wished = cats.map((c) => row(`#${esc(c.code)} ${esc(title(c))}`, c.wished_zat, c.share_bps,
+      ` · ${tn("wish_donors", c.donors)}`)).join("")
+      + row(t("wish_none"), w.no_wish_zat, rest(w.no_wish_zat))
+      + (w.unknown_zat ? row(t("wish_unknown"), w.unknown_zat, rest(w.unknown_zat)) : "");
+    const spent = cats.map((c) => row(`#${esc(c.code)} ${esc(title(c))}`, c.spent_zat, c.spent_share_bps)).join("")
+      + row(t("wish_spent_none"), w.spent_uncategorized_zat + w.spent_unknown_zat,
+        restOut(w.spent_uncategorized_zat + w.spent_unknown_zat));
+    return `<section class="wishes" id="wishes" aria-labelledby="wish-h">
+      <h2 id="wish-h">${t("wish_title")}</h2>
+      <p class="lead">${t(d.mode === "report" ? "wish_lead_report" : "wish_lead")}</p>
+      <div class="w-cols">
+        <div><h3>${t("wish_asked")}</h3><p class="hint">${t("wish_asked_sum", { v: zec(w.raised_zat), n: num(w.donations), k: num(w.donations_with_wish) })}</p><ul class="w-list">${wished}</ul></div>
+        <div><h3>${t("wish_actual")}</h3><p class="hint">${t("wish_actual_sum", { v: zec(w.spent_zat) })}</p><ul class="w-list out">${spent}</ul></div>
+      </div>
+      <p class="hint">${t("wish_how")} <code>AQ1|${esc(d.campaign.slug)}|CODE|#${esc(cats[0].code)}</code></p>
+    </section>`;
   }
 
   function ledgerIn(all) {
@@ -634,6 +665,7 @@ zecd run</code></pre>
   function renderGov() {
     const box = document.getElementById("gov");
     if (!box || !state.camp) return;
+    if (state.camp.mode === "report") { box.hidden = true; box.innerHTML = ""; return; }  // the fund reports, no voting
     const props = [...(state.camp.proposals || [])].sort((a, b) =>
       (STATUS_ORDER[a.status] ?? 9) - (STATUS_ORDER[b.status] ?? 9) || b.proposal.id - a.proposal.id);
     box.hidden = false;
@@ -951,6 +983,7 @@ zecd run</code></pre>
             <input id="don-note" maxlength="80" autocomplete="off">
             <small>${t("note_hint")}</small>
           </label>
+          ${wishSelect()}
           <label class="note-in region-in"><span>${t("region_label")}</span>
             <select id="don-region"><option value="">${t("region_none")}</option></select>
             <small>${t("region_hint", { k: num(3) })}</small>
@@ -1004,10 +1037,20 @@ zecd run</code></pre>
         </li>
       </ol>
       ${sandboxNote()}
-      <p class="status ${r.done ? "ok" : "wait"}" role="status">${r.done ? `${t("received")} <a href="#gov" data-goto-gov>${t("to_vote")} →</a>` : t("waiting")}</p>
+      <p class="status ${r.done ? "ok" : "wait"}" role="status">${r.done ? `${t("received")}${state.camp.mode === "report" ? "" : ` <a href="#gov" data-goto-gov>${t("to_vote")} →</a>`}` : t("waiting")}</p>
       <button class="btn ghost" id="don-again">${t("new_request")}</button>`;
     loadQrs(box);
     if (!r.done) box.querySelector("#don-h")?.focus({ preventScroll: true });  // keyboard and screen-reader users land on the new panel
+  }
+
+  // a donor may name one of the fund's categories; it goes into the memo as #code (core/wishes.py)
+  function wishSelect() {
+    const cats = (state.camp && state.camp.wishes && state.camp.wishes.categories) || [];
+    if (!cats.length) return "";
+    return `<label class="note-in wish-in"><span>${t("wish_label")}</span>
+            <select id="don-wish"><option value="">${t("wish_pick_none")}</option>${cats.map((c) => `<option value="${esc(c.code)}"${state.wish === c.code ? " selected" : ""}>${esc(title(c))}</option>`).join("")}</select>
+            <small>${t("wish_hint")}</small>
+          </label>`;
   }
 
   // for someone who has never held a coin: what a wallet is, which ones work, and (off main net) that coins are test coins
@@ -1037,6 +1080,7 @@ zecd run</code></pre>
       const text = f.querySelector("#don-note").value.trim();
       // an optional region tag goes in front of the note, on chain like the note itself (core/regions.py)
       state.note = /^[A-Z]{3}$/.test(region) ? `[kz:${region}]${text ? ` ${text}` : ""}` : text;
+      state.wish = f.querySelector("#don-wish")?.value || "";
       state.request = await requestWithKey(zat, state.note);
     } catch (e) { msg.textContent = e.detail === "demo_read_only" ? t("ve_demo_read_only") : t("load_error"); btn.disabled = false; return; }
     renderDonate();
@@ -1049,6 +1093,7 @@ zecd run</code></pre>
     const url = `/api/campaigns/${encodeURIComponent(state.camp.campaign.slug)}/request`;
     const post = (body) => postJson(url, body);
     const base = { amount_zat: zat, note, lang: state.lang };
+    if (state.wish) base.wish = state.wish;
     if (!VK || !VK.available()) {
       const r = await post(base);  // no WebCrypto: the server makes the seed and returns it once
       return { ...r, seed: r.vote_key, seed_local: false };

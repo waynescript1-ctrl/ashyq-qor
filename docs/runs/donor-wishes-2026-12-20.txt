@@ -1,0 +1,26 @@
+Donor wishes, live testnet run 2026-12-20 (python -m tools wishes --live)
+
+campaign paws-wishes (mode report), 6 testnet rows from the watch-only wallet
+  in     0.004 ZEC  donation  txid 880d8c2ecc2d52b4c5def28322ce6de659d365c0b8f698aad19e38fd5913f77e  AQ1|paws-wishes|EED4EQ0J|#med for the cats
+  in     0.003 ZEC  donation  txid 73ed88bab623e44ab6e6267b82f7c3955b9739a5a61328abe2874abe5662d5b0  AQ1|paws-wishes|1ETRJT7N|#food
+  in     0.002 ZEC  donation  txid f1757c10b8c0dcbc7e4efa9e1c8eff6724a6343e7fce68a51410fadd9bc19884  AQ1|paws-wishes|YV480K60|#med spasibo
+  in     0.001 ZEC  donation  txid 38fd773bce954ceaf350946c86475e62d88135118e9b75a8c224320af5832fe7  AQ1|paws-wishes|K8DSDQCS|no preference
+  in     0.001 ZEC  donation  txid 99129151a10c8b79ce2a0bd2a5980e24f3f914995aa5e57e81db96501f1ea31b  AQ1|paws-wishes|2XA6CVKB|#med
+  out   0.0031 ZEC  spend     txid dc279bd6355fd036ec7122a37f0d262fcd52de84710c5d2c28b252154649e19f  AQ1|paws-wishes|OUT|#med vet pharmacy: antibiotics, receipt 0412
+  category                   wished ZEC   share     donations     spent ZEC
+  #food Food                      0.003   27.3%             1             0
+  #med Medicine                   0.007   63.6%             3        0.0031
+  #vet Treatment                      0    0.0%             0             0
+  #warm Heating                       0    0.0%             0             0
+  (no wish)                       0.001    9.1%
+  (unknown #word)                     0    0.0%
+  raised 0.011 ZEC in 5 donations, 4 with a wish; spent 0.0031 ZEC (0 without a category)
+PASS summary recomputed from the chain rows equals the recorded one
+
+Explorer links (testnet):
+  https://testnet.cipherscan.app/tx/880d8c2ecc2d52b4c5def28322ce6de659d365c0b8f698aad19e38fd5913f77e
+  https://testnet.cipherscan.app/tx/73ed88bab623e44ab6e6267b82f7c3955b9739a5a61328abe2874abe5662d5b0
+  https://testnet.cipherscan.app/tx/f1757c10b8c0dcbc7e4efa9e1c8eff6724a6343e7fce68a51410fadd9bc19884
+  https://testnet.cipherscan.app/tx/38fd773bce954ceaf350946c86475e62d88135118e9b75a8c224320af5832fe7
+  https://testnet.cipherscan.app/tx/99129151a10c8b79ce2a0bd2a5980e24f3f914995aa5e57e81db96501f1ea31b
+  https://testnet.cipherscan.app/tx/dc279bd6355fd036ec7122a37f0d262fcd52de84710c5d2c28b252154649e19f

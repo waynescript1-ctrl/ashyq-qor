@@ -96,11 +96,11 @@
   "source": "python -m tools bench (page weight is deterministic)"
  },
  "page_gzip_kb": {
-  "text": "372",
+  "text": "374",
   "source": "python -m tools bench (page weight is deterministic)"
  },
  "page_kb": {
-  "text": "816",
+  "text": "826",
   "source": "python -m tools bench (page weight is deterministic)"
  },
  "page_third_party": {
@@ -120,7 +120,7 @@
   "source": "tools/project_numbers.py browser_test_ids"
  },
  "tests_passed": {
-  "text": "2473",
+  "text": "2492",
   "source": "pytest --collect-only -q, minus tests that need optional extras"
  },
  "tests_skipped": {
@@ -128,7 +128,7 @@
   "source": "tools/project_numbers.py OPTIONAL_TESTS"
  },
  "tests_total": {
-  "text": "2475",
+  "text": "2494",
   "source": "pytest --collect-only -q"
  }
 }
