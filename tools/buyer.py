@@ -173,6 +173,7 @@ class BuyerAgent:
         self.max_quotes, self.min_ttl_s, self.poll_s, self.timeout_s = max_quotes, min_ttl_s, poll_s, timeout_s
         self.dry_run, self.guard = dry_run, guard
         self.paid_zat = 0  # what this agent has sent (one payment at most)
+        self.order_path = "/api/reports"  # tools.agent_buy asks POST /api/paid-report/order (the same 402)
 
     # --- HTTP ---------------------------------------------------------------------------------
 
@@ -237,7 +238,7 @@ class BuyerAgent:
         for _ in range(self.max_quotes):
             key = "buyer-" + secrets.token_hex(8)
             t0 = self.clock()
-            status, _h, q = self._call("POST", "/api/reports", key, want)
+            status, _h, q = self._call("POST", self.order_path, key, want)
             tries.append({"key": key, "status": status, "nonce": q.get("nonce"), "ms": int((self.clock() - t0) * 1000)})
             if status == 409:
                 self.log(f"409 {q.get('detail', 'conflict')}: asking again under a new key")
@@ -249,7 +250,7 @@ class BuyerAgent:
                 continue
             payment = self.check_quote(q, want)
             # the same key again must give back the same quote: a server that changes terms is not paid
-            s2, _h2, again = self._call("POST", "/api/reports", key, want)
+            s2, _h2, again = self._call("POST", self.order_path, key, want)
             if s2 != 402 or {k: again.get(k) for k in ("nonce", "address", "amount_zat", "memo")} != {
                     k: payment[k] for k in ("nonce", "address", "amount_zat", "memo")}:
                 raise Refused("the same Idempotency-Key gave back other terms")
@@ -306,6 +307,12 @@ class BuyerAgent:
             out["explorer"] = EXPLORER[self.network] + txid
         self.log(f"paid: txid {txid}")
         poll = str(q.get("poll") or f"/api/reports/{payment['nonce']}")
+        return self.poll_until_delivered(out, key, poll, payment, want, txid, t0, t_pay, t_sent)
+
+    def poll_until_delivered(self, out: dict[str, Any], key: str, poll: str, payment: dict[str, Any],
+                             want: dict[str, Any], txid: str, t0: float, t_pay: float,
+                             t_sent: float) -> dict[str, Any]:
+        """After the payment: poll ``poll`` (402 -> 202 -> 200) and check the receipt. Never pays."""
         last, seen_at = None, None
         while True:
             status, h, body = self._call("GET", poll, key)

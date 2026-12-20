@@ -1,0 +1,63 @@
+{
+  "format": "ashyq-qor agent-402 run 1",
+  "command": "python -m tools agent-buy --url http://127.0.0.1:8042 --campaign baspana-almaty --lang en --wallet-url http://127.0.0.1:18232/ --cap-zat 100000 --json-out docs/runs/agent-402-testnet.json",
+  "service": "python -m tools trylive --testnet --port 8042 (ZECD_URL=127.0.0.1:18272, the testnet watch-only wallet; PAID_REPORTS_PAY_TO = the pinned address in docs/agent-pins.json; INFERENCE_BACKEND=overpay)",
+  "payer": "the testnet zecd wallet on 127.0.0.1:18232, z_sendmany, the order code in the memo",
+  "model": "Overpay rejected the order: upstream_unavailable on 5 models, 0 cents charged; the checked template text was delivered (source: template)",
+  "retry": "the same command run again after delivery: 'ledger: this request is already delivered ... polling, not paying'; 200 with the same receipt, no second payment",
+  "redacted": "the order code (nonce, memo, Idempotency-Key, receipt nonce) and the report text are left out",
+  "server": "http://127.0.0.1:8042/",
+  "request": {
+    "campaign": "baspana-almaty",
+    "lang": "en"
+  },
+  "network": "test",
+  "cap_zat": 100000,
+  "started_at": "2026-12-20T13:53:23Z",
+  "polls": [
+    {
+      "at_s": 0.0,
+      "http": 402,
+      "status": "quoted"
+    },
+    {
+      "at_s": 60.0,
+      "http": 200,
+      "status": "delivered"
+    }
+  ],
+  "amount_zat": 100000,
+  "address": "utest17gqllnfdka805fwy3xfqx03v4dx5c2tv6tnr67xdfcukyghnajkqy9n76xazc7zatw844987sc3fgayah6x5k5845wun2z5n4v94pagu",
+  "expires_at": "2026-12-20T14:53:23Z",
+  "guard": "passed: amount <= cap; ZIP 321 address, amount and memo = the quote; memo = the request; shielded test address; same key, same quote; poll URL, same terms",
+  "txid": "c21c12e09cff0289da0ab0a61d72cab7569e1ef2bca62ab857d8252c5b43782d",
+  "paid_at": "2026-12-20T13:53:24Z",
+  "explorer": "https://testnet.cipherscan.app/tx/c21c12e09cff0289da0ab0a61d72cab7569e1ef2bca62ab857d8252c5b43782d",
+  "result": "verified",
+  "receipt": {
+    "kind": "report",
+    "campaign": "baspana-almaty",
+    "lang": "en",
+    "paid_zat": 100000,
+    "price_zat": 100000,
+    "as_of_height": 4766025,
+    "delivered_at": "2026-12-20T13:54:15+00:00",
+    "text_sha256": "67f7c26c2453f889ca868b5781e77ed42e7f9bbd2cff4b9046e0a025a3adbef5"
+  },
+  "source": "template",
+  "backend": "overpay",
+  "delivered_at": "2026-12-20T13:54:15+00:00",
+  "seconds": {
+    "quote": 0.09,
+    "pay": 1.41,
+    "seen": null,
+    "delivered": 60.0,
+    "total": 61.5
+  },
+  "pinned_address": "match",
+  "transcript": [
+    "POST /api/paid-report/order -> 402",
+    "GET (poll) <order> -> 402 quoted (+0.0 s)",
+    "GET (poll) <order> -> 200 delivered (+60.0 s)"
+  ]
+}
