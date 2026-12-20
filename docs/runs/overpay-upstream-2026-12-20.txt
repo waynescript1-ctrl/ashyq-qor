@@ -1,0 +1,46 @@
+Overpay AI Inference, 2026-12-20: every order rejected with reason_code upstream_unavailable
+==========================================================================================
+
+What happened: from the morning of 20 Dec every inference order came back with
+fulfillment_status "rejected" and rejection.reason_code "upstream_unavailable"
+("The model provider could not serve this request on <model> ... Nothing was charged").
+
+What changed in the code (core/inference.py, tests/test_overpay_fallback.py): on upstream_unavailable
+the next model of OVERPAY_MODELS is ordered, each with its own Idempotency-Key derived from the paid
+order and the model; the first delivered answer is used; every rejected order (model, reason code,
+order id, key, cents) is kept in the result, the usage counter and the order book. If all are rejected,
+the fact-checked template goes out with the note
+"Overpay rejected: upstream_unavailable on N models, 0 cents charged".
+
+Default chain, from the listing (GET /api/v1/listings/7d695e95-..., read 2026-12-20), each model's
+min_authorization_cents within the 5-cent cap:
+  openai/gpt-5-mini (2), anthropic/claude-haiku-4.5 (5), deepseek/deepseek-chat (2),
+  meta-llama/llama-3.3-70b-instruct (1), mistralai/mistral-large-2512 (2)
+Not used by default: "anthropic/claude-haiku-latest" is not a listing name (the alias is
+"~anthropic/claude-haiku-latest"); "~google/gemini-flash-latest" needs 6 cents, above the cap.
+
+Two real probes: inference.rephrase_result on one public demo sentence (no donor code, no key in the text), backend overpay:
+
+Probe 1, 2026-12-20T01:22:37Z, first chain (4 models):
+  openai/gpt-5-mini               rejected  upstream_unavailable  order b54a3d85  0 cents
+  anthropic/claude-haiku-latest   rejected  upstream_unavailable  order fc06038b  0 cents
+  google/gemini-flash-latest      rejected  upstream_unavailable  order 95c59b57  0 cents
+  deepseek/deepseek-chat          rejected  upstream_unavailable  order b278ed32  0 cents
+  result: template text, "Overpay rejected: upstream_unavailable on 4 models, 0 cents charged"
+
+Probe 2, 2026-12-20T01:23:32Z, the default chain above (5 providers):
+  openai/gpt-5-mini                   rejected  upstream_unavailable  order 46f5a1b1  0 cents
+  anthropic/claude-haiku-4.5          rejected  upstream_unavailable  order 1350ffba  0 cents
+  deepseek/deepseek-chat              rejected  upstream_unavailable  order f08ac97a  0 cents
+  meta-llama/llama-3.3-70b-instruct   rejected  upstream_unavailable  order 31708a57  0 cents
+  mistralai/mistral-large-2512        rejected  upstream_unavailable  order 9afb1acd  0 cents
+  result: template text, "Overpay rejected: upstream_unavailable on 5 models, 0 cents charged"
+
+Read back (GET /api/v1/orders/{id}) for all 9 orders: fulfillment_status rejected, authorized 5,
+captured 0, released 5. Nothing was charged.
+
+Reading: 9 orders on 7 different models from 6 providers were all rejected within one minute: the
+outage most likely sits on Overpay's inference side or a gateway shared by all models, not with one
+model's provider. The fallback cannot help
+while it lasts; it helps when one provider is down and others are up. Paid reports keep going out
+as the fact-checked template text, with the note above in the book and 0 cents of AI cost.

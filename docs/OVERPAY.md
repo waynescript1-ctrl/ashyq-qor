@@ -288,6 +288,22 @@ Overpay honouring it as the header promises. The key is written in the book with
 `idempotency_key`, also for a call that failed) to match it with the account's orders; it is not secret
 and does not reveal the txid or the nonce. Tested against a fake order API (`tests/test_paid_once.py`).
 
+## When a model's provider is down
+
+An order Overpay cannot serve comes back `rejected` with `rejection.reason_code` (its message text is not
+kept: it may echo the request). On `upstream_unavailable` (nothing charged) the next model of
+`OVERPAY_MODELS` is ordered: by default `openai/gpt-5-mini`, `anthropic/claude-haiku-4.5`,
+`deepseek/deepseek-chat`, `meta-llama/llama-3.3-70b-instruct`, `mistralai/mistral-large-2512`, five providers
+whose `min_authorization_cents` fits the 5-cent cap. Each model is its own order with its own idempotency key
+(`first@<model>`; the first model keeps the plain `first` key of earlier orders), so a restart resends the
+same orders and nothing is paid twice. The first delivered answer is used; the call in the book carries
+`model` and `rejections` (model, reason code, order id, key, cents), the usage counter `provider_rejected`
+and `models`, `#/books` the model and the rejected ones (never an order id). Any other reason code stops the
+chain. If every model is rejected, the fact-checked template goes out with the note "Overpay rejected:
+upstream_unavailable on N models, 0 cents charged". On 20 Dec 2026 all 9 probe orders on 7 models were
+rejected this way, 0 cents charged: [runs/overpay-upstream-2026-12-20.txt](runs/overpay-upstream-2026-12-20.txt).
+Tests: `tests/test_overpay_fallback.py`.
+
 ## Per order: held, charged, released, margin; what is sent
 
 `#/books` lists for every order what Overpay held for its model calls (`held_cents`, the book's

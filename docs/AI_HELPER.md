@@ -98,7 +98,7 @@ How to read it:
 | `none` (default) | nowhere: the template text as is | none |
 | `local` | a small model on this machine (same as `--llm`) | `EXPLAIN_LLM_URL` or `EXPLAIN_LLM_MODEL` |
 | `http` | any OpenAI-compatible `POST <base>/chat/completions` | `INFERENCE_BASE_URL`, `INFERENCE_MODEL`, `INFERENCE_API_KEY` |
-| `overpay` | Overpay's AI Inference listing: an order paid from credits, polled until delivered | `OVERPAY_API_KEY`; optional `OVERPAY_LISTING_ID`, `OVERPAY_MODEL`, `OVERPAY_MAX_CENTS` (cap per call, default 5, unused part refunded) |
+| `overpay` | Overpay's AI Inference listing: an order paid from credits, polled until delivered | `OVERPAY_API_KEY`; optional `OVERPAY_LISTING_ID`, `OVERPAY_MODELS` (fallback chain, comma-separated) or `OVERPAY_MODEL` (first model), `OVERPAY_MAX_CENTS` (cap per call, default 5, unused part refunded) |
 
 Example: `python -m tools explain auyl-mektep --lang ru --backend overpay`. A key goes into the
 Authorization header and nowhere else: not into logs, errors, the usage counter or the repository.
