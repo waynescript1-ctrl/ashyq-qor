@@ -9,7 +9,7 @@ import pytest
 
 from core import blindsig as bs
 
-VECTORS = json.loads((Path(__file__).parent / "data" / "rfc9474_vectors.json").read_text())["vectors"]
+VECTORS = json.loads((Path(__file__).parent / "rfc9474_vectors.json").read_text())["vectors"]
 IDS = [v["name"] for v in VECTORS]
 
 

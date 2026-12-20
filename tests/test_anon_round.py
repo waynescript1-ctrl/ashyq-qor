@@ -99,7 +99,7 @@ def test_separate_recount_catches_a_changed_result(files, capsys):
 
 
 def test_separate_pss_verify_matches_rfc_vector():
-    v = json.loads((ROOT / "tests" / "data" / "rfc9474_vectors.json").read_text())["vectors"][0]
+    v = json.loads((ROOT / "tests" / "rfc9474_vectors.json").read_text())["vectors"][0]
     msg = bytes.fromhex(v["prepared_msg"])
     assert retally.pss_verify(int(v["n"], 16), int(v["e"], 16), msg, bytes.fromhex(v["sig"]))
     assert not retally.pss_verify(int(v["n"], 16), int(v["e"], 16), msg + b"x", bytes.fromhex(v["sig"]))

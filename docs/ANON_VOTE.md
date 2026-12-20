@@ -18,7 +18,7 @@ On the page: `#/club` has a switch "Pseudonymous | Anonymous"; `#/club/anon` sho
 | 5. Ballot | member | sends 0.0001 ZEC to the fund with the memo `AQ1\|slug\|AVOTE\|R<id>\|P<pid>\|<choice>\|<b64url prefix+token>\|<b64url signature>` (465 bytes of the 512), at a random height inside the window (`send_height`) | chain |
 | 6. Count | anyone | a ballot counts if the signature verifies under the round's key, it was mined after issuance closed and by the deadline, and its nullifier `sha256("AQ1-anon-null\|slug\|R<id>\|P<pid>\|" + token)` was not counted before | `python -m tools anonvote page`, `python -m tools retally anon` |
 
-The variant is **RSABSSA-SHA384-PSS-Randomized**, the one RFC 9474 recommends, written in plain Python (`core/blindsig.py`, `hashlib` and integer arithmetic, no new package). All four test vectors of RFC 9474 Appendix A pass byte for byte, encoded message, blinded message, blind signature and final signature (`tests/test_rfc9474_vectors.py`, vectors parsed from the RFC text into `tests/data/rfc9474_vectors.json`). The separate recount verifies signatures with its own RSASSA-PSS code and checks it against the RFC vector too.
+The variant is **RSABSSA-SHA384-PSS-Randomized**, the one RFC 9474 recommends, written in plain Python (`core/blindsig.py`, `hashlib` and integer arithmetic, no new package). All four test vectors of RFC 9474 Appendix A pass byte for byte, encoded message, blinded message, blind signature and final signature (`tests/test_rfc9474_vectors.py`, vectors parsed from the RFC text into `tests/rfc9474_vectors.json`). The separate recount verifies signatures with its own RSASSA-PSS code and checks it against the RFC vector too.
 
 Statuses of a ballot: `counted`, `double_vote` (the token's nullifier already counted in an earlier block), `conflict` (the same nullifier twice in one block with different choices: none counts, because a viewing key shows no order inside a block), `bad_signature` (forged, or signed by another key), `too_early` (mined before issuance closed), `late` (after the deadline), `unknown_round`, `wrong_proposal`, `malformed`. A rejected ballot does not use its nullifier up. If more ballots count than tokens were logged, the round is flagged `more_ballots_than_tokens` and an approval becomes `flagged`.
 
@@ -80,7 +80,7 @@ Round 2 was set up while round 1 was still open, under its own key. Its tokens w
 
 ## Pseudonymous vs anonymous vs VoteZ vs Dauys
 
-VoteZ (EpocliptiX1/Zcash-Vote) and Dauys (Natalidae/dauys-osi) are two other Zcash voting projects of the same weekend. The columns for them come from their READMEs (VoteZ at commit `06af495`, see [COMPARE_VOTEZ.md](COMPARE_VOTEZ.md); Dauys from its README and `docs/demo-polls.md` of 20 Dec 2026); we did not run their code.
+VoteZ (EpocliptiX1/Zcash-Vote) and Dauys (Natalidae/dauys-osi) are two other Zcash voting projects of the same weekend. The columns for them come from their READMEs (VoteZ at commit `06af495`, see [COMPARE_VOTEZ.md](COMPARE_VOTEZ.md); Dauys from its README and demo-polls record of 20 Dec 2026); we did not run their code.
 
 Where they are stronger, plainly: VoteZ proves membership in zero knowledge with no issuer at all in Path B and encrypts choices to the end; Dauys keeps ballots sealed in a separate box until the close and publishes a register of handed-in tokens, which catches an issuer that signs extra tokens. Where ours is stronger: the audited signature suite with its official test vectors, a recount by code that shares nothing with the app, more live attempts that were refused, and the result tied to the same fund's money rules (pseudonymous mode; anonymous results are not yet read by the spend audit).
 
@@ -94,7 +94,7 @@ Where they are stronger, plainly: VoteZ proves membership in zero knowledge with
 | **Recount by anyone** | `python -m core.audit verify` from the viewing key | `python -m tools retally anon` (separate code, no project import), with your own wallet: `--ufvk infra/fund2.ufvk.txt` | browser recount from `snapshot.json`, `ballots.json` | two viewing keys after the close, `cli/audit.mjs` |
 | **Weight** | money given (dues) | one token one vote; N tokens per dues unit if the round allows | balance at a snapshot | one apartment one vote |
 | **Result moves money** | yes: payouts must cite an approved proposal | not yet: the spend audit reads the pseudonymous tally only, so a payout of an anonymously approved proposal would be flagged | no | no |
-| **Live on testnet** | runs 2 to 6 | two rounds, 12 counted ballots, 6 rejected attempts, every txid listed | 3 wallets (Path A) | three polls of 4 counted ballots each (their `docs/demo-polls.md`); poll 3: a second vote and a forged ballot rejected inside the window, poll 2: two rejected as late |
+| **Live on testnet** | runs 2 to 6 | two rounds, 12 counted ballots, 6 rejected attempts, every txid listed | 3 wallets (Path A) | three polls of 4 counted ballots each (their demo-polls record); poll 3: a second vote and a forged ballot rejected inside the window, poll 2: two rejected as late |
 
 ### Attacks and what holds
 
