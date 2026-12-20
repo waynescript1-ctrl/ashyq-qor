@@ -33,3 +33,16 @@ def test_a_changed_or_new_file_is_a_change(tmp_path):
     (d / "a.json").write_text("1", encoding="utf-8")
     (d / "b.json").write_text("{}", encoding="utf-8")
     assert _snapshot((d,), tmp_path) != before
+
+
+def test_a_database_held_open_in_wal_mode_is_left_to_its_owner(tmp_path):
+    d = tmp_path / "secrets"
+    d.mkdir()
+    db = d / "paid_report.main.sqlite"
+    db.write_bytes(b"page 1")
+    (d / "paid_report.main.sqlite-wal").write_bytes(b"")  # the running service has it open
+    before = _snapshot((d,), tmp_path)
+    db.write_bytes(b"page 2")  # its checkpoint
+    assert _snapshot((d,), tmp_path) == before
+    (d / "paid_report.main.sqlite-wal").unlink()
+    assert _snapshot((d,), tmp_path) != before  # closed and rewritten: compared by content again

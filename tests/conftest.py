@@ -141,7 +141,8 @@ def _digest(f: Path, st: os.stat_result) -> str:
 
 def _snapshot(protected=PROTECTED, root: Path = ROOT) -> dict[str, tuple[int, str]]:
     """Size and content of every protected file. Content, not mtime: a running ``paidreport serve`` rewrites
-    its unchanged book every 20 s, and a test that happened to run then failed as if it had written it."""
+    its unchanged book every 20 s and checkpoints its SQLite WAL now and then, and a test that happened to run
+    then failed as if it had written them."""
     out: dict[str, tuple[int, str]] = {}
     for p in protected:
         files = [p] if p.is_file() else (sorted(q for q in p.rglob("*") if q.is_file()) if p.is_dir() else [])
@@ -149,6 +150,11 @@ def _snapshot(protected=PROTECTED, root: Path = ROOT) -> dict[str, tuple[int, st
             # SQLite's -wal/-shm sidecars change when any open connection checkpoints;
             # the database file itself is still compared.
             if f.name.endswith(("-wal", "-shm", "-journal")) or f.name.startswith(_ATOMIC_TMP):
+                continue
+            if f.with_name(f.name + "-wal").exists():
+                # a database another process holds open (its WAL is there): its checkpoints rewrite the file
+                # whenever they like; a test opening it would create the WAL and show up here as a change
+                out[str(f.relative_to(root))] = (-1, "open in WAL mode")
                 continue
             try:
                 st = f.stat()
