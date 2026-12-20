@@ -139,8 +139,8 @@ def test_a_template_with_a_viewing_key_is_flagged_before_it_could_go():
     assert v["outbound_problem"] == "text holds a viewing key" and _scan(v["prompt"])
 
 
-def test_no_dated_tenge_rate_in_the_repository_so_zec_only(sample, tmp_path):
-    assert not P.KZT_RATE_FILE.exists() and sample["kzt_rate"] is None
+def test_the_dated_tenge_rate_of_the_repository_is_used_and_checked(sample, tmp_path):
+    assert sample["kzt_rate"] == P.dated_kzt_rate() and sample["kzt_rate"]["date"] == "2026-12-20"
     f = tmp_path / "rate.json"
     f.write_text(json.dumps({"kzt_per_zec": 250000, "date": "2026-12-19", "source": "a public exchange page"}),
                  encoding="utf-8")
@@ -194,7 +194,7 @@ def test_page_in_english(tmp_path):
     assert "Food for an animal shelter in Almaty" in page and "counted to block 4,761,185" in page
     assert "Rewrite this text in simpler English for a non-technical donor." in page
     assert "<code>- 4761185 (block height)</code>" in page
-    assert "Price: 0.001 ZEC" in page and "No dated ZEC-to-tenge rate is stored in this repository" in page
+    assert "Price: 0.001 ZEC" in page and "≈ 313 ₸ at the rate recorded on 2026-12-20" in page
     assert "<code>python -m tools paidreport prompt --lang en</code>" in page and "openai/gpt-5-mini" in page
     assert page.count('tabindex="0"><code>') == 3  # each prompt block can be scrolled from the keyboard
     assert _scan(page.split('id="ai-sent-h"')[1]) == []
