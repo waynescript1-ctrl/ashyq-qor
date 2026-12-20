@@ -40,6 +40,7 @@
   demo-capture  headless screen clips of the web beats of the video (mock chain, dark and light): dist/capture/<theme>/<beat>.webm + manifest.json; --check, --reset, --fast
   video-assets  subtitles en/kk/ru (docs/video), edge-tts voice check (--voices), ffmpeg draft of the videos (--assemble main|unstoppable|all)
   verify-all  the project's checks in one command: claimed txids on chain, club ccf audit, live run 6 audit, path, the buyer-guard record, the separate recount; one PASS/FAIL with numbers (--offline: txids without network)
+  scenarios  twenty questions a sceptic asks (double vote, late vote, forged token, FROST one signature, tampered seal, Overpay down ...), each answered by offline tests: SCENARIOS PASS n/n (docs/SCENARIOS.md; --live: the network checks too)
   retally   the club vote of live run 6 counted again by separate code (no shared tally module) and compared with docs/club/live.json;
             retally anon: the anonymous round (blind-signed tokens) the same way, vs docs/club/anon.json
   overpay-status  one real Overpay inference probe (key from infra/secrets/overpay.key, never shown): docs/runs/overpay-status.json and the #/ai page
@@ -189,6 +190,8 @@ def main(argv: list[str] | None = None) -> int:
         return audit_main(["verify", *(rest or ["--mock"])])
     elif cmd == "verify-all":
         from .verify_all import main as run
+    elif cmd == "scenarios":
+        from .scenarios import main as run
     elif cmd == "retally":
         from .retally import main as run
     elif cmd == "overpay-status":

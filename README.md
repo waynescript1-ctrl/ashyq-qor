@@ -106,7 +106,7 @@ Most of the project was built before the event, which the rules allow; [what was
 
 ## Contents
 
-[Quickstart](#quickstart-under-a-minute) · [Two entries](#two-entries-in-one-repository) · [At a glance](#at-a-glance) · [1. Team](#1-team) · [2. Project Description](#2-project-description) · [3. Zcash Integration](#3-zcash-integration) · [4. Installation](#4-installation) · [5. Running the Project](#5-running-the-project) · [6. Testing](#6-testing) · [7. Project Limitations](#7-project-limitations) · [8. Demo](#8-demo) · [Before and during the event](#work-before-the-event-and-during-it) · [AI tools](#use-of-ai-tools) · [Licenses](#third-party-code-and-licenses) · [In detail](docs/DETAILS.md) · [All docs](docs/README.md)
+[Quickstart](#quickstart-under-a-minute) · [Two entries](#two-entries-in-one-repository) · [At a glance](#at-a-glance) · [1. Team](#1-team) · [2. Project Description](#2-project-description) · [3. Zcash Integration](#3-zcash-integration) · [4. Installation](#4-installation) · [5. Running the Project](#5-running-the-project) · [6. Testing](#6-testing) · [Check it yourself](#check-it-yourself) · [7. Project Limitations](#7-project-limitations) · [8. Demo](#8-demo) · [Before and during the event](#work-before-the-event-and-during-it) · [AI tools](#use-of-ai-tools) · [Licenses](#third-party-code-and-licenses) · [In detail](docs/DETAILS.md) · [All docs](docs/README.md)
 
 ## 1. Team
 
@@ -301,6 +301,17 @@ Every `python -m tools <command>` has a `make <command>` twin (`make help` lists
 On testnet the watch-only wallet is created on first start from the public UFVK and its birthday and syncs through testnet.zec.rocks in about a minute. Campaigns and proposals come from `infra/fund.json`. The fund's spending wallet and a donor wallet are separate containers ([infra/README.md](infra/README.md)). The live paid-report commands: [docs/OVERPAY.md](docs/OVERPAY.md#live-run-needs-the-wallets-running).
 
 ## 6. Testing
+
+### Check it yourself
+
+Twenty questions a sceptical reviewer asks (a double vote, a vote after the deadline, a vote under someone else's code, a forged or other-round anonymous token, an amount written in a memo, an unconfirmed donation, a spend without approval or before the deadline, one FROST signature instead of two, a report file changed after its seal, a txid that does not exist, a replayed or underpaid report order, a payment to another address, a swapped ZIP 321 link, a hidden spend, a look-alike wish, voting in report mode, Overpay down), each with its answer, a command and the tests that break if the answer stops being true: [docs/SCENARIOS.md](docs/SCENARIOS.md).
+
+```bash
+python -m tools scenarios                # all twenty offline, one line each: SCENARIOS PASS 20/20
+python -m tools verify-all               # the claimed txids on chain, both audits, path, buyer-guard record, separate recounts: VERIFY-ALL PASS
+```
+
+`python -m tools scenarios --live` adds the network checks (every claimed txid on a public explorer, a real Overpay probe); they are marked LIVE and are not part of the offline verdict.
 
 - Steps to test the project:
 
