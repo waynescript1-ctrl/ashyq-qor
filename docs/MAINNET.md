@@ -152,4 +152,4 @@ UTC day. On mainnet `serve` will not start without a cap.
 
 ## Second sale, 20 Dec 2026
 
-0.001 ZEC, tx `1bbac18f95c936e0869995f0db4c66aac55b49c9471c527e8c60e5ee1ccf9620`, memo `AQ1 RPT baspana-almaty kk 2D23CR22Q0`. Overpay was down all day (`upstream_unavailable`), so the service delivered the checked template report with no AI cost. Log line: `delivered 2D23CR22Q0 template via overpay, AI cost 0.0 cents`.
+0.001 ZEC, tx `1bbac18f95c936e0869995f0db4c66aac55b49c9471c527e8c60e5ee1ccf9620`, memo `AQ1 RPT baspana-almaty kk <order code>`. Overpay was down all day (`upstream_unavailable`), so the service delivered the checked template report with no AI cost. Log line: `delivered <order code> template via overpay, AI cost 0.0 cents`.
