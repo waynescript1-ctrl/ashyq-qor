@@ -24,6 +24,7 @@
   treasury  Overpay credits from earned ZEC: a reload request (ZIP 321 link) within caps, never more than earned; --confirm TXID
   autoreload  the reload by itself: watch earnings and credits, create the Overpay ZEC load order, ZIP 321 link, pluggable signer (dry run by default; --testnet: fake Overpay)
   myvote    check my vote: a donor code's donations, votes, and why a vote did not count: myvote CODE --campaign SLUG
+  txids     every txid the README and docs claim, looked up on a public explorer (no key): "N of M found on chain" (--offline: format and links)
   crosscheck  audit rows vs a transaction list from your own wallet (zecd JSON or the fork's journal CSV): MATCH/MISMATCH per txid
   export    auditor pack of a campaign (ledger.csv, proposals.csv, balance_check.json, manifest.json): export <slug> --format zip; --verify <zip>
   poster    printable A4 poster for a campaign (kk/ru, QR, how to check the books): poster <slug> --url URL
@@ -131,6 +132,8 @@ def main(argv: list[str] | None = None) -> int:
         from .myvote import main as run
     elif cmd == "crosscheck":
         from .crosscheck import main as run
+    elif cmd == "txids":
+        from .txids import main as run
     elif cmd == "poster":
         from .poster import main as run
     elif cmd == "i18n":

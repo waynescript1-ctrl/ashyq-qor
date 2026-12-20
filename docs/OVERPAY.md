@@ -94,7 +94,7 @@ quote endpoint takes a campaign of the fund. A ZCG payment that reaches the page
 Tested offline (`tests/test_paid_report_zcg.py`: memo vectors, facts against the replay, guard, retry,
 name check, book, cap, CLI; MockChain and a fake model). Live on testnet, 19 Dec 2026: quote
 `AQ1 ZCG ru 7ZE9C7GQ9F` from `paidreport buy --zcg` to a fresh address of the fund2 watch-only wallet, paid
-0.001 TAZ from the donor wallet in txid e0618eac62ed5e1efcd8c763a243d87b2f52992a2b5b3d763bea876513be94c5;
+0.001 TAZ from the donor wallet in txid [e0618eac62ed5e1efcd8c763a243d87b2f52992a2b5b3d763bea876513be94c5](https://testnet.cipherscan.app/tx/e0618eac62ed5e1efcd8c763a243d87b2f52992a2b5b3d763bea876513be94c5);
 `paidreport serve` delivered it 25 s after it saw the payment with one confirmation: model text on the first try, guard
 passed, Overpay charged 0.8139 cents (the summary is longer than a campaign report). The model kept every
 number and added nothing; it changed little beyond line breaks and quote marks around two words.
@@ -360,7 +360,7 @@ Hands-off check, same day: `python -m api` with `PAID_REPORTS=1` against watch2,
 itself (0.2793 cents); `GET /api/paid-reports/books`: 3 reports, 3 delivered, self-funding yes at $500/ZEC.
 
 Proposal brief, live on testnet the same day: proposal P1 of baspana-almaty (120 kg of dry food, 0.2 ZEC) was
-anchored in txid 4881dd5f61bb68e08ccb11710c02ae6f8e48cf12d59891c05aa8642e51786c6d; a brief was bought with
+anchored in txid [4881dd5f61bb68e08ccb11710c02ae6f8e48cf12d59891c05aa8642e51786c6d](https://testnet.cipherscan.app/tx/4881dd5f61bb68e08ccb11710c02ae6f8e48cf12d59891c05aa8642e51786c6d); a brief was bought with
 memo `AQ1 BRF baspana-almaty:P1 ru JGNWWJB83H`, paid in txid
 250b124d9946bb4c2122232083407d3aadea4409846c9f80c7bc87573bccc4b8 and delivered by `paidreport serve` 9 s after one
 confirmation (Overpay charged 0.1912 cents). The model's text dropped the block height, so the fact guard
@@ -504,7 +504,7 @@ That is the honest state: one sale does not pay for a load.
 testnet book, 0.004 TAZ from four paid reports; price set to 500 USD/ZEC so that a $1 load (0.002 TAZ)
 fits. Tick 1: credits 150 below 200, order fake-0001 for 0.002 TAZ to a fresh address of our donor wallet,
 link `zcash:utest1mz3w...?amount=0.002&memo=QVExIFJFTE9BRCBmYWtlLTAwMDE`, signed and sent by the donor
-wallet in txid 5a8b8518a74697050a15cd8f7de9eb99947d1d3d9494e5c1cc39310bf2cd32a9. Tick 2, a minute later:
+wallet in txid [5a8b8518a74697050a15cd8f7de9eb99947d1d3d9494e5c1cc39310bf2cd32a9](https://testnet.cipherscan.app/tx/5a8b8518a74697050a15cd8f7de9eb99947d1d3d9494e5c1cc39310bf2cd32a9). Tick 2, a minute later:
 the tx had a confirmation, the fake credited it, the balance read 250, `order_credited`, nothing more to do.
 The payer and the "Overpay" wallet are both ours, so the TAZ never left our wallets; the fund2 wallets
 were not used, because a reload out of the audited fund would show as a payout. Output and ledger:
