@@ -132,7 +132,7 @@
   "source": "pytest --collect-only -q"
  },
  "txids_onchain": {
-  "text": "181 of 181 found on chain (179 testnet, 2 mainnet)",
+  "text": "184 of 184 found on chain (180 testnet, 4 mainnet)",
   "source": "docs/runs/txids-2026-12-20.json (python -m tools txids --record)"
  }
 }

@@ -257,6 +257,16 @@ time). Overpay answered `upstream_unavailable` all that day, so the service deli
 report on its own, AI cost 0 cents ([runs/overpay-outage-2026-12-20.txt](runs/overpay-outage-2026-12-20.txt)).
 Both sales are in the public books (#/books).
 
+**Sales 3 and 4, 20 Dec 2026: the first mainnet orders with Overpay up all the way.** Two campaign reports (RPT,
+en, testnet fund baspana-almaty), 0.001 ZEC each, bought by the project owner: txid
+c9ec1c0ed871300e9a76a8de12054dd0f3b5a9bd9549ab945ef72371821de8f4 (block 3697228, 16:11 UTC), delivered 53 s
+after its block time, AI cost 0.4852 cents; txid 7d34a476ca78139e7a3810b643d7a10917b6f43fcea774baf423eccaea2f7682
+(block 3697231, 16:12 UTC), delivered 44 s after, AI cost 0.2887 cents. Both texts came from a model via Overpay
+(`model via overpay` in the service log), not the template. Mainnet books after four sales: 0.004 ZEC received,
+1.2205 cents of AI, 3 of 4 reports written by a model ([MAINNET.md](MAINNET.md#the-books-after-4-sales)); at
+672.9 USD per ZEC (CoinGecko, 20 Dec 2026) that is about 269 cents in against 1.22 cents of AI, about 220×.
+Sales 3 and 4 are not yet in the committed public books export above.
+
 ## Live run (needs the wallets running)
 
     python infra/wsl_wallets.py --set run2 up
@@ -438,8 +448,8 @@ incoming sale is refused.
   Paying from the service's own wallet links the reload to the service's earnings on the fund's own books,
   which is the point; an outside observer sees shielded transactions only.
 
-Not done yet: no reload has been requested or paid on mainnet; the mainnet book holds 0.001 ZEC, under the
-$1 minimum. #/books shows the credits line only once the books export carries `credits`
+Not done yet: no reload has been requested or paid on mainnet; the mainnet book holds 0.004 ZEC (about $2.69 at
+672.9 USD per ZEC), above the $1 minimum, but at the last dry run (below) the credits were far above the reload threshold. #/books shows the credits line only once the books export carries `credits`
 (`core.treasury.public_credits`).
 
 ## Runs itself
