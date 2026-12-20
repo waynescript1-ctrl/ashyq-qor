@@ -21,7 +21,7 @@ quoted memo is still delivered.
 HTTP 402 (docs/OVERPAY.md#http-402-payment-required): ``POST /api/reports`` (or ``GET /api/reports/new``) answers
 **402 Payment Required** with the nonce, the amount, a fresh address, the memo, the ZIP 321 link and the
 expiry; ``GET /api/reports/<nonce>`` answers 402 with the same while unpaid, 202 once the payment is seen,
-200 with the report once delivered and 409 on a conflict (:func:`report_resource`). A server that sells
+200 with the report and its :func:`receipt` once delivered and 409 on a conflict (:func:`report_resource`). A server that sells
 nothing (the replay, the public demo, the static snapshot) answers 402 with a :data:`SAMPLE`: no nonce, no
 address, no link, ``payable: false``.
 """
