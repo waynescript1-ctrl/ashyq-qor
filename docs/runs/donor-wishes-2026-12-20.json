@@ -1,0 +1,156 @@
+{
+ "format": "ashyq-qor-donor-wishes/1",
+ "network": "testnet",
+ "note": "rows as the run-2 fund's watch-only wallet lists them (amount = what the fund received or paid); the summary is core.wishes.summarize over them. Re-run: python -m tools wishes",
+ "campaign": {
+  "slug": "paws-wishes",
+  "title_kk": "Баспанадағы жануарларға көмек",
+  "title_ru": "Помощь животным приюта",
+  "title_en": "Help for the shelter's animals",
+  "goal_zat": 10000000,
+  "mode": "report",
+  "categories": [
+   {
+    "code": "food",
+    "title_kk": "Азық",
+    "title_ru": "Корм",
+    "title_en": "Food"
+   },
+   {
+    "code": "med",
+    "title_kk": "Дәрі",
+    "title_ru": "Лекарства",
+    "title_en": "Medicine"
+   },
+   {
+    "code": "vet",
+    "title_kk": "Емдеу",
+    "title_ru": "Лечение",
+    "title_en": "Treatment"
+   },
+   {
+    "code": "warm",
+    "title_kk": "Жылу",
+    "title_ru": "Тепло",
+    "title_en": "Heating"
+   }
+  ]
+ },
+ "rows": [
+  {
+   "txid": "880d8c2ecc2d52b4c5def28322ce6de659d365c0b8f698aad19e38fd5913f77e",
+   "direction": "in",
+   "amount_zat": 400000,
+   "memo": "AQ1|paws-wishes|EED4EQ0J|#med for the cats",
+   "block_height": 4765297,
+   "confirmations": 1,
+   "seen_at": "2026-12-20T08:48:55+00:00"
+  },
+  {
+   "txid": "73ed88bab623e44ab6e6267b82f7c3955b9739a5a61328abe2874abe5662d5b0",
+   "direction": "in",
+   "amount_zat": 300000,
+   "memo": "AQ1|paws-wishes|1ETRJT7N|#food",
+   "block_height": 4765298,
+   "confirmations": 1,
+   "seen_at": "2026-12-20T08:50:11+00:00"
+  },
+  {
+   "txid": "f1757c10b8c0dcbc7e4efa9e1c8eff6724a6343e7fce68a51410fadd9bc19884",
+   "direction": "in",
+   "amount_zat": 200000,
+   "memo": "AQ1|paws-wishes|YV480K60|#med spasibo",
+   "block_height": 4765301,
+   "confirmations": 1,
+   "seen_at": "2026-12-20T08:51:42+00:00"
+  },
+  {
+   "txid": "38fd773bce954ceaf350946c86475e62d88135118e9b75a8c224320af5832fe7",
+   "direction": "in",
+   "amount_zat": 100000,
+   "memo": "AQ1|paws-wishes|K8DSDQCS|no preference",
+   "block_height": 4765304,
+   "confirmations": 1,
+   "seen_at": "2026-12-20T08:52:27+00:00"
+  },
+  {
+   "txid": "99129151a10c8b79ce2a0bd2a5980e24f3f914995aa5e57e81db96501f1ea31b",
+   "direction": "in",
+   "amount_zat": 100000,
+   "memo": "AQ1|paws-wishes|2XA6CVKB|#med",
+   "block_height": 4765306,
+   "confirmations": 1,
+   "seen_at": "2026-12-20T08:53:27+00:00"
+  },
+  {
+   "txid": "dc279bd6355fd036ec7122a37f0d262fcd52de84710c5d2c28b252154649e19f",
+   "direction": "out",
+   "amount_zat": 310000,
+   "memo": "AQ1|paws-wishes|OUT|#med vet pharmacy: antibiotics, receipt 0412",
+   "block_height": 4765311,
+   "confirmations": 1,
+   "seen_at": "2026-12-20T08:54:45+00:00"
+  }
+ ],
+ "summary": {
+  "campaign": "paws-wishes",
+  "raised_zat": 1100000,
+  "donations": 5,
+  "donations_with_wish": 4,
+  "no_wish_zat": 100000,
+  "unknown_zat": 0,
+  "spent_zat": 310000,
+  "spent_uncategorized_zat": 0,
+  "spent_unknown_zat": 0,
+  "categories": [
+   {
+    "code": "food",
+    "title_kk": "Азық",
+    "title_ru": "Корм",
+    "title_en": "Food",
+    "wished_zat": 300000,
+    "donors": 1,
+    "share_bps": 2727,
+    "share_of_wishes_bps": 3000,
+    "spent_zat": 0,
+    "spent_share_bps": 0
+   },
+   {
+    "code": "med",
+    "title_kk": "Дәрі",
+    "title_ru": "Лекарства",
+    "title_en": "Medicine",
+    "wished_zat": 700000,
+    "donors": 3,
+    "share_bps": 6364,
+    "share_of_wishes_bps": 7000,
+    "spent_zat": 310000,
+    "spent_share_bps": 10000
+   },
+   {
+    "code": "vet",
+    "title_kk": "Емдеу",
+    "title_ru": "Лечение",
+    "title_en": "Treatment",
+    "wished_zat": 0,
+    "donors": 0,
+    "share_bps": 0,
+    "share_of_wishes_bps": 0,
+    "spent_zat": 0,
+    "spent_share_bps": 0
+   },
+   {
+    "code": "warm",
+    "title_kk": "Жылу",
+    "title_ru": "Тепло",
+    "title_en": "Heating",
+    "wished_zat": 0,
+    "donors": 0,
+    "share_bps": 0,
+    "share_of_wishes_bps": 0,
+    "spent_zat": 0,
+    "spent_share_bps": 0
+   }
+  ]
+ }
+}

@@ -289,6 +289,22 @@ tr.flash td { animation: flash 2.2s ease-out; }
   .l-out td.when { grid-column: 2; grid-row: 2; text-align: right; }
 }
 
+/* ---------------------------------------------------------------- donor wishes and actual spending */
+.wishes { margin-top: 48px; }
+.wishes > h2 { font: 600 clamp(26px, 3vw, 34px)/1.15 var(--serif); padding-bottom: 10px; border-bottom: 2px solid var(--ink); }
+.wishes .lead { margin-top: 12px; max-width: 70ch; color: var(--ink-2); font-size: 15.5px; }
+.w-cols { display: grid; gap: 22px 40px; margin-top: 18px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); }
+.w-cols h3 { font-size: 17px; margin-bottom: 4px; }
+.w-list { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 10px; }
+.w-list li { display: grid; grid-template-columns: minmax(0, 11em) 1fr; gap: 2px 12px; align-items: center; }
+.w-name { overflow-wrap: anywhere; }
+.w-bar { height: 10px; background: var(--line); border-radius: 5px; overflow: hidden; }
+.w-bar i { display: block; height: 100%; background: var(--kok); }
+.w-list.out .w-bar i { background: var(--qyzyl); }
+.w-val { grid-column: 2; font-size: 14px; color: var(--ink-2); }
+.mode-note { margin-top: 30px; max-width: 70ch; color: var(--ink-2); }
+.myvote[hidden] { display: none; }
+
 /* ---------------------------------------------------------------- donors decide */
 .gov { margin-top: 48px; }
 .gov[hidden] { display: none; }

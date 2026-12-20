@@ -111,6 +111,7 @@ class RequestIn(StrictModel):
     note: str = Field(default="", max_length=120)
     donor_code: str | None = Field(default=None, max_length=12)
     lang: Lang = "kk"
+    wish: str | None = Field(default=None, max_length=12)  # a category code of the campaign (core/wishes.py)
 
     @field_validator("note")
     @classmethod
@@ -372,7 +373,7 @@ def create_app(settings: Settings | None = None, *, run_sync_loop: bool = True, 
     def create_request(slug: str, body: RequestIn, request: Request, response: Response):
         b = write_backend(request, response)
         try:
-            req = b.payment_request(slug, body.amount_zat, body.note, body.donor_code, body.lang)
+            req = b.payment_request(slug, body.amount_zat, body.note, body.donor_code, body.lang, body.wish)
         except BackendError as e:
             fail(e)
         if req is None:

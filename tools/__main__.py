@@ -27,6 +27,7 @@
   economics  one paid report: price vs AI cost in KZT at the dated rate, margin, break-even (public books)
   resources  each Category IV resource, the question it raises and the test or live run that answers it (--run: run those tests)
   myvote    check my vote: a donor code's donations, votes, and why a vote did not count: myvote CODE --campaign SLUG
+  wishes    donor wishes next to actual spending, recomputed from the committed testnet rows (--live: the run itself)
   txids     every txid the README and docs claim, looked up on a public explorer (no key): "N of M found on chain" (--offline: format and links)
   crosscheck  audit rows vs a transaction list from your own wallet (zecd JSON or the fork's journal CSV): MATCH/MISMATCH per txid
   export    auditor pack of a campaign (ledger.csv, proposals.csv, balance_check.json, manifest.json): export <slug> --format zip; --verify <zip>
@@ -146,6 +147,8 @@ def main(argv: list[str] | None = None) -> int:
         from .crosscheck import main as run
     elif cmd == "txids":
         from .txids import main as run
+    elif cmd == "wishes":
+        from .wishes import main as run
     elif cmd == "poster":
         from .poster import main as run
     elif cmd == "i18n":

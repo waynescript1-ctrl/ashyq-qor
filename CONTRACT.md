@@ -13,6 +13,9 @@ Language: Python 3.12+. All amounts in zatoshi (int). 1 ZEC = 100_000_000 zat. N
 | spend under a proposal | `AQ1\|<slug>\|OUT\|P<proposal_id>\|<receipt text>` | out |
 | vote | `AQ1\|<slug>\|VOTE\|P<proposal_id>\|<donor_code>\|<yes\|no>\|<level>.<vote_key>` | in |
 
+- Donor wish (optional, `core/wishes.py`, docs/WISHES.md): the first word of a donation's text (after an optional
+  `[kz:XXX]` region tag) may be `#<category>`, e.g. `AQ1|<slug>|<donor_code>|#med thanks`; a spend names its
+  category the same way, `AQ1|<slug>|OUT|#med <receipt>`. The memo grammar above does not change.
 - donor_code: 8 chars Crockford base32, never linked to a person. Since the vote layer it is
   **derived from a secret vote key seed** (below), so it is still random to everyone else.
 - Parsing never raises: unknown or malformed memos are `foreign`, empty ones `empty` (`core/memo.py`).
