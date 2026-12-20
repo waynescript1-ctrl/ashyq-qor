@@ -11,7 +11,7 @@
   "main",
   "test"
  ],
- "mainnet_orders": 2,
+ "mainnet_orders": 4,
  "orders": [
   {
    "product": "report",
@@ -127,19 +127,47 @@
    "calls": 0,
    "source": "template",
    "status": "delivered"
+  },
+  {
+   "product": "report",
+   "network": "main",
+   "txids": [
+    "c9ec1c0ed871300e9a76a8de12054dd0f3b5a9bd9549ab945ef72371821de8f4"
+   ],
+   "received_zat": 100000,
+   "paid_at": "2026-12-20T16:11:32+00:00",
+   "day": "2026-12-20",
+   "ai_cost_cents": 0.4852,
+   "calls": 1,
+   "source": "model",
+   "status": "delivered"
+  },
+  {
+   "product": "report",
+   "network": "main",
+   "txids": [
+    "7d34a476ca78139e7a3810b643d7a10917b6f43fcea774baf423eccaea2f7682"
+   ],
+   "received_zat": 100000,
+   "paid_at": "2026-12-20T16:12:36+00:00",
+   "day": "2026-12-20",
+   "ai_cost_cents": 0.2887,
+   "calls": 1,
+   "source": "model",
+   "status": "delivered"
   }
  ],
  "products": {
   "report": {
-   "orders": 5,
-   "model_orders": 5,
-   "delivered": 5,
+   "orders": 7,
+   "model_orders": 7,
+   "delivered": 7,
    "template": 1,
    "reused": 0,
-   "received_zat": 500000,
-   "ai_cost_cents": 2.4734,
+   "received_zat": 700000,
+   "ai_cost_cents": 3.2473,
    "net_cents": null,
-   "breakeven_usd_per_zec": 4.95
+   "breakeven_usd_per_zec": 4.64
   },
   "brief": {
    "orders": 1,
@@ -179,15 +207,15 @@
   },
   {
    "day": "2026-12-20",
-   "orders": 1,
-   "model_orders": 0,
-   "delivered": 1,
+   "orders": 3,
+   "model_orders": 2,
+   "delivered": 3,
    "template": 1,
    "reused": 0,
-   "received_zat": 100000,
-   "ai_cost_cents": 0.0,
+   "received_zat": 300000,
+   "ai_cost_cents": 0.7739,
    "net_cents": null,
-   "breakeven_usd_per_zec": null
+   "breakeven_usd_per_zec": 2.58
   }
  ],
  "by_network": {
@@ -203,27 +231,40 @@
    "breakeven_usd_per_zec": 6.06
   },
   "main": {
-   "orders": 2,
-   "model_orders": 1,
-   "delivered": 2,
+   "orders": 4,
+   "model_orders": 3,
+   "delivered": 4,
    "template": 1,
    "reused": 0,
-   "received_zat": 200000,
-   "ai_cost_cents": 0.4466,
+   "received_zat": 400000,
+   "ai_cost_cents": 1.2205,
    "net_cents": null,
-   "breakeven_usd_per_zec": 2.23
+   "breakeven_usd_per_zec": 3.05
   }
  },
  "totals": {
-  "orders": 7,
-  "model_orders": 7,
-  "delivered": 7,
+  "orders": 9,
+  "model_orders": 9,
+  "delivered": 9,
   "template": 2,
   "reused": 0,
-  "received_zat": 700000,
-  "ai_cost_cents": 3.4785,
+  "received_zat": 900000,
+  "ai_cost_cents": 4.2524,
   "net_cents": null,
-  "breakeven_usd_per_zec": 4.97
+  "breakeven_usd_per_zec": 4.72
  },
- "record": "19 Dec 2026: the testnet book of the service (4 paid orders); two testnet orders from docs/OVERPAY.md whose book file was not kept (the ZCG review, and one report ordered again with no new payment). Mainnet, recorded by hand from the mainnet service: the first sale (block 3693463) and the second (20 Dec, block 3696446, at block time; Overpay was down, template report, 0 cents). held_cents is copied from the books; orders without a kept book have none."
+ "payback": {
+  "status": "needs_price",
+  "since": null,
+  "as_of": "2026-12-20",
+  "last_paid_at": "2026-12-20T16:12:36+00:00",
+  "revenue_main_zat": 400000,
+  "revenue_test_zat": 500000,
+  "revenue_usd": null,
+  "ai_cost_cents": 4.2524,
+  "usd_per_zec": null,
+  "rate_date": null,
+  "breakeven_usd_per_zec": 10.63
+ },
+ "record": "19 Dec 2026: the testnet book of the service (4 paid orders); two testnet orders from docs/OVERPAY.md whose book file was not kept (the ZCG review, and one report ordered again with no new payment). Mainnet, recorded by hand from the mainnet service at block time: sales 1 to 4 (blocks 3693463, 3696446, 3697228, 3697231; sale 2 a template report during the Overpay outage, 0 cents). held_cents is copied from the books; orders without a kept book have none."
 }

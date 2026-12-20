@@ -228,7 +228,7 @@ SCENARIOS: list[Scenario] = [
          "tests/test_overpay_fallback.py::test_every_model_rejected_keeps_the_template_with_an_honest_note",
          f"{SC}::test_paid_report_unpaid_waits_and_orders_nothing",
          "tests/test_overpay_status.py::test_transport_error_keeps_only_the_type",
-         "tests/test_overpay_status.py::test_committed_status_is_a_real_rejected_probe"],
+         "tests/test_overpay_status.py::test_committed_status_is_a_real_probe"],
         live="python -m tools overpay-status"),
 ]
 

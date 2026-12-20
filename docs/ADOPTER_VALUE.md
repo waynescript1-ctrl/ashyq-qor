@@ -19,7 +19,7 @@ given. Steps are in [INTEGRATE.md](INTEGRATE.md); the architecture is in [ARCHIT
   earlier orders read back from Overpay; [OVERPAY.md](OVERPAY.md#what-was-tested-and-what-it-cost)).
 - Revenue per report: 0.001 ZEC. At P US dollars per ZEC that is P / 10 cents: at $40 per ZEC, 4 cents;
   at $400, 40 cents.
-- Margin per report = 0.1 × P − 0.85 cents at the worst measured order (`python -m tools economics`: 0.50 cents
+- Margin per report = 0.1 × P − 0.85 cents at the worst measured order (`python -m tools economics`: 0.47 cents
   on average, 0.85 at most). It is positive whenever ZEC is above $8.53.
 - Spending is capped: `PAID_REPORTS_DAILY_CAP_CENTS` stops new AI orders for the day; on mainnet the
   service refuses to start without a cap.

@@ -206,6 +206,9 @@ MAINNET_SALES = (
     {"txid": "5161a2d699a5d9675fe9c0009a7040bcb2d60164bd5b2909ca93032aa58e7a2a", "block": 3693463, "delivered_s": 15},
     # 20 Dec 2026: Overpay answered upstream_unavailable all day; the checked template report went out, 0 cents of AI
     {"txid": "1bbac18f95c936e0869995f0db4c66aac55b49c9471c527e8c60e5ee1ccf9620", "block": 3696446, "delivered_s": None},
+    # 20 Dec 2026, Overpay up again: model text; delivered 53 s and 44 s after the block time
+    {"txid": "c9ec1c0ed871300e9a76a8de12054dd0f3b5a9bd9549ab945ef72371821de8f4", "block": 3697228, "delivered_s": 53},
+    {"txid": "7d34a476ca78139e7a3810b643d7a10917b6f43fcea774baf423eccaea2f7682", "block": 3697231, "delivered_s": 44},
 )
 FIRST_SALE = MAINNET_SALES[0]
 _TX_PREFIX = re.compile(r"\b([0-9a-f]{12,64})(?:\.\.\.|\b)")

@@ -174,4 +174,4 @@ A paid order still gets its report: on `upstream_unavailable` the next model is 
 - Run: `python -m tools paidreport demo`
 - Just this question: `python -m tools scenarios overpay-down`
 - Live (network): `python -m tools overpay-status`
-- Tests: `tests/test_overpay_fallback.py::test_upstream_unavailable_moves_to_the_next_model`, `tests/test_overpay_fallback.py::test_every_model_rejected_keeps_the_template_with_an_honest_note`, `tests/test_security_claims.py::test_paid_report_unpaid_waits_and_orders_nothing`, `tests/test_overpay_status.py::test_transport_error_keeps_only_the_type`, `tests/test_overpay_status.py::test_committed_status_is_a_real_rejected_probe`
+- Tests: `tests/test_overpay_fallback.py::test_upstream_unavailable_moves_to_the_next_model`, `tests/test_overpay_fallback.py::test_every_model_rejected_keeps_the_template_with_an_honest_note`, `tests/test_security_claims.py::test_paid_report_unpaid_waits_and_orders_nothing`, `tests/test_overpay_status.py::test_transport_error_keeps_only_the_type`, `tests/test_overpay_status.py::test_committed_status_is_a_real_probe`

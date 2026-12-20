@@ -213,8 +213,9 @@ then "self-funding since <time>" (the order from which revenue has covered the A
 mainnet ZEC came in but no dated price is stored, the ZEC price above which it pays for its AI; and the day of
 the books with the last recorded payment time. No price is guessed: a price is used only from the record's
 `usd_per_zec` (or `INFERENCE_USD_PER_ZEC` on a live server) or from a dated price file (`USD_RATE_FILE` in `tools/paidreport.py`) with the day
-it was read; none is committed, so the committed record says: 0.002 ZEC against 3.4785 cents, it covers its AI
-above $17.39 per ZEC.
+it was read; none is committed, so the committed record says: 0.004 ZEC against 4.2524 cents, it covers its AI
+above $10.63 per ZEC. That is a running total (all mainnet ZEC so far against all AI so far, testnet orders
+included), not the per-report break-even below.
 
 ## Public books (`#/books`)
 
@@ -223,7 +224,7 @@ product (campaign report RPT, pre-vote brief BRF, ZCG review), per UTC day and p
 received, AI cost in US cents as charged by Overpay, template fallbacks, net, the daily AI spending cap, and
 each payment txid linked to the public explorer, with the network on every row; testnet and mainnet are
 counted apart. It says first that testnet coins have no value (net in money = minus the AI cost) and what
-the mainnet service has sold so far: one report (below).
+the mainnet service has sold so far: four reports (below).
 
     python -m tools paidreport books --json --public --daily-cap-cents 50   # the same data from any book
 
@@ -231,9 +232,9 @@ The export keeps only product, network, txids, amount, payment time, day, AI cos
 and status: no nonce, campaign, language, text, order id or key. The committed record is
 [runs/paid-report-books.public.json](runs/paid-report-books.public.json): the live testnet book of 19 Dec 2026
 (4 paid orders), the two testnet orders above whose book file was not kept (the ZCG review, and the report
-ordered again by mistake with no new payment) and the first mainnet sale, the last three added with `--also`.
-Testnet: 5 paid orders, 0.005 TAZ, 6 model orders, 3.0319 cents of AI, 1 template fallback. Mainnet: 1 paid
-order, 0.001 ZEC, 0.4466 cents of AI. `python -m tools snapshot` freezes it into the static page, together
+ordered again by mistake with no new payment) and the four mainnet sales, added with `--also`.
+Testnet: 5 paid orders, 0.005 TAZ, 6 model orders, 3.0319 cents of AI, 1 template fallback. Mainnet: 4 paid
+orders, 0.004 ZEC, 3 model orders, 1.2205 cents of AI, 1 template report. `python -m tools snapshot` freezes it into the static page, together
 with the recorded paid reports for `#/ai` (read-only, txids, no buyer code; the full text where
 [runs/paid-report-live.reports.txt](runs/paid-report-live.reports.txt) has it); `tests/test_books_page.py`
 checks the export, the record against this file, both pages in kk/ru/en and hostile strings.
@@ -243,7 +244,8 @@ checks the export, the record against this file, both pages in kk/ru/en and host
 **Break-even.** One number, from the formula in [ADOPTER_VALUE.md](ADOPTER_VALUE.md): margin per report =
 0.1 × P − cost in cents, at P US dollars per ZEC. With the worst measured order (0.85 cents, `python -m tools economics`) it is
 positive above **$8.53 per ZEC**. Other products cost more per order: the ZCG review (0.8139 cents) breaks even
-above $8.14. The page also shows the break-even of the recorded orders taken together.
+above $8.14. The page also shows a third, different quantity: the break-even of all recorded orders taken together,
+testnet coins counted as if they were ZEC (an average over the orders, `totals` in the export).
 
 **First mainnet sale, 19 Dec 2026.** The receive-only mainnet service sold a campaign report (RPT, ru;
 it describes the testnet fund baspana-almaty, as the report says in its first line): 0.001 ZEC paid in txid
@@ -265,7 +267,7 @@ after its block time, AI cost 0.4852 cents; txid 7d34a476ca78139e7a3810b643d7a10
 (`model via overpay` in the service log), not the template. Mainnet books after four sales: 0.004 ZEC received,
 1.2205 cents of AI, 3 of 4 reports written by a model ([MAINNET.md](MAINNET.md#the-books-after-4-sales)); at
 672.9 USD per ZEC (CoinGecko, 20 Dec 2026) that is about 269 cents in against 1.22 cents of AI, about 220×.
-Sales 3 and 4 are not yet in the committed public books export above.
+Sales 3 and 4 are in the committed public books export above.
 
 ## Live run (needs the wallets running)
 
@@ -294,7 +296,7 @@ testnet TAZ has no price, the rate values it as if it were ZEC.
 
 Measured: one campaign report costs 0.28 to 0.56 US cents of inference (gpt-5-mini, about 2,000 tokens,
 most of them reasoning): at 0.001 ZEC per report the service pays for its own inference at any ZEC price
-above $8.53 (the break-even above, the worst order; 0.50 cents on average per `python -m tools economics`). The charge is read from `captured_cents` as a decimal (it used to be truncated to 0);
+above $8.53 (the break-even above, the worst order; 0.47 cents on average per `python -m tools economics`). The charge is read from `captured_cents` as a decimal (it used to be truncated to 0);
 `python -m tools explain --cost --from-overpay` shows the account's own figures next to the local counter.
 
 ## Retry

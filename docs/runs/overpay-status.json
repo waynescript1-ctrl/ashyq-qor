@@ -1,62 +1,35 @@
 {
- "probed_at": "2026-12-20T10:22:17Z",
+ "probed_at": "2026-12-20T17:15:29Z",
  "service": "Overpay AI Inference",
  "listing_id": "7d695e95-6c9c-5a26-a685-57fec7f8bfad",
  "backend": "overpay",
  "command": "python -m tools overpay-status",
  "prompt": "fixed instruction + one public demo sentence (tools/overpay_status.py PROBE_TEXT)",
- "outcome": "rejected",
- "model": null,
- "answer": "Overpay rejected: upstream_unavailable on 5 models, 0 cents charged",
+ "outcome": "delivered",
+ "model": "openai/gpt-5-mini",
+ "answer": "Campaign: Food for an animal shelter in Almaty. We received 1.25 ZEC (raised) from 4 (donations). Proposal P1 was «approved». You can check it yourself: python -m core.audit verify.",
  "models_tried": [
-  "openai/gpt-5-mini",
-  "anthropic/claude-haiku-4.5",
-  "deepseek/deepseek-chat",
-  "meta-llama/llama-3.3-70b-instruct",
-  "mistralai/mistral-large-2512"
+  "openai/gpt-5-mini"
  ],
  "attempts": [
   {
    "model": "openai/gpt-5-mini",
-   "outcome": "rejected",
-   "reason_code": "upstream_unavailable",
-   "order_id": "eabc6c16-85bf-4f8c-adc3-f263c8044cd3",
-   "charged_cents": 0
-  },
-  {
-   "model": "anthropic/claude-haiku-4.5",
-   "outcome": "rejected",
-   "reason_code": "upstream_unavailable",
-   "order_id": "d1edff8b-65c1-4451-9bfe-52eb0601443e",
-   "charged_cents": 0
-  },
-  {
-   "model": "deepseek/deepseek-chat",
-   "outcome": "rejected",
-   "reason_code": "upstream_unavailable",
-   "order_id": "6e311fea-ec1f-4a32-90ae-e69d210238f4",
-   "charged_cents": 0
-  },
-  {
-   "model": "meta-llama/llama-3.3-70b-instruct",
-   "outcome": "rejected",
-   "reason_code": "upstream_unavailable",
-   "order_id": "bac6a9fb-546f-4ba0-86df-f367c8f7ea0c",
-   "charged_cents": 0
-  },
-  {
-   "model": "mistralai/mistral-large-2512",
-   "outcome": "rejected",
-   "reason_code": "upstream_unavailable",
-   "order_id": "24c8fddc-a574-4023-881e-ed9c30a5c89d",
-   "charged_cents": 0
+   "outcome": "delivered",
+   "reason_code": null,
+   "order_id": "94c1389a-6bfd-4fd4-aeff-4d8af10fec94",
+   "charged_cents": 0.5176
   }
  ],
- "reason_codes": [
-  "upstream_unavailable"
- ],
- "charged_cents": 0.0,
+ "reason_codes": [],
+ "charged_cents": 0.5176,
  "history": [
+  {
+   "probed_at": "2026-12-20T17:15:29Z",
+   "outcome": "delivered",
+   "model": "openai/gpt-5-mini",
+   "reason_codes": [],
+   "charged_cents": 0.5176
+  },
   {
    "probed_at": "2026-12-20T10:22:17Z",
    "outcome": "rejected",

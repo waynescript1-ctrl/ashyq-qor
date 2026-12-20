@@ -25,6 +25,8 @@ needs_node = pytest.mark.skipif(NODE is None, reason="node is not installed")
 EVIL = "<img src=x onerror=alert(1)><svg onload=alert(1)> onmouseover='alert(1)' onmouseover=\"alert(1)\""
 SALE = "5161a2d699a5d9675fe9c0009a7040bcb2d60164bd5b2909ca93032aa58e7a2a"
 SALE2 = "1bbac18f95c936e0869995f0db4c66aac55b49c9471c527e8c60e5ee1ccf9620"
+SALE3 = "c9ec1c0ed871300e9a76a8de12054dd0f3b5a9bd9549ab945ef72371821de8f4"
+SALE4 = "7d34a476ca78139e7a3810b643d7a10917b6f43fcea774baf423eccaea2f7682"
 
 
 @lru_cache(maxsize=1)
@@ -82,15 +84,18 @@ def test_first_sale_comes_from_the_books():
     assert S.path_page({"orders": []})["first_sale"] is None
 
 
-def test_both_mainnet_sales_come_from_the_books():
+def test_all_mainnet_sales_come_from_the_books():
     sales = page_data()["mainnet_sales"]
-    assert [x["txid"] for x in sales] == [SALE, SALE2]
+    assert [x["txid"] for x in sales] == [SALE, SALE2, SALE3, SALE4]
     second = sales[1]
     assert second["block"] == 3696446 and second["network"] == "main" and second["received_zat"] == 100_000
     assert second["ai_cost_cents"] == 0 and second["source"] == "template" and second["status"] == "delivered"
     assert second["paid_at"].startswith("2026-12-20") and second["delivered_s"] is None
+    third, fourth = sales[2], sales[3]
+    assert (third["block"], third["delivered_s"], third["ai_cost_cents"], third["source"]) == (3697228, 53, 0.4852, "model")
+    assert (fourth["block"], fourth["delivered_s"], fourth["ai_cost_cents"], fourth["source"]) == (3697231, 44, 0.2887, "model")
     # a sale the books do not record is not shown; nothing else of the book (codes, campaigns) is copied
-    only_first = {"orders": [o for o in load_public()["orders"] if SALE2 not in o["txids"]]}
+    only_first = {"orders": [o for o in load_public()["orders"] if o["network"] != "main" or SALE in o["txids"]]}
     assert [x["txid"] for x in S.mainnet_sales(only_first)] == [SALE]
     assert S.mainnet_sales({"orders": [{"network": "test", "txids": [SALE2]}, "junk"]}) == []
     keys = {k for x in sales for k in x}
@@ -111,7 +116,7 @@ def test_evidence_line_parsing():
 def test_path_page_in_english(tmp_path):
     page = _render(tmp_path, {"/api/meta": {"network": "testnet"}, "/api/path": page_data()})
     assert "The path of one donation" in page and "One donation to a village school" in page
-    assert "Accountable privacy" in page and "Mainnet sales" in page and "has sold 2 reports for real ZEC" in page
+    assert "Accountable privacy" in page and "Mainnet sales" in page and "has sold 4 reports for real ZEC" in page
     assert f'href="https://cipherscan.app/tx/{SALE}"' in page and "block 3693463" in page
     assert f'href="https://cipherscan.app/tx/{SALE2}"' in page and "block 3696446" in page
     assert "the second sale: Overpay was down all day" in page and "AI cost 0 US cents" in page

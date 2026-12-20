@@ -104,12 +104,16 @@ def test_write_refuses_a_key_in_the_file(tmp_path):
     assert not (tmp_path / "s.json").exists()
 
 
-def test_committed_status_is_a_real_rejected_probe():
+def test_committed_status_is_a_real_probe():
+    """The last probe (20 Dec 2026, 17:15 UTC) delivered; the two before it are the outage, kept in the history."""
     d = json.loads(S.OUT.read_text(encoding="utf-8"))
     assert d["service"] == "Overpay AI Inference" and d["probed_at"].startswith("2026-12-20")
-    assert d["outcome"] == "rejected" and d["charged_cents"] == 0
-    assert d["reason_codes"] == ["upstream_unavailable"] and len(d["attempts"]) == len(inf.OVERPAY_MODELS)
+    assert d["outcome"] == "delivered" and d["model"] == inf.OVERPAY_MODELS[0] and d["charged_cents"] == 0.5176
+    assert d["reason_codes"] == [] and len(d["attempts"]) == 1
     assert all(len(a["order_id"]) >= 8 for a in d["attempts"])
+    earlier = d["history"][1:]
+    assert earlier and all(h["outcome"] == "rejected" and h["reason_codes"] == ["upstream_unavailable"]
+                           and h["charged_cents"] == 0 for h in earlier)
 
 
 def test_api_serves_only_the_listed_fields(tmp_path):
@@ -134,7 +138,7 @@ def test_api_route_and_snapshot(tmp_path):
     with TestClient(create_app(Settings(db_path=":memory:", chain="mock", rate_limit=False), run_sync_loop=False,
                                paid_env={})) as c:
         r = c.get("/api/overpay-status")
-    assert r.status_code == 200 and r.json()["outcome"] == "rejected"
+    assert r.status_code == 200 and r.json()["outcome"] == "delivered"
     data = snapshot.build(tmp_path / "s", "replay")
     assert json.loads(data["/api/overpay-status"]["body"]) == r.json()
 
@@ -158,5 +162,5 @@ def test_page_shows_the_last_probe(tmp_path, lang, head):
                          capture_output=True, text=True, encoding="utf-8", timeout=60)
     assert out.returncode == 0, out.stderr
     html = "\n".join(json.loads(out.stdout)["html"])
-    assert head in html and "upstream_unavailable" in html and "python -m tools overpay-status" in html
+    assert head in html and "python -m tools overpay-status" in html
     assert EVIL not in html and "&lt;img" in html

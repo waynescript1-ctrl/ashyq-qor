@@ -33,7 +33,7 @@ def test_committed_numbers_follow_from_the_books_and_the_dated_rate(capsys):
     assert rate["date"] == "2026-12-20" and rate["kzt_per_zec"] == 313296 and rate["usd_per_zec"] == 672.9
     assert E.main(["--json"]) == 0
     d = json.loads(capsys.readouterr().out)
-    assert d["unit"]["price_kzt"] == 313.3 and d["unit"]["model_orders"] == 7
+    assert d["unit"]["price_kzt"] == 313.3 and d["unit"]["model_orders"] == 9
     assert d["unit"]["ai_max_cents"] == 0.8533 and d["break_even_reports"] == {"5000.0": 17, "20000.0": 65}
     run = (E.ROOT / "docs" / "runs" / "unit-economics-2026-12-20.txt").read_text(encoding="utf-8")
     assert "313.3 KZT" in run and "needs 17 reports a month" in run and "no outside demand is assumed" in run

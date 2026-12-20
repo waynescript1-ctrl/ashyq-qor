@@ -63,8 +63,8 @@ def test_committed_record_says_it_needs_a_price():
     """No dated ZEC price is in the repository, so the line does not guess one."""
     assert P.dated_usd_rate() is None
     p = P.load_public()["payback"]
-    assert p["status"] == "needs_price" and p["revenue_main_zat"] == 200_000 and p["ai_cost_cents"] == 3.4785
-    assert p["as_of"] == "2026-12-20" and p["last_paid_at"] == "2026-12-20T11:00:19+00:00"
+    assert p["status"] == "needs_price" and p["revenue_main_zat"] == 400_000 and p["ai_cost_cents"] == 4.2524
+    assert p["as_of"] == "2026-12-20" and p["last_paid_at"] == "2026-12-20T16:12:36+00:00"
 
 
 def test_dated_rate_file_is_used_only_with_its_day(tmp_path):
@@ -118,11 +118,11 @@ SINCE = P.payback([row("main", 100_000, 0.4, "2026-12-19T14:19:00+00:00")], usd_
 
 @needs_node
 @pytest.mark.parametrize("lang,words", [
-    ("en", ["Paid AI service: received 0.002 ZEC + 0.005 TAZ on testnet (no market value); paid 3.4785 US cents", "Self-funding: not known without a dated ZEC price",
-            "above $17.39", "As of the books of 2026-12-20.", "Last recorded payment: 2026-12-20 11:00 UTC.",
+    ("en", ["Paid AI service: received 0.004 ZEC + 0.005 TAZ on testnet (no market value); paid 4.2524 US cents", "Self-funding: not known without a dated ZEC price",
+            "above $10.63", "As of the books of 2026-12-20.", "Last recorded payment: 2026-12-20 16:12 UTC.",
             "+ 0.005 TAZ on testnet (no market value)"]),
-    ("ru", ["Платный ИИ-сервис: получено 0,002 ZEC", "неизвестно без цены ZEC с датой", "По учёту на 2026-12-20."]),
-    ("kk", ["Ақылы ЖИ қызметі: түскені 0,002 ZEC", "күні көрсетілген ZEC бағасынсыз белгісіз", "2026-12-20 күнгі есеп бойынша."])])
+    ("ru", ["Платный ИИ-сервис: получено 0,004 ZEC", "неизвестно без цены ZEC с датой", "По учёту на 2026-12-20."]),
+    ("kk", ["Ақылы ЖИ қызметі: түскені 0,004 ZEC", "күні көрсетілген ZEC бағасынсыз белгісіз", "2026-12-20 күнгі есеп бойынша."])])
 def test_front_page_shows_the_payback_line(tmp_path, lang, words):
     page = _render(tmp_path, HOME | {"/api/paid-reports/payback": P.load_public()["payback"]}, lang)
     for w in words:
