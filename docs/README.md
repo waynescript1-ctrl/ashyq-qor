@@ -34,6 +34,8 @@ Start with the [project README](../README.md). Everything below is reference.
 | [TRUST.md](TRUST.md) | see what the network enforces, what you trust the operator for, and what publishing a viewing key costs |
 | [PRIOR_ART.md](PRIOR_ART.md) | compare with ECC's viewing-key blog, zecdonations, Monero General Fund and others; projects of the same week, row by row |
 | [WHO_IT_IS_FOR.md](WHO_IT_IS_FOR.md) | real organisations in Kazakhstan this format fits, with sources (examples, not partners) |
+| [FEEDBACK.md](FEEDBACK.md) | what about 40 working funds in Kazakhstan answered on 20 Dec 2026 (none wants ZEC), our reading of the law, and what we changed |
+| [ROADMAP.md](ROADMAP.md) | four stages: now, tenge with a Zcash seal for funds, the regulated path for ZEC, what the Zcash ecosystem gets; metrics and risks |
 | [DATA.md](DATA.md) | see what is stored where, for how long, and how to delete it |
 | [ECOSYSTEM_FINDINGS.md](ECOSYSTEM_FINDINGS.md) | read what we hit while building on Zcash (10 findings with evidence) |
 | [UNSTOPPABLE_FIXES.md](UNSTOPPABLE_FIXES.md) | see the Unstoppable Wallet ZIP-321 fixes with before and after screenshots; two are open upstream as [#10080](https://github.com/horizontalsystems/unstoppable-wallet-android/pull/10080) and [#10081](https://github.com/horizontalsystems/unstoppable-wallet-android/pull/10081) |

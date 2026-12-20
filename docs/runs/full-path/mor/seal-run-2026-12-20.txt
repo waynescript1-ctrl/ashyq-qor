@@ -1,0 +1,81 @@
+Step 5 of Ashyq Qor's five-project path: Mor seals the spend record of the P41 payout, live on Zcash testnet
+date: 2026-12-20 08:42-08:55 UTC
+wallet: Mor's published sealer wallet (morseal, zecd 0.11.0-rc1 on 127.0.0.1:18292, tools/zecd_wallet.py up/down),
+        viewing key proof/sealer.ufvk.txt (fingerprint cd34007cf666d89c); started for this run, stopped afterwards
+Testnet only; no mainnet node, wallet or endpoint was used. No key, seed or password is printed below. The salt
+of the record is in its receipt (examples/ashyq-qor-full-path/payout-P41.txt.spend.json.mor.json), published on
+purpose so anyone can re-check.
+
+The payout: proposal P41 of campaign bir-jol paid 30000 zat in
+c7ba0744048d684483cb2d23066e6fa74bab0b5a326dccda74560d51f5397f4d (block 4765159), FROST 2 of 3. Its payout report
+examples/ashyq-qor-full-path/payout-P41.txt is a copy of Ashyq Qor's docs/runs/full-path/mor/spends/payout-P41.txt
+(sha256 09ef5844fbae0c7c4ea3725a100f6e9eefaceabfdc32abdbcbcd064c4ee6b4a2).
+
+== 1. The record: the same bytes the fund prepared with --dry-run ==
+
+$ python -m mor grant-spend examples/ashyq-qor-full-path/payout-P41.txt --grant ashyq-qor/bir-jol --milestone P41 --line P41 --amount 0.0003 --currency ZEC --date 2026-12-20 --description "P41 payout, FROST 2 of 3" --paid-txid c7ba0744048d684483cb2d23066e6fa74bab0b5a326dccda74560d51f5397f4d --paid-zat 30000 --chain zecd --rpc http://127.0.0.1:18292/ --dry-run      # 08:43 UTC
+spend record: examples\ashyq-qor-full-path\payout-P41.txt.spend.json  (0.0003 ZEC on 'P41', receipt sha256 09ef5844fbae0c7c...)
+(dry run: nothing sent)
+$ cmp examples/ashyq-qor-full-path/payout-P41.txt.spend.json ../ashyq-qor/docs/runs/full-path/mor/spends/payout-P41.txt.spend.json
+(no output: identical, 491 bytes)
+
+== 2. The seal ==
+
+$ python -m mor grant-spend examples/ashyq-qor-full-path/payout-P41.txt --grant ashyq-qor/bir-jol --milestone P41 --line P41 --amount 0.0003 --currency ZEC --date 2026-12-20 --description "P41 payout, FROST 2 of 3" --paid-txid c7ba0744048d684483cb2d23066e6fa74bab0b5a326dccda74560d51f5397f4d --paid-zat 30000 --chain zecd --rpc http://127.0.0.1:18292/      # 08:44:16 UTC
+spend record: examples\ashyq-qor-full-path\payout-P41.txt.spend.json  (0.0003 ZEC on 'P41', receipt sha256 09ef5844fbae0c7c...)
+file:  payout-P41.txt.spend.json (491 bytes)
+commitment: e9b3c84705545748fa3b853c4066634a9b7b312530a2cc4b864d3f812feab46e  (salted)
+memo:  MOR1|e9b3c84705545748fa3b853c4066634a9b7b312530a2cc4b864d3f812feab46e|S
+txid:  a3f146160f7f26bdddcce2b97b91dddb087b49d298d50e42f796e15a9b3f66fb  (chain: zecd, network: test)
+receipt: examples\ashyq-qor-full-path\payout-P41.txt.spend.json.mor.json
+-> mined in block 4765291 (08:44:19 UTC)
+The record was rewritten with the same bytes (cmp against the fund's file again: identical).
+
+$ python -m mor export --ufvk-file proof/sealer.ufvk.txt -o proof/seals-all.testnet.json --chain zecd --rpc http://127.0.0.1:18292/      # 08:45:58 UTC
+20 seal(s) -> proof/seals-all.testnet.json
+(seals 1 to 19 unchanged apart from their confirmation counts; seal 20 is MOR1|e9b3c847…|S in tx a3f14616…66fb)
+$ python tools/live_seals.py
+wrote functions/_lib/seals.js: 20 seals
+
+== 3. Checks ==
+
+$ python -m mor verify examples/ashyq-qor-full-path/payout-P41.txt.spend.json --receipt examples/ashyq-qor-full-path/payout-P41.txt.spend.json.mor.json --ufvk-file proof/sealer.ufvk.txt --chain zecd --rpc http://127.0.0.1:18292/      # 08:54:12 UTC
+SEALED  commitment e9b3c84705545748fa3b853c4066634a9b7b312530a2cc4b864d3f812feab46e
+        existed no later than block 4765291 (2026-12-20T08:44:19+00:00 UTC), tx a3f146160f7f26bdddcce2b97b91dddb087b49d298d50e42f796e15a9b3f66fb
+        17 confirmation(s); file is byte-for-byte unchanged since then
+VERSION 1  this document is version 1 of its seal chain
+Note: a seal proves existence and integrity at a time, not truth, authorship or ownership.
+exit 0
+
+$ python -m mor check-explorer      # 08:54:13 UTC
+explorer: https://api.testnet.cipherscan.app (Zcash testnet); read-only: no wallet, no key, no node
+  #  transaction        block   conf  result seal list                                          detail
+------------------------------------------------------------------------------------------------------
+  1  dacf40f5…73b4    4762100   3209  PASS   proof/seals-all.testnet.json                       block 00000d99a9ba... lists it; final
+  2  975cd7e7…c080    4762217   3092  PASS   proof/seals-all.testnet.json                       block 00000d28838a... lists it; final
+  3  85baacf9…f89d    4762782   2527  PASS   proof/seals-all.testnet.json                       block 00001b3dd4c2... lists it; final
+  4  664ba365…4bc7    4763093   2216  PASS   proof/seals-all.testnet.json                       block 0000056ece56... lists it; final
+  5  f3fc8270…6eb3    4763167   2142  PASS   proof/seals-all.testnet.json                       block 0000254ae62b... lists it; final
+  6  66a988ce…ac5a    4763700   1609  PASS   proof/seals-all.testnet.json                       block 000020e443c5... lists it; final
+  7  2d0509e8…eae0    4763705   1604  PASS   proof/seals-all.testnet.json                       block 00000128ccb3... lists it; final
+  8  dbec1b5f…e41f    4763711   1598  PASS   proof/seals-all.testnet.json                       block 00000ee3fb35... lists it; final
+  9  e587969e…37d6    4764896    414  PASS   proof/seals-all.testnet.json                       block 000014766d85... lists it; final
+ 10  cf6e4d3a…1741    4764901    409  PASS   proof/seals-all.testnet.json                       block 00005aa791b2... lists it; final
+ 11  8d446516…e4d3    4764905    405  PASS   proof/seals-all.testnet.json                       block 0000153570e4... lists it; final
+ 12  be4a972d…8e47    4764913    397  PASS   proof/seals-all.testnet.json                       block 00000b306593... lists it; final
+ 13  2cf69ea2…4560    4765020    290  PASS   proof/seals-all.testnet.json                       block 000043fc74f2... lists it; final
+ 14  f0561dd1…d5c6    4765026    284  PASS   proof/seals-all.testnet.json                       block 00003588a8cd... lists it; final
+ 15  43005c79…0542    4765057    253  PASS   proof/seals-all.testnet.json                       block 00000d235d39... lists it; final
+ 16  6f282524…1f73    4765059    251  PASS   proof/seals-all.testnet.json                       block 0000587f8248... lists it; final
+ 17  863bb0a7…4628    4765062    248  PASS   proof/seals-all.testnet.json                       block 00000b75837b... lists it; final
+ 18  19fa2026…4e62    4765069    241  PASS   proof/seals-all.testnet.json                       block 0000188118db... lists it; final
+ 19  4165d1eb…5e23    4765122    188  PASS   proof/seals-all.testnet.json                       block 00000d89048e... lists it; final
+ 20  a3f14616…66fb    4765291     19  PASS   proof/seals-all.testnet.json                       block 000015c1ba35... lists it; final
+20 of 20 PASS
+What this proves: the transaction exists and is mined at that height. What it cannot prove: what its memo
+says (encrypted; read it with the sealer's viewing key: mor verify --ufvk-file KEY --chain zecd).
+The explorer sees your IP address and the transaction ids asked about.
+exit 0
+
+$ python tools/zecd_wallet.py down --name morseal --port 18292
+morseal: stopped

@@ -5,7 +5,7 @@ Full path: one testnet donor through five projects, each step checked offline
 2  donation  Ashyq Qor                  0bc3cfdcfbf19ff1c8f231c36b010aa3a69a21c71e839ab46499da1da4cedd5b PASS
 3  vote      Ashyq Qor                  c35d1f5d840188f95ef79061888cddf733e0ca2201b6d1844b61735e814e715f PASS
 4  payout    Ashyq Qor + FROST 2 of 3   c7ba0744048d684483cb2d23066e6fa74bab0b5a326dccda74560d51f5397f4d PASS
-5  seal      Mor                        -                                                                NOT CHECKED
+5  seal      Mor                        a3f146160f7f26bdddcce2b97b91dddb087b49d298d50e42f796e15a9b3f66fb PASS
 6  report    Overpay                    -                                                                FAIL
 7  cashier   Unstoppable Wallet KZ      -                                                                NOT CHECKED
 8  name      Zingo x ZNS                -                                                                NOT CHECKED
@@ -28,8 +28,16 @@ Full path: one testnet donor through five projects, each step checked offline
     PASS FROST:16c9993f151c9e8f signed by 2 of 3 treasurers (2, 3): RedPallas signature valid under the group key 1fe63e36452a8329... for exactly P41, 30000 zat + fee 10000 to «Кітап» дүкені
     PASS paid at block 4765159, after the deadline 4765144 + 10 blocks of finality
          the on-chain spend is signed by the fund's one wallet key; FROST gates it in the software (docs/FROST.md)
-5 seal (Mor): NOT CHECKED
-         not sealed: Mor's sealer wallet (morseal, RPC 18292) was stopped at 07:39 UTC by another process and was not restarted by this run; the spend record is prepared (mor grant-spend --dry-run), not sealed
+5 seal (Mor): PASS
+    PASS spend record spends/payout-P41.txt.spend.json names the payout report by its sha256
+    PASS the spend record and the report name the payout tx c7ba0744048d6844..., 30000 zat paid (40000 zat out of the fund's wallet in the export, fee included)
+    PASS commitment sha256(salt || record) = e9b3c84705545748..., memo MOR1|e9b3c8470554...|S, tx a3f146160f7f26bd...
+    PASS the sealer wallet's seal list (spend-seals.testnet.json, exported with its viewing key) has tx a3f146160f7f26bd... with this memo at block 4765291, after the payout (block 4765159)
+    PASS a public explorer listed tx a3f14616…66fb in block 4765291 (python -m mor check-explorer, saved in seal-run-2026-12-20.txt)
+    PASS the grant report report.json lists the record
+    PASS Mor's own code (mor.hashing.commit_file + mor.verify.find over the seal list, offline): SEALED e9b3c84705545748fa3b853c4066634a9b7b312530a2cc4b864d3f812feab46e a3f146160f7f26bdddcce2b97b91dddb087b49d298d50e42f796e15a9b3f66fb 4765291
+         note: python -m mor grant-check says MISMATCH: spends/payout-P41.txt.spend.json: payment named without a zreceipt to show it; the payment itself is checked in step 4
+         a seal shows the record existed unchanged by its block, not that the invoice is genuine
 6 report (Overpay): FAIL
     FAIL Overpay AI Inference, probed 2026-12-20T07:46:54Z: rejected (upstream_unavailable on 5 models, 0 cents charged) (docs/runs/full-path/overpay-status.json)
          the donor report did not come back through Overpay; nothing was faked in its place
@@ -42,4 +50,4 @@ Full path: one testnet donor through five projects, each step checked offline
          repository waynescript1-ctrl/zingo-zns-profile, branch pc/name-register: docs/NAME_REGISTRATION.md
          checked on a device: no
 
-FULL PATH FAIL: 4 PASS, 1 FAIL, 3 NOT CHECKED; 3 testnet transactions
+FULL PATH FAIL: 5 PASS, 1 FAIL, 2 NOT CHECKED; 4 testnet transactions

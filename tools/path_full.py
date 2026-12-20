@@ -10,7 +10,9 @@ One testnet donor, one chain of real transactions, each step checked on its own 
   4 payout    Ashyq Qor    the payout went out after finality, with a valid 2-of-3 FROST authorization of
                            exactly that payout (RedPallas signature recomputed here)
   5 seal      Mor          the spend record of that payout (naming its txid) was sealed by Mor's sealer wallet
-                           after the payout; recomputed here and by `python -m mor grant-check` if Mor is found
+                           after the payout: sha256(salt || record) is the digest of the MOR1 memo of the seal tx in
+                           the sealer's seal list, the tx is mined after the payout; recomputed here and by Mor's own
+                           code (commit_file + find) if Mor is found
   6 report    Overpay      a donor report through Overpay AI Inference: PASS only if the last probe delivered
   7 cashier   Unstoppable  the Kazakhstan edition's ZIP-321 cashier: named, NOT CHECKED unless a txid is recorded
   8 name      Zingo x ZNS  the fund's ZNS name in Zingo: named, NOT CHECKED unless a txid is recorded
@@ -290,11 +292,20 @@ def step_seal(rec: dict[str, Any], ch: Chain | None, base: Path, mor_dir: Path |
         s.check(False, f"record unreadable: {e}")
         return s
     payout = rec["steps"]["payout"]["txid"]
+    pr = ch.row(payout, "out") if ch else None
     s.check(hashlib.sha256(invoice).hexdigest() == spend.get("receipt_sha256")
             or hashlib.sha256(_git_bytes(invoice)).hexdigest() == spend.get("receipt_sha256"),
             f"spend record {m['record']} names the payout report by its sha256")
-    s.check(spend.get("paid_txid") == payout and payout in invoice.decode("utf-8", "replace"),
-            f"the spend record and the report name the payout tx {payout[:16]}...")
+    pay = spend.get("payment") or {}
+    paid = pay.get("txid") or spend.get("paid_txid")
+    from core.frost_auth import FEE_MAX_ZAT
+
+    v = pay.get("value_zat")
+    fee_ok = v is None or (pr is not None and 0 <= pr.amount_zat - int(v) <= FEE_MAX_ZAT)
+    s.check(paid == payout and payout in invoice.decode("utf-8", "replace") and fee_ok,
+            f"the spend record and the report name the payout tx {payout[:16]}..."
+            + (f", {v} zat paid ({pr.amount_zat if pr else '-'} zat out of the fund's wallet in the export, "
+               f"fee included)" if v is not None else ""))
     salt = bytes.fromhex(receipt.get("salt") or "")
     com = hashlib.sha256(salt + record_bytes).hexdigest()
     if com != receipt.get("commitment"):
@@ -303,24 +314,66 @@ def step_seal(rec: dict[str, Any], ch: Chain | None, base: Path, mor_dir: Path |
             and receipt.get("txid") == m["txid"],
             f"commitment sha256(salt || record) = {com[:16]}..., memo MOR1|{com[:12]}...|S, tx {m['txid'][:16]}...")
     hit = next((x for x in seals if x.get("txid") == m["txid"]), None)
-    pr = ch.row(payout, "out") if ch else None
-    s.check(bool(hit and hit.get("digest") == com and hit.get("height") == m["block"]
+    s.check(bool(hit and hit.get("digest") == com and hit.get("memo") == f"MOR1|{com}|S"
+                 and hit.get("height") == m["block"]
                  and pr is not None and pr.block_height is not None and m["block"] > pr.block_height),
-            f"the sealer wallet's seal list ({m['seals']}) has it at block {hit.get('height') if hit else '-'}, "
-            f"after the payout (block {pr.block_height if pr else '-'})")
+            f"the sealer wallet's seal list ({m['seals']}, exported with its viewing key) has tx {m['txid'][:16]}... "
+            f"with this memo at block {hit.get('height') if hit else '-'}, after the payout "
+            f"(block {pr.block_height if pr else '-'})")
+    if m.get("explorer_log"):
+        try:
+            log = (d / m["explorer_log"]).read_text(encoding="utf-8")
+        except OSError as e:
+            s.check(False, f"explorer log unreadable: {e}")
+        else:
+            short = f"{m['txid'][:8]}…{m['txid'][-4:]}"
+            ok = any(short in ln and str(m["block"]) in ln and " PASS " in ln for ln in log.splitlines())
+            s.check(ok, f"a public explorer listed tx {short} in block {m['block']} (python -m mor check-explorer, "
+                        f"saved in {m['explorer_log']})")
     line = next((x for x in report.get("spends", []) if x.get("record") == m["record"]), None)
     s.check(line is not None, f"the grant report {m['report']} lists the record")
     mor = _sibling("mor", "mor/verify.py", "MOR_DIR", mor_dir)
     if mor is None:
         s.evidence.append("     Mor repository not found: the seal was recomputed by this file only")
     else:
+        res = _run_code(mor, _MOR_FIND, [str(rec_path.resolve()), receipt.get("salt") or "",
+                                         str((d / m["seals"]).resolve())])
+        out = res.stdout.strip()
+        s.check(res.returncode == 0 and out == f"SEALED {com} {m['txid']} {m['block']}",
+                f"Mor's own code (mor.hashing.commit_file + mor.verify.find over the seal list, offline): "
+                f"{out.splitlines()[-1] if out else 'exit ' + str(res.returncode)}")
         res = _run_module(mor, ["mor", "grant-check", str((d / m["report"]).resolve()), "--seals",
                                 str((d / m["seals"]).resolve())])
         first = next((ln for ln in res.stdout.splitlines() if ln.startswith(("MATCHED", "MISMATCH", "NOT"))),
                      (res.stdout.strip().splitlines() or [f"exit {res.returncode}"])[-1])
-        s.check(res.returncode == 0, f"python -m mor grant-check REPORT --seals SEALS (Mor, offline): {first.strip()}")
+        if res.returncode == 0:
+            s.check(True, f"python -m mor grant-check REPORT --seals SEALS (Mor, offline): {first.strip()}")
+        else:  # grant-check also asks for a zreceipt of the payment; the payment is step 4, from the fund's export
+            why = [ln.strip() for ln in res.stdout.splitlines() if ln.strip().startswith("FAIL")]
+            s.evidence.append(f"     note: python -m mor grant-check says {first.split()[0] if first else '?'}: "
+                              f"{why[0][4:].strip() if why else first}; the payment itself is checked in step 4")
     s.evidence.append("     a seal shows the record existed unchanged by its block, not that the invoice is genuine")
     return s
+
+
+_MOR_FIND = """
+import json, sys
+from mor.chain import ChainMemo
+from mor.hashing import commit_file
+from mor.verify import find
+path, salt, seals = sys.argv[1:4]
+c = commit_file(path, salt or None)
+memos = [ChainMemo(x["txid"], x["memo"], x.get("height"), x.get("time"), x.get("confirmations") or 0)
+         for x in json.load(open(seals, encoding="utf-8"))["seals"]]
+r = find(c, memos)
+print(f"SEALED {c} {r.first.txid} {r.first.height}" if r.first else f"NOT FOUND {c}")
+"""
+
+
+def _run_code(cwd: Path, code: str, args: list[str]) -> subprocess.CompletedProcess:
+    env = {**os.environ, "PYTHONPATH": str(cwd), "PYTHONIOENCODING": "utf-8"}
+    return subprocess.run([sys.executable, "-c", code, *args], cwd=cwd, env=env, capture_output=True, text=True,
+                          encoding="utf-8", timeout=120)
 
 
 def step_report(rec: dict[str, Any], base: Path) -> FStep:

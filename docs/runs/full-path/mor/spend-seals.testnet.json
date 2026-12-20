@@ -1,0 +1,21 @@
+{
+  "format": "mor-seals/1",
+  "network": "test",
+  "exported_at": "2026-12-20T08:45:59+00:00",
+  "viewing_key_sha256": "cd34007cf666d89c",
+  "seals": [
+    {
+      "txid": "a3f146160f7f26bdddcce2b97b91dddb087b49d298d50e42f796e15a9b3f66fb",
+      "height": 4765291,
+      "time": "2026-12-20T08:44:19+00:00",
+      "confirmations": 4,
+      "kind": "salted",
+      "digest": "e9b3c84705545748fa3b853c4066634a9b7b312530a2cc4b864d3f812feab46e",
+      "old": null,
+      "leaves": null,
+      "prev": null,
+      "memo": "MOR1|e9b3c84705545748fa3b853c4066634a9b7b312530a2cc4b864d3f812feab46e|S"
+    }
+  ],
+  "note": "seal 20 of Mor's sealer wallet (viewing key fingerprint cd34007cf666d89c), filtered from Mor's proof/seals-all.testnet.json exported with that key at 08:45:58 UTC: the seal of the P41 spend record"
+}

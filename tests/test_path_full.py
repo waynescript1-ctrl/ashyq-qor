@@ -33,7 +33,8 @@ def _files(rec: dict) -> list[str]:
     spend = json.loads((ROOT / d / m["record"]).read_text(encoding="utf-8"))
     return [rec["export"], rec["fund_file"], st["link"]["uri_file"], st["link"]["policy"], st["link"]["verdict"],
             str(d / m["report"]), str(d / m["record"]), str(d / (m["record"] + ".mor.json")), str(d / m["seals"]),
-            str((d / m["record"]).parent / spend["receipt_file"]), st["report"]["status_file"]]
+            str((d / m["record"]).parent / spend["receipt_file"]), st["report"]["status_file"]] + (
+            [str(d / m["explorer_log"])] if m.get("explorer_log") else [])
 
 
 @pytest.fixture()
@@ -41,8 +42,6 @@ def copy(tmp_path):
     """The record and every file it names, copied under tmp_path, so a test can change one of them."""
     rec = json.loads(pf.RECORD.read_text(encoding="utf-8"))
     for rel in _files(rec):
-        if not (ROOT / rel).is_file():  # e.g. no seal receipt while the seal step is not done
-            continue
         dst = tmp_path / rel
         dst.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(ROOT / rel, dst)
@@ -66,8 +65,9 @@ def test_committed_record_passes_the_chain_steps():
         assert st[k].status == pf.PASS, (k, st[k].evidence)
         assert st[k].txid and len(st[k].txid) == 64
     rec = json.loads(pf.RECORD.read_text(encoding="utf-8"))
-    # the seal is PASS when sealed, NOT CHECKED (with the reason) when not: never FAIL, never PASS without a txid
-    assert st["seal"].status == (pf.PASS if rec["steps"]["seal"]["txid"] else pf.NOT), st["seal"].evidence
+    # sealed on 20 Dec in a3f14616...: PASS, recomputed here without Mor
+    assert rec["steps"]["seal"]["txid"] and st["seal"].status == pf.PASS, st["seal"].evidence
+    assert st["seal"].txid == "a3f146160f7f26bdddcce2b97b91dddb087b49d298d50e42f796e15a9b3f66fb"
     # without zip321-kit the guard is not re-run: NOT CHECKED, not PASS
     assert st["link"].status == pf.NOT
     assert all(not e.startswith("FAIL") for e in st["link"].evidence)
@@ -89,8 +89,7 @@ def test_overpay_is_fail_unless_delivered(copy):
 @pytest.mark.parametrize("step", ["donation", "vote", "payout", "seal"])
 def test_a_substituted_txid_fails(copy, step):
     base, rec, path = copy
-    if not rec["steps"][step]["txid"]:
-        pytest.skip(f"{step}: no txid on record")
+    assert rec["steps"][step]["txid"]
     rec["steps"][step]["txid"] = "ab" * 32
     save(path, rec)
     assert run(path, base)[step].status == pf.FAIL
@@ -129,8 +128,6 @@ def test_a_forged_frost_signature_fails(copy):
 
 def test_a_changed_spend_record_or_report_fails_the_seal(copy):
     base, rec, path = copy
-    if not rec["steps"]["seal"]["txid"]:
-        pytest.skip("not sealed")
     m = rec["steps"]["seal"]
     p = base / m["dir"] / m["record"]
     p.write_bytes(p.read_bytes().replace(b'"amount"', b'"amount" ', 1))
@@ -139,13 +136,66 @@ def test_a_changed_spend_record_or_report_fails_the_seal(copy):
 
 def test_a_changed_payout_report_fails_the_seal(copy):
     base, rec, path = copy
-    if not rec["steps"]["seal"]["txid"]:
-        pytest.skip("not sealed")
     m = rec["steps"]["seal"]
     spend = json.loads((base / m["dir"] / m["record"]).read_text(encoding="utf-8"))
     inv = (base / m["dir"] / m["record"]).parent / spend["receipt_file"]
     inv.write_bytes(inv.read_bytes() + b"x")
     assert run(path, base)["seal"].status == pf.FAIL
+
+
+def _seal_file(base: Path, rec: dict, name: str) -> Path:
+    m = rec["steps"]["seal"]
+    return base / m["dir"] / name
+
+
+def test_another_salt_fails_the_seal(copy):
+    base, rec, path = copy
+    m = rec["steps"]["seal"]
+    p = _seal_file(base, rec, m["record"] + ".mor.json")
+    doc = json.loads(p.read_text(encoding="utf-8"))
+    doc["salt"] = "00" * 32
+    p.write_text(json.dumps(doc), encoding="utf-8")
+    assert run(path, base)["seal"].status == pf.FAIL
+
+
+@pytest.mark.parametrize("change", ["digest", "memo", "height_before_payout", "drop"])
+def test_a_seal_list_that_does_not_show_this_seal_fails(copy, change):
+    base, rec, path = copy
+    m = rec["steps"]["seal"]
+    p = _seal_file(base, rec, m["seals"])
+    doc = json.loads(p.read_text(encoding="utf-8"))
+    s = next(x for x in doc["seals"] if x["txid"] == m["txid"])
+    if change == "digest":
+        s["digest"] = "ab" * 32
+    elif change == "memo":
+        s["memo"] = "MOR1|" + "ab" * 32 + "|S"
+    elif change == "height_before_payout":  # a seal mined before the payout it names cannot be its record
+        s["height"] = rec["steps"]["seal"]["block"] = 4765100
+        save(path, rec)
+    else:
+        doc["seals"] = [x for x in doc["seals"] if x is not s]
+    p.write_text(json.dumps(doc), encoding="utf-8")
+    assert run(path, base)["seal"].status == pf.FAIL
+
+
+def test_an_explorer_log_without_the_seal_tx_fails(copy):
+    base, rec, path = copy
+    m = rec["steps"]["seal"]
+    p = _seal_file(base, rec, m["explorer_log"])
+    short = f"{m['txid'][:8]}…{m['txid'][-4:]}"
+    p.write_text(p.read_text(encoding="utf-8").replace(short, "00000000…0000"), encoding="utf-8")
+    assert run(path, base)["seal"].status == pf.FAIL
+
+
+def test_the_seal_is_recomputed_by_mors_own_code_when_mor_is_next_to_this_repository():
+    from tools.path import find_sibling
+
+    mor = find_sibling("mor", "mor/verify.py", "MOR_DIR")
+    if mor is None:
+        pytest.skip("Mor repository not found next to this one (or $MOR_DIR)")
+    st = {s.key: s for s in pf.run_full(pf.RECORD, kit_dir=False, mor_dir=mor)}["seal"]
+    assert st.status == pf.PASS, st.evidence
+    assert any(e.startswith("PASS Mor's own code") and "SEALED e9b3c847" in e for e in st.evidence)
 
 
 def test_a_link_to_another_address_fails(copy):
