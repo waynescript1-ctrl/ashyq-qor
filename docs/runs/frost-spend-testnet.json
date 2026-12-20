@@ -1,0 +1,27 @@
+{
+  "txid": "bc032ad96c4bb87867d7f3716bd449542e48ab819f77ffc5775935929cff679b",
+  "network": "testnet",
+  "signers": [
+    1,
+    3
+  ],
+  "group_key_ak": "00f46aaaaa26c2f08efc192fc7e182a0f6a2b7efba9f775ab2ca75f9a112ef24",
+  "fee_zat": 2000,
+  "amount_zat": 30000,
+  "to": "utest1rlp9vyjrqhdl58l9erdjuhxue0pequpjxwn2zm65zgv3ywyukcy2k3hccetds4rutptlf8dzcjr83e89dn4czfut6j6l47lnrsufyn92",
+  "spends": [
+    {
+      "pool": "ironwood",
+      "action": 0,
+      "sighash": "9b67ff9c92355977c5ff779f81ab482e5449d46b71f3d76778b84b6cd92a03bc",
+      "alpha": "801b741045161a1ac809341e0d2de953320fd4c5e82d59a6cc46b3fa59797820",
+      "signature": "17bbe81133def3643a2732316e24d2c8859d649d54abb94588b993a8faa178aa81fcc52728906ca96bf283d7abc9ac4b7f29b0713f4367e561c9d79007eae73b"
+    }
+  ],
+  "raw_tx_bytes": 9166,
+  "funding_txid": "7fb17c50803eefd065b256c36501ad41206aee7e6e7f79d92d388711de51e40b",
+  "funding_zat": 60000,
+  "mined_height": 4765727,
+  "change_zat": 28000,
+  "date": "2026-12-20"
+}

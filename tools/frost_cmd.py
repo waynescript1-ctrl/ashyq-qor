@@ -1,4 +1,9 @@
-"""2-of-3 FROST authorization of payouts (docs/FROST.md): python -m tools frost build|demo [--lang kk|ru|en]
+"""2-of-3 FROST for payouts (docs/FROST.md): python -m tools frost build|demo|spend|spend-check
+
+``spend-check``: checks the committed testnet spends whose Orchard-protocol spend authorization is a 2-of-3 FROST
+signature (docs/runs/frost-spend-testnet*.json and the mined transactions' bytes), offline, no Rust needed.
+``spend <args>``: runs tools/frost_spend (Rust): keygen | init | sync | send --to ADDR --zat N --signers 1,3 |
+check --receipt F; builds it first with cargo.
 
 ``build``: compile the signer in tools/frost (Rust, the Zcash Foundation's FROST crates, pinned Cargo.lock).
 ``demo``: DEMO DATA. Three treasurers run a DKG into a temporary folder (deleted at the end), the ZIP 1016
@@ -10,7 +15,10 @@ amount, wrong recipient, another proposal, the same authorization twice, a vetoe
 from __future__ import annotations
 
 import argparse
+import os
+import subprocess
 import sys
+from pathlib import Path
 from typing import Any
 
 
@@ -55,10 +63,43 @@ def attempts(r: Any) -> list[tuple[str, bool, str]]:
 
 EXPECTED_ALLOWED = [False, False, False, False, False, False, False, True]
 
+SPEND_CRATE = Path(__file__).resolve().parent / "frost_spend"
+
+
+def spend_check() -> int:
+    from core.frost_spend import check_all
+
+    from .report import safe_stdout
+
+    safe_stdout()
+    good, total, lines = check_all()
+    for line in lines:
+        print(line)
+    print(f"{'PASS' if total and good == total else 'FAIL'} {good}/{total} testnet spends signed by 2 of 3 treasurers "
+          "with FROST (spend authorization signature under rk = group key + [alpha]G)")
+    return 0 if total and good == total else 1
+
+
+def spend(args: list[str]) -> int:
+    from core.frost_auth import find_cargo
+
+    cargo = find_cargo()
+    if cargo is None:
+        print("SKIP: tools/frost_spend needs Rust (cargo); install it from https://rustup.rs")
+        return 2
+    subprocess.run([cargo, "build", "--release", "--locked", "-q"], cwd=SPEND_CRATE, check=True)
+    exe = SPEND_CRATE / "target" / "release" / ("ashyq-frost-spend.exe" if os.name == "nt" else "ashyq-frost-spend")
+    return subprocess.run([str(exe), *args]).returncode
+
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="python -m tools frost", description=__doc__.split("\n\n")[0])
-    ap.add_argument("what", choices=("build", "demo"))
+    argv = list(sys.argv[1:] if argv is None else argv)
+    if argv[:1] == ["spend"]:
+        return spend(argv[1:])
+    if argv[:1] == ["spend-check"]:
+        return spend_check()
+    ap.add_argument("what", choices=("build", "demo", "spend", "spend-check"))
     ap.add_argument("--lang", choices=("kk", "ru", "en"), default="en")
     a = ap.parse_args(argv)
     from core.frost_auth import Treasurers, build_signer, find_cargo
@@ -91,8 +132,8 @@ def main(argv: list[str] | None = None) -> int:
             print(f"  {'PASS' if ok else 'FAIL'}  {what}: {'ALLOWED' if allowed else 'REFUSED'} ({why})")
         print(f"FROST checks {good}/{len(rows)}; payouts authorized "
               f"{sum(x['ok'] for x in res.get('frost', []))}/{len(res.get('frost', []))}")
-        print("On chain: the payouts above are MockChain rows. A FROST-signed Orchard spend on testnet is not part "
-              "of this demo (docs/FROST.md).")
+        print("On chain: the payouts above are MockChain rows. The FROST-signed testnet spends are checked by "
+              "`python -m tools frost spend-check` (docs/FROST.md).")
     sys.stdout.flush()
     return 0 if res["ok"] and good == len(rows) else 1
 

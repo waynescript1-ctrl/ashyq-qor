@@ -8,7 +8,7 @@
   newfund   set up your own open fund (charity, club, grant round): a config folder, no keys, no network (docs/ADOPT.md)
   club      student club voting on DEMO DATA: club demo|budget|ccf [--members N] [--lang kk|ru|en] (docs/CLUB_VOTING.md)
   anonvote  the club's anonymous mode (blind-signed tokens, RFC 9474): anonvote page [--check] | demo (docs/ANON_VOTE.md)
-  frost     2-of-3 FROST authorization of payouts: frost build | frost demo [--lang kk|ru|en] (docs/FROST.md)
+  frost     2-of-3 FROST: frost build | frost demo [--lang kk|ru|en] | frost spend-check | frost spend ... (docs/FROST.md)
   quarterly  quarterly transparency report (incoming, decisions, payouts, flags) as md + csv: quarterly --from H --to H
   seal      the fund seals its public outputs with Mör (one batch per period, docs/seals/); --verify: offline check
   cvc-check  Zcash coinholder votes: published tallies cross-checked across >= 3 vote servers and the ratified key (--snapshot: offline)

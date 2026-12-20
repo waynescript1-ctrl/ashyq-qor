@@ -1,0 +1,37 @@
+[package]
+name = "ashyq-frost-spend"
+version = "0.1.0"
+edition = "2021"
+publish = false
+license = "MIT"
+description = "A Zcash testnet spend whose spend authorization is a 2-of-3 FROST RedPallas signature"
+
+[dependencies]
+anyhow = "1"
+async-trait = "0.1"
+blake2b_simd = "1"
+ff = "0.14"
+hex = "0.4"
+orchard = { version = "0.17.0", features = ["unstable-frost"] }
+pasta_curves = "0.6"
+pczt = { version = "0.11.0", features = ["orchard", "prover", "signer", "io-finalizer", "spend-finalizer", "tx-extractor"] }
+rand = "0.8"
+rand10 = { package = "rand", version = "0.10" }
+rand_core10 = { package = "rand_core", version = "0.10" }
+reddsa = { version = "0.5.2", features = ["frost"] }
+frost-rerandomized = "3.0.0"
+rusqlite = "0.37"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["rt-multi-thread", "macros"] }
+tonic = { version = "0.14", features = ["tls-webpki-roots", "tls-ring"] }
+zcash_client_backend = { version = "0.26.0", features = ["orchard", "pczt", "sync", "lightwalletd-tonic", "lightwalletd-tonic-tls-webpki-roots"] }
+zcash_client_sqlite = { version = "0.24.0", features = ["orchard", "transparent-inputs", "pq-transparent", "serde"] }
+zcash_keys = { version = "0.18.1", features = ["orchard", "unstable-frost"] }
+zcash_primitives = "0.32.1"
+zcash_protocol = "0.12.1"
+
+[profile.dev]
+debug = 0
+[profile.dev.package."*"]
+opt-level = 2
