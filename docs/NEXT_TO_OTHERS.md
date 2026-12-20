@@ -25,10 +25,10 @@ chain**; every cell about another project is what its README says. Deeper pages 
 | **ZK proof in the ballot** | **no**: hashes and blind RSA signatures, no zero-knowledge circuit | **yes: Groth16 in the browser, and Halo2 on real testnet notes with a 3-of-5 threshold tally. Ahead of us** | **yes: Halo2 historical ZSA balance proof. Ahead of us** | no (blind RSA, like our anonymous mode) | no | n/a | no | no (SD-JWT selective disclosure, "not zero-knowledge") | no |
 | **FROST or threshold spend on chain** | yes: two spends signed 2 of 3 by FROST, txids bc032ad9… and 3766a1d6… ([FROST.md](FROST.md#on-chain-spend-2-of-3-frost-signs-the-transaction)). The fund's own wallet still signs with one key | no (a threshold key for decrypting the tally, not for spending) | no | no | claims, not verified: members' browsers make the key and sign on their own devices. **If verified, ahead of us: our three seats ran on one machine** | **yes: FROST 2-of-3 safe, five deals on testnet, refund tx 59a99f33…; each party signs on its own device. Ahead of us** | no (one wallet) | no | n/a |
 | **Escrow with an arbiter** | yes: a milestone in a 2-of-3 safe, arbiter drawn from a block hash named in advance, txs 096d93d6… and a1ba5f2e… ([ESCROW.md](ESCROW.md)) | no | no | no | no | **yes, and more: sealed arbiter seat, stakes, appeals, a live web app ([COMPARE_ZBOND.md](COMPARE_ZBOND.md)). Ahead of us** | no | no | no |
-| **Checks a treasurer's report line by line** | partly: every spend is checked against the vote and milestone, not against a free-text report | no | no | no | no | no | no | no | **yes: CSV report against outgoing payments, hidden 0.015 TAZ caught on a real testnet wallet, 20 tricks and 600 random treasuries in its evals. Ahead of us on this** |
+| **Checks a treasurer's report line by line** | yes: `report-check` matches a CSV, Markdown or JSON report against every outgoing payment; a padded report against the 9 testnet payouts gets 1 AMOUNT DIFFERS, 1 NOT ON CHAIN, 1 UNREPORTED SPEND ([REPORT_CHECK.md](REPORT_CHECK.md)) | no | no | no | no | no | no | no | **yes: CSV report against outgoing payments, hidden 0.015 TAZ caught on a real testnet wallet, 20 tricks and 600 random treasuries in its evals, more than our tests** |
 | **Mainnet** | yes: two paid-report sales, txs [5161a2d6…](https://cipherscan.app/tx/5161a2d699a5d9675fe9c0009a7040bcb2d60164bd5b2909ca93032aa58e7a2a) and [1bbac18f…](https://cipherscan.app/tx/1bbac18f95c936e0869995f0db4c66aac55b49c9471c527e8c60e5ee1ccf9620) ([MAINNET.md](MAINNET.md)); no fund on mainnet yet | no (testnet) | no (ZSA is not on mainnet) | no | no | no: the wallet works on mainnet, "no mainnet deal has run live yet" | no | no | no |
 | **Hosted app a stranger can use** | no: the site is a static replay of recorded testnet data; the live service runs on the author's machine | no (local) | no (local + browser extension) | no (local) | no (Docker, local) | **yes: zbond.cc on testnet. Ahead of us** | no (local) | no (local) | no (local, by design) |
-| **Tests** | yes: <!--n:tests_passed-->2546<!--/n--> pytest tests, PASS/FAIL per line | yes: 24 | yes: 12 + 3 + 3 + 3, and 3 browser end-to-end | yes: 14 | claims, not verified (count not given) | yes: many Rust suites plus browser walks, total not given | claims, not verified (count not given; runs in CI) | yes: 16 pytest + Vitest | yes: evals (20 tricks, 600 random treasuries) + pytest |
+| **Tests** | yes: <!--n:tests_passed-->2563<!--/n--> pytest tests, PASS/FAIL per line | yes: 24 | yes: 12 + 3 + 3 + 3, and 3 browser end-to-end | yes: 14 | claims, not verified (count not given) | yes: many Rust suites plus browser walks, total not given | claims, not verified (count not given; runs in CI) | yes: 16 pytest + Vitest | yes: evals (20 tricks, 600 random treasuries) + pytest |
 | **kk / ru / en** | yes: page and bot texts in all three (web/i18n.js), [#/no-crypto](https://ashyq-qor.pages.dev/#/no-crypto) | no (en) | no (en) | **yes: RU / KZ / EN** | no (en; amounts in tenge) | no (en) | no (README in ru) | no (en) | no (en) |
 
 ## Paid AI over Overpay
@@ -43,7 +43,7 @@ chain**; every cell about another project is what its README says. Deeper pages 
 | **Earned ZEC reloads Overpay credits** | partly: order and ZIP 321 link are automatic, a person signs on mainnet ([ADOPTER_VALUE.md](ADOPTER_VALUE.md#a-fund-in-kazakhstan-monthly-cost-in-tenge)) | no (its README: testnet earnings cannot pay the Overpay bill) | **claims, not verified: an automatic treasury reload with daily caps, tested against a mocked wallet. Further than ours if it runs** | no | no (design only) | no |
 | **Revenue next to AI cost** | yes: public books per order, 0.50 cents of AI on average ([runs/unit-economics-2026-12-20.txt](runs/unit-economics-2026-12-20.txt), [#/books](https://ashyq-qor.pages.dev/#/books)) | yes: 6 jobs sold for 0.0009 TAZ against $0.00011 of Overpay credit | claims, not verified ($0.25 price against $0.01 cost) | claims, not verified (cost shown per report) | claims, not verified (costs "author-reported, no committed log") | claims, not verified (an earnings command) |
 | **Hosted app** | no (static replay; the paid service runs on the author's machine) | no | no | no | no | **yes: a public testnet server. Ahead of us** |
-| **Tests** | yes: <!--n:tests_passed-->2546<!--/n--> | yes: 20 | yes: 6 | claims, not verified (count not given) | yes: 14 Python modules + 1 JS file | **yes: about 260, plus 2 browser and 3 live** |
+| **Tests** | yes: <!--n:tests_passed-->2563<!--/n--> | yes: 20 | yes: 6 | claims, not verified (count not given) | yes: 14 Python modules + 1 JS file | **yes: about 260, plus 2 browser and 3 live** |
 | **kk / ru / en** | yes | no (en; models answer in Kazakh) | no | no | no | no |
 
 ## Where we lead
@@ -68,8 +68,12 @@ chain**; every cell about another project is what its README says. Deeper pages 
   replay plus a service on the author's machine.
 - **Agent market.** zatrun lets an agent pick among providers, under a price cap, and run jobs in about 2 s on
   prepaid credit; our agent buys one kind of report from one seller.
-- **Report reconciliation.** LedgerProof Z checks a treasurer's free-form report against every outgoing payment
-  and catches the hidden one; we check spends against votes and milestones, not against a written report.
+- **Report reconciliation (now done).** LedgerProof Z checks a treasurer's free-form report against every outgoing
+  payment and catches the hidden one. We now do too: `python -m tools report-check REPORT` reads a CSV, Markdown or
+  JSON report and gives each line MATCHED, AMOUNT DIFFERS, NOT ON CHAIN, DUPLICATE CLAIM or UNREPORTED SPEND against
+  the fund's 9 real testnet payouts; a padded report is caught with one of each of the first three verdicts and the
+  hidden payment ([REPORT_CHECK.md](REPORT_CHECK.md)). Their eval set (20 tricks, 600 random treasuries) is larger
+  than our tests.
 - **Self-funding.** ZecDesk claims an automatic reload of Overpay credits from earned ZEC; ours stops at a link a
   person signs on mainnet.
 

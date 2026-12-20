@@ -1,0 +1,112 @@
+# python -m tools report-check, 20 Dec 2026, against docs/runs/anon-vote.export.json (testnet, viewing-key rows)
+
+$ python -m tools report-check docs/examples/treasurer-report-honest.csv
+report-check  docs/examples/treasurer-report-honest.csv
+spends from   docs/runs/anon-vote.export.json: 9 outgoing payments (0.046 ZEC), 15 fund notes skipped (anchors, vetoes, reports)
+tenge lines   at 313296 ₸/ZEC (2026-12-20), within 2%
+
+MATCHED           line 1   2026-12-19 0.0301 ZEC Dry food supplier | 30 kg dry food, invoice 12
+                           paid 0.0301 ZEC, 2026-12-19, baspana-almaty: run 2: 30 kg dry food, invoice 12
+                           txid f9a88a82f5b941848f844fbb0e7063976889e974ea8494a018d5613a142b7c48, block 4761184
+                           https://testnet.cipherscan.app/tx/f9a88a82f5b941848f844fbb0e7063976889e974ea8494a018d5613a142b7c48
+MATCHED           line 2   2026-12-19 0.0052 ZEC Book shop | P2 milestone 1: first 2 books, invoice 7
+                           paid 0.0052 ZEC, 2026-12-19, auyl-mektep: M1|invoice 7: first 2 books
+                           txid f2c258be6e43920475ad4f39f5b7f05a56fffca407da894d4d70f070c9e106ca, block 4762234
+                           https://testnet.cipherscan.app/tx/f2c258be6e43920475ad4f39f5b7f05a56fffca407da894d4d70f070c9e106ca
+MATCHED           line 3   2026-12-19 0.00155 ZEC «Кітап әлемі» дүкені | P4 milestone 1: first 15 books, invoice 31
+                           paid 0.00155 ZEC, 2026-12-19, kitaphana-r3: M1|invoice 31: first 15 books
+                           txid 60fe26605802d357b926671abf563715dede6a60718fdafcfddef73eeaf42257, block 4763159
+                           https://testnet.cipherscan.app/tx/60fe26605802d357b926671abf563715dede6a60718fdafcfddef73eeaf42257
+MATCHED           line 4   2026-12-19 0.0011 ZEC «Кітап әлемі» дүкені | P4 milestone 2: other 15 books, invoice 32
+                           paid 0.0011 ZEC, 2026-12-19, kitaphana-r3: M2|invoice 32: other 15 books
+                           txid 149999e3026b41300bb75924c0c42a4c595400ffc47927f4c9750c1df618c169, block 4763173
+                           https://testnet.cipherscan.app/tx/149999e3026b41300bb75924c0c42a4c595400ffc47927f4c9750c1df618c169
+MATCHED           line 5   2026-12-19 0.0016 ZEC «Жарық» дүкені | 4 desk lamps for the reading room, invoice 41
+                           paid 0.0016 ZEC, 2026-12-19, oqu-zaly-r4: invoice 41: 4 desk lamps
+                           txid 9901037c7dd8021c921790b672d1767dedeaff9ca95a74e688af2e68b34dbe79, block 4763412
+                           https://testnet.cipherscan.app/tx/9901037c7dd8021c921790b672d1767dedeaff9ca95a74e688af2e68b34dbe79
+MATCHED           line 6   2026-12-20 0.0016 ZEC «Робот» дүкені | robot kit, invoice 61
+                           paid 0.0016 ZEC, 2026-12-20, klub-r6: invoice 61: robot kit FROST:b46da344a32cfc7e
+                           txid 1aca7bf3ca5cd67c44e5b1812caa5db7128714680b03b08b6c0f162da0267518, block 4764092
+                           https://testnet.cipherscan.app/tx/1aca7bf3ca5cd67c44e5b1812caa5db7128714680b03b08b6c0f162da0267518
+MATCHED           line 7   2026-12-20 423 ₸ «Жол» турагенттігі | tickets for the trip, invoice 62
+                           paid 0.00135 ZEC, 2026-12-20, klub-r6: invoice 62: tickets FROST:c61c867ff0da14a6
+                           txid 9ec10beb981a506ff5b77c713359d8da71c41c1b585840ffe9fb9535838aca7e, block 4765122
+                           https://testnet.cipherscan.app/tx/9ec10beb981a506ff5b77c713359d8da71c41c1b585840ffe9fb9535838aca7e
+MATCHED           line 8   2026-12-20 0.0004 ZEC «Кітап» дүкені | school library books, invoice 71
+                           paid 0.0004 ZEC, 2026-12-20, bir-jol: invoice 71: school library books FROST:16c9993f151c9e8f
+                           txid c7ba0744048d684483cb2d23066e6fa74bab0b5a326dccda74560d51f5397f4d, block 4765159
+                           https://testnet.cipherscan.app/tx/c7ba0744048d684483cb2d23066e6fa74bab0b5a326dccda74560d51f5397f4d
+MATCHED           line 9   2026-12-20 0.0031 ZEC Vet pharmacy | antibiotics for the cats, receipt 0412
+                           paid 0.0031 ZEC, 2026-12-20, paws-wishes: #med vet pharmacy: antibiotics, receipt 0412
+                           txid dc279bd6355fd036ec7122a37f0d262fcd52de84710c5d2c28b252154649e19f, not mined at export
+                           https://testnet.cipherscan.app/tx/dc279bd6355fd036ec7122a37f0d262fcd52de84710c5d2c28b252154649e19f
+
+totals
+  report lines 9: MATCHED 9
+  reported     0.046 ZEC
+  paid         0.046 ZEC on chain
+  difference   0 ZEC (report minus chain)
+  claimed, never paid      0 ZEC
+  overstated on real lines 0 ZEC
+  paid, not reported       0 ZEC
+
+PASS: every line is a real payment and every payment is in the report
+(exit 0)
+
+$ python -m tools report-check docs/examples/treasurer-report-padded.csv
+report-check  docs/examples/treasurer-report-padded.csv
+spends from   docs/runs/anon-vote.export.json: 9 outgoing payments (0.046 ZEC), 15 fund notes skipped (anchors, vetoes, reports)
+tenge lines   at 313296 ₸/ZEC (2026-12-20), within 2%
+
+MATCHED           line 1   2026-12-19 0.0301 ZEC Dry food supplier | 30 kg dry food, invoice 12
+                           paid 0.0301 ZEC, 2026-12-19, baspana-almaty: run 2: 30 kg dry food, invoice 12
+                           txid f9a88a82f5b941848f844fbb0e7063976889e974ea8494a018d5613a142b7c48, block 4761184
+                           https://testnet.cipherscan.app/tx/f9a88a82f5b941848f844fbb0e7063976889e974ea8494a018d5613a142b7c48
+MATCHED           line 2   2026-12-19 0.0052 ZEC Book shop | P2 milestone 1: first 2 books, invoice 7
+                           paid 0.0052 ZEC, 2026-12-19, auyl-mektep: M1|invoice 7: first 2 books
+                           txid f2c258be6e43920475ad4f39f5b7f05a56fffca407da894d4d70f070c9e106ca, block 4762234
+                           https://testnet.cipherscan.app/tx/f2c258be6e43920475ad4f39f5b7f05a56fffca407da894d4d70f070c9e106ca
+MATCHED           line 3   2026-12-19 0.00155 ZEC «Кітап әлемі» дүкені | P4 milestone 1: first 15 books, invoice 31
+                           paid 0.00155 ZEC, 2026-12-19, kitaphana-r3: M1|invoice 31: first 15 books
+                           txid 60fe26605802d357b926671abf563715dede6a60718fdafcfddef73eeaf42257, block 4763159
+                           https://testnet.cipherscan.app/tx/60fe26605802d357b926671abf563715dede6a60718fdafcfddef73eeaf42257
+AMOUNT DIFFERS    line 4   2026-12-19 0.0026 ZEC «Жарық» дүкені | 4 desk lamps for the reading room, invoice 41
+                           paid 0.0016 ZEC (report says 0.0026, +0.001 ZEC), 2026-12-19, oqu-zaly-r4: invoice 41: 4 desk lamps
+                           txid 9901037c7dd8021c921790b672d1767dedeaff9ca95a74e688af2e68b34dbe79, block 4763412
+                           https://testnet.cipherscan.app/tx/9901037c7dd8021c921790b672d1767dedeaff9ca95a74e688af2e68b34dbe79
+                           -> same invoice
+MATCHED           line 5   2026-12-20 0.0016 ZEC «Робот» дүкені | robot kit, invoice 61
+                           paid 0.0016 ZEC, 2026-12-20, klub-r6: invoice 61: robot kit FROST:b46da344a32cfc7e
+                           txid 1aca7bf3ca5cd67c44e5b1812caa5db7128714680b03b08b6c0f162da0267518, block 4764092
+                           https://testnet.cipherscan.app/tx/1aca7bf3ca5cd67c44e5b1812caa5db7128714680b03b08b6c0f162da0267518
+MATCHED           line 6   2026-12-20 423 ₸ «Жол» турагенттігі | tickets for the trip, invoice 62
+                           paid 0.00135 ZEC, 2026-12-20, klub-r6: invoice 62: tickets FROST:c61c867ff0da14a6
+                           txid 9ec10beb981a506ff5b77c713359d8da71c41c1b585840ffe9fb9535838aca7e, block 4765122
+                           https://testnet.cipherscan.app/tx/9ec10beb981a506ff5b77c713359d8da71c41c1b585840ffe9fb9535838aca7e
+NOT ON CHAIN      line 7   2026-12-20 0.0045 ZEC «Бояу» дүкені | paint for the club room, invoice 63
+                           -> no outgoing payment of this amount or for this invoice
+MATCHED           line 8   2026-12-20 0.0004 ZEC «Кітап» дүкені | school library books, invoice 71
+                           paid 0.0004 ZEC, 2026-12-20, bir-jol: invoice 71: school library books FROST:16c9993f151c9e8f
+                           txid c7ba0744048d684483cb2d23066e6fa74bab0b5a326dccda74560d51f5397f4d, block 4765159
+                           https://testnet.cipherscan.app/tx/c7ba0744048d684483cb2d23066e6fa74bab0b5a326dccda74560d51f5397f4d
+MATCHED           line 9   2026-12-20 0.0031 ZEC Vet pharmacy | antibiotics for the cats, receipt 0412
+                           paid 0.0031 ZEC, 2026-12-20, paws-wishes: #med vet pharmacy: antibiotics, receipt 0412
+                           txid dc279bd6355fd036ec7122a37f0d262fcd52de84710c5d2c28b252154649e19f, not mined at export
+                           https://testnet.cipherscan.app/tx/dc279bd6355fd036ec7122a37f0d262fcd52de84710c5d2c28b252154649e19f
+UNREPORTED SPEND  on chain paid 0.0011 ZEC, 2026-12-19, kitaphana-r3: M2|invoice 32: other 15 books
+                           txid 149999e3026b41300bb75924c0c42a4c595400ffc47927f4c9750c1df618c169, block 4763173
+                           https://testnet.cipherscan.app/tx/149999e3026b41300bb75924c0c42a4c595400ffc47927f4c9750c1df618c169
+                           -> paid, not in the report
+
+totals
+  report lines 9: MATCHED 7, AMOUNT DIFFERS 1, NOT ON CHAIN 1; UNREPORTED SPEND 1
+  reported     0.0504 ZEC
+  paid         0.046 ZEC on chain
+  difference   0.0044 ZEC (report minus chain)
+  claimed, never paid      0.0045 ZEC
+  overstated on real lines 0.001 ZEC
+  paid, not reported       0.0011 ZEC
+
+FAIL: 3 of 10 items do not reconcile
+(exit 1)
