@@ -558,7 +558,7 @@ def load_public(path: Path = PUBLIC_RECORD) -> dict[str, Any] | None:
 
 AI_INPUT_FORMAT = "ashyq-qor-ai-input/1"
 AI_SAMPLE_CAMPAIGN = "baspana-almaty"  # a campaign of the recorded live testnet run (CHAIN=replay)
-KZT_RATE_FILE = ROOT / "docs" / "runs" / "zec-kzt.rate.json"  # {"kzt_per_zec", "date", "source"}; none committed yet
+KZT_RATE_FILE = ROOT / "docs" / "runs" / "zec-kzt.rate.json"  # {"kzt_per_zec", "date", "source"}; read 2026-12-20
 
 
 def dated_kzt_rate(path: Path = KZT_RATE_FILE) -> dict[str, Any] | None:

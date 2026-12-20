@@ -53,11 +53,29 @@
   const numLocale = () => (state.lang === "en" ? "en-GB" : "ru-RU");
   const num = (v, frac = 0) => new Intl.NumberFormat(numLocale(), { maximumFractionDigits: frac }).format(v);
   const KK_MONTHS = ["қаң", "ақп", "нау", "сәу", "мам", "мау", "шіл", "там", "қыр", "қаз", "қар", "жел"];
+  // ZEC to tenge: the operator's ZEC_KZT, else the rate stored in the repository with its date and source
+  // (docs/runs/zec-kzt.rate.json, /api/meta kzt_rate); always approximate, never a price
+  function datedRate() {
+    const r = state.meta.kzt_rate;
+    return r && typeof r.kzt_per_zec === "number" && r.kzt_per_zec > 0 && r.kzt_per_zec < 1e9
+      && typeof r.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(r.date) ? r : null;
+  }
+  const kztRate = () => (state.meta.zec_kzt > 0 ? state.meta.zec_kzt : datedRate()?.kzt_per_zec || 0);
   function kzt(zat) {
-    const r = state.meta.zec_kzt;
-    if (!r) return "";
-    const v = Math.round((zat / ZAT) * r / 100) * 100;
+    const r = kztRate();
+    if (!r || !(zat > 0)) return "";
+    const x = (zat / ZAT) * r;
+    const v = x >= 1000 ? Math.round(x / 100) * 100 : Math.round(x);
     return t("kzt", { v: num(v) });
+  }
+  // " ≈ 31 300 ₸" next to an amount, or nothing without a rate
+  const kz = (zat) => (kzt(zat) ? ` <span class="kzt">${kzt(zat)}</span>` : "");
+  // the caption under the amounts: which rate, of which day, and that testnet coins have no value
+  function kztNote() {
+    const d = datedRate();
+    const base = state.meta.zec_kzt > 0 ? t("kzt_rate", { r: num(state.meta.zec_kzt) })
+      : d ? t("kzt_dated", { d: esc(d.date), r: num(d.kzt_per_zec), s: esc(String(d.source || "").slice(0, 200)) }) : "";
+    return base && state.meta.network !== "mainnet" ? `${base} ${t("kzt_test")}` : base;
   }
   const toDate = (ts) => (typeof ts === "number" ? new Date(ts * 1000) : new Date(ts));
   function when(ts) {
@@ -481,8 +499,8 @@
       </div>
       <figure class="loom">
         <div class="loom-strip" id="strip"></div>
-        <div class="loom-scale"><span>0</span><span>${t("goal")}: ${zec(c.goal_zat)} ZEC</span></div>
-        <figcaption>${t("band_caption")}${state.meta.zec_kzt ? ` ${t("kzt_rate", { r: num(state.meta.zec_kzt) })}` : ""}</figcaption>
+        <div class="loom-scale"><span>0</span><span>${t("goal")}: ${zec(c.goal_zat)} ZEC${kz(c.goal_zat)}</span></div>
+        <figcaption>${t("band_caption")}${kztNote() ? ` <span class="kzt-note">${kztNote()} <a href="#/no-crypto">${t("nav_nc")}</a></span>` : ""}</figcaption>
       </figure>
       <section class="gov" id="gov" aria-labelledby="gov-h"></section>
       <div class="cols">
@@ -649,7 +667,7 @@ zecd run</code></pre>
     return `<div class="bar ${cls}">
       <span class="bar-lbl">${label}</span>
       <span class="bar-track"><span class="bar-fill" data-w="${pct.toFixed(1)}"></span></span>
-      <span class="bar-val"><b>${zec(zat)}</b> ZEC · ${tn("voters_n", voters)}</span>
+      <span class="bar-val"><b>${zec(zat)}</b> ZEC${kz(zat)} · ${tn("voters_n", voters)}</span>
     </div>`;
   }
 
@@ -661,7 +679,7 @@ zecd run</code></pre>
       : t("dl_closed", { h: num(p.deadline_height) });
     const spends = r.spends.map((sp) => `
       <li class="${sp.flag ? "warn" : ""}">
-        <b>${zec(sp.amount_zat)} ZEC</b> ${sp.milestone ? `<span class="pid">M${Number(sp.milestone)}</span> ` : ""}${esc(sp.note)}
+        <b>${zec(sp.amount_zat)} ZEC</b>${kz(sp.amount_zat)} ${sp.milestone ? `<span class="pid">M${Number(sp.milestone)}</span> ` : ""}${esc(sp.note)}
         <a class="txid" href="#tx-${esc(sp.txid)}" data-goto-tx="${esc(sp.txid)}">${t("tx")} ${shortTx(sp.txid)}</a>${exLink(sp.txid)}
         ${sp.flag ? `<span class="flag">${t("flag_" + sp.flag)}</span>` : ""}
       </li>`).join("");
@@ -690,7 +708,7 @@ zecd run</code></pre>
       <li class="vs-${esc(v.status)}">
         <code>${mask(v.donor_code)}</code>
         <span class="vc">${choiceWord(v.choice)}</span>
-        <span class="vw">${v.weight_zat ? `${zec(v.weight_zat)} ZEC` : ""}${v.delegated_zat ? ` · ${t("vs_delegated", { v: zec(v.delegated_zat), n: num(v.delegators || 0) })}` : ""}</span>
+        <span class="vw">${v.weight_zat ? `${zec(v.weight_zat)} ZEC${kz(v.weight_zat)}` : ""}${v.delegated_zat ? ` · ${t("vs_delegated", { v: zec(v.delegated_zat), n: num(v.delegators || 0) })}` : ""}</span>
         <span class="vst">${t("vs_" + v.status)}${v.self_vote && v.status !== "self_vote" ? ` · ${t("vs_self_vote_flag")}` : ""}${v.conflict && v.status !== "conflict" ? ` · ${t("vs_conflict_flag")}` : ""}</span>
       </li>`).join("");
     const voteUi = r.status === "open"
@@ -758,7 +776,7 @@ zecd run</code></pre>
         </div>
         <dl class="plain">
           <dt>${t("address")}</dt><dd><code>${esc(x.address)}</code></dd>
-          <dt>${t("amount")}</dt><dd><code>${zec(x.amount_zat, 8)} ZEC</code></dd>
+          <dt>${t("amount")}</dt><dd><code>${zec(x.amount_zat, 8)} ZEC</code>${kz(x.amount_zat)}</dd>
           <dt>${t("memo")}</dt><dd><code>${esc(x.memo)}</code> <button class="mini-copy" data-copy-text="${esc(x.memo)}">${t("copy")}</button></dd>
         </dl>
         <p class="hint">${t("vote_after")}</p>
@@ -820,7 +838,7 @@ zecd run</code></pre>
         </div>
         <dl class="plain">
           <dt>${t("address")}</dt><dd><code>${esc(x.address)}</code></dd>
-          <dt>${t("amount")}</dt><dd><code>${zec(x.amount_zat, 8)} ZEC</code></dd>
+          <dt>${t("amount")}</dt><dd><code>${zec(x.amount_zat, 8)} ZEC</code>${kz(x.amount_zat)}</dd>
           <dt>${t("memo")}</dt><dd><code>${esc(x.memo)}</code> <button class="mini-copy" data-copy-text="${esc(x.memo)}">${t("copy")}</button></dd>
         </dl>
         <p class="hint">${t("dg_after")}</p>
@@ -978,7 +996,7 @@ zecd run</code></pre>
             <summary>${t("manual")}</summary>
             <dl class="plain">
               <dt>${t("address")}</dt><dd><code>${esc(r.address)}</code> <button class="mini-copy" data-copy-text="${esc(r.address)}" aria-label="${t("copy")}: ${t("address")}">${t("copy")}</button></dd>
-              <dt>${t("amount")}</dt><dd><code>${zec(r.amount_zat, 8)} ZEC</code></dd>
+              <dt>${t("amount")}</dt><dd><code>${zec(r.amount_zat, 8)} ZEC</code>${kz(r.amount_zat)}</dd>
               <dt>${t("memo")}</dt><dd><code>${esc(r.memo)}</code> <button class="mini-copy" data-copy-text="${esc(r.memo)}" aria-label="${t("copy")}: ${t("memo")}">${t("copy")}</button></dd>
             </dl>
           </details>
@@ -1519,7 +1537,7 @@ zecd run</code></pre>
     main.innerHTML = `
       <nav class="crumbs"><a href="#/">${t("all")}</a></nav>
       <h1 class="camp-title">${t("f_title")}</h1>
-      <p class="audit-lead">${t("f_lead")}</p>
+      <p class="audit-lead">${t("f_lead")} <a href="#/no-crypto">${t("nc_title")}</a></p>
       <ol class="fund-steps">${[1, 2, 3].map(step).join("")}</ol>
       <section class="panel fund-pub" aria-labelledby="fpub-h">
         <h2 id="fpub-h">${t("f_pub_t")}</h2>
@@ -1534,6 +1552,26 @@ python infra/live.py spend --proposal 1 --receipt "Invoice 4471: 120 kg of food"
 python infra/live.py status</code></pre>
       </details>
       <p><a class="btn" href="#/">${t("f_cta")}</a></p>`;
+  }
+
+  // for a fund that does not deal in crypto: what the fund and the donor do, how ZEC becomes tenge
+  function renderNoCrypto() {
+    setTitle(t("nc_title"));
+    const d = datedRate();
+    const rate = state.meta.zec_kzt > 0 ? t("kzt_rate", { r: num(state.meta.zec_kzt) })
+      : d ? t("nc_rate", { d: esc(d.date), r: num(d.kzt_per_zec), s: esc(String(d.source || "").slice(0, 200)) }) : t("nc_no_rate");
+    const list = (k, n) => `<ul>${Array.from({ length: n }, (_, i) => `<li>${t(`${k}${i + 1}`)}</li>`).join("")}</ul>`;
+    main.innerHTML = `
+      <nav class="crumbs"><a href="#/">${t("all")}</a> · <a href="#/start">${t("nav_funds")}</a></nav>
+      <h1 class="camp-title">${t("nc_title")}</h1>
+      <p class="audit-lead">${t("nc_lead")}</p>
+      <section class="panel" aria-labelledby="nc-fund-h"><h2 id="nc-fund-h">${t("nc_fund_t")}</h2>${list("nc_fund", 3)}</section>
+      <section class="panel" aria-labelledby="nc-donor-h"><h2 id="nc-donor-h">${t("nc_donor_t")}</h2>${list("nc_donor", 3)}
+        <p><a href="#/mine">${t("mn_title")}</a></p></section>
+      <section class="panel" aria-labelledby="nc-tenge-h"><h2 id="nc-tenge-h">${t("nc_tenge_t")}</h2>${list("nc_tenge", 3)}
+        <p class="hint" id="nc-rate">${rate}</p></section>
+      <section class="panel" aria-labelledby="nc-not-h"><h2 id="nc-not-h">${t("nc_not_t")}</h2>${list("nc_not", 3)}</section>
+      <p><a class="btn" href="#/start">${t("nc_cta")}</a></p>`;
   }
 
   // the offline helper (core/ask.py): a stored, checked answer with its sources, or an honest "I do not know"
@@ -2851,6 +2889,7 @@ python infra/live.py status</code></pre>
     if (location.hash === "#/ai") { stopPoll(); return renderAi(); }
     if (location.hash === "#/audit") { stopPoll(); return renderAudit().then(autoReceipt); }
     if (location.hash === "#/start") { stopPoll(); return renderFund(); }
+    if (location.hash === "#/no-crypto") { stopPoll(); return renderNoCrypto(); }
     if (location.hash === "#/ask") { stopPoll(); return renderAsk(); }
     if (location.hash === "#/verify") { stopPoll(); return renderVerify(); }
     const tl = location.hash.match(/^#\/c\/([\w-]+)\/timeline$/);

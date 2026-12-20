@@ -573,7 +573,10 @@ def create_app(settings: Settings | None = None, *, run_sync_loop: bool = True, 
     @app.get("/api/meta")
     def meta():
         chain = "mock" if backend.report_network.startswith("demo") else settings.chain
-        return {"replay": backend.replay,"zec_kzt": settings.zec_kzt, "network": settings.network, "chain": chain,
+        from tools.paidreport import dated_kzt_rate  # a ZEC-to-tenge rate stored with its date and source
+
+        return {"replay": backend.replay,"zec_kzt": settings.zec_kzt, "kzt_rate": dated_kzt_rate(),
+                "network": settings.network, "chain": chain,
                 "viewing_key_birthday": backend.birthday, "explorer_tx": backend.explorer_tx,
                 "public_demo": demo, "sandbox": sbx is not None, "sandbox_ttl_min": TTL_S // 60,
                 "sandbox_url": settings.sandbox_url if demo and sbx is None else ""}
