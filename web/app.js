@@ -1867,8 +1867,29 @@ python infra/live.py status</code></pre>
       <p class="audit-lead">${t("ai_lead")}</p>
       <p><a href="#/books">${t("bk_link")}</a></p>
       ${demo}${body}
+      ${aiProbeHtml(state.aiProbe)}
       ${aiSentHtml(state.books?.ai_input)}`;
     loadQrs(main);
+  }
+
+  // the last real Overpay inference probe (python -m tools overpay-status, docs/runs/overpay-status.json), as recorded
+  function aiProbeHtml(d) {
+    if (!d || typeof d !== "object" || !d.probed_at) return "";
+    const key = { delivered: "ai_op_delivered", rejected: "ai_op_rejected", error: "ai_op_error" }[d.outcome] || "ai_op_notconf";
+    const rows = (Array.isArray(d.attempts) ? d.attempts : []).map((a) => `<li><code>${esc(a.model || "-")}</code>: ${esc(a.outcome || "")}${a.reason_code ? ` (<code>${esc(a.reason_code)}</code>)` : ""}, ${cents(a.charged_cents)} ${t("ai_cents")}</li>`).join("");
+    return `
+      <section class="panel ai-probe" aria-labelledby="ai-op-h">
+        <h2 id="ai-op-h">${t("ai_op_h")}</h2>
+        <p class="hint">${t("ai_op_lead")}</p>
+        <dl class="plain">
+          <dt>${t("ai_op_when")}</dt><dd><time datetime="${esc(d.probed_at)}">${esc(when(d.probed_at) || d.probed_at)}</time></dd>
+          <dt>${t("ai_op_result")}</dt><dd><span class="status ${d.outcome === "delivered" ? "ok" : "wait"}">${t(key)}</span>${d.model ? ` <code>${esc(d.model)}</code>` : ""}</dd>
+          <dt>${t("ai_op_answer")}</dt><dd><code>${esc(String(d.answer || "").slice(0, 400))}</code></dd>
+          <dt>${t("ai_op_cost")}</dt><dd>${cents(d.charged_cents)} ${t("ai_cents")}</dd>
+        </dl>
+        ${rows ? `<details class="tech"><summary>${t("ai_op_models", { n: num(d.attempts.length) })}</summary><ul>${rows}</ul></details>` : ""}
+        <p class="hint">${t("ai_op_cmd")} <code>python -m tools overpay-status</code></p>
+      </section>`;
   }
 
   async function loadAiBooks() {
@@ -1890,6 +1911,7 @@ python infra/live.py status</code></pre>
     }
     // the prompt view comes with the public books export (only the static snapshot serves it; elsewhere it says so)
     if (!state.books) { try { state.books = await api("/api/paid-reports/ledger"); } catch { state.books = null; } }
+    try { state.aiProbe = await api("/api/overpay-status"); } catch { state.aiProbe = null; }
     drawAi();
     if (state.aiQuote && !AI_DONE.includes(state.aiView?.status)) startAiPoll();
   }

@@ -21,7 +21,7 @@ import json
 import mimetypes
 from contextlib import asynccontextmanager
 from pathlib import Path
-from typing import Literal
+from typing import Any, Literal
 
 from fastapi import Depends, FastAPI, HTTPException, Path as PathParam, Query, Request
 from fastapi.exceptions import RequestValidationError
@@ -50,6 +50,19 @@ ZCG_DATA = Path(__file__).resolve().parent.parent / "docs" / "zcg_replay" / "gra
 _zcg_cache: dict = {}
 CLUB_PAGE = Path(__file__).resolve().parent.parent / "docs" / "club" / "page.json"
 CLUB_LIVE = Path(__file__).resolve().parent.parent / "docs" / "club" / "live.json"  # live run 6 (python -m tools club live)
+OVERPAY_STATUS = Path(__file__).resolve().parent.parent / "docs" / "runs" / "overpay-status.json"  # tools/overpay_status.py
+
+
+def overpay_status_page(path: Path = OVERPAY_STATUS) -> dict[str, Any] | None:
+    """The last Overpay inference probe (python -m tools overpay-status) for the page #/ai: only these fields."""
+    if not path.is_file():
+        return None
+    d = json.loads(path.read_text(encoding="utf-8"))
+    keep = ("probed_at", "service", "outcome", "model", "answer", "reason_codes", "charged_cents", "command")
+    return {k: d.get(k) for k in keep} | {
+        "attempts": [{k: a.get(k) for k in ("model", "outcome", "reason_code", "order_id", "charged_cents")}
+                     for a in (d.get("attempts") or [])],
+        "history": [{k: h.get(k) for k in ("probed_at", "outcome", "charged_cents")} for h in (d.get("history") or [])]}
 
 
 def zcg_page() -> dict | None:
@@ -597,6 +610,14 @@ def create_app(settings: Settings | None = None, *, run_sync_loop: bool = True, 
             if f.is_file():
                 return json.loads(f.read_text(encoding="utf-8"))
         raise HTTPException(404, "not_found")
+
+    @app.get("/api/overpay-status", dependencies=[limit("report")])
+    def overpay_status():
+        """The last real Overpay inference probe, as recorded (python -m tools overpay-status), for #/ai."""
+        d = overpay_status_page()
+        if d is None:
+            raise HTTPException(404, "not_found")
+        return d
 
     @app.get("/api/club/demo", dependencies=[limit("report")])
     def club_demo():

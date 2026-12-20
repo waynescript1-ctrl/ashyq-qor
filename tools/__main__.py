@@ -37,6 +37,9 @@
   shots     screenshots of the key pages at 1440 and 390 px (needs Playwright)
   demo-capture  headless screen clips of the web beats of the video (mock chain, dark and light): dist/capture/<theme>/<beat>.webm + manifest.json; --check, --reset, --fast
   video-assets  subtitles en/kk/ru (docs/video), edge-tts voice check (--voices), ffmpeg draft of the videos (--assemble main|unstoppable|all)
+  verify-all  the project's checks in one command: claimed txids on chain, club ccf audit, live run 6 audit, path, the buyer-guard record, the separate recount; one PASS/FAIL with numbers (--offline: txids without network)
+  retally   the club vote of live run 6 counted again by separate code (no shared tally module) and compared with docs/club/live.json
+  overpay-status  one real Overpay inference probe (key from infra/secrets/overpay.key, never shown): docs/runs/overpay-status.json and the #/ai page
   check     everything a reviewer runs offline: doctor, i18n, a11y, secrets, verify, tests
   path      one donation through the five tools from committed testnet records, offline: PASS/FAIL/SKIP per step (--json, --lang kk|ru|en, --live docs/runs/path-live.json; docs/PATH.md, docs/PATH_LIVE.md)
   pipeline  the whole pipeline with one verdict and a report: docs/pipeline/REPORT.md + .html
@@ -177,6 +180,12 @@ def main(argv: list[str] | None = None) -> int:
         from core.audit import main as audit_main
 
         return audit_main(["verify", *(rest or ["--mock"])])
+    elif cmd == "verify-all":
+        from .verify_all import main as run
+    elif cmd == "retally":
+        from .retally import main as run
+    elif cmd == "overpay-status":
+        from .overpay_status import main as run
     elif cmd == "check":
         return _check(rest)
     else:
