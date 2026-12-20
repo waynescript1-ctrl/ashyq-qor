@@ -1,4 +1,4 @@
-"""python -m tools txids [--offline] [--no-save] [--root DIR]
+"""python -m tools txids [--offline] [--record] [--no-save] [--root DIR]
 
 Every transaction the project claims, re-checked on chain in one step.
 
@@ -16,7 +16,9 @@ from the line or JSON object ("mainnet", "network": "main"), else testnet; if th
 the hinted network, the other one is tried too.
 
 Prints one row per txid (short txid, network, where claimed, found, height, confirmations) and
-"N of M claimed transactions found on chain". The result is saved to docs/runs/txids-<date>.json.
+"N of M claimed transactions found on chain". The result is saved to the system temp folder
+(<tmp>/ashyq-qor-txids-<date>.json), so the working copy stays clean; with --record it is saved to
+the tracked docs/runs/txids-<date>.json instead (the dated record the README links to).
 
 --offline  no network: checks the format and that every txid named in a .md file has an explorer
            link somewhere in the docs. Exit 1 if one has none.
@@ -35,6 +37,7 @@ import io
 import json
 import re
 import sys
+import tempfile
 import urllib.error
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
@@ -285,7 +288,9 @@ def record(txs: list[Tx], when: dt.datetime) -> dict:
 def main(argv: list[str] | None = None, *, fetch: Fetch = fetch_cipherscan) -> int:
     ap = argparse.ArgumentParser(prog="python -m tools txids", description=__doc__.split("\n\n")[1])
     ap.add_argument("--offline", action="store_true", help="no network: format and explorer links only")
-    ap.add_argument("--no-save", action="store_true", help="do not write docs/runs/txids-<date>.json")
+    ap.add_argument("--record", action="store_true", help="write the tracked docs/runs/txids-<date>.json "
+                    "(default: the system temp folder)")
+    ap.add_argument("--no-save", action="store_true", help="write no file at all")
     ap.add_argument("--root", type=Path, default=ROOT)
     ap.add_argument("--workers", type=int, default=6)
     a = ap.parse_args(argv)
@@ -316,7 +321,10 @@ def main(argv: list[str] | None = None, *, fetch: Fetch = fetch_cipherscan) -> i
         print(f"  UNCHECKED {t.txid} ({t.error})")
     if not a.no_save:
         now = dt.datetime.now(dt.timezone.utc)
-        out = a.root / "docs" / "runs" / f"txids-{now.date().isoformat()}.json"
+        if a.record:
+            out = a.root / "docs" / "runs" / f"txids-{now.date().isoformat()}.json"
+        else:
+            out = Path(tempfile.gettempdir()) / f"ashyq-qor-txids-{now.date().isoformat()}.json"
         out.parent.mkdir(parents=True, exist_ok=True)
         out.write_text(json.dumps(record(txs, now), indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
         print(f"saved {out.relative_to(a.root).as_posix() if out.is_relative_to(a.root) else out}")

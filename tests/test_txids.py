@@ -107,11 +107,18 @@ def test_lookup_not_found_and_unreachable():
     assert t.found is None and "OSError" in t.error
 
 
-def test_main_live_reports_and_saves(tmp_path, capsys):
+def test_main_live_reports_and_saves(tmp_path, capsys, monkeypatch):
     root = _repo(tmp_path, readme=f"tx https://testnet.cipherscan.app/tx/{A}\n",
                  docs={"X.md": f"txid [{B}](https://testnet.cipherscan.app/tx/{B})\n"})
     fetch, _ = _fake({("testnet", A): 5})
+    tmp = tmp_path / "tmp"
+    tmp.mkdir()
+    monkeypatch.setattr(T.tempfile, "gettempdir", lambda: str(tmp))
     assert T.main(["--root", str(root)], fetch=fetch) == 1
+    assert not (root / "docs" / "runs").exists(), "without --record the working copy stays clean"
+    assert len(list(tmp.glob("ashyq-qor-txids-*.json"))) == 1
+    capsys.readouterr()
+    assert T.main(["--root", str(root), "--record"], fetch=fetch) == 1
     out = capsys.readouterr().out
     assert "1 of 2 claimed transactions found on chain" in out and f"NOT FOUND {B} docs/X.md:1" in out
     (rec_path,) = (root / "docs" / "runs").glob("txids-*.json")
