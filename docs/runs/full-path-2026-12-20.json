@@ -1,0 +1,69 @@
+{
+ "format": "ashyq-qor-path-full/1",
+ "network": "testnet",
+ "date": "2026-12-20",
+ "note": "One donor (code DGDVP62M) through the five projects. Every txid is a Zcash testnet transaction; python -m tools path --full checks each step offline from the files named here. docs/PATH.md, section 'The full path'.",
+ "donor_code": "DGDVP62M",
+ "campaign": "bir-jol",
+ "fund_file": "docs/runs/full-path.fund.json",
+ "export": "docs/runs/full-path.export.json",
+ "transcript": "docs/runs/full-path-2026-12-20.audit.txt",
+ "steps": {
+  "link": {
+   "project": "zip321-kit",
+   "uri_file": "docs/runs/full-path/donation-link.txt",
+   "policy": "docs/runs/full-path/donor-policy.json",
+   "verdict": "docs/runs/full-path/donation-link.txt.guard.json"
+  },
+  "donation": {
+   "project": "Ashyq Qor",
+   "txid": "0bc3cfdcfbf19ff1c8f231c36b010aa3a69a21c71e839ab46499da1da4cedd5b",
+   "block": 4765133,
+   "amount_zat": 50000,
+   "memo": "AQ1|bir-jol|DGDVP62M|full path: one donor"
+  },
+  "vote": {
+   "project": "Ashyq Qor",
+   "proposal": 41,
+   "anchor_txid": "9a9bc898e9cce3d12840e3845acfbc8e0ee791871f84c985ae2e09f3aa07db16",
+   "txid": "c35d1f5d840188f95ef79061888cddf733e0ca2201b6d1844b61735e814e715f"
+  },
+  "payout": {
+   "project": "Ashyq Qor + FROST 2 of 3",
+   "txid": "c7ba0744048d684483cb2d23066e6fa74bab0b5a326dccda74560d51f5397f4d",
+   "auth_id": "16c9993f151c9e8f"
+  },
+  "seal": {
+   "project": "Mor",
+   "txid": null,
+   "block": null,
+   "dir": "docs/runs/full-path/mor",
+   "report": "report.json",
+   "record": "spends/payout-P41.txt.spend.json",
+   "seals": "spend-seals.testnet.json",
+   "why": "Mor's sealer wallet (morseal, RPC 18292) was stopped at 07:39 UTC by another process and was not restarted by this run; the spend record is prepared (mor grant-spend --dry-run), not sealed"
+  },
+  "report": {
+   "project": "Overpay",
+   "status_file": "docs/runs/full-path/overpay-status.json"
+  },
+  "cashier": {
+   "project": "Unstoppable Wallet KZ",
+   "txid": null,
+   "device_checked": false,
+   "repo": "waynescript1-ctrl/unstoppable-kazakhstan",
+   "branch": "kazakhstan-edition",
+   "doc": "docs/CASHIER.md",
+   "what": "ZIP-321 cashier: a tenge invoice as a payment request with an AQ1 memo; this donor did not pay through it"
+  },
+  "name": {
+   "project": "Zingo x ZNS",
+   "txid": null,
+   "device_checked": false,
+   "repo": "waynescript1-ctrl/zingo-zns-profile",
+   "branch": "pc/name-register",
+   "doc": "docs/NAME_REGISTRATION.md",
+   "what": "a ZNS name for the fund, registered from Receive and checked before paying; the fund has no ZNS name on record, so this donor paid the address"
+  }
+ }
+}

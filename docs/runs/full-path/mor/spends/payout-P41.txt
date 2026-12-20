@@ -1,0 +1,6 @@
+Ashyq Qor, campaign bir-jol (Zcash testnet): payout report
+proposal: P41 "Books for the school library", approved budget 80000 zat, anchored in 9a9bc898e9cce3d12840e3845acfbc8e0ee791871f84c985ae2e09f3aa07db16
+decision: donor DGDVP62M voted yes in c35d1f5d840188f95ef79061888cddf733e0ca2201b6d1844b61735e814e715f (weight 50000 zat from donation 0bc3cfdcfbf19ff1c8f231c36b010aa3a69a21c71e839ab46499da1da4cedd5b)
+paid: 30000 zat to the recipient the proposal names, in c7ba0744048d684483cb2d23066e6fa74bab0b5a326dccda74560d51f5397f4d (block 4765159; chain row 40000 zat with the network fee)
+authorized: FROST:16c9993f151c9e8f, treasurers 2 and 3 of 3, after the result was final (deadline 4765144 + 10 blocks)
+testnet: the recipient address is a test wallet standing in for the shop; no invoice from a real shop exists

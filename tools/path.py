@@ -20,6 +20,9 @@ python -m tools path --live docs/runs/path-live.json checks the live path the sa
 paid by scanning the fund's ZIP-321 link in Unstoppable Wallet (Kazakhstan edition), the same link opened in
 Zingo x ZNS and checked there before paying, the fund's watch-only export and quarterly report that show it,
 and the Mor period that seals them (docs/PATH_LIVE.md).
+
+python -m tools path --full follows one donor through the five projects, every step a testnet transaction or a
+named check, PASS / FAIL / NOT CHECKED (tools/path_full.py, docs/PATH.md "The full path").
 """
 
 from __future__ import annotations
@@ -722,11 +725,22 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--lang", choices=LANGS, default="en")
     ap.add_argument("--live", metavar="RECORD", help="check the live path of this record instead "
                                                      "(docs/runs/path-live.json; docs/PATH_LIVE.md)")
+    ap.add_argument("--full", action="store_true", help="one donor through the five projects, every step a testnet "
+                    "transaction or a named check: PASS / FAIL / NOT CHECKED (docs/PATH.md, full path)")
+    ap.add_argument("--record", metavar="RECORD", default=None,
+                    help="with --full: the record (default docs/runs/full-path-2026-12-20.json)")
+    ap.add_argument("--check-log", metavar="LOG", default=None,
+                    help="with --full: compare a saved run with a fresh one (txids and statuses)")
     a = ap.parse_args(argv)
     from .report import safe_stdout
 
     safe_stdout()
-    steps = run_live(Path(a.live), a.lang) if a.live else run(a.lang)
+    if a.full:
+        from .path_full import RECORD, main_full
+
+        return main_full(Path(a.record) if a.record else RECORD, a.lang, a.json,
+                         Path(a.check_log) if a.check_log else None)
+    steps =run_live(Path(a.live), a.lang) if a.live else run(a.lang)
     c = summary(steps)
     if a.json:
         print(json.dumps({"ok": not c["failed"], **c, **({"live": a.live} if a.live else {}),

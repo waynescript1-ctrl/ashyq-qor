@@ -1,0 +1,17 @@
+{
+ "verdict": "ALLOW",
+ "reasons": [],
+ "warnings": [],
+ "payments": [
+  {
+   "payment": 1,
+   "address": "utest1y28lfjqqce8f6uurmlheazhftwkplamz2vdmvt2evkpdymd5lzh4eaawn5zqv9l0d99smzgx4fm4nd07d73k5vkdvqmdjq9d6ycnl8jg",
+   "payee": "Ashyq Qor fund (bir-jol)",
+   "amount": "0.0005",
+   "amount_zat": 50000,
+   "pool": "orchard"
+  }
+ ],
+ "canonical_uri": "zcash:utest1y28lfjqqce8f6uurmlheazhftwkplamz2vdmvt2evkpdymd5lzh4eaawn5zqv9l0d99smzgx4fm4nd07d73k5vkdvqmdjq9d6ycnl8jg?amount=0.0005&memo=QVExfGJpci1qb2x8REdEVlA2Mk18ZnVsbCBwYXRoOiBvbmUgZG9ub3I&label=%D0%91%D1%96%D1%80%20%D0%B6%D0%BE%D0%BB%3A%20%D0%B1%D1%96%D1%80%20%D0%B4%D0%BE%D0%BD%D0%BE%D1%80%2C%20%D0%B1%D0%B5%D1%81%20%D0%B6%D0%BE%D0%B1%D0%B0",
+ "recorded": false
+}

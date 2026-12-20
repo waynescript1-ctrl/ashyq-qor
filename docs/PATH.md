@@ -1,5 +1,6 @@
 # The path of one donation, checked offline
 
+    python -m tools path --full          # one donor, five projects, every step a testnet tx or a named check (below)
     python -m tools path                 # one line per step: PASS, FAIL, SKIP or separate submission
     python -m tools path --json          # the same, machine-readable
     python -m tools path --lang kk       # titles in kk / ru / en (evidence lines stay in English)
@@ -12,6 +13,58 @@ checked here is SKIP or "separate submission", never PASS.
 
 The donation: donor C gave 0.01 TAZ to `auyl-mektep` in txid `252ad922cffba4b9a71d9716abb3e26c4815c9b6f7cf9bfa821afb37a2805cc4`,
 block 4762190, memo `AQ1|auyl-mektep|77S25X98|round Q4: school books` (step 1 of [LIVE_ROUND.md](LIVE_ROUND.md)).
+
+## The full path: one donor, five projects (20 Dec 2026)
+
+    python -m tools path --full                                        # PASS / FAIL / NOT CHECKED per step, exit 1 on a FAIL
+    python -m tools path --full --lang ru                              # the same; НЕ ПРОВЕРЕНО for what is not checked
+    python -m tools path --full --check-log docs/runs/full-path-2026-12-20.txt   # the saved run against a fresh one
+
+One donor (code `DGDVP62M`) went from a payment link to a sealed spend report in one sitting on Zcash testnet.
+Every step that moved money or wrote a memo is a testnet transaction; the command checks each one on its own,
+offline, from the files the record [runs/full-path-2026-12-20.json](runs/full-path-2026-12-20.json) names.
+Saved output: [runs/full-path-2026-12-20.txt](runs/full-path-2026-12-20.txt). Every command and its output in
+order: [runs/full-path-2026-12-20.audit.txt](runs/full-path-2026-12-20.audit.txt).
+
+```mermaid
+flowchart LR
+    D([one donor<br/>code DGDVP62M]) --> L[zip321-kit<br/>guard: ALLOW the link]
+    L -->|0.0005 TAZ, memo AQ1| F[Ashyq Qor<br/>donation 0bc3cfdc…]
+    F --> V[Ashyq Qor<br/>P41 anchored 9a9bc898…<br/>vote yes c35d1f5d…]
+    V -->|final after deadline + 10 blocks| P[Ashyq Qor + FROST 2 of 3<br/>payout c7ba0744…]
+    P --> S[Mör<br/>seal the spend record]
+    P --> R[Overpay<br/>report for donors]
+    D -.-> U[Unstoppable Wallet KZ<br/>ZIP-321 cashier]
+    D -.-> Z[Zingo x ZNS<br/>the fund's name]
+```
+
+| # | Step | Project | Txid | Check | What it proves | What it does not |
+|---|---|---|---|---|---|---|
+| 1 | link | zip321-kit | none (a link) | PASS with zip321-kit next to this repository, else NOT CHECKED | Before paying, `infra/live.py donate --guard` ran zip321-kit's guard command (zip321 guard) on the fund's link under the donor's policy ([runs/full-path/donor-policy.json](runs/full-path/donor-policy.json): one allowlisted payee, at most 0.001 TAZ) and paid only on ALLOW; the verdict is saved. The check re-runs the guard and compares the link with the donation's chain row | That a person scanned it: the link was paid by `infra/live.py` from the shared donor wallet |
+| 2 | donation | Ashyq Qor | [`0bc3cfdc…`](https://testnet.cipherscan.app/tx/0bc3cfdcfbf19ff1c8f231c36b010aa3a69a21c71e839ab46499da1da4cedd5b), block 4765133 | PASS | 50000 zat to `bir-jol` with memo `AQ1\|bir-jol\|DGDVP62M\|full path: one donor` is a row the fund's viewing key shows ([runs/full-path.export.json](runs/full-path.export.json), 139 rows at block 4765162, rows sha256 checked) | That the export is complete: rerun with the fund's key ([INDEPENDENT_VERIFICATION.md](INDEPENDENT_VERIFICATION.md)) |
+| 3 | vote | Ashyq Qor | anchor [`9a9bc898…`](https://testnet.cipherscan.app/tx/9a9bc898e9cce3d12840e3845acfbc8e0ee791871f84c985ae2e09f3aa07db16), vote [`c35d1f5d…`](https://testnet.cipherscan.app/tx/c35d1f5d840188f95ef79061888cddf733e0ca2201b6d1844b61735e814e715f), block 4765136 | PASS | P41 "Books for the school library" (0.0008 TAZ) was anchored before the vote; the donor's vote is counted with the weight of the donation; P41 approved, final from block 4765154 | Many voters: this round has one. The vote's fee was paid from another test wallet (the retired run-1 fund wallet); a vote counts by its key, not by the wallet that pays for it |
+| 4 | payout | Ashyq Qor + FROST 2 of 3 | [`c7ba0744…`](https://testnet.cipherscan.app/tx/c7ba0744048d684483cb2d23066e6fa74bab0b5a326dccda74560d51f5397f4d), block 4765159 | PASS | 30000 zat paid after finality, memo naming `FROST:16c9993f151c9e8f`; that authorization is a RedPallas signature by treasurers 2 and 3 of 3, valid under the group key the fund file publishes, over exactly P41, this amount, this recipient and the decision digest | That the chain enforces FROST: the Orchard spend is signed by the fund's one wallet key ([FROST.md](FROST.md)). The recipient address is a test wallet standing in for the shop |
+| 5 | seal | Mör | see the record | NOT CHECKED on 20 Dec (below) | When sealed: the spend record of the payout (naming its txid and the sha256 of the payout report) is in Mör's sealer wallet after the payout; recomputed here and by Mör's own grant-check command | That the invoice is genuine: a seal shows a file existed unchanged by a block |
+| 6 | report | Overpay | none | FAIL | A donor report through Overpay AI Inference was ordered: all five models answered `upstream_unavailable`, 0 cents charged ([runs/full-path/overpay-status.json](runs/full-path/overpay-status.json)). Nothing was put in its place | — |
+| 7 | cashier | Unstoppable Wallet KZ | none | NOT CHECKED | Named only: the Kazakhstan edition's ZIP-321 cashier (`waynescript1-ctrl/unstoppable-kazakhstan`, branch `kazakhstan-edition`, file docs/CASHIER.md there). Checked on a device for this donor: no | Anything about this donor |
+| 8 | name | Zingo x ZNS | none | NOT CHECKED | Named only: a ZNS name for the fund registered from Receive (`waynescript1-ctrl/zingo-zns-profile`, branch `pc/name-register`, file docs/NAME_REGISTRATION.md there). The fund has no ZNS name on record, so this donor paid the address. Checked on a device: no | That the fund has a name |
+
+Before the donor could pay, the shared donor wallet was empty, so the fund paid an already approved, final
+proposal of live run 6 (P8, 0.001 TAZ, FROST treasurers 1 and 3) to that wallet:
+[`9ec10beb…`](https://testnet.cipherscan.app/tx/9ec10beb981a506ff5b77c713359d8da71c41c1b585840ffe9fb9535838aca7e),
+block 4765122. That coin paid the donation. It is in the export and in the transcript, not in the table.
+
+**Not checked, plainly.** Step 5: Mör's sealer wallet (`morseal`, RPC 18292) was stopped at 07:39 UTC by
+another process during this run and this run did not restart it, so the spend record
+([runs/full-path/mor/spends/](runs/full-path/mor/spends/)) is prepared with `mor grant-spend --dry-run` and
+not sealed; the step stays NOT CHECKED until a seal txid is in the record. Step 6 is FAIL because Overpay's
+upstream was unavailable. Steps 7 and 8 have no transaction of this donor and were not run on a device.
+
+`tests/test_path_full.py` (offline, socket guard): the committed record; a substituted txid in the
+donation, vote, payout or seal step, another anchor, an export changed after export, a forged FROST
+signature, a changed spend record or payout report, a link to another payee and a DENY verdict all FAIL; a
+wallet step with a txid but no device check stays NOT CHECKED; the saved log parses, matches a fresh run, and a
+log with a substituted txid or with a FAIL turned into PASS is caught.
 
 ## The steps
 
