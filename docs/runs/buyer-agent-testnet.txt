@@ -1,0 +1,16 @@
+# python -m tools buyer --url http://127.0.0.1:8021 --campaign baspana-almaty --lang ru --wallet-url http://127.0.0.1:18242/
+# 20 Dec 2026 01:06 UTC, public testnet. Service: python -m tools trylive --testnet --port 8021 on the run-1
+# watch-only wallet (127.0.0.1:18252). Buyer: this program, paying from the donor testnet wallet (127.0.0.1:18242).
+# Model: the Overpay path was tried and Overpay rejected the order (0 cents charged): template text delivered.
+402: 100000 zat to utest1kg2xycle20... memo 'AQ1 RPT baspana-almaty ru 4BCJA9FVBJ'; guard passed
+paid: txid 91132231df275e12088b81ac406b4391cb3d42567185a3b602a2454b125c93ff
+poll: 402 quoted
+poll: 202 waiting
+poll: 200 delivered
+verified: sha256 b95fa9f65d43bd1a... = receipt; paid 100000 zat; seen after 15.0 s, delivered after 45.0 s, total 45.8 s
+https://testnet.cipherscan.app/tx/91132231df275e12088b81ac406b4391cb3d42567185a3b602a2454b125c93ff
+
+# block 4764203; spent 0.0011 TAZ (0.001 price + 0.0001 fee). Polls every 15 s, so "seen" and "delivered" are
+# rounded up to the poll. Full record with the text and the receipt: buyer-agent-testnet.json.
+# The guard, before this run, on the same server: --cap-zat 50000 --dry-run ->
+# refused, nothing paid: amount 100000 zat is above the spending cap 50000 zat

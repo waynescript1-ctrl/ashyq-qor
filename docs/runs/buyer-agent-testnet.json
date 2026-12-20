@@ -1,0 +1,77 @@
+{
+  "format": "ashyq-qor buyer-agent run 1",
+  "command": "python -m tools buyer --url http://127.0.0.1:8021 --campaign baspana-almaty --lang ru --wallet-url http://127.0.0.1:18242/ --json-out ...",
+  "service": "python -m tools trylive --testnet --port 8021 (ZECD_URL=127.0.0.1:18252, the run-1 testnet watch-only wallet; INFERENCE_BACKEND=overpay)",
+  "payer": "the donor testnet zecd wallet (127.0.0.1:18242), z_sendmany",
+  "model": "the Overpay path was tried once and Overpay rejected the order (ProviderError: order rejected, 0 cents charged); the fact-checked template text was delivered",
+  "fee_zat": 10000,
+  "spent_zat": 110000,
+  "block": 4764203,
+  "refused_before_this_run": "the same server with --cap-zat 50000 --dry-run: refused, nothing paid: amount 100000 zat is above the spending cap 50000 zat",
+  "server": "http://127.0.0.1:8021/",
+  "request": {
+    "campaign": "baspana-almaty",
+    "lang": "ru"
+  },
+  "network": "test",
+  "cap_zat": 100000,
+  "started_at": "2026-12-20T01:06:40Z",
+  "quotes": [
+    {
+      "key": "buyer-13ebda2c360fd1c2",
+      "status": 402,
+      "nonce": "4BCJA9FVBJ",
+      "ms": 55
+    }
+  ],
+  "polls": [
+    {
+      "at_s": 0.0,
+      "http": 402,
+      "status": "quoted"
+    },
+    {
+      "at_s": 15.0,
+      "http": 202,
+      "status": "waiting"
+    },
+    {
+      "at_s": 45.0,
+      "http": 200,
+      "status": "delivered"
+    }
+  ],
+  "nonce": "4BCJA9FVBJ",
+  "amount_zat": 100000,
+  "memo": "AQ1 RPT baspana-almaty ru 4BCJA9FVBJ",
+  "address": "utest1kg2xycle20afgp9ejk5gqyxyrq7cr4znycxqfgf8vrjnqwnl20nn3skdnh4wlnpcywtarq5jr7fne6495mhvlujl630986pkuqmemqd9",
+  "expires_at": "2026-12-20T02:06:40Z",
+  "idempotency_key": "buyer-13ebda2c360fd1c2",
+  "guard": "passed: amount <= cap; ZIP 321 address, amount and memo = the quote; memo = the request; shielded test address; same key, same quote; poll URL, same terms",
+  "txid": "91132231df275e12088b81ac406b4391cb3d42567185a3b602a2454b125c93ff",
+  "paid_at": "2026-12-20T01:06:41Z",
+  "explorer": "https://testnet.cipherscan.app/tx/91132231df275e12088b81ac406b4391cb3d42567185a3b602a2454b125c93ff",
+  "result": "verified",
+  "receipt": {
+    "nonce": "4BCJA9FVBJ",
+    "kind": "report",
+    "campaign": "baspana-almaty",
+    "lang": "ru",
+    "paid_zat": 100000,
+    "price_zat": 100000,
+    "as_of_height": 4764202,
+    "delivered_at": "2026-12-20T01:07:16+00:00",
+    "text_sha256": "b95fa9f65d43bd1a02f5085c522bebf2c40388ee5adf6a673c0cdb8de0beded3"
+  },
+  "text": "«Корм для приюта животных в Алматы»: собрано 0,1404 ZEC, пожертвований: 4, учтены блоки до 4764202 (из них 0,0004 ZEC пришли вместе с голосами). Потрачено 0,0804 ZEC: 0,0501 ZEC, чек: invoice 12, 30 kg dry food; 0,0301 ZEC, чек: run 2: 30 kg dry food, invoice 12; 0,0002 ZEC — комиссия сети за закрепление текстов предложений. Предложений на трату пока нет. Остаток 0,06 ZEC пересчитан по строкам, которые видит кошелёк только для просмотра: пройдено проверок 8 из 8. Проверьте сами: добавьте опубликованный ключ просмотра в кошелёк только для просмотра и запустите python -m core.audit verify --ufvk KEY --birthday H --api URL.",
+  "source": "template",
+  "backend": "overpay",
+  "delivered_at": "2026-12-20T01:07:16+00:00",
+  "seconds": {
+    "quote": 0.06,
+    "pay": 0.7,
+    "seen": 15.0,
+    "delivered": 45.0,
+    "total": 45.8
+  }
+}

@@ -139,7 +139,7 @@ watch-only wallet, the same expiry, pending limit and daily cap). Then poll `GET
 |---|---|---|
 | 402 Payment Required | quoted, expired (a late payment with the memo is still delivered), underpaid | the payment info; underpaid: the missing amount with the same memo |
 | 202 Accepted, `Retry-After: 15` | payment seen: waiting for a confirmation, paid, held by the daily cap | the status |
-| 200 OK | delivered | the report, as before |
+| 200 OK | delivered | the report, and a `receipt` (nonce, product, `paid_zat`, block, delivery time, `text_sha256` of the text; the same digest in the `X-Report-SHA256` header) |
 | 409 Conflict | the nonce was paid for another product than quoted, paid twice for different products before delivery, or names no campaign or proposal of this fund (kept, no report) | the status |
 | 404 | never quoted on this server and never paid | `not_found`, the same for a malformed nonce |
 
@@ -150,6 +150,32 @@ without a second nonce or slot; the same key with another request is 409 `idempo
 carries a txid, the client's address, a viewing key or an API key. A server that sells nothing (the replay, the
 public demo, the static snapshot, `PAID_REPORTS` off) answers 402 with a labelled sample: `sample: true`,
 `payable: false`, no nonce, no address, no link. Code: `api/paidreports.py`; tests: `tests/test_http_402.py`.
+
+## A buyer program (machine pays machine)
+
+`python -m tools buyer` is the other side of the 402: a program that buys a report with nobody at the keyboard.
+
+    python -m tools buyer --url http://127.0.0.1:8021 --campaign baspana-almaty --lang ru \
+        --wallet-url http://127.0.0.1:18242/ [--cap-zat 100000] [--dry-run] [--json-out FILE]
+
+It sends `POST /api/reports` with an `Idempotency-Key`, and pays only after this guard passes: the amount is
+not above its spending cap (`--cap-zat`, default the list price); the ZIP 321 link holds exactly one payment
+whose address, amount and memo are the quote's; the memo orders the product it asked for with the quoted
+nonce; the address is a shielded testnet address; the same key sent again gives back the same quote; the poll
+URL shows the same terms. An expired quote, one about to expire, or a 409 gets a new quote under a new key;
+once a payment is sent, the program only polls (402 -> 202 -> 200, `Retry-After`) and never pays again. On 200
+it checks sha256 of the text against the `receipt` and the `X-Report-SHA256` header, and the receipt's nonce,
+product and `paid_zat` against its order. The payer is a spending zecd wallet on 127.0.0.1, testnet only
+(port 18282, the mainnet watch-only wallet, is refused). Code: `tools/buyer.py`; tests with a fake server
+(cap exceeded, another address, mainnet address, changed terms, 409 and expiry, a wrong hash, success):
+`tests/test_buyer.py`.
+
+**Live, 20 Dec 2026 (public testnet):** quote, guard, payment, 202 after one block, 200 with a verified
+receipt 45 s after the payment; txid
+[91132231…93ff](https://testnet.cipherscan.app/tx/91132231df275e12088b81ac406b4391cb3d42567185a3b602a2454b125c93ff)
+(block 4764203), 0.0011 TAZ with the fee. The service tried the Overpay model and Overpay rejected the order
+(0 cents charged), so the checked template text was delivered. Record:
+[runs/buyer-agent-testnet.txt](runs/buyer-agent-testnet.txt), [.json](runs/buyer-agent-testnet.json).
 
 ## Same data, reused
 
