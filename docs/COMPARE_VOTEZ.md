@@ -48,6 +48,6 @@ What its README itself says it does not do:
 | **Verification** | A public log (mirror repository, timestamped in Bitcoin) of registrations, ballots, checkpoints and tallies; `scripts/audit.sh` recounts it; the authority is not privileged, anyone can run one from the log | The fund's own transactions, read with its viewing key from a watch-only wallet: `python -m core.audit verify`, the browser verifier, PASS/FAIL per line |
 | **What the result does** | Advisory: "neither binds anyone", shown next to the coin-weighted count | Mandate for the same fund's spends: a payout names proposal and milestone; payouts without an approved, final result are flagged and not counted |
 | **Who is left out** | People without such a passport or an NFC phone | People who did not donate to the campaign; weight follows money unless dues are equal |
-| **Status** | First poll (ZSAs) a test, 10 to 20 Nov 2026; protocol trial-tested end to end with the real drand beacon | Seven testnet live runs with txids, one mainnet sale of the paid report; `secret_ballot` live once (run 4, our own wallets) |
+| **Status** | First poll (ZSAs) a test, 10 to 20 Nov 2026; protocol trial-tested end to end with the real drand beacon | Seven testnet live runs with txids, two mainnet sales of the paid report; `secret_ballot` live once (run 4, our own wallets) |
 
 They fit together the same way VoteZ does: Agora's head count could sit next to a fund's donor vote, as Agora already sits next to coinholder polls. We have not built that.

@@ -773,16 +773,39 @@ def cmd_buy(a: argparse.Namespace) -> int:
     return wait_and_show(q["nonce"], a.wait)
 
 
+DEMO_MAX_SPEND_CENTS = 5.0  # the demo's AI budget for the whole session unless --max-spend-cents says otherwise
+
+
+def demo_env(budget: float | None, env: dict[str, str] | None = None) -> dict[str, str]:
+    """The environment of a demo session with an AI budget: each Overpay call may hold at most the budget
+    (OVERPAY_MAX_CENTS lowered to it, whole cents, at least 1), never more than the environment allows."""
+    env = dict(os.environ) if env is None else dict(env)
+    if budget is not None:
+        try:
+            now = int(float(env.get("OVERPAY_MAX_CENTS", inf.OVERPAY_MAX_CENTS)))
+        except ValueError:
+            now = inf.OVERPAY_MAX_CENTS
+        env["OVERPAY_MAX_CENTS"] = str(max(1, min(now, int(budget))))
+    return env
+
+
 def cmd_demo(a: argparse.Namespace) -> int:
-    """The whole flow on the MockChain (DEMO DATA, nothing is paid): quote, pay, confirm, deliver, books."""
+    """The whole flow on the MockChain (DEMO DATA, nothing is paid): quote, pay, confirm, deliver, books.
+    With a paid model (--backend overpay and OVERPAY_API_KEY) the report is ordered for real, inside the
+    session budget --max-spend-cents: no model call once the session's charges reach it."""
     import tempfile
 
     from core.chain_mock import MockChain
 
+    budget = a.max_spend_cents if a.max_spend_cents and a.max_spend_cents > 0 else None
+    env = demo_env(budget)
     chain = MockChain()
     with tempfile.TemporaryDirectory() as tmp:
         path = Path(tmp) / pr.BOOK_FILE
-        ai = inf.get_backend(a.backend)
+        ai = inf.get_backend(a.backend, env)
+        print(f"model: {ai.name} ({ai.why})" + (f"; session AI budget {budget:g} US cents, each Overpay call holds "
+                                                 f"at most {env['OVERPAY_MAX_CENTS']} cents" if budget else
+                                                 "; no session AI budget"))
         backend = make_backend(chain, ":memory:")
         if a.proposal is not None and a.slug == "auyl-mektep":
             props = proposal_map(backend)
@@ -791,15 +814,18 @@ def cmd_demo(a: argparse.Namespace) -> int:
                      kind="zcg" if getattr(a, "zcg", False) else None)
         print(f"[DEMO DATA, MockChain] quote: {q['memo']} for {zec(q['amount_zat'])} ZEC")
         chain.add_tx("in", q["amount_zat"], q["memo"])
-        for e in serve_once(backend, ai, path, min_conf=1):
+        for e in serve_once(backend, ai, path, min_conf=1, env=env, cap_cents=budget):
             print("  " + e.line())
         chain.mine()
-        for e in serve_once(backend, ai, path, min_conf=1):
+        for e in serve_once(backend, ai, path, min_conf=1, env=env, cap_cents=budget):
             print("  " + e.line())
         chain.add_tx("in", q["amount_zat"], q["memo"], mined=True)  # the same memo paid twice
-        for e in serve_once(backend, ai, path, min_conf=1):
+        for e in serve_once(backend, ai, path, min_conf=1, env=env, cap_cents=budget):
             print("  " + e.line())
         v = pr.public_view(pr.load_book(path), q["nonce"])
+        if v.get("text") is None:
+            print(f"report {q['nonce']}: not delivered ({v.get('status')}): the session AI budget is spent")
+            return 0
         print(f"report {q['nonce']} ({v['source']}): {v['text']}")
         b = pr.books(pr.load_book(path), _usd_per_zec(None))
         print(f"books [DEMO DATA: these payments are MockChain rows, not real]: revenue {zec(b['revenue_zat'])} ZEC, "
@@ -1041,6 +1067,9 @@ def main(argv: list[str] | None = None) -> int:
     d.add_argument("--zcg", action="store_true", help="a review of the public ZCG grants replay")
     d.add_argument("--lang", choices=pr.LANGS, default="en")
     d.add_argument("--backend", choices=inf.BACKENDS)
+    d.add_argument("--max-spend-cents", type=float, default=DEMO_MAX_SPEND_CENTS, metavar="CENTS",
+                   help=f"AI budget of this session in US cents (default {DEMO_MAX_SPEND_CENTS:g}; 0: none); no "
+                        "model call once the charges reach it, and each Overpay call holds at most this much")
     pm = sub.add_parser("prompt", help="what a paid report sends to the model (sample, offline, nothing is sent)")
     pm.add_argument("slug", nargs="?", default=AI_SAMPLE_CAMPAIGN)
     pm.add_argument("--lang", choices=pr.LANGS, default="en")
