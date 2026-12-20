@@ -31,6 +31,7 @@
   myvote    check my vote: a donor code's donations, votes, and why a vote did not count: myvote CODE --campaign SLUG
   wishes    donor wishes next to actual spending, recomputed from the committed testnet rows (--live: the run itself)
   txids     every txid the README and docs claim, looked up on a public explorer (no key): "N of M found on chain" (--offline: format and links)
+  report-check  a treasurer's written report (CSV, Markdown table, JSON) against every outgoing payment: MATCHED / AMOUNT DIFFERS / NOT ON CHAIN / DUPLICATE CLAIM / UNREPORTED SPEND (docs/REPORT_CHECK.md)
   crosscheck  audit rows vs a transaction list from your own wallet (zecd JSON or the fork's journal CSV): MATCH/MISMATCH per txid
   export    auditor pack of a campaign (ledger.csv, proposals.csv, balance_check.json, manifest.json): export <slug> --format zip; --verify <zip>
   poster    printable A4 poster for a campaign (kk/ru, QR, how to check the books): poster <slug> --url URL
@@ -152,6 +153,8 @@ def main(argv: list[str] | None = None) -> int:
         from .export import main as run
     elif cmd == "myvote":
         from .myvote import main as run
+    elif cmd == "report-check":
+        from .report_check import main as run
     elif cmd == "crosscheck":
         from .crosscheck import main as run
     elif cmd == "txids":
