@@ -251,6 +251,12 @@ it describes the testnet fund baspana-almaty, as the report says in its first li
 15 s later with model text from Overpay (openai/gpt-5-mini), AI cost 0.4466 cents. At that cost it covers its
 AI above $4.47 per ZEC. One sale is not demand; the buyer is not named here.
 
+**Second mainnet sale, 20 Dec 2026.** Another campaign report (RPT, kk, testnet fund baspana-almaty): 0.001 ZEC
+in txid 1bbac18f95c936e0869995f0db4c66aac55b49c9471c527e8c60e5ee1ccf9620 (block 3696446, 11:00 UTC by block
+time). Overpay answered `upstream_unavailable` all that day, so the service delivered the checked template
+report on its own, AI cost 0 cents ([runs/overpay-outage-2026-12-20.txt](runs/overpay-outage-2026-12-20.txt)).
+Both sales are in the public books (#/books).
+
 ## Live run (needs the wallets running)
 
     python infra/wsl_wallets.py --set run2 up

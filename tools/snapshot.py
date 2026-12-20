@@ -179,10 +179,15 @@ def recorded_reports(books: dict) -> dict:
 
 PATH_KEY = "/api/path"  # what #/path reads; only the static snapshot answers it
 REPO_URL = "https://github.com/waynescript1-ctrl/ashyq-qor"
-# The first mainnet sale of the paid AI service (docs/OVERPAY.md): the txid and AI cost are checked against the
-# public books; the block and the delivery time are from the same record in OVERPAY.md.
-FIRST_SALE = {"txid": "5161a2d699a5d9675fe9c0009a7040bcb2d60164bd5b2909ca93032aa58e7a2a", "block": 3693463,
-              "delivered_s": 15}
+# The mainnet sales of the paid AI service, oldest first (docs/MAINNET.md, docs/OVERPAY.md). A sale is shown only if
+# the public books have its txid; amount, time, AI cost and text source come from the books. The block is the one
+# CipherScan reports (docs/runs/txids-2026-12-20.json); the delivery time only where the service logged it.
+MAINNET_SALES = (
+    {"txid": "5161a2d699a5d9675fe9c0009a7040bcb2d60164bd5b2909ca93032aa58e7a2a", "block": 3693463, "delivered_s": 15},
+    # 20 Dec 2026: Overpay answered upstream_unavailable all day; the checked template report went out, 0 cents of AI
+    {"txid": "1bbac18f95c936e0869995f0db4c66aac55b49c9471c527e8c60e5ee1ccf9620", "block": 3696446, "delivered_s": None},
+)
+FIRST_SALE = MAINNET_SALES[0]
 _TX_PREFIX = re.compile(r"\b([0-9a-f]{12,64})(?:\.\.\.|\b)")
 _BLOCK = re.compile(r"\bblock (\d{1,9})\b")
 _FILE = re.compile(r"\b(docs/[A-Za-z0-9_./-]*[A-Za-z0-9_/-])")
@@ -207,7 +212,7 @@ def _evidence_line(line: str, txids: list[str]) -> dict:
 def path_page(books: dict | None = None) -> dict:
     """python -m tools path --json for the page #/path, run here once (offline, committed records only), with
     each evidence line split into links: txids resolved against the committed export, files as repository paths.
-    The first mainnet sale comes from the public books; it is a separate box, not a step of the path."""
+    The mainnet sales come from the public books; they are a separate box, not a step of the path."""
     from core.explorer import DEFAULT_TX
     from tools import path as P
 
@@ -229,16 +234,25 @@ def path_page(books: dict | None = None) -> dict:
             item["repo"] = P.SEPARATE[s.n][0]
             item["lines"] = []  # the page says it in kk / ru / en; the command's own words are English only
         out_steps.append(item)
-    sale = None
-    main = [o for o in (books or {}).get("orders", []) if o.get("network") == "main"]
-    hit = next((o for o in main if FIRST_SALE["txid"] in (o.get("txids") or [])), None)
-    if hit:
-        sale = {**FIRST_SALE, "network": "main", "received_zat": hit.get("received_zat"),
-                "ai_cost_cents": hit.get("ai_cost_cents"), "paid_at": hit.get("paid_at")}
+    sales = mainnet_sales(books)
     return {"command": "python -m tools path --json", **P.summary(steps), "ok": not P.summary(steps)["failed"],
             "donation": {"txid": P.DONATION_TXID, "amount_zat": P.DONATION_ZAT, "campaign": P.SLUG},
             "repo_url": REPO_URL, "explorer_tx": {"test": DEFAULT_TX["testnet"], "main": DEFAULT_TX["mainnet"]},
-            "steps": out_steps, "first_sale": sale}
+            "steps": out_steps, "mainnet_sales": sales, "first_sale": sales[0] if sales else None}
+
+
+def mainnet_sales(books: dict | None) -> list[dict]:
+    """The mainnet sales of MAINNET_SALES that the public books record, oldest first: txid, block and delivery
+    time from here, ZEC received, payment time, AI cost and text source from the books. Never an order code."""
+    main = [o for o in (books or {}).get("orders", []) if isinstance(o, dict) and o.get("network") == "main"]
+    out = []
+    for known in MAINNET_SALES:
+        hit = next((o for o in main if known["txid"] in (o.get("txids") or [])), None)
+        if hit:
+            out.append({**known, "network": "main", "received_zat": hit.get("received_zat"),
+                        "ai_cost_cents": hit.get("ai_cost_cents"), "paid_at": hit.get("paid_at"),
+                        "source": hit.get("source"), "status": hit.get("status")})
+    return out
 
 
 def public_books() -> dict | None:
