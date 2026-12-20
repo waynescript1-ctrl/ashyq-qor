@@ -3,7 +3,9 @@
 # Ashyq Qor
 
 <img src="docs/img/preview.gif" width="800" alt="Short walkthrough of the replay of the 19 Dec 2026 testnet run: the fund page shows raised, spent and left; a donor types their code on the My donation page and finds their own donation, vote and share of the spend; the closed vote with yes and no weighed by donations; a terminal where each payout is signed by 2 of 3 treasurers with FROST (this clip shows the demo data run; the same 2-of-3 check gated a real payout on testnet in run 6); the list of AI reports paid in ZEC and delivered by the service">
-**Ашық қор: the open fund**
+**Ashyq Qor** (Kazakh «Ашық қор», "open fund"): the open fund governed by its donors
+
+<sub>Not to be confused with other projects named Ashyq: this is the fund governance one (vote, 2-of-3 FROST payouts, recount by anyone).</sub>
 
 A public fund on Zcash: donors stay private, and anyone can check where the money went.
 

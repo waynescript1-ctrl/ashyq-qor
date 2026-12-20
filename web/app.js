@@ -217,7 +217,205 @@
   }
 
   // ------------------------------------------------------------ pages
-  function setTitle(s) { document.title = s ? `${s} | ${t("brand")}` : t("brand"); }
+  function setTitle(s) { document.title = s ? `${s} | ${t("brand_full")}` : t("brand_full"); }
+
+  // ------------------------------------------------------------ the front page's story
+  // "You gave 5 000 ₸. Where did it go?" in five scenes, each built from the frozen records only: a donation of
+  // the books, the weighed vote, the on-chain spend signed 2 of 3 with FROST, and a recount the page runs itself.
+  const ST_DUR = [3200, 3600, 3600, 4000, 3600];  // ms per scene; the last scene (the buttons) stays
+  const ST_ASK_KZT = 5000;
+  async function storyData() {
+    if (state.story?.data) return state.story.data;
+    const list = state.list || [];
+    const c = [...list].sort((a, b) => (b.donations || 0) - (a.donations || 0))[0];
+    if (!c || !c.donations) return null;
+    const slug = c.campaign.slug;
+    const soft = (p) => api(p).catch(() => null);
+    const [camp, props, frost, path, manifest] = await Promise.all([
+      soft(`/api/campaigns/${encodeURIComponent(slug)}`), soft("/api/proposals"), soft("/api/frost-spend"),
+      soft("/api/path"), soft("/api/report")]);
+    const rate = kztRate();
+    const gifts = (camp?.in || []).filter((x) => x.kind === "donation" && /^[0-9a-f]{64}$/.test(x.txid || ""));
+    if (!gifts.length) return null;
+    // the real donation nearest to the 5 000 ₸ of the question
+    const gift = rate ? [...gifts].sort((a, b) => Math.abs(a.amount_zat / ZAT * rate - ST_ASK_KZT) - Math.abs(b.amount_zat / ZAT * rate - ST_ASK_KZT))[0]
+      : [...gifts].sort((a, b) => a.amount_zat - b.amount_zat)[0];
+    const prop = (props || []).find((p) => p.proposal.campaign_slug === slug && (p.yes_zat + p.no_zat) > 0) || null;
+    // the recount: the report file is hashed here and its totals checked against the campaign list
+    let recount = null;
+    try {
+      const r = await fetch("/api/report/report.json", { referrerPolicy: "no-referrer" });
+      if (r.ok && manifest) {
+        const buf = await r.arrayBuffer();
+        const hash = await sha256Hex(buf);
+        const doc = JSON.parse(new TextDecoder().decode(buf));
+        const f = doc.closing?.fund || {};
+        const sum = (k) => list.reduce((s, x) => s + (x[k] || 0), 0);
+        const hashOk = hash === null ? null : hash === manifest.files["report.json"].sha256;
+        const sumsOk = f.raised_zat - f.spent_zat === f.balance_zat && f.raised_zat === sum("raised_zat") && f.spent_zat === sum("spent_zat");
+        recount = { in: f.raised_zat, out: f.spent_zat, left: f.balance_zat, hashOk, sumsOk,
+                    verdict: !sumsOk || hashOk === false ? "fail" : hashOk ? "pass" : "nc" };
+      }
+    } catch { recount = null; }
+    const okFrost = frost && /^[0-9a-f]{64}$/.test(frost.txid || "") && (frost.signers || []).length >= 2 ? frost : null;
+    const testTpl = path?.explorer_tx?.test || state.meta.explorer_tx;
+    const data = { slug, camp: c.campaign, gift, prop, frost: okFrost, recount, rate,
+                   sales: (path?.mainnet_sales || []).length, testTpl };
+    state.story = { ...(state.story || {}), data };
+    return data;
+  }
+  const stTx = (tpl, txid) => {
+    if (typeof tpl !== "string" || !/^https:\/\/[^"<>\s]+\{txid\}$/.test(tpl) || !/^[0-9a-f]{64}$/.test(String(txid ?? ""))) return `<code>${shortTx(txid)}</code>`;
+    return `<a class="st-tx" href="${esc(tpl.replace("{txid}", txid))}" target="_blank" rel="noopener noreferrer"><code>${shortTx(txid)}</code> <span>CipherScan</span><span aria-hidden="true"> ↗</span></a>`;
+  };
+  function storyScene(i, d) {
+    const z = (v) => `${zec(v)} ZEC`;
+    if (i === 0) {
+      const r = datedRate();
+      return `<h2 class="st-h" id="st-h">${t("st_q", { v: num(ST_ASK_KZT) })}</h2>
+        <p class="st-p">${d.rate ? t("st_q_sub", { z: zec(ST_ASK_KZT / d.rate * ZAT), r: num(d.rate), d: esc(r?.date || "") }) : t("st_q_sub0")}</p>`;
+    }
+    if (i === 1) {
+      const g = d.gift;
+      return `<h2 class="st-h">${t("st_1_h")}</h2>
+        <div class="st-card st-ledger" role="group" aria-label="${t("st_1_lbl")}">
+          <span class="st-amt">+${z(g.amount_zat)}${d.rate ? ` <small>${kzt(g.amount_zat)}</small>` : ""}</span>
+          <span class="st-who"><span class="st-veil" aria-hidden="true"></span><span>${t("st_hidden")}</span></span>
+          <span class="st-meta">${t("st_block", { b: num(g.block_height) })} · ${t("st_code", { c: mask(g.donor_code) })} · ${t("st_shielded")}</span>
+          <span class="st-meta">${stTx(d.testTpl, g.txid)}</span>
+        </div>
+        <p class="st-p">${t("st_1_p", { camp: esc(title(d.camp)) })}</p>`;
+    }
+    if (i === 2) {
+      const p = d.prop;
+      if (!p) return `<h2 class="st-h">${t("st_2_h")}</h2>`;
+      const tot = p.yes_zat + p.no_zat, yes = Math.round((p.yes_zat / tot) * 100);
+      return `<h2 class="st-h">${t("st_2_h")}</h2>
+        <div class="st-card st-vote" role="group" aria-label="${esc(title(p.proposal))}">
+          <p class="st-prop">«${esc(title(p.proposal))}»</p>
+          <div class="st-bar2" data-y="${yes}" aria-hidden="true"><i></i></div>
+          <p class="st-meta"><span class="st-yes">${t("yes")} ${z(p.yes_zat)}</span> · <span>${t("no")} ${z(p.no_zat)}</span> · <b>${p.status === "approved" ? t("st_approved") : t("st_open")}</b></p>
+        </div>
+        <p class="st-p">${t("st_2_p")}</p>`;
+    }
+    if (i === 3) {
+      const f = d.frost;
+      const keys = [1, 2, 3].map((k) => `<span class="st-key${f && f.signers.includes(k) ? " on" : ""}">${k}</span>`).join("");
+      return `<h2 class="st-h">${t("st_3_h")}</h2>
+        <div class="st-card st-frost" role="group" aria-label="FROST 2/3">
+          <div class="st-keys" aria-hidden="true">${keys}<span class="st-sig">σ</span></div>
+          ${f ? `<p class="st-meta">${t("st_3_p", { a: num(f.signers[0]), b: num(f.signers[1]), h: num(f.mined_height) })}</p>
+          <p class="st-meta">${stTx(d.testTpl, f.txid)}</p>` : ""}
+        </div>
+        <p class="st-p st-note">${t("st_3_note")}</p>`;
+    }
+    if (i === 4) {
+      const r = d.recount;
+      if (!r) return `<h2 class="st-h">${t("st_4_h")}</h2>`;
+      return `<h2 class="st-h">${t("st_4_h")}</h2>
+        <div class="st-card st-count" role="group" aria-label="${t("st_4_lbl")}">
+          <p class="st-eq"><span>${zec(r.in)}</span> − <span>${zec(r.out)}</span> = <b>${zec(r.left)}</b> <small>ZEC</small></p>
+          <p class="st-meta">${t("st_4_p")} ${r.hashOk ? "✓" : r.hashOk === false ? "✗" : "—"}</p>
+          <p class="st-stamp st-${r.verdict}">${t(`st_${r.verdict}`)}</p>
+        </div>`;
+    }
+    const sales = d.sales;
+    return `<h2 class="st-h">${t("st_end_h")}</h2>
+      <ul class="st-sum">
+        <li>+${z(d.gift.amount_zat)} <span>${t("st_s1")}</span></li>
+        ${d.prop ? `<li>${t("yes")} ${Math.round(d.prop.yes_zat / (d.prop.yes_zat + d.prop.no_zat) * 100)}% <span>${t("st_s2")}</span></li>` : ""}
+        ${d.frost ? `<li>2/3 <span>FROST</span></li>` : ""}
+        ${d.recount ? `<li class="st-${d.recount.verdict}">${t(`st_${d.recount.verdict}`)}</li>` : ""}
+      </ul>
+      <p class="st-cta">
+        <a class="btn light" href="#/c/${esc(d.slug)}/donate">${t("st_donate")}</a>
+        <a class="btn ghost" href="#/audit">${t("st_recount")}</a>
+        <a class="btn ghost" href="#/ai">${t("st_ai")}${sales ? ` <small>${tn("st_sales", sales)}</small>` : ""}</a>
+      </p>`;
+  }
+  const ST_N = ST_DUR.length + 1;
+  function storyShell() {
+    const dots = Array.from({ length: ST_N }, (_, i) =>
+      `<button type="button" class="st-seg" data-st="${i}" aria-label="${t("st_step", { n: i + 1, t: ST_N })}"><i></i></button>`).join("");
+    return `<section class="story" id="story" aria-labelledby="st-name">
+      <p class="st-name" id="st-name"><svg viewBox="0 0 28 28" aria-hidden="true"><use href="#mark"/></svg> <b>Ashyq Qor</b> <span lang="kk">Ашық қор</span> <span class="st-tag">${t("st_tag")}</span></p>
+      <div class="st-segs" role="group" aria-label="${t("st_label")}">${dots}</div>
+      <div class="st-stage"><div class="st-scene" id="st-scene" aria-live="off"><p class="loading">…</p></div>
+        <svg class="st-big" viewBox="0 0 200 200" aria-hidden="true"><g class="st-wheel"><circle cx="100" cy="100" r="88"/><path class="st-sp" data-k="0" d="M100 100 L188.0 100.0"/><path class="st-sp" data-k="1" d="M100 100 L162.2 162.2"/><path class="st-sp" data-k="2" d="M100 100 L100.0 188.0"/><path class="st-sp" data-k="3" d="M100 100 L37.8 162.2"/><path class="st-sp" data-k="4" d="M100 100 L12.0 100.0"/><path class="st-sp" data-k="5" d="M100 100 L37.8 37.8"/><path class="st-sp" data-k="6" d="M100 100 L100.0 12.0"/><path class="st-sp" data-k="7" d="M100 100 L162.2 37.8"/><circle class="st-hub" cx="100" cy="100" r="30"/></g></svg>
+        <svg class="st-steppe" viewBox="0 0 600 90" preserveAspectRatio="none" aria-hidden="true">
+          <path class="st-hz" d="M0 70 Q150 58 300 66 T600 62"/>
+          <path class="st-road" d="M30 70 L570 64"/>
+          ${[30, 165, 300, 435, 570].map((x, i) => `<g class="st-stn" data-s="${i}" transform="translate(${x - 9} ${i < 2 ? 59 : 55})"><use href="#mark" width="18" height="18"/></g>`).join("")}
+          <circle class="st-coin" r="6" cx="30" cy="70"/>
+        </svg>
+      </div>
+      <div class="st-ctl">
+        <button type="button" class="st-b" data-st-do="prev">${t("st_prev")}</button>
+        <button type="button" class="st-b" data-st-do="play" aria-pressed="false"></button>
+        <button type="button" class="st-b" data-st-do="next">${t("st_next")}</button>
+        <button type="button" class="st-b st-skip" data-st-do="skip">${t("st_skip")}</button>
+      </div>
+    </section>`;
+  }
+  async function startStory() {
+    const box = document.getElementById("story");
+    if (!box) return;
+    const d = await storyData();
+    if (!d || !document.body.contains(box)) { box.hidden = !d; return; }
+    const st = state.story;
+    if (st.i === undefined) { st.i = 0; st.playing = !calm.matches; }
+    const scene = box.querySelector("#st-scene");
+    const playBtn = box.querySelector('[data-st-do="play"]');
+    clearTimeout(st.timer);
+    const show = (i, announce) => {
+      st.i = Math.max(0, Math.min(ST_N - 1, i));
+      scene.innerHTML = storyScene(st.i, d);
+      scene.setAttribute("aria-live", announce ? "polite" : "off");
+      box.dataset.scene = st.i;
+      scene.querySelectorAll("[data-y]").forEach((el) => el.style.setProperty("--y", `${Number(el.dataset.y)}%`));
+      box.querySelectorAll(".st-seg").forEach((b, k) => {
+        b.classList.toggle("done", k < st.i); b.classList.toggle("now", k === st.i);
+        if (k === st.i) b.setAttribute("aria-current", "step"); else b.removeAttribute("aria-current");
+      });
+      const x = [30, 165, 300, 435, 570, 570][st.i];
+      const coin = box.querySelector(".st-coin"); coin.setAttribute("cx", x); coin.setAttribute("cy", st.i < 2 ? 68 : 64);
+      box.querySelectorAll(".st-sp").forEach((el) => el.classList.toggle("lit", Number(el.dataset.k) < Math.round((st.i * 8) / (ST_N - 1))));
+      box.querySelector(".st-wheel")?.style.setProperty("--rot", `${st.i * 22.5}deg`);
+      box.querySelectorAll(".st-stn").forEach((g) => g.classList.toggle("lit", Number(g.dataset.s) <= st.i));
+      if (!calm.matches) { scene.classList.remove("in"); void scene.offsetWidth; scene.classList.add("in"); }
+      schedule();
+    };
+    const schedule = () => {
+      clearTimeout(st.timer);
+      const last = st.i >= ST_N - 1;
+      if (last) st.playing = false;
+      box.classList.toggle("playing", st.playing);
+      box.style.setProperty("--st-dur", `${ST_DUR[st.i] || 0}ms`);
+      playBtn.textContent = st.playing ? t("st_pause") : last ? t("st_replay") : t("st_play");
+      playBtn.setAttribute("aria-pressed", String(!st.playing && !last));
+      if (st.playing) st.timer = setTimeout(() => { if (document.body.contains(box)) show(st.i + 1, false); }, ST_DUR[st.i]);
+    };
+    box.addEventListener("click", (ev) => {
+      const seg = ev.target.closest("[data-st]");
+      const act = ev.target.closest("[data-st-do]")?.dataset.stDo;
+      if (seg) { st.playing = false; return show(Number(seg.dataset.st), true); }
+      if (act === "prev") { st.playing = false; show(st.i - 1, true); }
+      else if (act === "next") { st.playing = false; show(st.i + 1, true); }
+      else if (act === "skip") { st.playing = false; show(ST_N - 1, true); }
+      else if (act === "play") {
+        if (st.i >= ST_N - 1) { st.playing = true; show(0, false); } else { st.playing = !st.playing; schedule(); }
+      }
+    });
+    box.addEventListener("keydown", (ev) => {
+      if (ev.target.closest("a, input")) return;
+      if (ev.key === "ArrowRight") { ev.preventDefault(); st.playing = false; show(st.i + 1, true); }
+      else if (ev.key === "ArrowLeft") { ev.preventDefault(); st.playing = false; show(st.i - 1, true); }
+    });
+    // keyboard users get a still story: once focus is inside, it stops moving on its own
+    box.addEventListener("focusin", () => { if (st.playing) { st.playing = false; schedule(); } });
+    show(st.i, false);
+  }
+  document.addEventListener("visibilitychange", () => { const st = state.story; if (document.hidden && st?.playing) { st.playing = false; clearTimeout(st.timer); const b = document.querySelector('#story [data-st-do="play"]'); if (b) { b.textContent = t("st_play"); document.getElementById("story")?.classList.remove("playing"); } } });
 
   async function renderList() {
     setTitle("");
@@ -249,7 +447,7 @@
     const tip = state.health?.tip_height;
     const pulses = [12, 31, 47, 63, 78, 22, 55, 88].map((p, i) =>
       `<i class="pulse${i === 6 ? " out" : ""}" data-d="${p}"></i>`).join("");
-    main.innerHTML = `
+    main.innerHTML = `${storyShell()}
       <section class="b4-hero" aria-labelledby="b4-h">
         <figure class="knot" aria-hidden="true"><img src="${knotSrc()}" alt="" width="695" height="660" decoding="async">${pulses}<i class="pulse mine" id="pulse-mine"></i></figure>
         <div class="b4-col">
@@ -293,6 +491,7 @@
     main.querySelectorAll(".pulse[data-d]").forEach((el) => { el.style.setProperty("--d", el.dataset.d); });
     main.querySelector("#home-find")?.addEventListener("submit", submitHomeFind);
     drawListStrips();
+    startStory();
   }
 
   // the home lookup: one donor code lights its own pulse on the knot, nothing else changes

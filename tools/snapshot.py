@@ -104,6 +104,9 @@ def freeze(chain: str = "mock") -> dict[str, dict]:
 
     books = public_books()
     put(PATH_KEY, path_page(books))  # #/path: python -m tools path --json, frozen with its links
+    frost = frost_spend()
+    if frost is not None:
+        put(FROST_KEY, frost)  # the front page's story: the on-chain spend signed 2 of 3 with FROST
     if books is not None:
         put(BOOKS_KEY, books)
         put(PAYBACK_KEY, books["payback"] | {"books": "record"})  # the front page's payback line
@@ -121,6 +124,23 @@ def freeze(chain: str = "mock") -> dict[str, dict]:
 
 
 PAYBACK_KEY = "/api/paid-reports/payback"
+FROST_KEY = "/api/frost-spend"  # what the front page's story reads; only the static snapshot answers it
+FROST_RECORD = ROOT / "docs" / "runs" / "frost-spend-testnet.json"
+
+
+def frost_spend(path: Path = FROST_RECORD) -> dict | None:
+    """The first on-chain testnet spend signed 2 of 3 by the treasurers with FROST (docs/FROST.md), from its
+    committed record: txid, network, the two signers, block, amount and fee. No signature shares, no keys."""
+    try:
+        r = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    if not (isinstance(r.get("txid"), str) and re.fullmatch(r"[0-9a-f]{64}", r["txid"])):
+        return None
+    signers = [int(x) for x in r.get("signers") or [] if isinstance(x, int)]
+    return {"txid": r["txid"], "network": r.get("network", "testnet"), "signers": signers, "threshold": 2,
+            "treasurers": 3, "mined_height": r.get("mined_height"), "amount_zat": r.get("amount_zat"),
+            "fee_zat": r.get("fee_zat"), "date": r.get("date"), "record": "docs/runs/frost-spend-testnet.json"}
 BOOKS_KEY = "/api/paid-reports/ledger"  # what #/books reads; only the static snapshot answers it
 RECORDED_KEY = "/api/paid-reports/recorded"  # #/ai in the snapshot: the recorded live testnet reports
 RUNS = ROOT / "docs" / "runs"
